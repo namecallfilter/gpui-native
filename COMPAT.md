@@ -20,7 +20,7 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `Stateful`, `group`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
   `StatefulInteractiveElement::on_click`, `active`, `group_active`, `overflow_scroll`, `overflow_x_scroll`,
   `overflow_y_scroll` and `track_scroll`. `img` with `ImageSource`, `Resource`, `SharedUri`, `ObjectFit` and
-  `StyledImage`'s `grayscale` and `object_fit` has GPUI's signatures, and what it shows is under
+  `StyledImage`'s `grayscale`, `object_fit`, `with_loading` and `with_fallback` has GPUI's signatures, and what it shows is under
   [Different](#different), as is what `svg` with `path` shows. `uniform_list`, `list`, `ListAlignment`, `ListOffset`,
   `ListScrollEvent` and `ListState` with `new`, `reset`, `item_count`, `splice`, `set_scroll_handler`,
   `logical_scroll_top` and `scroll_to` have GPUI's signatures, and what they do is under
@@ -925,8 +925,8 @@ features and font fallbacks.
   one as it plays an `img`'s, while some of the text is in sight. An image that a changed text still has is
   kept, and plays on. Nothing is drawn in an image's place until it is loaded, and the text is laid out before,
   so loading it changes nothing else.
-- **Images:** an `img` is an Android `ImageView`, and the host loads its image with
-  [Coil](https://coil-kt.github.io/coil/).
+- **Images:** an `img` is a view that accessibility services are told is an `ImageView`, and the host loads
+  its image with [Coil](https://coil-kt.github.io/coil/).
   - A URI is one of the schemes `http`, `https`, `file`, `content`, `data` and, with the number of a resource,
     `android.resource`, and a URI that is only a path names a file, where GPUI gives every URI to its HTTP
     client. A path is the absolute path of a file, and any other path is not shown. An embedded resource, which is what a string that is not a
@@ -943,7 +943,13 @@ features and font fallbacks.
     keeps the image's ratio. An image with no size of its own, which a drawable resource can be, gives its
     element none.
   - Until its image is loaded an element shows nothing and has only the size its style gives it, and it stays
-    that way if the image cannot be loaded. `with_loading` and `with_fallback` are absent.
+    that way if the image cannot be loaded, unless `with_loading` or `with_fallback` give it another element to
+    show. As in GPUI, that element is inside the `img`, which is as large as it where its style leaves its size
+    auto, and the one of `with_loading` is shown once the image has been loading for 200 ms. Unlike in GPUI,
+    it is also shown in an `img` that has no id. An `img` whose source the host is given nowhere to load from
+    shows its fallback at once. An image that could not be loaded is loaded again when its element comes back
+    to the window, as a list's row that scrolls back into sight does, and `with_loading`'s element takes the
+    fallback's place if that takes 200 ms.
   - Coil keeps the images it has loaded in memory and on disk. The host uses Coil's singleton image loader,
     which the app's Android code can set up with `SingletonImageLoader`, in place of GPUI's image caches. An
     image replaces what its element showed at once: the loader's transitions, such as a crossfade, are not run.
@@ -1017,6 +1023,26 @@ features and font fallbacks.
   - `TestApp::take_host_requests` gives a test what the app asked for, which it answers with `HostEvent::Reply`,
     `StreamItem`, `StreamEnded` and `RequestFailed`.
   - Names that start with `gpui.` are the host's, which registers its own methods as the app does.
+- **Running with no Activity**, as in a `WorkManager` worker, a service or a broadcast receiver, which GPUI has no form
+  of: the app registers methods with `AppExt::register_method`, and its Android code calls them with the suspending
+  function `GpuiHost.callApp(context, name, arguments)`.
+  - A method is an `AppMethod`: a deserializable struct of the arguments, with the method's name and the type of its
+    output. It is given the `App` on the app's thread and returns a `Task` of the result. The arguments are a
+    `JSONObject`, or none for a unit struct, and what the method returns is given to the Android code as `org.json`
+    reads it.
+  - The first call starts the app if no Activity has. It is the one app that the process has: the function given to
+    `Application::run` runs as it always does and opens the window, which is rendered once an Activity shows the app, with
+    what the calls before changed. So that function registers the methods, as a call fails if its method is not registered
+    by the time the function returns. What needs an Activity fails with `HostError::NoActivity` until there is one.
+  - A call goes on across Activities. Android can end the process once no Activity, worker, service or receiver runs, so
+    the one that makes a call waits for it. Cancelling the coroutine that does, as Android has it when it stops a worker,
+    drops the method's `Task`.
+  - A call fails with an `AppCallException`, whose message is the error that the `Task` returned, or says that the method is
+    not registered or takes other arguments.
+  - A push message is a call too: the app's `FirebaseMessagingService` calls the app in `onMessageReceived` and
+    `onNewToken`, and waits there with `runBlocking`, as Firebase calls them off the main thread. The host does not depend
+    on Firebase or `WorkManager`.
+  - `TestApp::send` calls a method with a `HostEvent::MethodCalled`, and `take_host_requests` has the answer.
 - **The clipboard** is Android's, which `write_to_clipboard` and `read_from_clipboard` reach before they return.
   - Only text is written and read: `ClipboardEntry` has no `Image`. What another app copied as an image, a file or a
     URI is no text, and the clipboard then reads as `None`.
@@ -1043,6 +1069,31 @@ features and font fallbacks.
   - `show_toast` shows a text in Android's own toast, for a `ToastDuration`, and needs no Activity. Android queues an
     app's toasts, drops those past its limit and those of an app in the background that may not post notifications,
     and cuts a long text short.
+- **Picture-in-picture**, which GPUI lacks, is on `gpui::native::AppExt`, for an Activity whose manifest entry sets
+  `android:supportsPictureInPicture="true"`.
+  - `enter_picture_in_picture` goes there now and returns whether Android did, which it does not on a device that has
+    none or for a user who turned it off for the app. It fails for an Activity that is not in front or does not
+    support it. `set_picture_in_picture_on_leave` goes there as the user leaves the app, until the app sets it to
+    `None`, in every Activity that shows the app. One that does not support it logs that and is left as any is.
+  - Both take the window's aspect ratio, and the nearest that Android allows is used, from 1:2.39 to 2.39:1. The
+    window shows the whole root view at its size, so the app renders what fits there when
+    `picture_in_picture_changes` gives `true`. An element that keeps its place in the tree keeps its Android view, as
+    `examples/video` has its player do.
+  - The Activity is paused there but not stopped. The stream gives `false` both as the user goes back to the app and
+    as they close the window, which stops the Activity: an app whose media should stop then does that in its Android
+    code, in `onActivityStopped`.
+  - An Activity of the app's own that shows a `GpuiView` calls the view's `onPictureInPictureModeChanged` and
+    `onUserLeaveHint` from its methods of the same names, as `GpuiActivity` does.
+- **The media session**, which GPUI lacks, is Android's own `MediaSession`, which the app describes with
+  `AppExt::set_media_session`: a title, an artist, a duration, whether it plays, where it is and at which speed.
+  `media_actions` is a stream of what the user asks for with the buttons of the picture-in-picture window, a headset
+  or another controller: play, pause, stop, next, previous and seek. The host only passes them on, and the app does
+  them and describes the media again.
+  - Play, pause and stop are always offered, seeking for media with a duration, and next and previous as the app says.
+  - The host plays nothing, takes no audio focus, and has no media notification and no service, so playback in the
+    background is the app's Android code's to keep alive. `GpuiHost.mediaSessionToken` is the session's token, for a
+    notification's `MediaStyle`. An app whose player has a session of its own, as Media3's `MediaSession` is, needs
+    none of this.
 - **Permissions, pickers, sharing and links**, which GPUI has no Android form of, are methods and a stream of the host's
   own in `gpui::native`. They are called as the app's are, with `call_host` and `open_host_stream`, and fail as those do.
   - `CheckPermissions` and `RequestPermissions` return the `PermissionStatus` of each of Android's permissions they
@@ -1127,7 +1178,9 @@ features and font fallbacks.
 - **Entry point:** `Application::new`, `with_assets` and `run` have GPUI's signatures. `new` takes the host that
   `gpui::native::connect` connected to its thread and panics on a thread with none. `run` returns when the
   host is gone. `Application`'s other methods are absent. On Android the app has no `main`: the function it
-  gives to `gpui::native::android_entry!` is run on the app thread, and makes the `Application` there. The
+  gives to `gpui::native::android_entry!` is run on the app thread, and makes the `Application` there, once the first
+  Activity shows the app or its Android code first calls it. The app's manifest names its library in the
+  `io.github.namecallfilter.gpui.library` meta-data of its `application`. The
   engine sends the `log` crate's records to logcat, and a panic on any thread is logged and aborts the process.
 - **When rendering happens:** only while a host is attached and has applied the last batch it was sent.
   Changes made in between are rendered once, as the window is when the host is ready. A host that attaches
@@ -1202,8 +1255,8 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   conversions from lyon's types, `Path::new`, `scale` and the methods that build a `Path` by hand,
   `ContentMask::scale` and `intersect`, and `Window`'s other paint methods.
 - Images: `ImageSource`'s `Render`, `Image` and `Custom` variants and what converts into them,
-  `StyledImage::with_loading` and `with_fallback`, `Img::image_cache` and `extensions`, and
-  `StatefulInteractiveElement` for an `img` with no id.
+  `Img::image_cache` and `extensions`, `LOADING_DELAY`, and `StatefulInteractiveElement` for an `img` with
+  no id.
 - Lists: `UniformList`'s `track_scroll`, `with_sizing_behavior`, `with_horizontal_sizing_behavior`,
   `with_width_from_item`, `with_decoration` and `y_flipped`, and with them `UniformListScrollHandle`,
   `ScrollStrategy`, `UniformListDecoration`, `ListSizingBehavior` and `ListHorizontalSizingBehavior`.

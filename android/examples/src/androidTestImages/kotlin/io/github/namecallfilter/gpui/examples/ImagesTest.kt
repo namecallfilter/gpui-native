@@ -24,9 +24,10 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.SocketException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.BeforeClass
@@ -36,7 +37,14 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ImagesTest {
 	@Before
-	fun forgetLoads() = Loads.forget()
+	fun forgetLoads() {
+		Loads.animated.clear()
+		// Coil keeps what a test served for the tests after it.
+		SingletonImageLoader.get(InstrumentationRegistry.getInstrumentation().targetContext).run {
+			memoryCache?.clear()
+			diskCache?.clear()
+		}
+	}
 
 	@Test
 	fun anImageWithNoSizeOfItsOwnHasADpForEachOfItsPixels() {
@@ -59,9 +67,7 @@ class ImagesTest {
 
 	@Test
 	fun anImageThatCannotBeLoadedShowsNothingAndTakesNoRoom() {
-		val (drawable, size) = read { images -> images[MISSING].drawable to Size(images[MISSING]) }
-		assertNull(drawable)
-		assertDp(0, 0, size)
+		assertDp(0, 0, read { images -> Size(images[MISSING]) })
 	}
 
 	@Test
@@ -73,38 +79,28 @@ class ImagesTest {
 
 	@Test
 	fun anImageAtAnHttpUriIsLoadedOverTheNetwork() {
-		val flag = InstrumentationRegistry.getInstrumentation().targetContext.assets.open("flag.png").use { it.readBytes() }
-		ServerSocket(8317, 1, InetAddress.getByName("127.0.0.1")).use { server ->
-			thread {
-				try {
-					while (true) {
-						server.accept().use { socket ->
-							val request = socket.getInputStream().bufferedReader()
-							do {
-								val line = request.readLine()
-							} while (line.isNotEmpty())
-							val head = "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: ${flag.size}\r\nConnection: close\r\n\r\n"
-							socket.getOutputStream().apply {
-								write(head.toByteArray())
-								write(flag)
-								flush()
-							}
-						}
-					}
-				} catch (_: SocketException) {
-					// The test is over and has closed the server.
-				}
-			}
+		whileServed(8317) {
+			val (size, red) = read { images -> Size(images[SERVED]) to Drawn(images[SERVED]).at(5, 10) }
+			assertDp(40, 20, size)
+			assertEquals(Color.RED, red)
+		}
+	}
+
+	@Test
+	fun anotherElementTakesThePlaceOfAnImageUntilItIsLoaded() {
+		val answer = CountDownLatch(1)
+		whileServed(8318, answer) {
 			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-				texts(scenario, { loaded(it) && images(it)[SERVED].drawable != null }) { true }
-				val (size, red) = onActivity(scenario) { activity ->
-					val served = images(activity)[SERVED]
-					Size(served) to Drawn(served).at(5, 10)
-				}
-				assertDp(40, 20, size)
-				assertEquals(Color.RED, red)
+				awaitReplaced(scenario, 30, Color.BLUE)
+				answer.countDown()
+				awaitReplaced(scenario, 40, Color.RED)
 			}
 		}
+	}
+
+	@Test
+	fun anotherElementTakesThePlaceOfAnImageThatCannotBeLoaded() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { awaitReplaced(it, 20, GREEN) }
 	}
 
 	@Test
@@ -180,9 +176,9 @@ class ImagesTest {
 				val index = parent.indexOfChild(square)
 				parent.removeView(square)
 				parent.addView(square, index)
-				listOf(CLICKED, CLICKED_IN_A_SQUARE).map { images(activity)[it].drawable }
+				Drawn(square).at(20 to 2, 5 to 20)
 			}
-			assertEquals("neither shows an image, nor does the one that left its window and came back", listOf(null, null), shown)
+			assertEquals("the square shows no image, also once it left its window and came back", listOf(CLEAR, CLEAR), shown)
 			texts(scenario, ::laidOut) { true }
 
 			tap(image(scenario, CLICKED_IN_A_SQUARE))
@@ -298,14 +294,49 @@ class ImagesTest {
 	/** The view of the app's one text, which starts with an animated image. */
 	private fun pressed(activity: GpuiActivity): View {
 		val parent = images(activity)[GIF].parent as ViewGroup
-		return (0 until parent.childCount).map(parent::getChildAt).single { it !is ImageView }
+		return (0 until parent.childCount).map(parent::getChildAt).single { !isImage(it) }
+	}
+
+	/** Runs [test] while the flag is served on [port], once [answer] lets it be. */
+	private fun whileServed(port: Int, answer: CountDownLatch = CountDownLatch(0), test: () -> Unit) {
+		val flag = InstrumentationRegistry.getInstrumentation().targetContext.assets.open("flag.png").use { it.readBytes() }
+		ServerSocket(port, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+			thread {
+				try {
+					while (true) {
+						server.accept().use { socket ->
+							val request = socket.getInputStream().bufferedReader()
+							do {
+								val line = request.readLine()
+							} while (line.isNotEmpty())
+							answer.await()
+							val head = "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: ${flag.size}\r\nConnection: close\r\n\r\n"
+							socket.getOutputStream().apply {
+								write(head.toByteArray())
+								write(flag)
+								flush()
+							}
+						}
+					}
+				} catch (_: SocketException) {
+					// The test is over and has closed the server.
+				}
+			}
+			test()
+		}
+	}
+
+	/** Waits until the image with other elements in its place is [width] by 20 dp and shows [color]. */
+	private fun awaitReplaced(scenario: ActivityScenario<GpuiActivity>, width: Int, color: Int) {
+		texts(scenario, { laidOut(it) && Size(images(it)[REPLACED]).isDp(width, 20) }) { true }
+		awaitShown(scenario, color, 5, 10) { images(it)[REPLACED] }
 	}
 
 	private fun scroll(activity: GpuiActivity): NestedScrollView =
 		generateSequence(images(activity)[GIF].parent) { it.parent }.filterIsInstance<NestedScrollView>().first()
 
 	/** What [read] makes of the views of the app's images, top to bottom, once they are loaded and laid out. */
-	private fun <T> read(read: (List<ImageView>) -> T): T =
+	private fun <T> read(read: (List<View>) -> T): T =
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::loaded) { true }
 			onActivity(scenario) { read(images(it)) }
@@ -316,25 +347,27 @@ class ImagesTest {
 		onActivity(scenario) { activity -> Text("", Rect().also { images(activity)[index].getGlobalVisibleRect(it) }) }
 
 	/** Whether every image is shown or could not be loaded, and the views are laid out for them. */
-	private fun loaded(activity: GpuiActivity): Boolean =
-		laidOut(activity) && Loads.animated.size >= ANIMATED && images(activity).count { it.drawable == null } <= Loads.failed.size
+	private fun loaded(activity: GpuiActivity): Boolean = laidOut(activity) && Loads.underWay.get() == 0
 
 	private fun laidOut(activity: GpuiActivity): Boolean =
 		images(activity).size == IMAGES && !activity.findViewById<View>(android.R.id.content).isLayoutRequested
 
-	private fun images(activity: GpuiActivity): List<ImageView> {
-		val images = ArrayList<ImageView>()
+	private fun images(activity: GpuiActivity): List<View> {
+		val images = ArrayList<View>()
 		collect(activity.findViewById(android.R.id.content), images)
 		return images
 	}
 
-	private fun collect(view: View, images: MutableList<ImageView>) {
-		if (view is ViewGroup) {
-			for (index in 0 until view.childCount) collect(view.getChildAt(index), images)
-		} else if (view is ImageView) {
+	private fun collect(view: View, images: MutableList<View>) {
+		if (isImage(view)) {
 			images.add(view)
+		} else if (view is ViewGroup) {
+			for (index in 0 until view.childCount) collect(view.getChildAt(index), images)
 		}
 	}
+
+	/** Whether accessibility services are told that [view] is an image, as the view of an image is. */
+	private fun isImage(view: View) = view.accessibilityClassName == ImageView::class.java.name
 
 	/** Whether [color] is a gray that is neither black nor white, and not see-through. */
 	private fun isGray(color: Int): Boolean {
@@ -366,16 +399,20 @@ class ImagesTest {
 		const val CLICKED_IN_A_SQUARE = 15
 		const val PRESSED = 16
 		const val COVERS_CUT = 17
-		const val FIRST_ROW = 18
-		const val SECOND_ROW = 19
-		const val GIF = 20
-		const val WEBP = 21
-		const val IMAGES = 22
+		const val REPLACED = 18
+		const val FIRST_ROW = 19
+		const val SECOND_ROW = 20
+		const val GIF = 21
+		const val WEBP = 22
+		const val IMAGES = 23
 
 		/** How many animated images the app shows: the two above, and the one in its text. */
 		const val ANIMATED = 3
 
 		const val CLEAR = 0
+
+		/** GPUI's `green`. */
+		const val GREEN = 0xff008000.toInt()
 
 		// A view cannot be drawn to a bitmap, which is how these tests read what it draws, while it
 		// shows a bitmap that only the graphics hardware holds.
@@ -393,22 +430,26 @@ class ImagesTest {
 		}
 	}
 
-	/** The loads that ended since the last test. */
+	/** The loads under way, and the animated images loaded since the last test. */
 	private object Loads : EventListener() {
+		val underWay = AtomicInteger()
 		val animated: MutableList<Animatable> = CopyOnWriteArrayList()
-		val failed: MutableList<Any> = CopyOnWriteArrayList()
 
-		fun forget() {
-			animated.clear()
-			failed.clear()
+		override fun onStart(request: ImageRequest) {
+			underWay.incrementAndGet()
+		}
+
+		override fun onCancel(request: ImageRequest) {
+			underWay.decrementAndGet()
+		}
+
+		override fun onError(request: ImageRequest, result: ErrorResult) {
+			underWay.decrementAndGet()
 		}
 
 		override fun onSuccess(request: ImageRequest, result: SuccessResult) {
 			((result.image as? DrawableImage)?.drawable as? Animatable)?.let(animated::add)
-		}
-
-		override fun onError(request: ImageRequest, result: ErrorResult) {
-			failed.add(request.data)
+			underWay.decrementAndGet()
 		}
 	}
 }

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -44,7 +45,7 @@ import java.util.BitSet
 import kotlin.math.max
 
 /**
- * Shows the app of the library given to [load], with an Android view for every node the app
+ * Shows the app of the library that [load] loads, with an Android view for every node the app
  * renders.
  *
  * The app has one host at a time. A view takes it at its first layout in a window, from the view
@@ -339,8 +340,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	init {
 		clipChildren = false
-		Fonts.readAssets(context.assets)
-		SystemServices.start(context)
+		GpuiHost.start(context)
 		activity()?.let {
 			it.application.registerActivityLifecycleCallbacks(lifecycle)
 			GpuiHost.shows(it)
@@ -546,7 +546,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun attach() {
 		Bridge.host?.detach()
 		Bridge.host = this
-		activity()?.let(GpuiHost::shows)
+		activity()?.let {
+			GpuiHost.shows(it)
+			PictureInPicture.shown.value = it.isInPictureInPictureMode
+		}
 		attachesAtLayout = false
 		applied = 0
 		reportedFocus = NO_NODE
@@ -1322,6 +1325,23 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 */
 	fun onBackPressed(): Boolean = back(gesture = false)
 
+	/**
+	 * Tells the app that its Activity went into picture-in-picture, or out of it if not [shown]. An Activity that shows
+	 * this view and supports picture-in-picture calls this from its method of the same name.
+	 */
+	fun onPictureInPictureModeChanged(shown: Boolean) {
+		PictureInPicture.shown.value = shown
+	}
+
+	/**
+	 * Goes into picture-in-picture if the app asked for that as the user leaves it. Before Android 12 an Activity that
+	 * shows this view and supports picture-in-picture calls this from its method of the same name. From then on Android
+	 * goes there by itself, and this does nothing.
+	 */
+	fun onUserLeaveHint() {
+		if (attachment != null) activity()?.let(PictureInPicture::onUserLeaveHint)
+	}
+
 	/** Records that [activity] was resumed, or paused if not [resumed], if it is the one this view is in. */
 	private fun resume(activity: Activity, resumed: Boolean) {
 		if (activity !== activity()) return
@@ -1651,7 +1671,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node, this)
 			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node, this)
 			Wire.NodeKind.LIST -> ListView(context, node, this)
-			Wire.NodeKind.IMAGE -> ImageNodeView(context, node, this)
+			Wire.NodeKind.IMAGE -> ImageNodeView(context, node, this, drags)
 			Wire.NodeKind.SVG -> SvgNodeView(context, node)
 			Wire.NodeKind.TEXT_INPUT -> TextInputView(context, node, this)
 			Wire.NodeKind.NATIVE_VIEW -> NativeSlotView(context, node, this)
@@ -2745,6 +2765,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? ImageNodeView)?.grayscale(value)
 		}
 
+		override fun reportsImageLoad(value: Boolean) {
+			(view as? ImageNodeView)?.reportsLoad = value
+		}
+
 		override fun svgDocument(value: String) {
 			(view as? SvgNodeView)?.document(value)
 		}
@@ -2922,12 +2946,24 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			return factory(context)
 		}
 
+		private const val LIBRARY = "io.github.namecallfilter.gpui.library"
+
 		/**
-		 * Loads the app's library, `lib<name>.so`. The app starts when the first view is attached to
-		 * a window. [GpuiActivity] calls this; an app that puts a [GpuiView] in its own activity
-		 * calls it before the view is shown.
+		 * Loads the app's library, `lib<name>.so`, which the manifest names on its `application`:
+		 *
+		 * ```xml
+		 * <meta-data android:name="io.github.namecallfilter.gpui.library" android:value="hello" />
+		 * ```
+		 *
+		 * The app starts when the first view is attached to a window, or at the first [GpuiHost.callApp].
+		 * [GpuiActivity] calls this; an app that puts a [GpuiView] in its own activity calls it before the
+		 * view is shown.
 		 */
-		fun load(name: String) {
+		fun load(context: Context) {
+			val application = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+			val name = checkNotNull(application.metaData?.getString(LIBRARY)) {
+				"the manifest gives its application no `$LIBRARY` meta-data naming the app's library"
+			}
 			System.loadLibrary(name)
 			val version = Bridge.nativeWireVersion()
 			check(version == Wire.VERSION) {

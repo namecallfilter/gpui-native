@@ -81,7 +81,7 @@ internal abstract class NodeContent(context: Context) : ChildrenView(context) {
 	}
 }
 
-internal class ContainerView(context: Context, override val node: Int, private val drags: Drags) :
+internal open class ContainerView(context: Context, final override val node: Int, private val drags: Drags) :
 	ChildrenView(context),
 	ParentView,
 	OverflowView,
@@ -91,7 +91,7 @@ internal class ContainerView(context: Context, override val node: Int, private v
 	override var touchTarget = 0f
 	override var occludes = false
 	override val content: ChildrenView get() = this
-	override val overflow = Overflow(this)
+	final override val overflow = Overflow(this)
 
 	init {
 		clipChildren = false

@@ -4,7 +4,7 @@ use std::time::Duration;
 use gpui_native_layout::{Constraint, Insets, LayoutTree, Size};
 use gpui_native_wire::{
 	AccessibilityAction, AnimatedProp, AttachmentId, Batch, BatchSeq, ClickSource, DefiniteLength,
-	Length, NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
+	ImageLoad, Length, NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JObject, JString};
@@ -13,8 +13,8 @@ use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread::{self, AppThread};
 use crate::native::{
-	DragEnded, Environment, HostError, HostEvent, LayoutDirection, RangeAction, RequestId, Settled,
-	SystemPalette,
+	AppCallId, DragEnded, Environment, HostError, HostEvent, LayoutDirection, RangeAction,
+	RequestId, Settled, SystemPalette,
 };
 use crate::{Edges, WindowAppearance, px, svg_renderer};
 
@@ -30,7 +30,7 @@ thread_local! {
 }
 
 struct MainThread {
-	/// The app thread, once the first attachment has started it.
+	/// The app thread, once [`start`](Self::start) has started it.
 	app: Option<AppThread>,
 	/// How many attachments there have been. The last one's id is this number.
 	attachments: u32,
@@ -44,10 +44,19 @@ impl MainThread {
 			.expect("the host calls this only while it is attached")
 	}
 
+	/// Starts the app thread, unless it runs. `class` is the Kotlin `Bridge`.
+	fn start(&mut self, env: &mut Env<'_>, class: &JClass<'_>) -> Result<()> {
+		if self.app.is_none() {
+			let bridge = env.new_global_ref(class)?;
+			self.app = Some(app_thread::start(env.get_java_vm()?, bridge));
+		}
+		Ok(())
+	}
+
 	fn send(&self, event: HostEvent) {
 		self.app
 			.as_ref()
-			.expect("the first attachment started the app thread")
+			.expect("the host tells the app nothing before it attaches or calls a method")
 			.events
 			.send(event)
 			.expect("the app thread runs for the life of the process");
@@ -193,10 +202,7 @@ pub fn native_attach<'local>(
 			locales: locales.try_to_string(env)?,
 		};
 		MAIN_THREAD.with_borrow_mut(|main| {
-			if main.app.is_none() {
-				let bridge = env.new_global_ref(&class)?;
-				main.app = Some(app_thread::start(env.get_java_vm()?, bridge));
-			}
+			main.start(env, &class)?;
 			main.attachments = main
 				.attachments
 				.checked_add(1)
@@ -437,6 +443,33 @@ pub fn native_canvas_size<'local>(
 			height,
 		});
 	});
+}
+
+/// Tells the app that the load of the image at `source` for the image `node` stands as `load`, the
+/// code of an [`ImageLoad`].
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_image_load<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, source: JString<'local>,
+	load: jint,
+) {
+	let load = u8::try_from(load)
+		.ok()
+		.and_then(ImageLoad::from_code)
+		.expect("the host has the image loads of the wire version it checked when it loaded");
+	env.with_env_no_catch(|env| -> Result<()> {
+		let source = source.try_to_string(env)?;
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let attachment = main.attached().id;
+			main.send(HostEvent::ImageLoad {
+				attachment,
+				node: NodeId(node.cast_unsigned()),
+				source,
+				load,
+			});
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
 /// Tells the app that the host wants a node for each of the rows from `start` up to `end` of
@@ -825,6 +858,40 @@ pub fn native_request_failed<'local>(
 	send_text(env, &exception, |exception| HostEvent::RequestFailed {
 		request: RequestId(request.cast_unsigned()),
 		error: HostError::Failed(exception),
+	});
+}
+
+/// Makes `call` of the method that the app registered as `name` with `arguments`, which are JSON. The
+/// app is started if it does not run.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_call_app<'local>(
+	mut env: EnvUnowned<'local>, class: JClass<'local>, call: jlong, name: JString<'local>,
+	arguments: JString<'local>,
+) {
+	env.with_env_no_catch(|env| -> Result<()> {
+		let event = HostEvent::MethodCalled {
+			call: AppCallId(call.cast_unsigned()),
+			name: name.try_to_string(env)?,
+			arguments: arguments.try_to_string(env)?,
+		};
+		MAIN_THREAD.with_borrow_mut(|main| {
+			main.start(env, &class)?;
+			main.send(event);
+			Ok(())
+		})
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// Has the app drop what answers `call`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_cancel_app_call<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, call: jlong,
+) {
+	MAIN_THREAD.with_borrow(|main| {
+		main.send(HostEvent::CallCancelled {
+			call: AppCallId(call.cast_unsigned()),
+		});
 	});
 }
 

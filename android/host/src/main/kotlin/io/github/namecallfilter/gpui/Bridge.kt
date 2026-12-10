@@ -33,6 +33,9 @@ internal object Bridge {
 		})
 	}
 
+	/** The calls that the app's Android code makes of the app. It belongs to the main thread. */
+	val appCalls = AppCalls(::nativeCallApp, ::nativeCancelAppCall)
+
 	@JvmStatic
 	external fun nativeWireVersion(): Int
 
@@ -125,6 +128,10 @@ internal object Bridge {
 	/** Tells the app that the view of the canvas [node] is laid out [width] by [height] dp. */
 	@JvmStatic
 	external fun nativeCanvasSize(node: Int, width: Float, height: Float)
+
+	/** Tells the app that the load of the image at [source] for the image [node] stands as [load], a [Wire.ImageLoad]. */
+	@JvmStatic
+	external fun nativeImageLoad(node: Int, source: String, load: Int)
 
 	/**
 	 * Tells the app that the host wants a node for each of the rows from [start] up to [end] of the
@@ -335,6 +342,29 @@ internal object Bridge {
 	/** Tells the app that [request] failed with [exception]. */
 	@JvmStatic
 	external fun nativeRequestFailed(request: Long, exception: String)
+
+	/**
+	 * Calls the method that the app registered as [name] with [arguments], which are JSON, once the app has started, which
+	 * this starts if nothing has yet. The app answers with [replyToCall] or [failCall].
+	 */
+	@JvmStatic
+	external fun nativeCallApp(call: Long, name: String, arguments: String)
+
+	/** Has the app drop what answers [call], and not answer it. */
+	@JvmStatic
+	external fun nativeCancelAppCall(call: Long)
+
+	/** Called on the app thread once the method that [call] called has returned [value], which is JSON. */
+	@JvmStatic
+	fun replyToCall(call: Long, value: String) {
+		mainThread.post { appCalls.reply(call, value) }
+	}
+
+	/** Called on the app thread once [call] has failed with [error]. */
+	@JvmStatic
+	fun failCall(call: Long, error: String) {
+		mainThread.post { appCalls.fail(call, error) }
+	}
 
 	/** Called on the app thread to call the method registered as [name] with [arguments], which are JSON. */
 	@JvmStatic

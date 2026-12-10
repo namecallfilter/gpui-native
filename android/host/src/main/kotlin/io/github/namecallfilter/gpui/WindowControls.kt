@@ -40,7 +40,8 @@ internal object WindowControls {
 	/** Gives [activity], which shows the app or is about to, what the app asked for. */
 	fun giveTo(activity: Activity) = asked.values.forEach { it(activity) }
 
-	private fun register(name: String, control: (activity: Activity, arguments: JSONObject) -> Unit) {
+	/** Registers a method as [name] that has [control] apply its arguments to each Activity that shows the app. */
+	fun register(name: String, control: (activity: Activity, arguments: JSONObject) -> Unit) {
 		GpuiHost.registerMethod(name) { arguments ->
 			asked[name] = { control(it, arguments) }
 			try {

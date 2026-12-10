@@ -1,5 +1,5 @@
 //! An image reaches the host as an image node with where its image is loaded from and how it is
-//! shown.
+//! shown, and holds what takes its place while the host loads it or once the host cannot.
 
 mod batches;
 mod support;
@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui::native::TestApp;
+use gpui::native::{AttachmentId, Environment, HostEvent, ImageLoad, TestApp};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, ImageSource, ObjectFit, Resource, SharedString, SharedUri, WindowOptions, div, img,
@@ -214,6 +214,138 @@ fn an_image_that_is_shown_another_way_keeps_its_node() {
 		[["SetProps { node: NodeId(0), props: [Reset(ImageSource)] }"]],
 		"an embedded image has no source"
 	);
+}
+
+/// An image of a cat with a text in its place while it loads and another if it cannot be.
+fn replaced(uri: &'static str) -> AnyElement {
+	img(uri)
+		.with_loading(|| "loading".into_any_element())
+		.with_fallback(|| "no cat".into_any_element())
+		.into_any_element()
+}
+
+#[test]
+fn an_image_holds_what_takes_its_place_until_it_is_loaded() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || replaced("/cat.png"));
+	assert_eq!(
+		batches::batches(&mut app),
+		[[
+			"Create { node: NodeId(0), kind: Image }",
+			"SetProps { node: NodeId(0), props: [Set(ImageSource(\"/cat.png\")), \
+			 Set(ReportsImageLoad(true))] }",
+			"SetRoot { node: NodeId(0) }",
+		]],
+		"nothing takes the place of an image that may be loaded in no time"
+	);
+
+	app.image_load(NodeId(0), "/cat.png", ImageLoad::Loading);
+	assert_eq!(batches::batches(&mut app), [[
+		"Create { node: NodeId(1), kind: Text }",
+		"SetProps { node: NodeId(1), props: [Set(Text(\"loading\"))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+	]]);
+
+	app.image_load(NodeId(0), "/cat.png", ImageLoad::Loading);
+	assert_eq!(batches::batches(&mut app), Vec::<Vec<String>>::new());
+
+	app.image_load(NodeId(0), "/cat.png", ImageLoad::Failed);
+	assert_eq!(batches::batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(Text(\"no cat\"))] }"
+	]]);
+
+	app.image_load(NodeId(0), "/cat.png", ImageLoad::Loaded);
+	assert_eq!(batches::batches(&mut app), [[
+		"SetChildren { node: NodeId(0), children: [] }",
+		"Delete { node: NodeId(1) }",
+	]]);
+}
+
+#[test]
+fn a_view_is_not_rendered_again_for_an_image_that_nothing_took_the_place_of() {
+	struct Counted(Rc<Cell<u32>>);
+
+	impl Render for Counted {
+		fn render(
+			&mut self, _window: &mut gpui::Window, _cx: &mut Context<Self>,
+		) -> impl IntoElement {
+			self.0.set(self.0.get() + 1);
+			replaced("/cat.png")
+		}
+	}
+
+	let renders = Rc::new(Cell::new(0));
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let renders = Rc::clone(&renders);
+		cx.open_window(WindowOptions::default(), |_, cx| {
+			cx.new(|_| Counted(renders))
+		})
+		.expect("the app has no window yet");
+	});
+
+	app.image_load(NodeId(0), "/cat.png", ImageLoad::Loaded);
+	assert_eq!(renders.get(), 1);
+	app.image_load(NodeId(0), "/cat.png", ImageLoad::Failed);
+	assert_eq!(renders.get(), 2);
+}
+
+#[test]
+fn an_image_that_is_given_another_source_loses_what_took_its_place() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || replaced("/cat.png"));
+	app.image_load(NodeId(0), "/cat.png", ImageLoad::Failed);
+	app.take_batches();
+
+	support::show(&mut app, &screen, || replaced("/dog.png"));
+	assert_eq!(batches::batches(&mut app), [[
+		"SetProps { node: NodeId(0), props: [Set(ImageSource(\"/dog.png\"))] }",
+		"SetChildren { node: NodeId(0), children: [] }",
+		"Delete { node: NodeId(1) }",
+	]]);
+
+	app.image_load(NodeId(0), "/cat.png", ImageLoad::Failed);
+	assert_eq!(
+		batches::batches(&mut app),
+		Vec::<Vec<String>>::new(),
+		"a report of the source that the image had is dropped"
+	);
+}
+
+#[test]
+fn an_image_that_the_host_is_given_nowhere_to_load_from_shows_its_fallback_at_once() {
+	let ops = shown(|| replaced("images/cat.png"));
+	assert!(
+		ops.contains(&"SetProps { node: NodeId(1), props: [Set(Text(\"no cat\"))] }".to_owned()),
+		"{ops:?}"
+	);
+}
+
+#[test]
+fn a_host_that_attaches_later_is_given_what_takes_the_place_of_an_image() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || replaced("/cat.png"));
+	app.image_load(NodeId(0), "/cat.png", ImageLoad::Failed);
+	app.take_batches();
+
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	assert_eq!(batches::batches(&mut app).concat()[..5], [
+		"Create { node: NodeId(0), kind: Image }",
+		"SetProps { node: NodeId(0), props: [Set(ImageSource(\"/cat.png\")), \
+			 Set(ReportsImageLoad(true))] }",
+		"Create { node: NodeId(1), kind: Text }",
+		"SetProps { node: NodeId(1), props: [Set(Text(\"no cat\"))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+	]);
+
+	app.image_load(NodeId(0), "/cat.png", ImageLoad::Loaded);
+	assert_eq!(batches::batches(&mut app), [[
+		"SetChildren { node: NodeId(0), children: [] }",
+		"Delete { node: NodeId(1) }",
+	]]);
 }
 
 #[test]

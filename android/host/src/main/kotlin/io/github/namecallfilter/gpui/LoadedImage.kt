@@ -11,13 +11,15 @@ import coil3.size.Size
 
 /**
  * The image at [uri], which [view] shows. Coil loads it at [size] while the view is in a window, and gives it to
- * [loaded]. From then on it is kept, and [animatedImages] plays it while the view is in a window.
+ * [loaded], or calls [failed]. An image that is loaded is kept, and [animatedImages] plays it while the view is in a
+ * window. One that cannot be is loaded again when the view comes back to a window.
  */
 internal class LoadedImage(
 	private val view: View,
 	private val animatedImages: AnimatedImages,
 	private val uri: String,
 	private val size: Size,
+	private val failed: () -> Unit = {},
 	private val loaded: (Image, Drawable) -> Unit,
 ) {
 	var drawable: Drawable? = null
@@ -31,7 +33,7 @@ internal class LoadedImage(
 		val request = ImageRequest.Builder(view.context)
 			.data(uri)
 			.size(size)
-			.target(onSuccess = { image ->
+			.target(onError = { failed() }, onSuccess = { image ->
 				val drawable = image.asDrawable(view.resources)
 				this.drawable = drawable
 				animatedImages.add(drawable, view)

@@ -20,6 +20,7 @@ use crate::display_list::{
 };
 use crate::drag::{ContentScroll, Drag, DragKind, TravelUnit};
 use crate::frame_length::{FrameLength, FrameQuantity};
+use crate::image_load::ImageLoad;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
 use crate::system_bar_icons::SystemBarIcons;
@@ -65,6 +66,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("ImeAction", ImeAction::VARIANTS),
 	("ClickSource", ClickSource::VARIANTS),
 	("PointerPhase", PointerPhase::VARIANTS),
+	("ImageLoad", ImageLoad::VARIANTS),
 	("Role", Role::VARIANTS),
 	("Toggled", Toggled::VARIANTS),
 	("LiveRegion", LiveRegion::VARIANTS),
