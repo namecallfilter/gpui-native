@@ -284,6 +284,10 @@ pub struct Style {
 
 	/// How long the gap in the element's border is.
 	pub border_gap_length: AbsoluteLength,
+
+	/// Whether the image, SVG or canvas that the element shows is mirrored where the window is laid
+	/// out from right to left.
+	pub auto_mirrored: bool,
 }
 
 impl Styled for StyleRefinement {
@@ -601,6 +605,7 @@ impl Default for Style {
 			border_gap_edge: Edge::default(),
 			border_gap_start: AbsoluteLength::default(),
 			border_gap_length: AbsoluteLength::default(),
+			auto_mirrored: false,
 		}
 	}
 }

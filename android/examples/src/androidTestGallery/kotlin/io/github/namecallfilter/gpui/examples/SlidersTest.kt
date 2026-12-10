@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -12,6 +13,7 @@ import android.view.accessibility.AccessibilityNodeInfo.RangeInfo
 import android.widget.SeekBar
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
@@ -146,6 +148,18 @@ class SlidersTest {
 		}
 	}
 
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	@Test
+	fun aSliderFillsFromItsRightInAnAppShownFromRightToLeft() = inArabic {
+		inBaseline(::show) { scenario ->
+			val track = track(scenario, STEPS)
+			awaitThumb(track, stop(track, 0.6f), 4f, left = SECONDARY_CONTAINER, right = PRIMARY)
+			tap(at(track, 0.2f))
+			changed(scenario, 1, STEPS) { it == 80f }
+			awaitThumb(track, stop(track, 0.2f), 4f, left = SECONDARY_CONTAINER, right = PRIMARY)
+		}
+	}
+
 	@Test
 	fun aDisabledSliderTakesNoTouches() {
 		show { scenario ->
@@ -192,10 +206,11 @@ class SlidersTest {
 
 	/**
 	 * Waits until the screen shows the thumb of the slider whose track is [track] [width] dp wide with its middle at [x],
-	 * the gap on either side of it, and its track up to it and after it, where those are 4 dp clear of the track's ends.
+	 * the gap on either side of it, and its track in [left] and [right] beside it, where those are 4 dp clear of the
+	 * track's ends.
 	 * Where the thumb is is measured as the screen blends it into the gap, to a fraction of a pixel.
 	 */
-	private fun awaitThumb(track: Rect, x: Float, width: Float) {
+	private fun awaitThumb(track: Rect, x: Float, width: Float, left: Int = PRIMARY, right: Int = SECONDARY_CONTAINER) {
 		val y = floor(track.exactCenterY()).toInt()
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
@@ -209,14 +224,14 @@ class SlidersTest {
 				covered += coverage
 				moment += coverage * (pixel + 0.5f)
 			}
-			val before = if (x - track.left > 20 * DP) shown(x - 12 * DP) else PRIMARY
-			val after = if (track.right - x > 20 * DP) shown(x + 12 * DP) else SECONDARY_CONTAINER
+			val before = if (x - track.left > 20 * DP) shown(x - 12 * DP) else left
+			val after = if (track.right - x > 20 * DP) shown(x + 12 * DP) else right
 			val gaps = listOf(shown(x - GAP * DP), shown(x + GAP * DP))
 			val row = (track.left until track.right).map { screen.getPixel(it, y) }
 			screen.recycle()
 			val middle = moment / covered
-			val found = abs(middle - x) <= 0.75f * DP && abs(covered / DP - width) <= 0.5f && near(before, PRIMARY) &&
-				near(after, SECONDARY_CONTAINER) && gaps.all { near(it, SURFACE) }
+			val found = abs(middle - x) <= 0.75f * DP && abs(covered / DP - width) <= 0.5f && near(before, left) &&
+				near(after, right) && gaps.all { near(it, SURFACE) }
 			if (found) return
 			check(SystemClock.uptimeMillis() < deadline) {
 				"the screen shows a thumb ${covered / DP} dp wide at $middle, where one $width dp wide at $x should be, between " +

@@ -1,9 +1,11 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Color
+import android.os.Build
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -36,6 +38,21 @@ class LinearProgressIndicatorsTest {
 				}
 				assertEquals("the stop of $shown", progress, indicator.at(STOP, ROW))
 			}
+		}
+	}
+
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	@Test
+	fun anIndicatorStrokesItsProgressFromItsRightInAnAppShownFromRightToLeft() = inArabic {
+		ActivityScenario.launch(GpuiActivity::class.java).use {
+			choose("Linear progress")
+			val stop = WIDTH - 1 - STOP
+			val (none, quarter, half, _, all) = awaitDrawn(PROGRESSES.size + 1, stop, ROW)
+			val track = none.at(WIDTH / 2, ROW)
+			val progress = all.at(WIDTH / 2, ROW)
+			val points = arrayOf(stop to ROW, WIDTH / 4 to ROW, WIDTH * 5 / 8 to ROW, WIDTH * 7 / 8 to ROW)
+			assertEquals("a quarter", listOf(progress, track, track, progress), quarter.at(*points))
+			assertEquals("half", listOf(progress, track, progress, progress), half.at(*points))
 		}
 	}
 
