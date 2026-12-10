@@ -233,6 +233,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "effects"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-wire",
+]
+
+[[package]]
 name = "elevation"
 version = "0.0.0"
 dependencies = [

@@ -1,12 +1,17 @@
-//! The border, whether it is an overlay, the corners, the shadows, the elevation, the opacity and
-//! the overflow of an element reach the host as the props of its node.
+//! The gradient, the border, whether it is an overlay, the corners, the shadows, the elevation, the
+//! opacity, the overflow and the clip of an element reach the host as the props of its node.
 
 mod batches;
 mod support;
 
-use gpui::native::{Animated, Edge, StyledExt, TestApp, Timing, TransitionElement};
+use gpui::native::{
+	Animated, ClippedElement, Edge, StyledExt, TestApp, Timing, TransitionElement, radial_gradient,
+};
 use gpui::prelude::*;
-use gpui::{AnyElement, BoxShadow, Overflow, div, hsla, point, px, rems, rgb};
+use gpui::{
+	AnyElement, Background, BoxShadow, Overflow, Path, PathBuilder, Pixels, div, hsla,
+	linear_color_stop, linear_gradient, pattern_slash, point, px, rems, rgb, size,
+};
 
 /// The `SetProps` of each node of `build`'s tree when it is first shown.
 fn set_props(build: fn() -> AnyElement) -> Vec<String> {
@@ -35,6 +40,135 @@ fn an_element_sends_its_border_its_corners_and_its_opacity() {
 		"SetProps { node: NodeId(0), props: [Set(BorderTopWidth(1.0)), Set(BorderRightWidth(2.0)), \
 		 Set(BorderBottomWidth(4.0)), Set(BorderColor(Rgba(0x112233ff))), Set(Opacity(0.5)), \
 		 Set(TopLeftRadius(4.0)), Set(BottomRightRadius(8.0))] }"
+	]);
+}
+
+/// A gradient from red at `from` to blue at `to`, at `angle`.
+fn red_to_blue(angle: f32, from: f32, to: f32) -> Background {
+	linear_gradient(
+		angle,
+		linear_color_stop(rgb(0xff_0000), from),
+		linear_color_stop(rgb(0x00_00ff), to),
+	)
+}
+
+#[test]
+fn an_element_sends_the_gradient_that_fills_it_with_its_earlier_stop_first() {
+	let props = set_props(|| {
+		let from = linear_color_stop(rgb(0xff_0000), 0.);
+		let to = linear_color_stop(rgb(0x00_00ff), 1.);
+		div()
+			.child(div().bg(red_to_blue(45., 0.25, 0.75)))
+			.child(div().bg(red_to_blue(45., 1., 0.5)))
+			.child(div().bg(radial_gradient(point(0.5, 0.25), 2., from, to)))
+			.into_any_element()
+	});
+	assert_eq!(props, [
+		"SetProps { node: NodeId(1), props: [Set(BackgroundGradient(Some(Gradient { kind: Linear, \
+		 angle: 45.0, center_x: 0.0, center_y: 0.0, radius: 0.0, start: 0.25, start_color: \
+		 Rgba(0xff0000ff), end: 0.75, end_color: Rgba(0x0000ffff) })))] }",
+		"SetProps { node: NodeId(2), props: [Set(BackgroundGradient(Some(Gradient { kind: Linear, \
+		 angle: 45.0, center_x: 0.0, center_y: 0.0, radius: 0.0, start: 0.5, start_color: \
+		 Rgba(0x0000ffff), end: 1.0, end_color: Rgba(0xff0000ff) })))] }",
+		"SetProps { node: NodeId(3), props: [Set(BackgroundGradient(Some(Gradient { kind: Radial, \
+		 angle: 0.0, center_x: 0.5, center_y: 0.25, radius: 2.0, start: 0.0, start_color: \
+		 Rgba(0xff0000ff), end: 1.0, end_color: Rgba(0x0000ffff) })))] }",
+	]);
+}
+
+#[test]
+fn a_gradient_with_a_number_that_is_not_finite_and_a_pattern_fill_nothing() {
+	let props = set_props(|| {
+		div()
+			.child(div().bg(red_to_blue(f32::NAN, 0., 1.)))
+			.child(div().bg(red_to_blue(0., 0., f32::INFINITY)))
+			.child(div().bg(pattern_slash(rgb(0xff_0000).into(), 1., 2.)))
+			.into_any_element()
+	});
+	assert_eq!(props, Vec::<String>::new());
+}
+
+#[test]
+fn an_element_whose_gradient_becomes_a_color_resets_the_gradient() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div().bg(red_to_blue(0., 0., 1.)).into_any_element()
+	});
+	batches::batches(&mut app);
+
+	support::show(&mut app, &screen, || {
+		div().bg(rgb(0xff_0000)).into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"SetProps { node: NodeId(0), props: [Set(Background(Rgba(0xff0000ff))), \
+		 Reset(BackgroundGradient)] }"
+	]);
+}
+
+/// The host draws a pressed color over the element's own gradient, and moves no gradient.
+#[test]
+fn a_pressed_element_shows_a_color_and_keeps_its_background_where_it_would_show_a_gradient() {
+	let props = set_props(|| {
+		let pressed = div().id("color").bg(red_to_blue(0., 0., 1.));
+		let kept = div().id("gradient").bg(rgb(0x11_2233));
+		div()
+			.child(pressed.active(|style| style.bg(rgb(0x00_ff00))))
+			.child(kept.active(|style| style.bg(red_to_blue(0., 0., 1.)).opacity(0.5)))
+			.into_any_element()
+	});
+	let [color, gradient] = props.as_slice() else {
+		panic!("each of the two elements has props: {props:?}");
+	};
+	assert!(
+		color.contains("Set(Pressed([Background(Rgba(0x00ff00ff))]))"),
+		"{color}"
+	);
+	assert!(
+		gradient.contains("Set(Pressed([Opacity(0.5)]))"),
+		"{gradient}"
+	);
+}
+
+/// A triangle 10 wide and 20 high.
+fn triangle(mut builder: PathBuilder) -> Path<Pixels> {
+	builder.move_to(point(px(0.), px(0.)));
+	builder.line_to(point(px(10.), px(0.)));
+	builder.line_to(point(px(10.), px(20.)));
+	builder.close();
+	builder.build().expect("the corners are finite")
+}
+
+#[test]
+fn an_element_sends_the_shape_it_is_cut_to_and_resets_it_once_it_is_not() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		let view_box = size(px(10.), px(20.));
+		div()
+			.child(div().clip_path(&triangle(PathBuilder::fill()), view_box))
+			.child(div().clip_path(&triangle(PathBuilder::stroke(px(2.))), view_box))
+			.child(div().clip_path(&triangle(PathBuilder::fill()), size(px(0.), px(20.))))
+			.into_any_element()
+	});
+	let ops = batches::batches(&mut app).concat();
+	let props: Vec<_> = ops.iter().filter(|op| op.starts_with("SetProps")).collect();
+	let cut = "props: [Set(ClipShape(Some(Outline { width: 10.0, height: 20.0, rule: EvenOdd, \
+	           segments: [MoveTo { x: 0.0, y: 0.0 }, LineTo { x: 10.0, y: 0.0 }, LineTo { x: 10.0, y: \
+	           20.0 }, Close] })))] }";
+	let nothing = "props: [Set(ClipShape(Some(Outline { width: 1.0, height: 1.0, rule: EvenOdd, \
+	               segments: [] })))] }";
+	assert_eq!(props, [
+		&format!("SetProps {{ node: NodeId(1), {cut}"),
+		&format!("SetProps {{ node: NodeId(2), {cut}"),
+		&format!("SetProps {{ node: NodeId(3), {nothing}"),
+	]);
+
+	support::show(&mut app, &screen, || {
+		div().children([div(), div(), div()]).into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app).concat(), [
+		"SetProps { node: NodeId(1), props: [Reset(ClipShape)] }",
+		"SetProps { node: NodeId(2), props: [Reset(ClipShape)] }",
+		"SetProps { node: NodeId(3), props: [Reset(ClipShape)] }",
 	]);
 }
 

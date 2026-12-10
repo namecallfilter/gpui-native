@@ -10,6 +10,8 @@ use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
 use crate::drag::Drag;
 use crate::frame_length::{FrameId, FrameLengths};
+use crate::gradient::Gradient;
+use crate::outline::Outline;
 use crate::reader::Reader;
 use crate::sides::Sides;
 use crate::text_runs::TextRuns;
@@ -373,6 +375,11 @@ props! {
 	/// Whether the host reports how the load of an image node's image stands, as an
 	/// [`ImageLoad`](crate::ImageLoad).
 	ReportsImageLoad = 224 => bool = false,
+	/// What fills a node's box, to its corners, under its [`Background`](Self::Background).
+	BackgroundGradient = 230 => Option<Gradient> = None,
+	/// The shape that everything the node's view shows is cut to, its box and its border too, if it
+	/// is. It does not cut the shadows of the box, nor where the view takes touches.
+	ClipShape = 231 => Option<Outline<'text>> = None,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

@@ -6,12 +6,12 @@ use gpui_native_wire::{
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect,
 	Command, ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf,
 	Drag, DragKind, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf,
-	FrameQuantity, Header, ImageLoad, InlineImage, Interval, Length, LineCap, LineJoin,
-	LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, Op, Paint, PointerPhase,
-	Position, Prop, PropChange, PropId, Quad, Repeat, Rgba, Role, Rows, Segment, Sides,
-	SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons, TextRun, TextRunsBuf, Timing, TimingKind,
-	Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange,
-	ValueSource, WIRE_VERSION,
+	FrameQuantity, Gradient, GradientKind, Header, ImageLoad, InlineImage, Interval, Length,
+	LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, Op,
+	OutlineBuf, Paint, PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialGradient,
+	Repeat, Rgba, Role, Rows, Segment, Sides, SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons,
+	TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf,
+	TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -297,6 +297,59 @@ fn the_shadows_of_a_box_are_their_number_and_then_each_shadow_field_by_field() {
 }
 
 #[test]
+fn a_gradient_and_a_clip_shape_have_the_pinned_bytes() {
+	let gradient = Gradient {
+		kind: GradientKind::Radial,
+		angle: 0.,
+		center_x: 0.5,
+		center_y: 1.,
+		radius: 2.,
+		start: 0.25,
+		start_color: Rgba(0x1122_33ff),
+		end: 0.75,
+		end_color: Rgba(0x4455_6680),
+	};
+	let shape = OutlineBuf::new(10., 4., FillRule::NonZero, &[
+		Segment::MoveTo { x: 1., y: 2. },
+		Segment::Close,
+	]);
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	let props = [
+		Prop::BackgroundGradient(Some(gradient)),
+		Prop::ClipShape(Some(shape.as_outline())),
+	];
+	writer.set_props(NodeId(3), props.map(PropChange::Set));
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		230, 0, 1,
+		1,                                  // radial
+		0x00, 0x00, 0x00, 0x00,             // at no angle
+		0x00, 0x00, 0x00, 0x3f,             // out from 0.5 of the width
+		0x00, 0x00, 0x80, 0x3f,             // and 1.0 of the height
+		0x00, 0x00, 0x00, 0x40,             // to 2.0 of the shorter side
+		0x00, 0x00, 0x80, 0x3e,             // from 0.25 of that
+		0xff, 0x33, 0x22, 0x11,
+		0x00, 0x00, 0x40, 0x3f,             // to 0.75 of it
+		0x80, 0x66, 0x55, 0x44,
+		231, 0, 1,
+		0x00, 0x00, 0x20, 0x41,             // 10.0 wide
+		0x00, 0x00, 0x80, 0x40,             // 4.0 high
+		1,                                  // nonzero
+		2, 0, 0, 0,                         // two segments
+		0, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x40, // move to 1, 2
+		4,                                  // close
+		0, 0,
+	]);
+	let batch = Batch::parse(&bytes).expect("the test wrote a well-formed batch");
+	let Some(Op::SetProps { props: read, .. }) = batch.ops().next() else {
+		panic!("the batch sets the gradient and the shape");
+	};
+	assert_eq!(read.collect::<Vec<_>>(), props.map(PropChange::Set));
+}
+
+#[test]
 fn a_tracked_frame_is_its_id_and_each_frame_length_is_its_prop_frame_quantity_scale_and_offset() {
 	let length = FrameLength {
 		prop: PropId::BorderGapLength,
@@ -499,6 +552,27 @@ fn each_number_and_color_of_a_command_is_read_back() {
 	assert_eq!(*paint, gradient);
 	assert_eq!(read_segments.iter().collect::<Vec<_>>(), segments);
 	assert_eq!(*read_quad, quad);
+}
+
+#[test]
+fn a_radial_gradient_is_read_back() {
+	let gradient = Paint::RadialGradient(RadialGradient {
+		center_x: 1.,
+		center_y: 2.,
+		radius: 3.,
+		start: 0.25,
+		start_color: Rgba(0x1122_33ff),
+		end: 0.75,
+		end_color: Rgba(0x4455_66ff),
+	});
+	let mut list = DisplayListBuf::new(20., 30.);
+	list.fill(FillRule::EvenOdd, gradient, &[]);
+	let list = list.as_list();
+	let mut commands = list.commands();
+	let Some(Command::Fill { paint, .. }) = commands.next() else {
+		panic!("the list is a fill");
+	};
+	assert_eq!(paint, gradient);
 }
 
 #[test]
