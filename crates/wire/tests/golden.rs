@@ -1965,6 +1965,19 @@ fn a_drag_is_its_kind_axis_value_bounds_travel_snap_points_settle_content_bound_
 	]);
 }
 
+#[test]
+fn a_drag_across_another_has_a_prop_of_its_own() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::DragAcross(None))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		93, 0, 0, // DragAcross, none
+		0, 0,
+	]);
+}
+
 fn stops<'a>(stops: impl IntoIterator<Item = (f32, Prop<'a>)>) -> MappingBuf {
 	let mut stops = stops.into_iter();
 	let (input, output) = stops.next().expect("a binding has a stop");

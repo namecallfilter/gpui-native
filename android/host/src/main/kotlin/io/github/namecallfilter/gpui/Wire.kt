@@ -159,6 +159,7 @@ internal object Wire {
 		const val OCCLUDE = 90
 		const val LONG_PRESSABLE = 91
 		const val DOUBLE_TAPPABLE = 92
+		const val DRAG_ACROSS = 93
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -1142,6 +1143,7 @@ internal object Wire {
 		abstract fun occlude(value: Boolean)
 		abstract fun longPressable(value: Boolean)
 		abstract fun doubleTappable(value: Boolean)
+		abstract fun dragAcross(value: Drag?)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -1285,6 +1287,7 @@ internal object Wire {
 				PropId.OCCLUDE -> occlude(buffer.get().toInt() != 0)
 				PropId.LONG_PRESSABLE -> longPressable(buffer.get().toInt() != 0)
 				PropId.DOUBLE_TAPPABLE -> doubleTappable(buffer.get().toInt() != 0)
+				PropId.DRAG_ACROSS -> dragAcross(if (buffer.get().toInt() != 0) readDrag(buffer) else null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1431,6 +1434,7 @@ internal object Wire {
 				PropId.OCCLUDE -> occlude(false)
 				PropId.LONG_PRESSABLE -> longPressable(false)
 				PropId.DOUBLE_TAPPABLE -> doubleTappable(false)
+				PropId.DRAG_ACROSS -> dragAcross(null)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -1576,6 +1580,7 @@ internal object Wire {
 			occlude(false)
 			longPressable(false)
 			doubleTappable(false)
+			dragAcross(null)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)

@@ -181,8 +181,9 @@ impl LayoutTree {
 	/// - `ListScrollTo` names a list, and a row that the list has or the one after its last.
 	///   `ListScrollToStart` names a list.
 	/// - `CreateValue` names a value that does not exist, and the other value ops, each binding,
-	///   `ScrollValues`, `PressValues` and `Drag` a value that does. `ScrollValues` names only
-	///   scroll-linked values, `PressValues` only press-linked ones, and `Drag` a free one.
+	///   `ScrollValues`, `PressValues`, `Drag` and `DragAcross` a value that does. `ScrollValues`
+	///   names only scroll-linked values, `PressValues` only press-linked ones, and `Drag` and
+	///   `DragAcross` a free one.
 	///   `DeleteValue` names a value that no prop names. A prop names no value once it is set to
 	///   another or reset, or its node is deleted.
 	///
@@ -801,7 +802,7 @@ impl LayoutTree {
 	fn set_props(&mut self, id: NodeId, props: Props<'_>) -> Result<(), ApplyError> {
 		let kind = self.nodes.get(id)?.kind;
 		for change in props.clone() {
-			if let PropChange::Set(Prop::Drag(Some(drag))) = change {
+			if let PropChange::Set(Prop::Drag(Some(drag)) | Prop::DragAcross(Some(drag))) = change {
 				if !drag.scrolls_content_at.allowed_on(kind) {
 					return Err(ApplyError::ContentBoundOnScroll { node: id, kind });
 				}

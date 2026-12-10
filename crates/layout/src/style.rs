@@ -146,6 +146,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::Occlude(_)
 		| Prop::LongPressable(_)
 		| Prop::DoubleTappable(_)
+		| Prop::DragAcross(_)
 		| Prop::Exit(_)
 		| Prop::TouchTarget(_)
 		| Prop::Elevation(_)
