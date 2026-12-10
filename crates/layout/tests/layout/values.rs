@@ -1,7 +1,7 @@
 use gpui_native_layout::{ApplyError, LayoutTree};
 use gpui_native_wire::{
-	Axis, BatchWriter, Binding, ContentScroll, Drag, DragKind, MappingBuf, NodeId, NodeKind, Prop,
-	PropChange, PropId, SnapPoints, StopsBuf, TravelUnit, ValueId, ValueIds, ValueIdsBuf,
+	Axis, BatchWriter, Binding, ContentScroll, Drag, DragKind, MappingBuf, NodeId, NodeKind, Pinch,
+	Prop, PropChange, PropId, SnapPoints, StopsBuf, TravelUnit, ValueId, ValueIds, ValueIdsBuf,
 	ValueSource,
 };
 
@@ -312,6 +312,48 @@ fn a_node_drags_a_free_value_across_another_until_it_no_longer_does() {
 	apply(&mut both(), |writer| {
 		set(writer, 2, [Prop::DragAcross(None)]);
 		writer.delete_value(ValueId(2));
+	});
+}
+
+#[test]
+fn a_node_pinches_free_values_until_it_no_longer_does() {
+	let pinch = |writer: &mut BatchWriter, values: [u32; 2]| {
+		let [scale, rotation] = values.map(|value| Some(ValueId(value)));
+		let pinch = Pinch {
+			scale,
+			min_scale: 1.,
+			max_scale: 8.,
+			rotation,
+			pan_x: None,
+			pan_y: None,
+		};
+		set(writer, 2, [Prop::Pinch(Some(pinch))]);
+	};
+	assert_eq!(
+		try_apply(&mut scroll_linked(), |writer| pinch(writer, [1, 2])),
+		Err(ApplyError::ValueNotFree { value: ValueId(2) })
+	);
+	let pinched = || {
+		let mut tree = dragged();
+		apply(&mut tree, |writer| {
+			writer.create_value(ValueId(2), 0., ValueSource::Free);
+			writer.create_value(ValueId(3), 0., ValueSource::Free);
+			pinch(writer, [2, 3]);
+		});
+		tree
+	};
+	for value in [2, 3] {
+		assert_eq!(
+			try_apply(&mut pinched(), |writer| writer.delete_value(ValueId(value))),
+			Err(ApplyError::ValueDeletedInUse {
+				value: ValueId(value)
+			})
+		);
+	}
+	apply(&mut pinched(), |writer| {
+		set(writer, 2, [Prop::Pinch(None)]);
+		writer.delete_value(ValueId(2));
+		writer.delete_value(ValueId(3));
 	});
 }
 

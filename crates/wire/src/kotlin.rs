@@ -23,6 +23,7 @@ use crate::frame_length::{FrameLength, FrameQuantity};
 use crate::gradient::{Gradient, GradientKind};
 use crate::image_load::ImageLoad;
 use crate::outline::Outline;
+use crate::pinch::Pinch;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
 use crate::system_bar_icons::SystemBarIcons;
@@ -146,6 +147,8 @@ enum Kind {
 	Floats,
 	/// The `Drag` class that [`generate`] writes.
 	Drag,
+	/// The `Pinch` class that [`generate`] writes.
+	Pinch,
 }
 
 impl Shape {
@@ -223,6 +226,7 @@ impl One {
 			"Segments<'text>" => Kind::Path,
 			"SnapPoints<'text>" => Kind::Floats,
 			"Drag<'text>" => Kind::Drag,
+			"Pinch" => Kind::Pinch,
 			other => panic!("teach `Kind` how Kotlin takes a `{other}`"),
 		};
 		Self {
@@ -252,6 +256,7 @@ impl One {
 			Kind::Path => "Path",
 			Kind::Floats => "FloatArray",
 			Kind::Drag => "Drag",
+			Kind::Pinch => "Pinch",
 		};
 		let optional = if self.optional { "?" } else { "" };
 		format!("{kind}{optional}")
@@ -281,6 +286,7 @@ impl One {
 			Kind::Path => "readPath(buffer)",
 			Kind::Floats => "FloatArray(buffer.getInt()) { buffer.getFloat() }",
 			Kind::Drag => "readDrag(buffer)",
+			Kind::Pinch => "readPinch(buffer)",
 		};
 		if self.optional {
 			format!("if (buffer.get().toInt() != 0) {value} else null")
@@ -347,6 +353,7 @@ impl One {
 			Kind::Outline | Kind::Path => {
 				panic!("write the Kotlin for an outline that is a default")
 			}
+			Kind::Pinch => panic!("write the Kotlin for a pinch that is a default"),
 			Kind::DisplayList => {
 				assert_eq!(
 					bytes, [0; 16],
@@ -433,6 +440,15 @@ fn generate() -> String {
 			"while the value is at the bound [scrollsContentAt] names.",
 		],
 		Drag::FIELDS,
+	));
+	kotlin.push_str(&class(
+		"Pinch",
+		&[
+			"A pinch that a node declares, which moves the value [scale] from [minScale] to [maxScale], the",
+			"value [rotation] in degrees and the values [panX] and [panY] in dp with two fingers, each if it",
+			"names one.",
+		],
+		Pinch::FIELDS,
 	));
 	kotlin.push_str(&animated_values());
 	kotlin.push_str(&prop_reader());
