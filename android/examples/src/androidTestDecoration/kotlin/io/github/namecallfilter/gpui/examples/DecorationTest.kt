@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -59,7 +60,7 @@ class DecorationTest {
 	/**
 	 * A gap leaves no ink along its edge, whichever edge it is on, and takes the arc of a corner it reaches, but no
 	 * straight part of another edge. The bottom box's gap runs past its edge's right end, and the left box's starts at its
-	 * edge's top end.
+	 * edge's top end. The bottom box is taller than it is wide, so that its edge ends short of where a side's would.
 	 */
 	@Test
 	fun aGapInABorderTakesItsEdgeAndTheArcOfACornerItReachesButNotTheOtherEdge() {
@@ -67,14 +68,37 @@ class DecorationTest {
 			awaitShown(scenario, WHITE, 38, 16) { element(it, "Right gap") }
 			awaitShown(scenario, BLUE, 38, 28) { element(it, "Right gap") }
 			awaitShown(scenario, BLUE, 1, 16) { element(it, "Right gap") }
-			awaitShown(scenario, WHITE, 28, 38) { element(it, "Bottom gap") }
-			awaitShown(scenario, WHITE, 38, 33) { element(it, "Bottom gap") }
-			awaitShown(scenario, BLUE, 38, 31) { element(it, "Bottom gap") }
-			awaitShown(scenario, BLUE, 10, 38) { element(it, "Bottom gap") }
+			awaitShown(scenario, WHITE, 28, 46) { element(it, "Bottom gap") }
+			awaitShown(scenario, WHITE, 38, 41) { element(it, "Bottom gap") }
+			awaitShown(scenario, BLUE, 38, 39) { element(it, "Bottom gap") }
+			awaitShown(scenario, BLUE, 10, 46) { element(it, "Bottom gap") }
 			awaitShown(scenario, WHITE, 1, 14) { element(it, "Left gap") }
 			awaitShown(scenario, WHITE, 1, 6) { element(it, "Left gap") }
 			awaitShown(scenario, BLUE, 8, 1) { element(it, "Left gap") }
 			awaitShown(scenario, BLUE, 1, 24) { element(it, "Left gap") }
+		}
+	}
+
+	/**
+	 * A click slides the right box's gap 8 dp down its edge, which changes nothing but where the gap starts, and the
+	 * screen shows the gap where it now is and the edge's ink where the gap was. Another click slides it back.
+	 */
+	@Test
+	fun aGapThatSlidesAlongItsEdgeIsDrawnWhereItNowIs() {
+		show { scenario ->
+			// The app keeps the gap where the last activity left it. The box alone draws nothing in a gap.
+			onActivity(scenario) {
+				if (Drawn(element(it, "Right gap")).at(38, 28) == Color.TRANSPARENT) click(it, "Right gap")
+			}
+			awaitShown(scenario, BLUE, 38, 28) { element(it, "Right gap") }
+
+			onActivity(scenario) { click(it, "Right gap") }
+			awaitShown(scenario, WHITE, 38, 28) { element(it, "Right gap") }
+			awaitShown(scenario, BLUE, 38, 12) { element(it, "Right gap") }
+
+			onActivity(scenario) { click(it, "Right gap") }
+			awaitShown(scenario, WHITE, 38, 12) { element(it, "Right gap") }
+			awaitShown(scenario, BLUE, 38, 28) { element(it, "Right gap") }
 		}
 	}
 
@@ -214,6 +238,24 @@ class DecorationTest {
 			assertTrue("the next row's frame in the list is $next", next.isDp(0, 52, 300, 52))
 			awaitShown(scenario, Color.BLACK, 20, 45) { element(it, "Top row") }
 			awaitShown(scenario, GRAY, 20, 50) { element(it, "Top row") }
+		}
+	}
+
+	@Test
+	fun aListsRowsTurnBlueWhileAKeyboardFocusesTheList() {
+		show { scenario ->
+			leaveTouchMode(scenario)
+			try {
+				scenario.onActivity { activity ->
+					val list = element(activity, "Top row").parent.parent as View
+					assertTrue("the list takes focus", list.requestFocus())
+				}
+				awaitShown(scenario, BLUE, 290, 20) { element(it, "Top row") }
+			} finally {
+				// Out of touch mode, the next test's window would focus its first view that takes focus and draw
+				// Android's highlight over it.
+				InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+			}
 		}
 	}
 

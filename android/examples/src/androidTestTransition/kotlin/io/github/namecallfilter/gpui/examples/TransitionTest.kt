@@ -473,6 +473,10 @@ class TransitionTest {
 			assertTrue("the border is drawn widening: $given", given.any { it.borderedWidth in 1 until BORDER })
 			assertTrue("the white is laid out against the border as it is drawn: $given", given.all { it.borderedInset - it.borderedWidth <= 1 })
 			assertTrue(
+				"the white is laid out against the top border as it is drawn: $given",
+				given.all { it.borderedTopInset - it.borderedTopWidth <= 1 },
+			)
+			assertTrue(
 				"the white is pushed in past where the border goes, where the spring overshoots: $given",
 				given.any { it.borderedInside < BORDERED - 2 * BORDER },
 			)
@@ -588,9 +592,9 @@ class TransitionTest {
 	/**
 	 * How the outlined box was drawn: how many dp in from its bottom edge its outline is, up to 6, where the last dp of
 	 * its top edge with no ink ends before the top right corner, the colors at [GAP_POINTS] and those at [OUTSIDE], how
-	 * many dp in from its left edge the bordered box beside it is blue and how many it is drawn before the white in it,
-	 * up to 8 each, how wide the white is laid out, in whole dp, and how many dp in from its left edge and from its top
-	 * edge the framed box is blue and is drawn before the white in it, up to 12 each.
+	 * many dp in from its left edge, and from its top edge, the bordered box beside it is blue and how many it is drawn
+	 * before the white in it, up to 8 each, how wide the white is laid out, in whole dp, and how many dp in from its left
+	 * edge and from its top edge the framed box is blue and is drawn before the white in it, up to 12 each.
 	 */
 	private data class Outlined(
 		val borderWidth: Int,
@@ -599,6 +603,8 @@ class TransitionTest {
 		val outside: List<Int>,
 		val borderedWidth: Int,
 		val borderedInset: Int,
+		val borderedTopWidth: Int,
+		val borderedTopInset: Int,
 		val borderedInside: Int,
 		val framedWidth: Int,
 		val framedInset: Int,
@@ -670,6 +676,8 @@ class TransitionTest {
 			outside = OUTSIDE.map { (x, y) -> at(x, y) },
 			borderedWidth = (0 until 8).takeWhile { at(BORDERED_X + it, OUTLINED_HEIGHT / 2) == BLUE }.size,
 			borderedInset = (0 until 8).takeWhile { at(BORDERED_X + it, OUTLINED_HEIGHT / 2) != WHITE }.size,
+			borderedTopWidth = (0 until 8).takeWhile { at(BORDERED_X + BORDERED / 2, it) == BLUE }.size,
+			borderedTopInset = (0 until 8).takeWhile { at(BORDERED_X + BORDERED / 2, it) != WHITE }.size,
 			borderedInside = (inside.width / inside.resources.displayMetrics.density).roundToInt(),
 			framedWidth = (0 until 12).takeWhile { at(FRAMED_X + it, OUTLINED_HEIGHT / 2) == BLUE }.size,
 			framedInset = (0 until 12).takeWhile { at(FRAMED_X + it, OUTLINED_HEIGHT / 2) != WHITE }.size,

@@ -19,7 +19,7 @@ import kotlin.math.abs
  * Taps and reads the gallery's radio buttons: a group of three, of which the app selects the one tapped, at first the
  * first, a disabled one unselected and selected, two selectable list items whose radio buttons are only drawn, and a
  * line that counts the clicks and names what was clicked last. The five radio buttons are one selectable group, and the
- * list items another in it.
+ * list items another in it. A third selectable group, under the line, has nothing in it to select.
  */
 @RunWith(AndroidJUnit4::class)
 class RadioButtonsTest {
@@ -120,6 +120,14 @@ class RadioButtonsTest {
 		}
 	}
 
+	@Test
+	fun accessibilityServicesAreToldOfNoCollectionInASelectableGroupWithNothingInItToSelect() {
+		show { scenario ->
+			val info = onActivity(scenario) { described(it, EMPTY).createAccessibilityNodeInfo() }
+			assertEquals("the group is told a collection", null, info.collectionInfo)
+		}
+	}
+
 	/**
 	 * Waits until a service reads each list item as a radio button, checked, and neither clickable nor offering a click,
 	 * if it is the one at [chosen], and the other as one that is not checked and is clickable, at its place in one column
@@ -173,6 +181,9 @@ class RadioButtonsTest {
 	private companion object {
 		/** The texts of the selectable list items, in order. */
 		val ITEMS = listOf("First item", "Second item")
+
+		/** The label of the selectable group that has nothing in it to select. */
+		const val EMPTY = "Nothing to select"
 
 		/** Whether each radio button starts selected, by its label. */
 		val SELECTED = linkedMapOf(
