@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -44,7 +45,7 @@ import java.util.BitSet
 import kotlin.math.max
 
 /**
- * Shows the app of the library given to [load], with an Android view for every node the app
+ * Shows the app of the library that [load] loads, with an Android view for every node the app
  * renders.
  *
  * The app has one host at a time. A view takes it at its first layout in a window, from the view
@@ -332,8 +333,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	init {
 		clipChildren = false
-		Fonts.readAssets(context.assets)
-		SystemServices.start(context)
+		GpuiHost.start(context)
 		activity()?.let {
 			it.application.registerActivityLifecycleCallbacks(lifecycle)
 			GpuiHost.shows(it)
@@ -2874,12 +2874,24 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			return factory(context)
 		}
 
+		private const val LIBRARY = "io.github.namecallfilter.gpui.library"
+
 		/**
-		 * Loads the app's library, `lib<name>.so`. The app starts when the first view is attached to
-		 * a window. [GpuiActivity] calls this; an app that puts a [GpuiView] in its own activity
-		 * calls it before the view is shown.
+		 * Loads the app's library, `lib<name>.so`, which the manifest names on its `application`:
+		 *
+		 * ```xml
+		 * <meta-data android:name="io.github.namecallfilter.gpui.library" android:value="hello" />
+		 * ```
+		 *
+		 * The app starts when the first view is attached to a window, or at the first [GpuiHost.callApp].
+		 * [GpuiActivity] calls this; an app that puts a [GpuiView] in its own activity calls it before the
+		 * view is shown.
 		 */
-		fun load(name: String) {
+		fun load(context: Context) {
+			val application = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+			val name = checkNotNull(application.metaData?.getString(LIBRARY)) {
+				"the manifest gives its application no `$LIBRARY` meta-data naming the app's library"
+			}
 			System.loadLibrary(name)
 			val version = Bridge.nativeWireVersion()
 			check(version == Wire.VERSION) {

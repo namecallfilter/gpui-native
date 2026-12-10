@@ -11,6 +11,7 @@ use crate::event_targets::EventTargets;
 use crate::native::attachment::Attachment;
 use crate::native::{
 	AttachmentId, BackEvent, BatchSeq, Host, HostEvent, NodeId, TextReport, TraceSection,
+	app_method,
 };
 use crate::tree::ListScrolled;
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, TextSystem, point, px, size};
@@ -321,6 +322,12 @@ impl Engine {
 				let app = self.app.borrow();
 				app.host_requests.end(request, Some(Err(error)));
 			}
+			HostEvent::MethodCalled {
+				call,
+				name,
+				arguments,
+			} => app_method::start(&mut self.app.borrow_mut(), call, &name, &arguments),
+			HostEvent::CallCancelled { call } => self.app.borrow_mut().methods.cancel(call),
 		}
 		self.finish_turn(timer);
 	}
@@ -363,7 +370,7 @@ impl Engine {
 
 	/// Flushes the effects, renders the window if anything invalidated it, sends the host the
 	/// batch of what changed, releases the entities whose last handle the render dropped, gives the
-	/// host the app's requests of its Android code, and tells the host how long the turn that
+	/// host what the app asks and answers its Android code, and tells the host how long the turn that
 	/// `timer` times took.
 	///
 	/// With no host attached, or while the host has a batch it has not applied, nothing is

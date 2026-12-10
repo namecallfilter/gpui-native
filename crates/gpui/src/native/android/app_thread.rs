@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::Duration;
-use std::{panic, process, thread};
+use std::{iter, panic, process, thread};
 
 use android_logger::Config;
 use anyhow::{Context as _, bail};
@@ -44,40 +44,43 @@ impl Host for Bridge {
 	fn request(&mut self, request: HostRequest) {
 		self.vm
 			.attach_current_thread(|env| {
-				let (method, request, name, arguments) = match request {
+				let mut tell = |method, signature, id: u64, texts: &[&str]| {
+					let texts = texts
+						.iter()
+						.map(|text| env.new_string(text))
+						.collect::<Result<Vec<_>, _>>()?;
+					let id = iter::once(JValue::Long(id.cast_signed()));
+					let arguments: Vec<_> = id
+						.chain(texts.iter().map(|text| JValue::Object(text)))
+						.collect();
+					env.call_static_method(&*self.class, method, signature, &arguments)
+						.map(drop)
+				};
+				let one_text = jni_sig!("(JLjava/lang/String;)V");
+				let two_texts = jni_sig!("(JLjava/lang/String;Ljava/lang/String;)V");
+				match request {
 					HostRequest::Call {
 						request,
 						name,
 						arguments,
-					} => (jni_str!("call"), request, name, arguments),
+					} => tell(jni_str!("call"), two_texts, request.0, &[name, &arguments]),
 					HostRequest::OpenStream {
 						request,
 						name,
 						arguments,
-					} => (jni_str!("openStream"), request, name, arguments),
+					} => tell(jni_str!("openStream"), two_texts, request.0, &[
+						name, &arguments,
+					]),
 					HostRequest::Cancel { request } => {
-						let request = JValue::Long(request.0.cast_signed());
-						let signature = jni_sig!("(J)V");
-						return env
-							.call_static_method(&*self.class, jni_str!("cancel"), signature, &[
-								request,
-							])
-							.map(drop);
+						tell(jni_str!("cancel"), jni_sig!("(J)V"), request.0, &[])
 					}
-				};
-				let name = env.new_string(name)?;
-				let arguments = env.new_string(arguments)?;
-				env.call_static_method(
-					&*self.class,
-					method,
-					jni_sig!("(JLjava/lang/String;Ljava/lang/String;)V"),
-					&[
-						JValue::Long(request.0.cast_signed()),
-						JValue::Object(&name),
-						JValue::Object(&arguments),
-					],
-				)
-				.map(drop)
+					HostRequest::Reply { call, value } => {
+						tell(jni_str!("replyToCall"), one_text, call.0, &[&value])
+					}
+					HostRequest::Fail { call, error } => {
+						tell(jni_str!("failCall"), one_text, call.0, &[&error])
+					}
+				}
 			})
 			.expect("`Bridge` only posts the request to the main thread");
 	}

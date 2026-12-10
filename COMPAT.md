@@ -995,6 +995,26 @@ features and font fallbacks.
   - `TestApp::take_host_requests` gives a test what the app asked for, which it answers with `HostEvent::Reply`,
     `StreamItem`, `StreamEnded` and `RequestFailed`.
   - Names that start with `gpui.` are the host's, which registers its own methods as the app does.
+- **Running with no Activity**, as in a `WorkManager` worker, a service or a broadcast receiver, which GPUI has no form
+  of: the app registers methods with `AppExt::register_method`, and its Android code calls them with the suspending
+  function `GpuiHost.callApp(context, name, arguments)`.
+  - A method is an `AppMethod`: a deserializable struct of the arguments, with the method's name and the type of its
+    output. It is given the `App` on the app's thread and returns a `Task` of the result. The arguments are a
+    `JSONObject`, or none for a unit struct, and what the method returns is given to the Android code as `org.json`
+    reads it.
+  - The first call starts the app if no Activity has. It is the one app that the process has: the function given to
+    `Application::run` runs as it always does and opens the window, which is rendered once an Activity shows the app, with
+    what the calls before changed. So that function registers the methods, as a call fails if its method is not registered
+    by the time the function returns. What needs an Activity fails with `HostError::NoActivity` until there is one.
+  - A call goes on across Activities. Android can end the process once no Activity, worker, service or receiver runs, so
+    the one that makes a call waits for it. Cancelling the coroutine that does, as Android has it when it stops a worker,
+    drops the method's `Task`.
+  - A call fails with an `AppCallException`, whose message is the error that the `Task` returned, or says that the method is
+    not registered or takes other arguments.
+  - A push message is a call too: the app's `FirebaseMessagingService` calls the app in `onMessageReceived` and
+    `onNewToken`, and waits there with `runBlocking`, as Firebase calls them off the main thread. The host does not depend
+    on Firebase or `WorkManager`.
+  - `TestApp::send` calls a method with a `HostEvent::MethodCalled`, and `take_host_requests` has the answer.
 - **The clipboard** is Android's, which `write_to_clipboard` and `read_from_clipboard` reach before they return.
   - Only text is written and read: `ClipboardEntry` has no `Image`. What another app copied as an image, a file or a
     URI is no text, and the clipboard then reads as `None`.
@@ -1105,7 +1125,9 @@ features and font fallbacks.
 - **Entry point:** `Application::new`, `with_assets` and `run` have GPUI's signatures. `new` takes the host that
   `gpui::native::connect` connected to its thread and panics on a thread with none. `run` returns when the
   host is gone. `Application`'s other methods are absent. On Android the app has no `main`: the function it
-  gives to `gpui::native::android_entry!` is run on the app thread, and makes the `Application` there. The
+  gives to `gpui::native::android_entry!` is run on the app thread, and makes the `Application` there, once the first
+  Activity shows the app or its Android code first calls it. The app's manifest names its library in the
+  `io.github.namecallfilter.gpui.library` meta-data of its `application`. The
   engine sends the `log` crate's records to logcat, and a panic on any thread is logged and aborts the process.
 - **When rendering happens:** only while a host is attached and has applied the last batch it was sent.
   Changes made in between are rendered once, as the window is when the host is ready. A host that attaches

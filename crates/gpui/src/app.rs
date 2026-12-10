@@ -31,8 +31,8 @@ use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, Valu
 use crate::event_targets::EventTargets;
 use crate::listeners::ElementListener;
 use crate::native::{
-	AppExt, BackEvent, Base, Clipboard, DismissAction, DragEnded, Environment, FrameIds,
-	HostMethod, HostRequests, OpenUrl, RangeAction, Settled, TextReport, ValueIds,
+	AppExt, AppMethods, BackEvent, Base, Clipboard, DismissAction, DragEnded, Environment,
+	FrameIds, HostMethod, HostRequests, OpenUrl, RangeAction, Settled, TextReport, ValueIds,
 };
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
@@ -226,6 +226,7 @@ pub struct App {
 	pub(crate) value_ids: ValueIds,
 	pub(crate) frame_ids: FrameIds,
 	pub(crate) host_requests: HostRequests,
+	pub(crate) methods: AppMethods,
 }
 
 /// What a turn does once its handlers have returned and no entity is being updated.
@@ -301,6 +302,7 @@ impl App {
 			value_ids: ValueIds::default(),
 			frame_ids: FrameIds::default(),
 			host_requests: HostRequests::default(),
+			methods: AppMethods::default(),
 		}
 	}
 

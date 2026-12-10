@@ -5,12 +5,12 @@
 		android:label="${label}"
 		android:theme="${theme}">
 		<profileable android:shell="true" />
+		<meta-data
+			android:name="io.github.namecallfilter.gpui.library"
+			android:value="${library}" />
 		<activity
 			android:name="io.github.namecallfilter.gpui.GpuiActivity"
 			android:exported="true">
-			<meta-data
-				android:name="io.github.namecallfilter.gpui.library"
-				android:value="${library}" />
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
 				<category android:name="android.intent.category.LAUNCHER" />
