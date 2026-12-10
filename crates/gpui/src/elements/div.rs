@@ -309,7 +309,7 @@ pub trait InteractiveElement: Sized {
 		let listener = (TypeId::of::<A>(), ElementListener::of_action(listener));
 		self.interactivity()
 			.listeners
-			.keys
+			.keys_mut()
 			.capture_action
 			.push(listener);
 		self
@@ -329,7 +329,11 @@ pub trait InteractiveElement: Sized {
 		mut self, listener: impl Fn(&A, &mut Window, &mut App) + 'static,
 	) -> Self {
 		let listener = (TypeId::of::<A>(), ElementListener::of_action(listener));
-		self.interactivity().listeners.keys.action.push(listener);
+		self.interactivity()
+			.listeners
+			.keys_mut()
+			.action
+			.push(listener);
 		self
 	}
 
@@ -353,7 +357,7 @@ pub trait InteractiveElement: Sized {
 		});
 		self.interactivity()
 			.listeners
-			.keys
+			.keys_mut()
 			.action
 			.push((of, listener));
 		self
@@ -374,7 +378,11 @@ pub trait InteractiveElement: Sized {
 		mut self, listener: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
 		let listener = ElementListener::new(listener);
-		self.interactivity().listeners.keys.down.push(listener);
+		self.interactivity()
+			.listeners
+			.keys_mut()
+			.down
+			.push(listener);
 		self
 	}
 
@@ -391,7 +399,7 @@ pub trait InteractiveElement: Sized {
 		let listener = ElementListener::new(listener);
 		self.interactivity()
 			.listeners
-			.keys
+			.keys_mut()
 			.capture_down
 			.push(listener);
 		self
@@ -409,7 +417,7 @@ pub trait InteractiveElement: Sized {
 		mut self, listener: impl Fn(&KeyUpEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
 		let listener = ElementListener::new(listener);
-		self.interactivity().listeners.keys.up.push(listener);
+		self.interactivity().listeners.keys_mut().up.push(listener);
 		self
 	}
 
@@ -425,7 +433,7 @@ pub trait InteractiveElement: Sized {
 		let listener = ElementListener::new(listener);
 		self.interactivity()
 			.listeners
-			.keys
+			.keys_mut()
 			.capture_up
 			.push(listener);
 		self
