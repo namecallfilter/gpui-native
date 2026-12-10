@@ -116,6 +116,10 @@ pub struct PostNotification<'a> {
 	/// action is `android.intent.action.VIEW`. The URI can be of any scheme, as the tap goes to the app's
 	/// own Activity, the one that the launcher starts, and to no other app. With no link, a tap opens the app
 	/// as the launcher does.
+	///
+	/// An app that posts links gives that Activity `android:launchMode="singleTask"` in its manifest. Without
+	/// it, once a link has started the Activity, the launcher's icon or a notification with no link opens
+	/// another over it.
 	pub link: Option<&'a str>,
 }
 

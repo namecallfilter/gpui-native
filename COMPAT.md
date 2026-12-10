@@ -1074,6 +1074,8 @@ features and font fallbacks.
     with the app's notifications or the channel turned off. It fails if the channel is not created.
   - A tap on a notification dismisses it and opens the Activity that the launcher starts. With a `link`, the app's
     `Intents` give an `Intent` whose `data` is the link, whether the tap starts the app or comes to the Activity it has.
+    An app that posts links gives that Activity `android:launchMode="singleTask"`. Without it, once a link has started the
+    Activity, the launcher's icon or a notification with no link opens another over it.
   - The app's manifest names the icon of its notifications in the `io.github.namecallfilter.gpui.notification_icon`
     meta-data of its `application`.
   - Notifications with more to them, such as buttons or progress, are for the app's own Android code.
