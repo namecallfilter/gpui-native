@@ -15,7 +15,7 @@ use crate::app::RenderState;
 use crate::elements::{AnimationState, RenderAnimation};
 use crate::event_targets::EventTargets;
 use crate::focus::{ActivationObserver, WindowFocus};
-use crate::native::{Base, Environment, SystemBars, Transform, TransformedDrawing};
+use crate::native::{Base, Environment, SystemBars, TraceSection, Transform, TransformedDrawing};
 use crate::node_props::{REM_SIZE, rgba, solid};
 use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
@@ -786,6 +786,7 @@ impl Presentation {
 		let mut writer = BatchWriter::new(Vec::new(), header);
 		let mut shown = None;
 		if cx.render_state == RenderState::Invalidated {
+			let _section = TraceSection::begin(c"gpui:render");
 			cx.render_state = RenderState::Rendering;
 			// The handle is the element's own, as a view's is that a render puts in its tree.
 			let root = window

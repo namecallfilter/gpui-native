@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::ffi::CStr;
 use std::fmt::{self, Debug, Formatter};
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
@@ -8,7 +9,9 @@ use async_task::Runnable;
 
 use crate::event_targets::EventTargets;
 use crate::native::attachment::Attachment;
-use crate::native::{AttachmentId, BackEvent, BatchSeq, Host, HostEvent, NodeId, TextReport};
+use crate::native::{
+	AttachmentId, BackEvent, BatchSeq, Host, HostEvent, NodeId, TextReport, TraceSection,
+};
 use crate::tree::ListScrolled;
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, TextSystem, point, px, size};
 
@@ -53,7 +56,7 @@ impl Engine {
 	/// rendered if anything invalidated it, and the host is sent one batch if that render changed
 	/// the tree and the host is ready for it.
 	pub(crate) fn turn<R>(&mut self, f: impl FnOnce(&mut App) -> R) -> R {
-		let _timer = TurnTimer::start();
+		let _timer = TurnTimer::start(c"gpui:turn");
 		let result = f(&mut self.app.borrow_mut());
 		self.finish_turn();
 		result
@@ -64,7 +67,7 @@ impl Engine {
 	/// The app is not borrowed while the task runs, which is what lets the task's future borrow
 	/// it through an [`AsyncApp`](crate::AsyncApp).
 	pub(crate) fn run_task(&mut self, task: Runnable) {
-		let _timer = TurnTimer::start();
+		let _timer = TurnTimer::start(c"gpui:task");
 		task.run();
 		self.finish_turn();
 	}
@@ -78,7 +81,7 @@ impl Engine {
 	/// is dropped.
 	#[expect(clippy::too_many_lines, reason = "one short arm for each host event")]
 	pub(crate) fn handle(&mut self, event: HostEvent) {
-		let _timer = TurnTimer::start();
+		let _timer = TurnTimer::start(c"gpui:event");
 		match event {
 			HostEvent::Attached {
 				attachment,
@@ -363,16 +366,19 @@ impl Debug for Engine {
 	}
 }
 
-/// Times a turn, from when it is started to when it is dropped. A debug build warns of one that
-/// took longer than a frame: the host's events wait that long for the app.
+/// Times a turn, from when it is started to when it is dropped, as a section of the system trace. A
+/// debug build warns of one that took longer than a frame: the host's events wait that long for the
+/// app.
 struct TurnTimer {
 	started: Instant,
+	_section: TraceSection,
 }
 
 impl TurnTimer {
-	fn start() -> Self {
+	fn start(name: &'static CStr) -> Self {
 		Self {
 			started: Instant::now(),
+			_section: TraceSection::begin(name),
 		}
 	}
 }
