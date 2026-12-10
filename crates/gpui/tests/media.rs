@@ -21,7 +21,10 @@ fn asked(ask: impl FnOnce(&App)) -> Vec<(&'static str, String)> {
 			HostRequest::Call {
 				name, arguments, ..
 			} => (name, arguments),
-			HostRequest::OpenStream { .. } | HostRequest::Cancel { .. } => {
+			HostRequest::OpenStream { .. }
+			| HostRequest::Cancel { .. }
+			| HostRequest::Reply { .. }
+			| HostRequest::Fail { .. } => {
 				panic!("the host is asked for calls that go on, not {request:?}")
 			}
 		})
