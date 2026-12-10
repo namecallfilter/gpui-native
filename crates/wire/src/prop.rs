@@ -281,16 +281,20 @@ props! {
 	/// reported only once no second tap can follow it, and two that make a double tap are not
 	/// reported as clicks. A node that has this is `Clickable` too.
 	DoubleTappable = 92 => bool = false,
+	/// A drag that a finger runs together with the node's `Drag`, along the other axis: a touch
+	/// that starts either starts both. They move different values, and neither has content scroll
+	/// at a bound. A node that has this has a `Drag`.
+	DragAcross = 93 => Option<Drag<'text>> = None,
 	/// Where the node comes in the order that the Tab key moves focus in, among the nodes of the
 	/// nearest [`TabGroup`](Self::TabGroup) around it: after those with a lower index, and where
 	/// the host would visit it otherwise among those with the same one. The nodes of an overlay
 	/// come after those beneath it, and the rows of a list come together where the list does.
-	TabIndex = 93 => i32 = 0,
+	TabIndex = 94 => i32 = 0,
 	/// Whether the nodes in the node come together in the order that the Tab key moves focus in,
 	/// where the node's [`TabIndex`](Self::TabIndex) says.
-	TabGroup = 94 => bool = false,
+	TabGroup = 95 => bool = false,
 	/// Whether the keys that move focus can move it to the node, if it can take focus.
-	TabStop = 95 => bool = true,
+	TabStop = 96 => bool = true,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

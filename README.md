@@ -125,10 +125,10 @@ asks for a permission, has the user pick photos and a file in the system's picke
 sheet and is opened by links, `examples/background` is an app that a `WorkManager` worker and a
 broadcast receiver call with no Activity, and that posts a notification of each message they bring,
 whose tap opens the app with a link, `examples/gestures` is cards in a page that scrolls, one of which
-tells a click, a double tap and a long press apart, `examples/locale` is an app that greets the user in
-their language and that Android mirrors where it is written from right to left, `examples/desktop` is a
-mail that Tab and the arrow keys go through in an order of its own, past the buttons that are no stop,
-and that shortcuts send, discard and archive drafts of,
+tells a click, a double tap and a long press apart, and a puck that a finger drags both ways at once,
+`examples/locale` is an app that greets the user in their language and that Android mirrors where it is
+written from right to left, `examples/desktop` is a mail that Tab and the arrow keys go through in an
+order of its own, past the buttons that are no stop, and that shortcuts send and discard,
 `examples/overflow`
 is children drawn past their parents
 and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red

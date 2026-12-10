@@ -938,7 +938,7 @@ pub trait DrivenElement: InteractiveElement {
 	/// finger has moved past touch slop. A view in the element that scrolls along the drag's axis
 	/// does not scroll, as the drag takes the touch first, unless the drag lets it scroll at a
 	/// bound, as [`Drag::scrolls_content_at`] says, and one that scrolls across it keeps a touch it
-	/// took.
+	/// took. A drag with another [across](Drag::across) it is along both axes.
 	///
 	/// # Panics
 	///

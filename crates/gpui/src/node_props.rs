@@ -883,7 +883,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 140] {
+	fn props(&self) -> [Prop<'_>; 141] {
 		self.props_with_style(&self.style)
 	}
 
@@ -896,7 +896,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 140] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 141] {
 		let Self {
 			style: _,
 			text,
@@ -1024,6 +1024,7 @@ impl NodeProps {
 			Prop::Occlude(*occludes),
 			Prop::LongPressable(*long_pressable),
 			Prop::DoubleTappable(*double_tappable),
+			Prop::DragAcross(drag.as_ref().and_then(NodeDrag::across).map(NodeDrag::wire)),
 			Prop::TabIndex(tab_place.index()),
 			Prop::TabGroup(tab_place.group),
 			Prop::TabStop(tab_place.stop.unwrap_or(true)),
