@@ -73,12 +73,12 @@ wire_struct! {
 	/// A drag that a node declares. Once a touch that comes down on the node moves past touch slop
 	/// along `axis`, the host takes the touch and moves `value` with the finger, as `kind` says,
 	/// from `min` to `max`. When the finger lifts, the host settles the value with `settle` on a
-	/// snap point, or leaves it where it is if there are none, and tells the app where it came to
-	/// rest. Of the snap points at or below the value and at or above it, the value settles on the
-	/// nearer if the finger lifts at rest, on the one ahead the way it moves if the finger flings
-	/// it at `velocity_threshold` or faster, and otherwise on the one ahead once the finger has
-	/// moved it `positional_threshold` past the one behind, and else on the one behind, as
-	/// Compose's anchored drags choose.
+	/// snap point, or, if there are none, leaves it where it is or has it `coast`, and tells the
+	/// app where it came to rest. Of the snap points at or below the value and at or above it, the
+	/// value settles on the nearer if the finger lifts at rest, on the one ahead the way it moves
+	/// if the finger flings it at `velocity_threshold` or faster, and otherwise on the one ahead
+	/// once the finger has moved it `positional_threshold` past the one behind, and else on the one
+	/// behind, as Compose's anchored drags choose.
 	Drag<'text> {
 		kind: DragKind,
 		axis: Axis,
@@ -119,5 +119,11 @@ wire_struct! {
 		/// is finite and above 0. `None` is half the way between the two, which leaves the value on
 		/// the nearer. A drag that does not follow movement has `None`.
 		positional_threshold: Option<f32>,
+		/// The friction that a released value coasts with, as a multiple of the friction of
+		/// Android's `FlingAnimation`, which is finite and above 0: the value goes on from the
+		/// speed the finger left it at, slowing exponentially, until it comes to rest or to `min`
+		/// or `max`, where it stops. `None` leaves the value where the finger left it. Only a drag
+		/// that follows movement and has no snap points has one.
+		coast: Option<f32>,
 	}
 }

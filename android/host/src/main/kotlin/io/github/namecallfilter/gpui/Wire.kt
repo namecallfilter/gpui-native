@@ -951,8 +951,9 @@ internal object Wire {
 	 * A drag that a node declares, which moves the value [value] from [min] to [max] as the finger
 	 * moves [travel] [TravelUnit]s along [axis], by its movement or its position as [kind] says,
 	 * and settles it on one of [snapPoints] with [settle], as [velocityThreshold] and
-	 * [positionalThreshold] choose, leaving the touch to content inside the node that scrolls
-	 * while the value is at the bound [scrollsContentAt] names.
+	 * [positionalThreshold] choose, or has it coast with the friction [coast] if it has none,
+	 * leaving the touch to content inside the node that scrolls while the value is at the bound
+	 * [scrollsContentAt] names.
 	 */
 	data class Drag(
 		val kind: Int,
@@ -968,6 +969,7 @@ internal object Wire {
 		val presses: IntArray,
 		val velocityThreshold: Float?,
 		val positionalThreshold: Float?,
+		val coast: Float?,
 	)
 
 	internal fun readDrag(buffer: ByteBuffer) =
@@ -983,6 +985,7 @@ internal object Wire {
 			readTiming(buffer),
 			buffer.get().toInt(),
 			IntArray(buffer.getInt()) { buffer.getInt() },
+			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 			if (buffer.get().toInt() != 0) buffer.getFloat() else null,
 		)

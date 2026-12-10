@@ -258,6 +258,7 @@ fn drag_of(value: u32, axis: Axis, scrolls_content_at: ContentScroll) -> Drag<'s
 		presses: ValueIds::NONE,
 		velocity_threshold: None,
 		positional_threshold: None,
+		coast: None,
 	}
 }
 

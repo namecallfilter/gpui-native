@@ -245,6 +245,62 @@ class GesturesTest {
 	}
 
 	@Test
+	fun aFlungStripCoastsOnPastWhereTheFingerLeftItAndComesToRestShortOfItsEnd() {
+		show { scenario, _, _ ->
+			val track = drawn(scenario, "Track")
+			// 48 dp in 128 ms, about 375 dp a second, which coasts about 90 dp on.
+			Finger(track.centerX(), track.centerY()).fling(-6f * DP, 0f, 8)
+			val rest = await(scenario, "Strip to ")
+			assertTrue("the strip came to rest $rest dp along", rest in 68 until STRIP)
+			assertEquals(rest * DP, track.left - drawn(scenario, "Strip").left, DP)
+		}
+	}
+
+	@Test
+	fun aStripFlungHardStopsAtTheEndOfItsTrack() {
+		show { scenario, _, _ ->
+			val track = drawn(scenario, "Track")
+			Finger(track.centerX(), track.centerY()).fling(-24f * DP, 0f, 6)
+			assertEnded(scenario, "Strip to $STRIP")
+			assertEquals(track.right, drawn(scenario, "Strip").right, 1f)
+		}
+	}
+
+	@Test
+	fun aStripLeftAtRestStaysWhereTheFingerLeftIt() {
+		show { scenario, _, _ ->
+			val track = drawn(scenario, "Track")
+			val finger = Finger(track.centerX(), track.centerY())
+			finger.moveBy(-SLOP, 0f)
+			repeat(3) { finger.moveBy(-20 * DP, 0f) }
+			finger.rest()
+			val left = track.left - drawn(scenario, "Strip").left
+			finger.lift()
+			madeAndNoMore(scenario, "Strip to ${(left / DP).roundToInt()}")
+			assertEquals(left, track.left - drawn(scenario, "Strip").left, 1f)
+		}
+	}
+
+	@Test
+	fun aStripCoastsOnOverFramesUntilACommandStopsIt() {
+		show { scenario, _, _ ->
+			withAnimators(scenario, durationScale = 5) {
+				val track = drawn(scenario, "Track")
+				Finger(track.centerX(), track.centerY()).fling(-6f * DP, 0f, 8)
+				// The finger moved it 48 dp at most, and at five times its time the coast takes seconds to come near its end.
+				await("the strip to coast on past where the finger left it") {
+					track.left - drawn(scenario, "Strip").left > 52 * DP
+				}
+				val line = texts(scenario) { it.isNotEmpty() }[0].text
+				assertEquals("the strip still coasts", "No gesture yet", line)
+				onActivity(scenario) { click(it, line) }
+				madeAndNoMore(scenario, "Strip stopped")
+				assertEquals(track.left, drawn(scenario, "Strip").left, 1f)
+			}
+		}
+	}
+
+	@Test
 	fun whatIsUnderEachOfTwoFingersOnTheMapStaysThereAndThePageDoesNotScroll() {
 		show { scenario, _, _ -> pinchTheMap(scenario) }
 	}
@@ -637,6 +693,9 @@ private val MAP_ENDED = Regex("Map scaled to \\d, Map turned to -?\\d+, Map acro
 
 /** A dp in pixels. */
 private val DP = Resources.getSystem().displayMetrics.density
+
+/** How far left the strip moves in its track, in dp. */
+private const val STRIP = 400
 
 /** Further than Android's touch slop, in pixels. */
 private val SLOP = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledTouchSlop * 1.5f

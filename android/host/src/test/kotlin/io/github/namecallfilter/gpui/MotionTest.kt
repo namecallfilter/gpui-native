@@ -174,6 +174,74 @@ class MotionTest {
 	}
 
 	@Test
+	fun aCoastSlowsExponentiallyAndRestsWhereItsSpeedRunsOut() {
+		val motion = motion()
+		motion.velocity[0] = 42f
+		motion.coast(1f, -100f, 100f, START)
+		// At friction 1 the speed falls by e every 1 / 4.2 s, so a coast from 42 a second goes 10 in all.
+		assertEquals(TARGET, motion.target[0], 1e-4f)
+		motion.advance(START + 250)
+		val falloff = exp(-4.2 * 0.25).toFloat()
+		assertEquals(TARGET * (1 - falloff), motion.value[0], 1e-4f)
+		assertEquals(42f * falloff, motion.velocity[0], 1e-3f)
+		assertFalse(motion.done)
+
+		var ms = 250L
+		while (!motion.done) {
+			ms += 16
+			check(ms < 10_000) { "the coast never rests" }
+			motion.advance(START + ms)
+		}
+		assertEquals(TARGET, motion.value[0], 0f)
+		assertEquals(0f, motion.velocity[0], 0f)
+	}
+
+	@Test
+	fun aCoastStopsAtTheBoundItComesTo() {
+		val motion = motion()
+		motion.velocity[0] = -84f
+		motion.coast(1f, -5f, 100f, START)
+		assertEquals(-5f, motion.target[0], 0f)
+		// It would go 20 down, and gets 5 down once e^(-4.2 t) is 3/4, at about 68 ms.
+		motion.advance(START + 60)
+		assertFalse(motion.done)
+		motion.advance(START + 80)
+		assertTrue(motion.done)
+		assertEquals(-5f, motion.value[0], 0f)
+	}
+
+	@Test
+	fun aCoastOfMoreFrictionGoesLessFarAndStartedAtRestStaysWhereItIs() {
+		val motion = motion()
+		motion.velocity[0] = 42f
+		motion.coast(2f, -100f, 100f, START)
+		assertEquals(TARGET / 2, motion.target[0], 1e-4f)
+
+		val resting = motion()
+		resting.value[0] = 3f
+		resting.coast(1f, -100f, 100f, START)
+		resting.advance(START + STEP)
+		assertTrue(resting.done)
+		assertEquals(3f, resting.value[0], 0f)
+	}
+
+	@Test
+	fun aTimingStartedAfterACoastStartsAtItsSpeed() {
+		val motion = motion()
+		motion.velocity[0] = 42f
+		motion.coast(1f, -100f, 100f, START)
+		motion.advance(START + 100)
+		val at = motion.value[0]
+		val speed = motion.velocity[0]
+		motion.start(spring(1f), floatArrayOf(at), START + 100)
+		motion.advance(START + 100 + STEP)
+
+		val seconds = STEP / 1000.0
+		val expected = (speed * seconds * exp(-OMEGA * seconds)).toFloat()
+		assertEquals(expected, motion.value[0] - at, expected * 0.02f)
+	}
+
+	@Test
 	fun aTimingMovesUnlessItIsATweenOfNoTimeOrTheScaleIsZero() {
 		assertTrue(Motion.moves(tween(300f)) { 1f })
 		assertTrue(Motion.moves(spring(0.4f)) { 0.5f })

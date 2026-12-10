@@ -20,8 +20,8 @@ use crate::{App, Axis, DefiniteLength, Entity, EventEmitter, Pixels, relative};
 /// finger, whether or not the app thread is free: as far as the finger moves for a drag that
 /// [`new`](Self::new) makes, to where the finger is for one that [`position`](Self::position)
 /// makes, or to the step nearest to it for one that [`steps`](Self::steps) makes. When the finger
-/// lifts, the host settles the value on a [snap point](Self::snap_points), and the value emits
-/// [`DragEnded`].
+/// lifts, the host settles the value on a [snap point](Self::snap_points), or has it
+/// [coast](Self::coast), and the value emits [`DragEnded`].
 ///
 /// The value follows the finger that started the drag, measured in the window, so an element
 /// that the value moves still moves with the finger one to one. Moving right or down raises the
@@ -42,6 +42,7 @@ pub struct Drag {
 	presses: Vec<Entity<DrivenValue>>,
 	velocity_threshold: Option<f32>,
 	positional_threshold: Option<Pixels>,
+	coast: Option<f32>,
 	across: Option<Box<Drag>>,
 }
 
@@ -70,6 +71,7 @@ impl Drag {
 			presses: Vec::new(),
 			velocity_threshold: None,
 			positional_threshold: None,
+			coast: None,
 			across: None,
 		}
 	}
@@ -158,7 +160,8 @@ impl Drag {
 	///   [positional threshold](Self::positional_threshold) past the one behind, which by default is
 	///   the nearer, and else the one behind.
 	///
-	/// Without snap points the value stays where the finger left it.
+	/// Without snap points the value stays where the finger left it, unless it
+	/// [coasts](Self::coast).
 	///
 	/// # Panics
 	///
@@ -264,6 +267,32 @@ impl Drag {
 		self
 	}
 
+	/// Has a released value with no snap point to settle on coast on from the speed the finger left
+	/// it at, slowing as `friction` has it, until it comes to rest or to a bound of the drag, where
+	/// it stops, as a list goes on after a fling, and then emit [`DragEnded`]. `friction` is a
+	/// multiple of the friction of Android's `FlingAnimation` and of Compose's `exponentialDecay`,
+	/// which 1 is: the value's speed falls by a factor of e every 1 / (4.2 × `friction`) seconds,
+	/// so it travels its speed at the release, per second, divided by 4.2 × `friction`. A value
+	/// that something else moves while it coasts stops coasting, as when a finger takes it again.
+	///
+	/// # Panics
+	///
+	/// Panics if the drag is not one that [`new`](Self::new) makes, as the finger lifts from
+	/// any other at rest, or `friction` is not a finite number above 0, and, once an element shows
+	/// the drag, if it has snap points.
+	pub fn coast(mut self, friction: f32) -> Self {
+		assert!(
+			self.kind == DragKind::Movement,
+			"only a drag that follows the finger's movement coasts"
+		);
+		assert!(
+			friction.is_finite() && friction > 0.,
+			"a drag's coast has a friction that is a finite number above 0"
+		);
+		self.coast = Some(friction);
+		self
+	}
+
 	/// Has the host press `value` while a finger runs the drag, as an element that
 	/// [presses](super::DrivenElement::presses) it does while it is pressed: from when the finger
 	/// takes the touch until the drag lets the value go, as the finger lifts or another writer
@@ -341,7 +370,8 @@ impl Drag {
 	/// # Panics
 	///
 	/// Panics if the value is not [free](DrivenValue::free), a snap point is outside the bounds,
-	/// the drag moves in steps and has none, the drag has content scroll at a bound and is
+	/// the drag moves in steps and has none, the drag coasts and has snap points, the drag has
+	/// content scroll at a bound and is
 	/// horizontal or the element scrolls itself, a value it presses is not
 	/// [`pressed`](DrivenValue::pressed), or the drag across it is any of these or either of the
 	/// two has content scroll at a bound.
@@ -366,6 +396,10 @@ impl Drag {
 				.iter()
 				.all(|point| self.bounds.contains(point)),
 			"a drag's snap points are within its bounds"
+		);
+		assert!(
+			self.coast.is_none() || self.snap_points.is_empty(),
+			"a drag that coasts has no snap points"
 		);
 		let scrolls_content_at = match self.scrolls_content_at {
 			None => ContentScroll::Never,
@@ -400,6 +434,7 @@ impl Drag {
 			presses: NamedValues::pressed(self.presses, cx),
 			velocity_threshold: self.velocity_threshold,
 			positional_threshold: self.positional_threshold.map(f32::from),
+			coast: self.coast,
 			value: self.value,
 			across: self.across.map(|across| Box::new(across.lower(kind, cx))),
 		}
@@ -435,6 +470,7 @@ pub(crate) struct NodeDrag {
 	presses: NamedValues,
 	velocity_threshold: Option<f32>,
 	positional_threshold: Option<f32>,
+	coast: Option<f32>,
 	across: Option<Box<NodeDrag>>,
 }
 
@@ -467,6 +503,7 @@ impl NodeDrag {
 			presses: self.presses.ids(),
 			velocity_threshold: self.velocity_threshold,
 			positional_threshold: self.positional_threshold,
+			coast: self.coast,
 		}
 	}
 }
@@ -477,8 +514,9 @@ impl NodeDrag {
 /// started it is gone.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DragEnded {
-	/// The value settled at `number`: on the snap point at `snap` in the drag's snap points, or
-	/// where the finger left it if the drag has none, as a pinch never does.
+	/// The value settled at `number`: on the snap point at `snap` in the drag's snap points, or,
+	/// if the drag has none, as a pinch never does, where the finger left it or its
+	/// [coast](Drag::coast) ended.
 	Settled { snap: Option<usize>, number: f32 },
 	/// Something else moved the value before it came to rest, such as a command of the app's or
 	/// another drag, and it was at the number when it did.
