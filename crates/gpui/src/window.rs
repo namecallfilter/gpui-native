@@ -15,7 +15,10 @@ use crate::app::RenderState;
 use crate::elements::{AnimationState, RenderAnimation};
 use crate::event_targets::EventTargets;
 use crate::focus::{ActivationObserver, WindowFocus};
-use crate::native::{Base, Environment, SystemBars, TraceSection, Transform, TransformedDrawing};
+use crate::native::{
+	Base, Environment, HostRequests, SetFullscreen, SystemBars, TraceSection, Transform,
+	TransformedDrawing,
+};
 use crate::node_props::{REM_SIZE, rgba, solid};
 use crate::subscription::SubscriberSet;
 use crate::tree::{ListScrolled, Tree};
@@ -62,6 +65,9 @@ pub struct Window {
 	/// Whether the app asked to finish the Activity since the last batch.
 	pub(crate) finishing_activity: bool,
 	pub(crate) system_bars: SystemBars,
+	/// Whether the app has the host hide the system bars.
+	fullscreen: bool,
+	host_requests: HostRequests,
 	/// What the canvas whose closures are running has drawn so far.
 	drawing: Option<DisplayListBuf>,
 	frames: AnimationFrames,
@@ -157,6 +163,7 @@ impl Debug for Window {
 			.field("activity_resumed", &self.activity_resumed)
 			.field("finishing_activity", &self.finishing_activity)
 			.field("system_bars", &self.system_bars)
+			.field("fullscreen", &self.fullscreen)
 			.field("drawing", &self.drawing)
 			.field("frames", &self.frames)
 			.field("rendering", &self.rendering)
@@ -166,8 +173,9 @@ impl Debug for Window {
 }
 
 impl Window {
-	/// A window that has input focus if `active`, in `environment`.
-	pub(crate) fn new(active: bool, environment: Environment) -> Self {
+	/// A window that has input focus if `active`, in `environment`, whose requests of the host go on
+	/// `host_requests`.
+	pub(crate) fn new(active: bool, environment: Environment, host_requests: HostRequests) -> Self {
 		Self {
 			root: None,
 			focus: WindowFocus::new(active),
@@ -178,6 +186,8 @@ impl Window {
 			drawing: None,
 			finishing_activity: false,
 			system_bars: SystemBars::default(),
+			fullscreen: false,
+			host_requests,
 			frames: AnimationFrames::default(),
 			rendering: Vec::new(),
 			element_ids: Vec::new(),
@@ -403,6 +413,25 @@ impl Window {
 			border_left_width: border_widths.left.into(),
 			border_color: rgba(border_color),
 		});
+	}
+
+	/// Toggle full screen status on the current window at the platform level.
+	///
+	/// A fullscreen window has the system bars hidden until the app toggles it back, in each
+	/// Activity that shows it. The user can still swipe from an edge to see them for a while. The
+	/// [safe area](crate::native::WindowExt::safe_area_insets) is then what the display cutout alone
+	/// covers, and stays that while the user sees the bars.
+	pub fn toggle_fullscreen(&mut self) {
+		self.fullscreen = !self.fullscreen;
+		self.host_requests.tell(&SetFullscreen {
+			fullscreen: self.fullscreen,
+		});
+	}
+
+	/// Returns whether or not the window is currently fullscreen, as the app last toggled it.
+	#[must_use]
+	pub fn is_fullscreen(&self) -> bool {
+		self.fullscreen
 	}
 
 	/// The size of the host's view, which is what the root view fills.

@@ -18,7 +18,7 @@ import org.json.JSONObject
  *
  * Register them before the app asks for them, as in `Application.onCreate`, from any thread. One registered as a name
  * that has one replaces it for the requests made after. An app has one set of names for its methods and one for its
- * streams, so a library puts a name of its own in front of each.
+ * streams, so a library puts a name of its own in front of each. The names that start with `gpui.` are the host's.
  *
  * ```kotlin
  * GpuiHost.registerMethod("com.example.confirm") { arguments ->
@@ -36,6 +36,10 @@ object GpuiHost {
 	 * last is the one that showed the app last. It belongs to the main thread.
 	 */
 	private val activities = LinkedHashMap<Activity, Job>()
+
+	init {
+		WindowControls.registerMethods()
+	}
 
 	/**
 	 * Registers [method] as what `App::call_host` calls for a Rust `HostMethod` named [name].
@@ -90,10 +94,14 @@ object GpuiHost {
 
 	internal fun stream(name: String) = streams[name]
 
-	/** Has [withActivity] use [activity], which shows the app or is about to, until another does or it is destroyed. */
+	/**
+	 * Has [withActivity] use [activity], which shows the app or is about to, until another does or it is destroyed, and
+	 * gives its window what the app asked for.
+	 */
 	internal fun shows(activity: Activity) {
 		val alive = activities.remove(activity) ?: SupervisorJob()
 		activities[activity] = alive
+		WindowControls.giveTo(activity)
 	}
 
 	/** Cancels the work in [activity], and lets go of it. */

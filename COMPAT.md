@@ -188,6 +188,18 @@ features and font fallbacks.
   starting window, and a new Activity until then, show the theme's. The host does not change them when dark
   mode changes: an app that follows dark mode gives them from `Window::appearance` and again in
   `observe_window_appearance`, as the gallery does.
+- **Fullscreen, the screen's orientation and keeping it on:** `Window::toggle_fullscreen` hides the system bars and
+  shows them again, and `is_fullscreen` says which the app last asked for. While they are hidden the user swipes
+  from an edge to see them over the app for a while. The safe area is then what the display cutout covers, and the
+  bars that the user swipes in do not change it. The first time an app hides them, Android explains it in a window
+  that takes input focus. `gpui::native::AppExt` adds `set_keep_screen_on` and `set_screen_orientation`, which
+  locks the screen to `Portrait`, never upside down, or to `Landscape`, on either side unless the user locked the
+  rotation, and with `None` leaves it as the Activity's manifest entry has it. Android ignores the lock in split
+  screen and, from Android 16 on for an app that targets it, on a screen at least 600 dp across.
+  - Each holds until the app asks again, in every Activity that shows the app, from before its first frame. An
+    Activity keeps what the app never asked for as its manifest, its theme and its own code have it.
+  - They go to the main thread as requests of the app's Android code do, after the batch of the turn they are
+    asked in.
 - **Element ids:** an id is also what keeps an element's view when it moves among its siblings. The engine
   compares each render with the views the host has. A child with an id is matched with the sibling that had
   it, a child that is a view with the sibling that showed that view, and the children that are neither are
@@ -948,8 +960,9 @@ features and font fallbacks.
     function. A stream is a `HostStream`, registered with `GpuiHost.registerStream(name) { arguments -> flow }`.
     `HostItems`, which `open_host_stream` returns, is a `futures` `Stream` with a `next` of its own. They are
     registered from any thread before the app asks for them, as in `Application.onCreate`, and the last one
-    registered as a name is the one used. Arguments, outputs and items cross as JSON: the arguments are an object,
-    empty for a unit struct, and what the Android code gives is null, `Unit` or what `JSONObject.wrap` takes.
+    registered as a name is the one used. The names that start with `gpui.` are the host's own. Arguments, outputs
+    and items cross as JSON: the arguments are an object, empty for a unit struct, and what the Android code gives is
+    null, `Unit` or what `JSONObject.wrap` takes.
   - The app's thread never waits for the main thread, nor the main thread for it. A request goes out when the turn
     it is made in ends, and the Android code runs on the main thread, where requests start in the order they were
     made, and moves to another thread itself for work that would block. Every item of a stream is delivered, in

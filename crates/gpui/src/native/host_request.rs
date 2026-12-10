@@ -19,6 +19,7 @@ use thiserror::Error;
 
 use crate::App;
 use crate::element::seal::Sealed;
+use crate::native::{ScreenOrientation, SetKeepScreenOn, SetScreenOrientation};
 
 /// A method of the app's Android code, whose value is the arguments of one call.
 ///
@@ -80,7 +81,8 @@ pub trait HostStream: Serialize {
 	const NAME: &'static str;
 }
 
-/// What this engine adds to [`App`]: the app's own Android code.
+/// What this engine adds to [`App`]: the app's own Android code, whether the screen stays on and
+/// which way up it is.
 pub trait AppExt: Sealed {
 	/// Calls `method` on Android's main thread, once the turn that this is called in ends. The
 	/// methods that an app calls are started in the order it called them.
@@ -94,6 +96,21 @@ pub trait AppExt: Sealed {
 	///
 	/// It stays open as a call goes on, and is closed by dropping what this returns.
 	fn open_host_stream<S: HostStream>(&self, stream: &S) -> HostItems<S::Item>;
+
+	/// Keeps the screen on while an Activity that shows the app is in sight, if `keep_on`, or lets
+	/// it turn off as the user's settings have it. It holds until the app sets it again, in each
+	/// Activity that shows the app.
+	fn set_keep_screen_on(&self, keep_on: bool);
+
+	/// Locks the screen to `orientation` while an Activity that shows the app is in front, or
+	/// unlocks it with `None`, which leaves it as the `android:screenOrientation` of the Activity's
+	/// manifest entry has it. It holds until the app sets it again, in each Activity that shows
+	/// the app.
+	///
+	/// Android ignores it in split screen and, from Android 16 on for an app that targets that
+	/// version or later, on a screen at least 600 dp across. The window's
+	/// [`viewport_size`](crate::Window::viewport_size) says which way up it is.
+	fn set_screen_orientation(&self, orientation: Option<ScreenOrientation>);
 }
 
 impl Sealed for App {}
@@ -119,6 +136,15 @@ impl AppExt for App {
 				arguments,
 			}
 		})
+	}
+
+	fn set_keep_screen_on(&self, keep_on: bool) {
+		self.host_requests.tell(&SetKeepScreenOn { keep_on });
+	}
+
+	fn set_screen_orientation(&self, orientation: Option<ScreenOrientation>) {
+		self.host_requests
+			.tell(&SetScreenOrientation { orientation });
 	}
 }
 
@@ -284,6 +310,21 @@ struct State {
 }
 
 impl HostRequests {
+	/// Calls `method`, one of the engine's own that the host registers itself. Nothing waits for it, so
+	/// nothing cancels it.
+	pub(crate) fn tell<M: HostMethod<Output = ()>>(&self, method: &M) {
+		let arguments = serde_json::to_string(method)
+			.expect("the arguments of the engine's own methods have JSON");
+		let mut state = self.0.borrow_mut();
+		state.last += 1;
+		let request = RequestId(state.last);
+		state.unsent.push(HostRequest::Call {
+			request,
+			name: M::NAME,
+			arguments,
+		});
+	}
+
 	/// What the host has not been asked yet, oldest first.
 	pub(crate) fn take_unsent(&self) -> Vec<HostRequest> {
 		mem::take(&mut self.0.borrow_mut().unsent)

@@ -325,7 +325,11 @@ impl App {
 		// The slot is `Leased` while `build_root_view` runs, so an `open_window` call inside it
 		// gets the error above.
 		self.window = WindowSlot::Leased;
-		let mut window = Window::new(self.window_active, self.environment.clone());
+		let mut window = Window::new(
+			self.window_active,
+			self.environment.clone(),
+			self.host_requests.clone(),
+		);
 		window.activity_resumed = self.activity_resumed;
 		let root_view = build_root_view(&mut window, self);
 		self.entities.assert_valid_context(&root_view);

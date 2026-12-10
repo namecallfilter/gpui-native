@@ -45,6 +45,7 @@ mod text_input;
 mod touch_target;
 mod trace_section;
 mod transition;
+mod window_controls;
 mod window_ext;
 
 pub use accessibility::{Accessibility, AccessibleElement, DismissAction, RangeAction};
@@ -96,6 +97,8 @@ pub use touch_target::TouchTargetElement;
 pub(crate) use trace_section::TraceSection;
 pub(crate) use transition::seal::Transitioned;
 pub use transition::{Animated, CubicBezier, Timing, TransitionElement};
+pub use window_controls::ScreenOrientation;
+pub(crate) use window_controls::{SetFullscreen, SetKeepScreenOn, SetScreenOrientation};
 pub use window_ext::{TimedContent, WindowExt};
 
 #[doc(inline)]
