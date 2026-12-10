@@ -10,6 +10,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -18,6 +19,7 @@ import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,7 +39,7 @@ class LocaleTest {
 		show { scenario ->
 			onActivity(scenario) { click(it, "Menus") }
 			await("the menus to open") { onActivity(scenario) { placed(it, "Below") && placed(it, "Beside") } }
-			val labels = listOf("First", "Second", "Moved", "Badge", "Item 0", "Item 1", "Jump", "Menus", "Below", "Beside")
+			val labels = listOf("First", "Second", "Moved", "Badge", "Item 0", "Item 1", "Narrow", "Jump", "Menus", "Below", "Beside")
 			val english = onActivity(scenario) { activity -> labels.associateWith { bounds(activity, it) } }
 			val changes = awaitLocale(scenario, "en-US", "left to right")
 
@@ -103,6 +105,7 @@ class LocaleTest {
 				parent.removeView(strip)
 				parent.addView(strip, index)
 			}
+			await("the strip to be laid out again") { onActivity(scenario) { strip(it).isLaidOut } }
 			assertEquals("the strip stays where it was", JUMP, onActivity(scenario) { scrolled(it) }, 1f)
 		}
 	}
@@ -125,6 +128,13 @@ class LocaleTest {
 			onActivity(scenario) { click(it, "More") }
 			await("the last items to come back") { onActivity(scenario) { placed(it, "Item 19") } }
 			assertEquals("the strip stays where it was", end, onActivity(scenario) { scrolled(it) }, 1f)
+
+			// At its end, Android's scroll view is at 0, where it stays as the end moves.
+			onActivity(scenario) { strip(it).scrollTo(0, 0) }
+			onActivity(scenario) { click(it, "Fewer") }
+			awaitScrolled(scenario, end)
+			tap(Text("Item 2", onActivity(scenario) { onScreen(textView(it, "Item 2")) }))
+			assertEquals("the app is told that the strip's start moved", end, pressed(scenario, 2).second, 1f)
 		}
 	}
 
@@ -147,6 +157,30 @@ class LocaleTest {
 		}
 	}
 
+	@Test
+	fun digitsInAnInputStartAtTheRight() {
+		show { scenario ->
+			assertEquals("in English", 0f to false, onActivity(scenario) { digits(it) })
+			give("ar-EG")
+			awaitLocale(scenario, "ar-EG", "right to left")
+			assertEquals("in Arabic", 0f to true, onActivity(scenario) { digits(it) })
+		}
+	}
+
+	@Test
+	fun theKeyboardAndScreenReadersGoThroughARowFromTheRight() {
+		show("ar-EG") { scenario ->
+			val row = listOf("Jump", "Back", "Fewer", "Menus")
+			assertEquals("what a screen reader reads", row, accessibleTexts().filter { it in row })
+			leaveTouchMode(scenario)
+			onActivity(scenario) { activity ->
+				for ((label, next) in row.zipWithNext()) {
+					assertSame("Tab goes from $label to $next", element(activity, next), element(activity, label).focusSearch(View.FOCUS_FORWARD))
+				}
+			}
+		}
+	}
+
 	/** An activity can take a change of locales itself, as the manifest says [LocaleActivity] does. */
 	@Test
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
@@ -161,6 +195,21 @@ class LocaleTest {
 				assertSame("the activity was not made again", activity, it)
 				assertEquals("the strip starts at the right", 0f, scrolled(it), 1f)
 			}
+		}
+	}
+
+	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	fun aHanCharacterIsDrawnAsTheNewLocaleWritesItInTheActivityItIsIn() {
+		give("ja-JP")
+		launch(LocaleActivity::class.java).use { scenario ->
+			val (japanese, chinese) = listOf("ja-JP", "zh-CN").map { locale ->
+				give(locale)
+				awaitLocale(scenario, locale, "left to right")
+				await("$HAN to be laid out") { onActivity(scenario) { placed(it, HAN) } }
+				onActivity(scenario) { Drawn(textView(it, HAN)) }
+			}
+			assertFalse("$HAN is drawn the same in Japanese and in Chinese", japanese.sameAs(chinese))
 		}
 	}
 
@@ -239,6 +288,14 @@ class LocaleTest {
 		return Drawn(box).at(1 to 1, 1 to 32, right to 1, right to 32)
 	}
 
+	/** How far the input's text is from the edge of the input that it is nearest to, in pixels, and whether that is its right. */
+	private fun digits(activity: GpuiActivity): Pair<Float, Boolean> {
+		val input = textView(activity, DIGITS) as EditText
+		val left = input.layout.getLineLeft(0) - input.scrollX
+		val right = input.width - input.totalPaddingLeft - input.totalPaddingRight - input.layout.getLineRight(0) + input.scrollX
+		return minOf(left, right) to (right < left)
+	}
+
 	private fun strip(activity: GpuiActivity): View = element(activity, "Item 0").parent.parent as View
 
 	/** How far the first item is from where the strip starts, in dp, on the side that the strip scrolls it to. */
@@ -291,6 +348,12 @@ class LocaleTest {
 	private companion object {
 		const val GRAY = 0xffdddddd.toInt()
 		const val RED = 0xffc03030.toInt()
+
+		/** A character that Japanese and Chinese write differently. */
+		const val HAN = "骨"
+
+		/** What the input has, which no letter says the direction of. */
+		const val DIGITS = "2026"
 
 		/** How far "Jump" scrolls the strip, in dp. */
 		const val JUMP = 250f

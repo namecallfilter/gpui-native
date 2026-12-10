@@ -1,16 +1,18 @@
 //! A gpui-native app in the user's locale: it greets them in the first of their languages that it
-//! knows, and shows their locales, how many times they changed and which way the window is laid out.
+//! knows, and shows their locales, how many times they changed and which way the window is laid out,
+//! and a character that Android draws as Japanese or as Chinese writes it, by their language.
 //!
 //! Where that is from right to left, Android shows the mirror image of everything else on the
 //! screen, with no code of the app's: a box with a border and a round corner where it starts, more
 //! padding there than at its end, two parts in a row, one moved from its place and a badge, a strip
-//! of items that scrolls, a slider, and the menus of a button. Pressing an item says how far it is
-//! from where the window starts and how far the strip is scrolled, "Jump" and "Back" scroll the strip
-//! on and back to its start, and "Fewer" and "More" take items from its end and put them back.
+//! of items that scrolls, a column narrower than what it scrolls in, a slider, the menus of a button,
+//! and an input with a year in it. Pressing an item says how far it is from where the window starts
+//! and how far the strip is scrolled, "Jump" and "Back" scroll the strip on and back to its start, and
+//! "Fewer" and "More" take items from its end and put them back.
 
 use gpui::native::{
 	AnchorAlign, AnchorSide, Bound, ContextExt, Drag, DrivenElement, DrivenValue, LayoutDirection,
-	SafeAreaElement, StyledExt, WindowExt, overlay,
+	SafeAreaElement, StyledExt, TextInputState, WindowExt, overlay, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -46,6 +48,7 @@ pub struct Screen {
 	strip: ScrollHandle,
 	pressed: SharedString,
 	level: Entity<DrivenValue>,
+	year: Entity<TextInputState>,
 	menus: bool,
 	_locales: Subscription,
 	_level: Subscription,
@@ -80,6 +83,11 @@ impl Screen {
 			pressed: "Pressed nothing".into(),
 			_level: cx.observe(&level, |_, _, cx| cx.notify()),
 			level,
+			year: cx.new(|cx| {
+				let mut year = TextInputState::new(cx);
+				year.set_text("2026", cx);
+				year
+			}),
 			menus: false,
 			_locales: locales,
 		}
@@ -167,6 +175,7 @@ impl Render for Screen {
 				window.locales().join(" "),
 				self.changes
 			))
+			.child("骨")
 			.child(boxes())
 			.child(
 				div()
@@ -176,6 +185,14 @@ impl Render for Screen {
 					.overflow_x_scroll()
 					.track_scroll(&self.strip)
 					.children((0..self.items).map(|index| Self::item(index, cx))),
+			)
+			.child(
+				div()
+					.id("column")
+					.flex_none()
+					.h(px(24.))
+					.overflow_y_scroll()
+					.child(part("Narrow").w(px(80.)).h(px(48.))),
 			)
 			.child(self.pressed.clone())
 			.child(format!("Level {:.1}", self.level.read(cx).number()))
@@ -197,6 +214,7 @@ impl Render for Screen {
 							}),
 					),
 			)
+			.child(text_input(&self.year).p(px(8.)).bg(rgb(GRAY)))
 	}
 }
 

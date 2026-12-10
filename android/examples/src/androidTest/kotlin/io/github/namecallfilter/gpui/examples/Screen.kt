@@ -416,9 +416,9 @@ internal fun reattach(activity: Activity) {
 	content.addView(view)
 }
 
-/** The texts that accessibility services find in the active window, from its root down. */
+/** The texts that accessibility services find in the active window, from its root down, in the order they read them. */
 internal fun accessibleTexts(): Set<String> {
-	val texts = HashSet<String>()
+	val texts = LinkedHashSet<String>()
 	InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow?.let { collectAccessible(it, texts) }
 	return texts
 }
