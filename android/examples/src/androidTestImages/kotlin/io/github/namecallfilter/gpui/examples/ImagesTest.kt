@@ -140,10 +140,10 @@ class ImagesTest {
 
 	@Test
 	fun anImageThatCoversItsElementIsDrawnPastItUnlessItsElementHidesWhatOverflowsIt() {
-		val (past, cut) = read { images -> listOf(COVERS, COVERS_CUT).map { Drawn(images[it].parent as View) } }
+		val (past, cut) = read { images -> listOf(COVERS, COVERS_CUT).map { drawnAround(images[it], 4) } }
 		// The element is in 4 dp of room, and the flag, twice its size, reaches 20 dp past each side of it.
 		assertEquals("the flag is drawn over the room", listOf(Color.RED, Color.BLUE), past.at(1 to 24, 24 to 24))
-		assertEquals("the room is clear", listOf(CLEAR, Color.BLUE), cut.at(1 to 24, 24 to 24))
+		assertEquals("the screen shows in the room", listOf(Color.WHITE, Color.BLUE), cut.at(1 to 24, 24 to 24))
 	}
 
 	@Test
@@ -167,8 +167,9 @@ class ImagesTest {
 			val shown = onActivity(scenario) { activity ->
 				val square = images(activity)[CLICKED_IN_A_SQUARE]
 				val parent = square.parent as ViewGroup
+				val index = parent.indexOfChild(square)
 				parent.removeView(square)
-				parent.addView(square)
+				parent.addView(square, index)
 				listOf(CLICKED, CLICKED_IN_A_SQUARE).map { images(activity)[it].drawable }
 			}
 			assertEquals("neither shows an image, nor does the one that left its window and came back", listOf(null, null), shown)

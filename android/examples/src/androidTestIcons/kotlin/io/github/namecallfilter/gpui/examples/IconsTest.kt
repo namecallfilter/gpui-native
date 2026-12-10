@@ -31,15 +31,15 @@ class IconsTest {
 
 	@Test
 	fun anIconTallerThanItsElementIsDrawnPastItUnlessItsElementHidesWhatOverflowsIt() {
-		val (past, cut) = read { icons -> listOf(TALL, CUT).map { Drawn(icons[it].parent as View) } }
+		val (past, cut) = read { icons -> listOf(TALL, CUT).map { drawnAround(icons[it], 4) } }
 		assertEquals(
 			"the element is in 4 dp of room, which the icon is drawn over",
 			listOf(Color.RED, Color.RED, Color.RED),
 			past.at(24 to 2, 24 to 24, 24 to 46),
 		)
 		assertEquals(
-			"the element hides what overflows it, so the room around it is clear",
-			listOf(CLEAR, Color.RED, CLEAR),
+			"the element hides what overflows it, so the screen shows in the room around it",
+			listOf(Color.WHITE, Color.RED, Color.WHITE),
 			cut.at(24 to 2, 24 to 24, 24 to 46),
 		)
 	}

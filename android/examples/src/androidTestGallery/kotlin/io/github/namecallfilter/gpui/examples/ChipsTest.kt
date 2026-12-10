@@ -107,8 +107,8 @@ class ChipsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** The container of the chip labelled [chip], which holds the element of that label. */
-	private fun container(activity: GpuiActivity, chip: String): View = element(activity, chip).parent as View
+	/** The container of the chip labelled [chip]. */
+	private fun container(activity: GpuiActivity, chip: String): View = element(activity, chip)
 
 	/** Waits until the container of the chip labelled [chip] is [width] pixels wide, to within a pixel. */
 	private fun awaitWidth(scenario: ActivityScenario<GpuiActivity>, chip: String, width: Float) {

@@ -90,8 +90,8 @@ class ListItemsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** The container of the list item whose main content is the text [item], which holds the column of that text. */
-	private fun container(activity: GpuiActivity, item: String): View = element(activity, item).parent as View
+	/** The container of the list item whose main content is the text [item]. */
+	private fun container(activity: GpuiActivity, item: String): View = element(activity, item)
 
 	private companion object {
 		/** Material's baseline light `surface`, which the gallery and a list item that is not selected are drawn on. */

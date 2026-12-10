@@ -626,7 +626,7 @@ class TransitionTest {
 				val sprung = element(activity, "Sprung")
 				val pressed = element(activity, "Pressed")
 				val faded = element(activity, "Faded")
-				val tinted = element(activity, "Tinted")
+				val tinted = textView(activity, "Tinted")
 				val icon = described(activity, "Icon")
 				val outlinedStage = element(activity, "Outlined").parent as View
 				val borderedInside = element(activity, "Bordered")

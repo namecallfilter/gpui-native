@@ -104,7 +104,7 @@ class NavigatorTest {
 			tap(text(scenario, "Push screen 2"))
 			val entered = midway(2, under = 1) { activity ->
 				val screen = screen(activity, 2)
-				screen != null && screen.scaleX == 1f && screen.alpha == 1f && !title(activity, 1)!!.isShown
+				screen != null && screen.scaleX == 1f && screen.alpha == 1f && !screen(activity, 1)!!.isShown
 			}
 			val pushed = SystemClock.uptimeMillis() - started
 			check(entered.any(Seen::partway)) { "screen 2 was never seen part of the way in over screen 1: $entered" }
@@ -112,7 +112,7 @@ class NavigatorTest {
 
 			started = SystemClock.uptimeMillis()
 			tap(text(scenario, "Pop screen 2"))
-			val left = midway(2, under = 1) { activity -> title(activity, 2) == null }
+			val left = midway(2, under = 1) { activity -> screen(activity, 2) == null }
 			val popped = SystemClock.uptimeMillis() - started
 			check(left.any(Seen::partway)) { "screen 2 was never seen part of the way out over screen 1: $left" }
 			check(popped >= MOTION) { "the pop took $popped ms" }
@@ -151,7 +151,7 @@ class NavigatorTest {
 				finger.moveTo(0f)
 			}
 			until(scenario, "screen 2 to come back alone") { activity ->
-				screen(activity, 2)!!.scaleX == 1f && !title(activity, 1)!!.isShown
+				screen(activity, 2)!!.scaleX == 1f && !screen(activity, 1)!!.isShown
 			}
 			awaitTop(scenario, listOf(1, 2))
 			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
@@ -175,8 +175,8 @@ class NavigatorTest {
 	private fun awaitTop(scenario: ActivityScenario<GpuiActivity>, mounted: List<Int>) {
 		until(scenario, "screens $mounted to be mounted with screen ${mounted.last()} shown alone") { activity ->
 			(1..SCREENS).all { number ->
-				val title = title(activity, number)
-				(title != null) == (number in mounted) && (title?.isShown == true) == (number == mounted.last())
+				val screen = screen(activity, number)
+				(screen != null) == (number in mounted) && (screen?.isShown == true) == (number == mounted.last())
 			}
 		}
 	}
@@ -184,7 +184,7 @@ class NavigatorTest {
 	/** Waits until a back gesture has scaled screen 2 down, with screen 1 shown under it. */
 	private fun awaitFollowed(scenario: ActivityScenario<GpuiActivity>) {
 		until(scenario, "the gesture to scale screen 2 down over screen 1") { activity ->
-			screen(activity, 2)!!.scaleX < 0.95f && title(activity, 1)!!.isShown
+			screen(activity, 2)!!.scaleX < 0.95f && screen(activity, 1)!!.isShown
 		}
 	}
 
@@ -198,7 +198,7 @@ class NavigatorTest {
 			now { activity ->
 				val screen = screen(activity, number)
 				if (screen != null) {
-					val current = Seen(screen.scaleX, screen.alpha, title(activity, under)!!.isShown)
+					val current = Seen(screen.scaleX, screen.alpha, screen(activity, under)!!.isShown)
 					if (seen.lastOrNull() != current) seen += current
 				}
 				done(activity)
@@ -223,11 +223,8 @@ class NavigatorTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
 
-	/** The title of screen [number], if it is mounted. */
-	private fun title(activity: GpuiActivity, number: Int): View? = elementOrNull(activity, "Screen $number")
-
-	/** The element of screen [number] that the navigator scales and fades, if the screen is mounted. */
-	private fun screen(activity: GpuiActivity, number: Int): View? = title(activity, number)?.parent?.parent as View?
+	/** What the navigator scales and fades, which holds the element of screen [number] that its title is in, if the screen is mounted. */
+	private fun screen(activity: GpuiActivity, number: Int): View? = elementOrNull(activity, "Screen $number")?.parent as View?
 
 	/** The note on screen [number]. */
 	private fun note(activity: GpuiActivity, number: Int): EditText =

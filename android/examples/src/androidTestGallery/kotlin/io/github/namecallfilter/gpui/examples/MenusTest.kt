@@ -50,7 +50,7 @@ class MenusTest {
 			open(scenario, "Show menu", LINK)
 			val (width, lines) = onActivity(scenario) { activity ->
 				val density = activity.resources.displayMetrics.density
-				val text = element(activity, LINK)
+				val text = textView(activity, LINK)
 				item(activity, LINK).width / density to text.height / density
 			}
 			assertEquals(280f, width, 1f)
@@ -167,8 +167,8 @@ class MenusTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
 
-	/** The menu item whose text is [item], which its text's box is in. */
-	private fun item(activity: GpuiActivity, item: String): View = element(activity, item).parent as View
+	/** The menu item whose text is [item]. */
+	private fun item(activity: GpuiActivity, item: String): View = element(activity, item)
 
 	/**
 	 * The container of the menu with the item [item], which holds the column the item scrolls in: the view that scrolls,

@@ -57,7 +57,7 @@ class OutlinedTextFieldsTest {
 			commit(scenario, "Username", "a b")
 			awaitLook(scenario, "Username", minimized = true, accent = ERROR, outline = ERROR, width = 1)
 
-			val shown = onActivity(scenario) { Drawn(container(it, "Disabled")).at(FAR, 0) }
+			val shown = onActivity(scenario) { Drawn(outline(it, "Disabled")).at(FAR, 0) }
 			assertTrue(
 				"the disabled outline is onSurface at 12%: #${Integer.toHexString(shown)}",
 				abs(Color.alpha(shown) - Color.alpha(DISABLED_OUTLINE)) <= 1 &&
@@ -131,11 +131,18 @@ class OutlinedTextFieldsTest {
 	/** The view that places the drawn label of the field labelled [label], and moves it onto the outline. */
 	private fun placed(activity: GpuiActivity, label: String): View = label(activity, label).parent as View
 
-	/** The field's container, which holds its outline, its icons, its input and its placed label. */
-	private fun container(activity: GpuiActivity, label: String): ViewGroup = placed(activity, label).parent as ViewGroup
+	/** The outline of the field labelled [label], which is as large as the field's container and drawn under its input. */
+	private fun outline(activity: GpuiActivity, label: String): View {
+		val input = input(activity, label)
+		return (input.parent as ViewGroup).run { getChildAt(indexOfChild(input) - 1) }
+	}
 
-	private fun input(activity: GpuiActivity, label: String): EditText =
-		views(container(activity, label)).filterIsInstance<EditText>().single()
+	/** The input of the field labelled [label], the last one before the placed label. */
+	private fun input(activity: GpuiActivity, label: String): EditText {
+		val placed = placed(activity, label)
+		val parent = placed.parent as ViewGroup
+		return (0 until parent.indexOfChild(placed)).map(parent::getChildAt).filterIsInstance<EditText>().last()
+	}
 
 	/** The text in [element], its only child. */
 	private fun text(element: View): View = (element as ViewGroup).getChildAt(0)
@@ -144,14 +151,14 @@ class OutlinedTextFieldsTest {
 	private fun start(activity: GpuiActivity, label: String): Float {
 		val drawn = label(activity, label)
 		val placed = placed(activity, label)
-		val left = placed.left + placed.translationX + drawn.left + drawn.translationX + drawn.width * (1 - drawn.scaleX) / 2
+		val left = placed.left - outline(activity, label).left + placed.translationX + drawn.left + drawn.translationX + drawn.width * (1 - drawn.scaleX) / 2
 		return left / activity.resources.displayMetrics.density
 	}
 
 	/** How far below the container's top the middle of the drawn label of the field labelled [label] is, in dp. */
 	private fun middle(activity: GpuiActivity, label: String): Float {
 		val placed = placed(activity, label)
-		return (placed.top + placed.translationY + placed.height / 2f) / activity.resources.displayMetrics.density
+		return (placed.top - outline(activity, label).top + placed.translationY + placed.height / 2f) / activity.resources.displayMetrics.density
 	}
 
 	/**
@@ -163,7 +170,7 @@ class OutlinedTextFieldsTest {
 
 	/** How open the gap in the top of the outline of the field labelled [label] is, by whether each of its ends is cut. */
 	private fun gap(activity: GpuiActivity, label: String): Gap {
-		val drawn = Drawn(container(activity, label))
+		val drawn = Drawn(outline(activity, label))
 		val end = gapEnd(activity, label)
 		val cut = { x: Int -> Color.alpha(drawn.at(x, 0)) == 0 }
 		return Gap(cut(GAP_START + 2), cut(floor(end).toInt() - 2))
@@ -176,7 +183,7 @@ class OutlinedTextFieldsTest {
 	private fun inkAbove(scenario: ActivityScenario<GpuiActivity>, label: String): Int {
 		val (columns, rows, far) = onActivity(scenario) { activity ->
 			val density = activity.resources.displayMetrics.density
-			val (left, top) = IntArray(2).also { container(activity, label).getLocationOnScreen(it) }
+			val (left, top) = IntArray(2).also { outline(activity, label).getLocationOnScreen(it) }
 			val dp = { x: Float -> left + (x * density).toInt() }
 			Triple(dp(PADDING) until dp(gapEnd(activity, label) - GAP_PADDING), top - (ABOVE * density).toInt() until top, dp(FAR.toFloat()))
 		}
@@ -214,14 +221,15 @@ class OutlinedTextFieldsTest {
 				val placed = placed(activity, label)
 				val density = activity.resources.displayMetrics.density
 				val color = Drawn(text(drawn)).opaque()
-				val outlined = Drawn(container(activity, label))
+				val container = outline(activity, label)
+				val outlined = Drawn(container)
 				val end = gapEnd(activity, label)
 				val (start, middle) = start(activity, label) to middle(activity, label)
-				val rest = (placed.top + placed.height / 2f) / density
+				val rest = (placed.top - container.top + placed.height / 2f) / density
 				val placedRight = if (minimized) {
 					abs(drawn.scaleX - MINIMIZED_SCALE) < 0.001f && abs(start - PADDING) <= 1 / density && abs(middle) <= 1 / density
 				} else {
-					drawn.scaleX == 1f && abs(start - placed.left / density) <= 1 / density && abs(middle - rest) <= 1 / density
+					drawn.scaleX == 1f && abs(start - (placed.left - container.left) / density) <= 1 / density && abs(middle - rest) <= 1 / density
 				}
 				val edge = outlined.at(GAP_START - 4 to 0, ceil(end).toInt() to 0, FAR to 0)
 				val inner = outlined.at(FAR, 1)

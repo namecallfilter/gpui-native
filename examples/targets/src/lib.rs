@@ -2,8 +2,8 @@
 //! ripple, and lines that count each box's clicks and say which box a pointer last went down on.
 //! "Small" sits in the middle of a row 48 dp square that leaves its box room and occludes what is
 //! under it, and is filled by an element that keeps a pointer going down on it to itself, as
-//! "Inside". "Left" and "Right" sit 8 dp apart, so their boxes overlap. "Covered" has a gray bar
-//! 8 dp tall over the top of its box, its later sibling. "Under" has a dark bar over the top half
+//! "Inside". "Left" and "Right" sit 8 dp apart, so their boxes overlap. "Covered" has a bar
+//! 8 dp tall over the top of its box, its later sibling, which only places a gray square. "Under" has a dark bar over the top half
 //! of it and of its box, its later sibling, which occludes it, and the two are in a row that counts
 //! the pointers going down on it, as "Around", which a pointer on the bar is not. "Cut" sits in a
 //! parent no larger than it, which cuts its box. "Late" sits alone at the start of a row and takes
@@ -156,7 +156,7 @@ impl Render for Targets {
 							.left_0()
 							.w(px(TARGET))
 							.h(px(8.))
-							.bg(rgb(0x80_8080)),
+							.child(div().size(px(8.)).bg(rgb(0x80_8080))),
 					),
 			)
 			.child(

@@ -2,7 +2,6 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Rect
 import android.view.View
-import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -82,7 +81,7 @@ class FabsTest {
 			for ((text, height) in EXTENDED) {
 				val (info, size, read) = onActivity(scenario) { activity ->
 					val container = extended(activity, text)
-					val label = (element(activity, text) as ViewGroup).getChildAt(0)
+					val label = textView(activity, text)
 					Triple(container.createAccessibilityNodeInfo(), Size(container), label.isImportantForAccessibility)
 				}
 				assertEquals("android.widget.Button", info.className)
@@ -118,7 +117,7 @@ class FabsTest {
 				val container = collapsible(activity)
 				assertTrue("the collapsed container is 56 dp square: ${Size(container)}", Size(container).isDp(56, 56))
 				assertEquals("its box is as wide as it", container.width, (container.parent as View).width)
-				assertEquals("its text is hidden", View.INVISIBLE, text(container).visibility)
+				assertEquals("its text is hidden", View.INVISIBLE, element(activity, COLLAPSIBLE).visibility)
 				assertEquals("a service reads its text", COLLAPSIBLE, container.createAccessibilityNodeInfo().contentDescription?.toString())
 				container.width
 			}
@@ -130,7 +129,7 @@ class FabsTest {
 			assertEquals("the container is as wide as it was expanded", expanded, now { collapsible(it).width })
 			assertTrue("the container widens through widths between its ends: $expanding", expanding.any { it in collapsed + 1 until expanded })
 			assertEquals("the container's last frame as it moves is as wide as at rest", expanded, expanding.last())
-			assertEquals("its text is shown", View.VISIBLE, now { text(collapsible(it)).visibility })
+			assertEquals("its text is shown", View.VISIBLE, now { element(it, COLLAPSIBLE).visibility })
 		}
 	}
 
@@ -147,18 +146,15 @@ class FabsTest {
 	private fun onScreen(scenario: ActivityScenario<GpuiActivity>, view: (GpuiActivity) -> View): Text =
 		onActivity(scenario) { activity -> Text("", Rect().also { view(activity).getGlobalVisibleRect(it) }) }
 
-	/** The container of the extended FAB whose text is [text], which holds the row that holds the element of that text. */
-	private fun extended(activity: GpuiActivity, text: String): View = element(activity, text).parent.parent as View
+	/** The container of the extended FAB whose text is [text], which holds the element of that text. */
+	private fun extended(activity: GpuiActivity, text: String): View = element(activity, text).parent as View
 
 	/** The container of the extended FAB that the button beside it collapses and expands, which is labelled its text. */
 	private fun collapsible(activity: GpuiActivity): View = described(activity, COLLAPSIBLE)
 
-	/** The element of the text of the extended FAB whose container is [container], after the icon in the container's row. */
-	private fun text(container: View): View = ((container as ViewGroup).getChildAt(0) as ViewGroup).getChildAt(1)
-
 	/** Clicks the button beside the collapsible extended FAB, which shows [text], as an accessibility service does. */
 	private fun toggle(activity: GpuiActivity, text: String) {
-		val button = element(activity, text).parent as View
+		val button = element(activity, text)
 		check(button.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)) { "$text cannot be clicked" }
 	}
 

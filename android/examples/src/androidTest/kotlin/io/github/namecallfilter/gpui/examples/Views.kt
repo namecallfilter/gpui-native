@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /** The width and the height of a view in pixels, and how many pixels the view's screen has to the dp. */
 internal data class Size(val width: Int, val height: Int, val density: Float) {
@@ -54,6 +55,15 @@ internal class Drawn(private val bitmap: Bitmap, private val density: Float) {
 		bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
 		return pixels.firstOrNull { it ushr 24 == 0xff }
 	}
+}
+
+/** What the view that holds [view] draws in the bounds of [view] and [room] dp around them. */
+internal fun drawnAround(view: View, room: Int): Drawn {
+	val density = view.resources.displayMetrics.density
+	val edge = (room * density).roundToInt()
+	val bitmap = Bitmap.createBitmap(view.width + 2 * edge, view.height + 2 * edge, Bitmap.Config.ARGB_8888)
+	(view.parent as View).draw(Canvas(bitmap).apply { translate(edge - view.left.toFloat(), edge - view.top.toFloat()) })
+	return Drawn(bitmap, density)
 }
 
 /**

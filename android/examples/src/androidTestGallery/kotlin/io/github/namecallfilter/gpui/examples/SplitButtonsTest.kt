@@ -115,8 +115,8 @@ class SplitButtonsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** The container of the leading button labelled [label], which holds the element of that label. */
-	private fun leading(activity: GpuiActivity, label: String): View = element(activity, label).parent as View
+	/** The container of the leading button labelled [label]. */
+	private fun leading(activity: GpuiActivity, label: String): View = element(activity, label)
 
 	/** The trailing button of the split button whose leading button is labelled [label]. */
 	private fun trailing(activity: GpuiActivity, label: String): View = described(activity, "$label options")

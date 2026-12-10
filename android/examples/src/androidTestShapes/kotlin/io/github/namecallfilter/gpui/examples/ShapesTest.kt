@@ -205,9 +205,13 @@ class ShapesTest {
 		show { scenario, frames ->
 			val from = barColor(scenario, frames)
 			val to = if (from == RED) BLUE else RED
-			val views = onActivity(scenario) { count(it.findViewById(android.R.id.content)) }
-			onActivity(scenario) { click(it, "Space") }
-			texts(scenario, { count(it.findViewById(android.R.id.content)) > views }) { true }
+			// The box has no view, and the batch that adds it has the host lay out again.
+			var laidOut = false
+			onActivity(scenario) { activity ->
+				activity.window.decorView.viewTreeObserver.addOnGlobalLayoutListener { laidOut = true }
+				click(activity, "Space")
+			}
+			await("the empty box to be added") { onActivity(scenario) { laidOut } }
 
 			// The bar's canvas is the first node whose props change after the empty box is added.
 			val turned = SystemClock.uptimeMillis()
@@ -366,9 +370,6 @@ class ShapesTest {
 	}
 
 	private fun View.text(): String? = createAccessibilityNodeInfo().text?.toString()
-
-	/** How many views [view] and the views in it are. */
-	private fun count(view: View): Int = 1 + if (view is ViewGroup) (0 until view.childCount).sumOf { count(view.getChildAt(it)) } else 0
 
 	/** The last frame drawn, once it is one that [shows] accepts, and fails if none is in ten seconds. */
 	private fun awaitFrame(scenario: ActivityScenario<GpuiActivity>, frames: List<Shown>, shows: (Shown) -> Boolean): Shown {

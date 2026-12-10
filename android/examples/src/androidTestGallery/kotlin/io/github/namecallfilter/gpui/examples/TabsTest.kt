@@ -75,7 +75,7 @@ class TabsTest {
 			val expected = { tab: Rect, content: Rect -> under(tab, max(content.width().toFloat(), least)) }
 			val from = awaitIndicator(scenario, "Flights", expected)
 			tap(text(scenario, "Explore"))
-			val to = now { activity -> expected(onScreen(tab(activity, "Explore")), onScreen(element(activity, "Explore"))) }
+			val to = now { activity -> expected(onScreen(tab(activity, "Explore")), content(activity, "Explore")) }
 			val centers = ArrayList<Float>()
 			val deadline = SystemClock.uptimeMillis() + 10_000
 			while (true) {
@@ -126,9 +126,8 @@ class TabsTest {
 				val iconDistance = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, ICON_DISTANCE_FROM_BASELINE, metrics)
 				for (label in ICON_TABS) {
 					val tab = onScreen(tab(activity, label))
-					val content = element(activity, label) as ViewGroup
-					val icon = onScreen(content.getChildAt(0))
-					val text = content.getChildAt(1)
+					val icon = onScreen(neighbor(activity, label, -1))
+					val text = textView(activity, label)
 					val baseline = onScreen(text).top + inkBottom(text)
 					val tolerance = BASELINE_TOLERANCE * metrics.density
 					val above = (tab.bottom - baseline).toFloat()
@@ -151,8 +150,14 @@ class TabsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** The tab whose text is [label]: the text is in the tab's content, which is in the tab. */
-	private fun tab(activity: GpuiActivity, label: String): View = element(activity, label).parent as View
+	/** The tab whose text is [label]. */
+	private fun tab(activity: GpuiActivity, label: String): View = element(activity, label)
+
+	/** Where the content of the tab whose text is [label], its icon if it has one and the text, is on the screen. */
+	private fun content(activity: GpuiActivity, label: String): Rect {
+		val tab = tab(activity, label) as ViewGroup
+		return (0 until tab.childCount).map { onScreen(tab.getChildAt(it)) }.reduce { all, next -> all.apply { union(next) } }
+	}
 
 	/** How far from the left of the screen [view] is, in pixels. */
 	private fun screenLeft(view: View): Int = IntArray(2).also(view::getLocationOnScreen)[0]
@@ -197,7 +202,7 @@ class TabsTest {
 		while (true) {
 			val (bar, tab, want) = onActivity(scenario) { activity ->
 				val tab = onScreen(tab(activity, label))
-				Triple(onScreen(bar(activity, label)), tab, expected(tab, onScreen(element(activity, label))))
+				Triple(onScreen(bar(activity, label)), tab, expected(tab, content(activity, label)))
 			}
 			val height = INDICATOR_HEIGHT * density(scenario)
 			if (near(sides(bar), want) && abs(bar.height() - height) <= 1 && abs(bar.bottom - tab.bottom) <= 1) return want

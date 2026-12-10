@@ -182,8 +182,8 @@ class ToolbarsTest {
 		check(described(activity, "Expanded").performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)) { "the switch cannot be clicked" }
 	}
 
-	/** The toolbar with a leading and a trailing item: what holds the group of its main items, in which Find has its place. */
-	private fun toolbar(activity: GpuiActivity): View = described(activity, "Find").parent.parent.parent as View
+	/** The toolbar with a leading and a trailing item: what holds the place of Find, one of its main items. */
+	private fun toolbar(activity: GpuiActivity): View = described(activity, "Find").parent.parent as View
 
 	/** The vertical toolbar with a FAB: what holds the column of its items, in which Down has its place. */
 	private fun column(activity: GpuiActivity): View = anyLabelled(activity, "Down").parent.parent.parent as View

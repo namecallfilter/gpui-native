@@ -51,7 +51,7 @@ class NavigationBarsTest {
 				// The indicators move on every frame, which leaves a slow device no idle time to wait for.
 				val (widths, centered) = now { indicators(it) to listOf("Add", "Search").all { label -> centered(indicator(it, label)) } }
 				seen += widths
-				assertTrue("each indicator is in the middle of its place as they go through $seen", centered)
+				assertTrue("each indicator is in the middle of its item as they go through $seen", centered)
 				if (widths == (0 to full)) break
 				check(SystemClock.uptimeMillis() < deadline) { "the indicators went through $seen" }
 				SystemClock.sleep(16)
@@ -98,9 +98,8 @@ class NavigationBarsTest {
 				val safe = insets(content, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 				assertTrue("the system bars cover the bottom of the window", safe.bottom > 0)
 				for (label in listOf("Add", "New")) {
-					// The row of items is in what pads it, in the bar.
 					val row = item(activity, label).parent as View
-					val bar = row.parent.parent as View
+					val bar = row.parent as View
 					// The bar is laid out in dp, which can round a pixel away from the safe area's.
 					val below = bar.height - row.height
 					assertTrue("$label's bar reaches $below px below its items, not ${safe.bottom}", abs(below - safe.bottom) <= 1)
@@ -121,41 +120,27 @@ class NavigationBarsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/**
-	 * The item whose label is [label]: the label is in the item where the icon is above it, and in the item's indicator
-	 * where the icon is before it.
-	 */
-	private fun item(activity: GpuiActivity, label: String): View {
-		val parent = element(activity, label).parent as View
-		return if (label in START) parent.parent as View else parent
-	}
+	/** The item whose label is [label]. */
+	private fun item(activity: GpuiActivity, label: String): View = element(activity, label)
 
-	/** What draws the indicator of the item whose label is [label], in the first child of the indicator's place. */
-	private fun indicator(activity: GpuiActivity, label: String): View =
-		((pill(activity, label) as ViewGroup).getChildAt(0) as ViewGroup).getChildAt(0)
+	/** What draws the indicator of the item whose label is [label], the first view in the item. */
+	private fun indicator(activity: GpuiActivity, label: String): View = (item(activity, label) as ViewGroup).getChildAt(0)
 
 	/**
-	 * Whether the item whose label is [label] shows a press in the last child of its indicator's place. Android passes a
-	 * press down to each view in the item that is not clickable, whether or not it shows it, so the child must also have
-	 * the ripple that the host sets as its foreground.
+	 * Whether the item whose label is [label] shows a press. Android passes a press down to each view in the item that is
+	 * not clickable, whether or not it shows it, so one must also have the ripple that the host sets as its foreground.
 	 */
-	private fun pressShown(activity: GpuiActivity, label: String): Boolean {
-		val pill = pill(activity, label) as ViewGroup
-		val ripple = pill.getChildAt(pill.childCount - 1)
-		return ripple.isPressed && ripple.foreground is RippleDrawable
-	}
-
-	/** The place of the indicator of the item whose label is [label], the item's first child. */
-	private fun pill(activity: GpuiActivity, label: String): View = (item(activity, label) as ViewGroup).getChildAt(0)
+	private fun pressShown(activity: GpuiActivity, label: String): Boolean =
+		views(item(activity, label)).any { it.isPressed && it.foreground is RippleDrawable }
 
 	/** The widths of the indicators of the top bar's Add and Search, in pixels. */
 	private fun indicators(activity: GpuiActivity): Pair<Int, Int> =
 		indicator(activity, "Add").width to indicator(activity, "Search").width
 
-	/** Whether [indicator] is in the middle of its place, to a pixel. */
+	/** Whether [indicator] is in the middle of its item, to a pixel. */
 	private fun centered(indicator: View): Boolean {
-		val place = indicator.parent as View
-		return abs(indicator.left + indicator.right - place.width) <= 2
+		val item = indicator.parent as View
+		return abs(indicator.left + indicator.right - item.width) <= 2
 	}
 
 	/** Waits for the line that says the items were clicked [clicks] times, the last on [label]. */

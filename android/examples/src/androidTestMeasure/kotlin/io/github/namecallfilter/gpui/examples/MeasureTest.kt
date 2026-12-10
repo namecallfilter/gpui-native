@@ -2,6 +2,7 @@ package io.github.namecallfilter.gpui.examples
 
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -204,12 +205,19 @@ class MeasureTest {
 		return Said(text, x.toFloat(), y.toFloat(), width.toFloat(), height.toFloat())
 	}
 
-	/** Checks that [said] is the frame that the view of the element that says it is laid out in. */
+	/**
+	 * Checks that [said] is the frame that the view of the element that says it is laid out in, from the sidebar at the
+	 * start of its row if there is one before it.
+	 */
 	private fun assertIsFrameOfView(scenario: ActivityScenario<GpuiActivity>, said: Said) {
-		val frame = onActivity(scenario) { Frame(element(it, said.text)) }
+		val (sidebar, frame) = onActivity(scenario) {
+			val view = element(it, said.text)
+			val parent = view.parent as ViewGroup
+			parent.getChildAt(parent.indexOfChild(view) - 1)?.let(::Frame) to Frame(view)
+		}
 		val density = frame.density
-		assertEquals("x of $frame", frame.x / density, said.x, TOLERANCE)
-		assertEquals("y of $frame", frame.y / density, said.y, TOLERANCE)
+		assertEquals("x of $frame", (frame.x - (sidebar?.x ?: 0)) / density, said.x, TOLERANCE)
+		assertEquals("y of $frame", (frame.y - (sidebar?.y ?: 0)) / density, said.y, TOLERANCE)
 		assertEquals("width of $frame", frame.width / density, said.width, TOLERANCE)
 		assertEquals("height of $frame", frame.height / density, said.height, TOLERANCE)
 	}

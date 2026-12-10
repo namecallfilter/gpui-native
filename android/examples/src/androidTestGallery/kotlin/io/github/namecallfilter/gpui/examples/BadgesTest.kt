@@ -2,7 +2,6 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Rect
 import android.view.View
-import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -23,23 +22,24 @@ class BadgesTest {
 		inBaseline(::show) { scenario ->
 			onActivity(scenario) { activity ->
 				val density = activity.resources.displayMetrics.density
-				// The left and top of each badge in its box, from the box's right edge and top, and its size, in dp,
-				// where a width of 0 is any wider than 16 dp.
+				// The left and top of each badge from its icon's right edge and top, and its size, in dp, where a width of 0
+				// is any wider than 16 dp.
 				for ((name, expected) in listOf(
 					"Inbox" to listOf(6, 0, 6, 6),
 					"Mail" to listOf(12, -2, 16, 16),
 					"Chats" to listOf(12, -2, 0, 16),
 				)) {
-					val box = box(activity, name)
-					val badge = box.getChildAt(1)
-					check(listOf(box.width, box.height).all { abs(it - 24 * density) <= 1 }) {
-						"$name's box is ${box.width} by ${box.height} px, not as big as its icon"
+					val icon = neighbor(activity, name, -2)
+					val badge = badge(activity, name)
+					val text = textView(activity, name)
+					check(Size(icon).isDp(24, 24) && abs(text.left - icon.right - 32 * density) <= 1) {
+						"$name's text is ${text.left - icon.right} px after its icon, not the row's gap of 32 dp after a box as big as the icon"
 					}
 					val (fromRight, top, width, height) = expected
-					val placed = listOf(box.width - badge.left to fromRight, badge.top to top, badge.height to height) +
+					val placed = listOf(icon.right - badge.left to fromRight, badge.top - icon.top to top, badge.height to height) +
 						if (width == 0) emptyList() else listOf(badge.width to width)
 					check(placed.all { (pixels, dp) -> abs(pixels - dp * density) <= 1 } && (width != 0 || badge.width > 16 * density)) {
-						"$name's badge is at ${badge.left}, ${badge.top} px in a box ${box.width} px wide, ${badge.width} by ${badge.height} px"
+						"$name's badge is ${Frame(badge)} beside its icon ${Frame(icon)}"
 					}
 				}
 			}
@@ -76,11 +76,8 @@ class BadgesTest {
 		}
 	}
 
-	/** The badged box first in the row of the text [name]. */
-	private fun box(activity: GpuiActivity, name: String): ViewGroup = (element(activity, name).parent as ViewGroup).getChildAt(0) as ViewGroup
-
-	/** The place of the badge in the box of the row of the text [name]. */
-	private fun badge(activity: GpuiActivity, name: String): View = box(activity, name).getChildAt(1)
+	/** The badge in the row of the text [name], after its icon and before the text. */
+	private fun badge(activity: GpuiActivity, name: String): View = neighbor(activity, name, -1)
 
 	private companion object {
 		/** Material's baseline light error color. */

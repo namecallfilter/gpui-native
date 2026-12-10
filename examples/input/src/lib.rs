@@ -3,7 +3,8 @@
 //! the keyboard while it is up, a button that focuses the message and one that starts over, whatever
 //! the user has typed. A line counts the edits of the message that the app heard. The lines of text
 //! and the inputs scroll where they do not fit above the buttons. An input lightens while it has
-//! focus out of touch mode, as after a key.
+//! focus out of touch mode, as after a key. The message's input is outlined in red while the message
+//! is too long.
 
 use gpui::native::{
 	ImeAction, InputType, KeyboardAvoidingElement, SafeAreaElement, TextInputEvent, TextInputState,
@@ -12,7 +13,7 @@ use gpui::native::{
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Entity, Result, Stateful, Subscription, Window,
-	WindowHandle, WindowOptions, div, rgb, white,
+	WindowHandle, WindowOptions, div, px, rgb, white,
 };
 
 fn main() {
@@ -22,6 +23,9 @@ fn main() {
 }
 
 gpui::native::android_entry!(main);
+
+/// The most characters a message has before its input is outlined as too long.
+const MESSAGE_LIMIT: usize = 20;
 
 /// The app's one screen.
 pub struct Form {
@@ -74,13 +78,20 @@ impl Render for Form {
 					.child(format!("Notes: {notes} lines"))
 					.child(format!("Message edits: {}", self.edits))
 					.child(
-						text_input(&self.message)
-							.hint("Message")
-							.ime_action(ImeAction::Send)
+						div()
 							.mt_4()
-							.p_2()
-							.bg(rgb(0x2b_2d31))
-							.focus_visible(|style| style.bg(rgb(0x38_3a40))),
+							.p(px(2.))
+							.when(message.chars().count() > MESSAGE_LIMIT, |outline| {
+								outline.bg(rgb(0xc2_3b3b))
+							})
+							.child(
+								text_input(&self.message)
+									.hint("Message")
+									.ime_action(ImeAction::Send)
+									.p_2()
+									.bg(rgb(0x2b_2d31))
+									.focus_visible(|style| style.bg(rgb(0x38_3a40))),
+							),
 					)
 					.child(
 						text_input(&self.password)
