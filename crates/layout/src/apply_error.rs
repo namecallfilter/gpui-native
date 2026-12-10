@@ -51,7 +51,7 @@ pub enum ApplyError {
 	ValueNotScrollLinked { value: ValueId },
 	#[error("`PressValues` names {value:?}, which no press moves")]
 	ValueNotPressLinked { value: ValueId },
-	#[error("`Drag` moves {value:?}, which is not free")]
+	#[error("a drag moves {value:?}, which is not free")]
 	ValueNotFree { value: ValueId },
 	#[error("`BackValue` names {value:?}, which no back gesture moves")]
 	ValueNotBackLinked { value: ValueId },

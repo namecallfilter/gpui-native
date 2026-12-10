@@ -281,6 +281,10 @@ props! {
 	/// reported only once no second tap can follow it, and two that make a double tap are not
 	/// reported as clicks. A node that has this is `Clickable` too.
 	DoubleTappable = 92 => bool = false,
+	/// A drag that a finger runs together with the node's `Drag`, along the other axis: a touch
+	/// that starts either starts both. They move different values, and neither has content scroll
+	/// at a bound. A node that has this has a `Drag`.
+	DragAcross = 93 => Option<Drag<'text>> = None,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

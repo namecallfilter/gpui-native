@@ -1,7 +1,7 @@
 use gpui_native_layout::{ApplyError, LayoutTree};
 use gpui_native_wire::{
 	Axis, BatchWriter, Binding, ContentScroll, Drag, DragKind, MappingBuf, NodeId, NodeKind, Prop,
-	PropChange, PropId, SnapPointsBuf, StopsBuf, TravelUnit, ValueId, ValueIds, ValueIdsBuf,
+	PropChange, PropId, SnapPoints, StopsBuf, TravelUnit, ValueId, ValueIds, ValueIdsBuf,
 	ValueSource,
 };
 
@@ -239,8 +239,12 @@ fn a_node_presses_only_press_linked_values_and_its_scrolls_move_none() {
 fn drag(
 	writer: &mut BatchWriter, node: u32, value: u32, axis: Axis, scrolls_content_at: ContentScroll,
 ) {
-	let snap_points = SnapPointsBuf::default();
-	set(writer, node, [Prop::Drag(Some(Drag {
+	let drag = drag_of(value, axis, scrolls_content_at);
+	set(writer, node, [Prop::Drag(Some(drag))]);
+}
+
+fn drag_of(value: u32, axis: Axis, scrolls_content_at: ContentScroll) -> Drag<'static> {
+	Drag {
 		kind: DragKind::Movement,
 		axis,
 		value: ValueId(value),
@@ -248,13 +252,13 @@ fn drag(
 		max: 1.,
 		travel_unit: TravelUnit::OwnSize,
 		travel: 1.,
-		snap_points: snap_points.as_records(),
+		snap_points: SnapPoints::NONE,
 		settle: spring(),
 		scrolls_content_at,
 		presses: ValueIds::NONE,
 		velocity_threshold: None,
 		positional_threshold: None,
-	}))]);
+	}
 }
 
 /// The tree of [`bound`] with node 2 dragging value 1, and node 1's opacity no longer bound to it.
@@ -276,6 +280,38 @@ fn a_value_that_a_node_drags_is_deleted_once_no_node_drags_it() {
 	apply(&mut dragged(), |writer| {
 		set(writer, 2, [Prop::Drag(None)]);
 		writer.delete_value(ValueId(1));
+	});
+}
+
+#[test]
+fn a_node_drags_a_free_value_across_another_until_it_no_longer_does() {
+	let across = |writer: &mut BatchWriter, value| {
+		let drag = drag_of(value, Axis::Horizontal, ContentScroll::Never);
+		set(writer, 2, [Prop::DragAcross(Some(drag))]);
+	};
+	assert_eq!(
+		try_apply(&mut scroll_linked(), |writer| across(writer, 2)),
+		Err(ApplyError::ValueNotFree { value: ValueId(2) })
+	);
+	let both = || {
+		let mut tree = dragged();
+		apply(&mut tree, |writer| {
+			writer.create_value(ValueId(2), 0., ValueSource::Free);
+			across(writer, 2);
+		});
+		tree
+	};
+	for value in [1, 2] {
+		assert_eq!(
+			try_apply(&mut both(), |writer| writer.delete_value(ValueId(value))),
+			Err(ApplyError::ValueDeletedInUse {
+				value: ValueId(value)
+			})
+		);
+	}
+	apply(&mut both(), |writer| {
+		set(writer, 2, [Prop::DragAcross(None)]);
+		writer.delete_value(ValueId(2));
 	});
 }
 

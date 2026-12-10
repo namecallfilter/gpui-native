@@ -628,6 +628,11 @@ features and font fallbacks.
   once the finger has moved the value `Drag::positional_threshold` past the one before, as Compose's sheet does
   at 125 dp a second and 56 dp. By default a fling is as fast as Android's minimum fling velocity, and the
   positional threshold is half the way, which is the nearest.
+  - `Drag::across` has the finger run a second drag along the other axis, so that an element moves both ways at
+    once: a touch that moves past touch slop either way starts both, and takes the touch from an element around
+    it that scrolls either way. Each drag moves and settles a value of its own, which emits its own `DragEnded`,
+    and something else that takes one value over leaves the other with the finger. Neither of the two has
+    content scroll.
   - Only content that scrolls up and down moves a value this way. Android's `HorizontalScrollView` tells
     the views around it nothing of its scrolls, so inside a horizontal drag a scroll container that scrolls
     sideways is left to the drag, which takes the touch first, whether or not the drag has content scroll.
