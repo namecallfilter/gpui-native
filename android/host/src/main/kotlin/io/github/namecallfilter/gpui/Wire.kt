@@ -195,6 +195,7 @@ internal object Wire {
 		const val BACKGROUND_GRADIENT = 230
 		const val CLIP_SHAPE = 231
 		const val BLUR = 232
+		const val AUTOFILL_HINTS = 233
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val OVERLAY_MODAL = 502
@@ -1284,6 +1285,7 @@ internal object Wire {
 		abstract fun backgroundGradient(value: Gradient?)
 		abstract fun clipShape(value: Outline?)
 		abstract fun blur(value: Float)
+		abstract fun autofillHints(value: String)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun overlayModal(value: Boolean)
@@ -1436,6 +1438,7 @@ internal object Wire {
 				PropId.BACKGROUND_GRADIENT -> backgroundGradient(if (buffer.get().toInt() != 0) readGradient(buffer) else null)
 				PropId.CLIP_SHAPE -> clipShape(if (buffer.get().toInt() != 0) readOutline(buffer) else null)
 				PropId.BLUR -> blur(buffer.getFloat())
+				PropId.AUTOFILL_HINTS -> autofillHints(readString(buffer))
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.OVERLAY_MODAL -> overlayModal(buffer.get().toInt() != 0)
@@ -1591,6 +1594,7 @@ internal object Wire {
 				PropId.BACKGROUND_GRADIENT -> backgroundGradient(null)
 				PropId.CLIP_SHAPE -> clipShape(null)
 				PropId.BLUR -> blur(0.0f)
+				PropId.AUTOFILL_HINTS -> autofillHints("")
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.OVERLAY_MODAL -> overlayModal(false)
@@ -1745,6 +1749,7 @@ internal object Wire {
 			backgroundGradient(null)
 			clipShape(null)
 			blur(0.0f)
+			autofillHints("")
 			nativeViewName("")
 			ripple(null)
 			overlayModal(false)

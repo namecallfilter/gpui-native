@@ -142,7 +142,9 @@ pub use system_method::{HapticFeedback, ToastDuration};
 pub use system_palette::{SystemPalette, TonalPalette};
 #[cfg(feature = "test-support")]
 pub use test_app::TestApp;
-pub use text_input::{ImeAction, InputType, TextInput, TextInputEvent, TextInputState, text_input};
+pub use text_input::{
+	AutofillHint, ImeAction, InputType, TextInput, TextInputEvent, TextInputState, text_input,
+};
 pub(crate) use text_input::{InputNode, TextReport};
 pub use touch_target::TouchTargetElement;
 pub(crate) use trace_section::TraceSection;

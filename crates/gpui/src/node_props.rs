@@ -261,6 +261,7 @@ struct InputProps {
 	selection_color: Option<wire::Rgba>,
 	read_only: bool,
 	disabled: bool,
+	autofill_hints: SharedString,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -824,6 +825,7 @@ impl NodeProps {
 			selection_color: input.selection_color.map(rgba),
 			read_only: input.read_only,
 			disabled: input.disabled,
+			autofill_hints: input.autofill_hints.clone(),
 		};
 		self
 	}
@@ -935,7 +937,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 148] {
+	fn props(&self) -> [Prop<'_>; 149] {
 		self.props_with_style(&self.style)
 	}
 
@@ -948,7 +950,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 148] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 149] {
 		let Self {
 			style: _,
 			text,
@@ -1115,6 +1117,7 @@ impl NodeProps {
 			Prop::BackgroundGradient(style.background_gradient),
 			Prop::ClipShape(clip_shape.as_ref().map(wire::OutlineBuf::as_outline)),
 			Prop::Blur(style.blur),
+			Prop::AutofillHints(&input.autofill_hints),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -1176,6 +1179,7 @@ impl Default for NodeProps {
 				selection_color: None,
 				read_only: false,
 				disabled: false,
+				autofill_hints: SharedString::default(),
 			},
 			native_view: SharedString::default(),
 			accessibility: Accessibility::default(),
