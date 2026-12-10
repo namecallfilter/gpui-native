@@ -1,5 +1,6 @@
 //! Images at the size they have and at the sizes their styles give them, images fitted to their
-//! elements in each way, images that a touch changes, and animated images.
+//! elements in each way, images that a touch changes, an image with other elements in its place
+//! until it is loaded, and animated images.
 //!
 //! The images are the Android assets of the example's app. A string that names one is not a URI
 //! as GPUI has it, because it has no host, so each is given as a [`SharedUri`].
@@ -11,7 +12,7 @@ use gpui::native::{InlineImage, SafeAreaElement, StyledTextExt};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, Img, MouseButton, ObjectFit, Result, SharedUri, StyledText, Window,
-	WindowHandle, WindowOptions, div, img, px, size, uniform_list, white,
+	WindowHandle, WindowOptions, blue, div, green, img, px, size, uniform_list, white,
 };
 
 /// 40 by 20 pixels: ten columns of red and then thirty of blue.
@@ -32,6 +33,9 @@ const MISSING: &str = "file:///android_asset/missing.png";
 /// Nothing serves this unless the example's device test does, which serves the flag.
 const SERVED: &str = "http://127.0.0.1:8317/flag.png";
 
+/// As [`SERVED`], but the device test has this one wait for the flag first.
+const SERVED_LATE: &str = "http://127.0.0.1:8318/flag.png";
+
 /// A file of the example's app, which has none unless the example's device test saves the flag
 /// as it. A string with a space in it is not a URI, so this is given as a path.
 const SAVED: &str = "/data/data/io.github.namecallfilter.gpui.images/files/flag #1.png";
@@ -50,8 +54,9 @@ gpui::native::android_entry!(main);
 /// The app's one screen: rows of images, then an image and a square that show the same image,
 /// which a click on the square replaces with another and every third click with none, an image
 /// that every other finger that goes down on it shows in gray and covering its element, the flag
-/// covering an element that hides what overflows it, a list of images, and an element that scrolls
-/// animated images, the last of them in a text that counts those fingers.
+/// covering an element that hides what overflows it, an image with other elements in its place until
+/// it is loaded, a list of images, and an element that scrolls animated images, the last of them in
+/// a text that counts those fingers.
 #[derive(Debug)]
 pub struct Images {
 	clicks: u32,
@@ -108,10 +113,13 @@ impl Render for Images {
 							.child(pressed.on_mouse_down(MouseButton::Left, press)),
 					),
 			)
-			.child(row([asset(FLAG)
-				.size(px(40.))
-				.object_fit(ObjectFit::Cover)
-				.overflow_hidden()]))
+			.child(row([
+				asset(FLAG)
+					.size(px(40.))
+					.object_fit(ObjectFit::Cover)
+					.overflow_hidden(),
+				replaced(),
+			]))
 			.child(uniform_list("rows", 2, rows).h(px(64.)))
 			.child(
 				div()
@@ -160,6 +168,14 @@ fn fits_in_other_elements() -> [Img; 3] {
 			.object_fit(ObjectFit::ScaleDown),
 		asset(FLAG).w(px(60.)).h(px(40.)),
 	]
+}
+
+/// The image that the device test serves when it is told to, with a blue box in its place while it
+/// loads and a green one if nothing serves it.
+fn replaced() -> Img {
+	img(SERVED_LATE)
+		.with_loading(|| div().w(px(30.)).h(px(20.)).bg(blue()).into_any_element())
+		.with_fallback(|| div().size(px(20.)).bg(green()).into_any_element())
 }
 
 /// How many fingers went down, after an animated image.

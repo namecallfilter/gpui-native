@@ -11,9 +11,9 @@ use crate::native::{
 };
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, App, Background, BoxShadow, DefiniteLength, Display,
-	Entity, Fill, FlexDirection, FlexWrap, FontStyle, Hsla, ImageSource, ImageStyle, Length,
-	ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Size, Style, StyleRefinement,
-	StyledText, TextAlign, TextRun, TextStyle, Visibility, WhiteSpace, px, transparent_black,
+	Entity, Fill, FlexDirection, FlexWrap, FontStyle, Hsla, ImageStyle, Length, ObjectFit,
+	Overflow, Pixels, Position, Rgba, SharedString, Size, Style, StyleRefinement, StyledText,
+	TextAlign, TextRun, TextStyle, Visibility, WhiteSpace, px, transparent_black,
 };
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
@@ -245,6 +245,7 @@ struct ImageProps {
 	source: SharedString,
 	object_fit: wire::ObjectFit,
 	grayscale: bool,
+	reports_load: bool,
 }
 
 /// How an element is pressed: the style it has while it is, the color of the ripple drawn over it
@@ -698,10 +699,15 @@ impl NodeProps {
 		self
 	}
 
-	/// These props for an image node that shows the image at `source` as `style` has it.
-	pub(crate) fn with_image(mut self, source: &ImageSource, style: &ImageStyle) -> Self {
+	/// Where the host loads the image of an image node from, which is empty if it is nowhere.
+	pub(crate) fn image_source(&self) -> &SharedString {
+		&self.image.source
+	}
+
+	/// These props for an image node that shows the image at the URI `source` as `style` has it.
+	pub(crate) fn with_image(mut self, source: SharedString, style: &ImageStyle) -> Self {
 		self.image = ImageProps {
-			source: source.location(),
+			source,
 			object_fit: match style.object_fit {
 				ObjectFit::Fill => wire::ObjectFit::Fill,
 				ObjectFit::Contain => wire::ObjectFit::Contain,
@@ -710,6 +716,7 @@ impl NodeProps {
 				ObjectFit::None => wire::ObjectFit::None,
 			},
 			grayscale: style.grayscale,
+			reports_load: style.has_replacement(),
 		};
 		self
 	}
@@ -842,7 +849,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 133] {
+	fn props(&self) -> [Prop<'_>; 134] {
 		self.props_with_style(&self.style)
 	}
 
@@ -851,7 +858,7 @@ impl NodeProps {
 		clippy::too_many_lines,
 		reason = "the array names each prop of the wire on a line of its own"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 133] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 134] {
 		let Self {
 			style: _,
 			text,
@@ -997,6 +1004,7 @@ impl NodeProps {
 			Prop::BorderGapEdge(style.border_gap_edge),
 			Prop::BorderGapStart(style.border_gap_start),
 			Prop::BorderGapLength(style.border_gap_length),
+			Prop::ReportsImageLoad(image.reports_load),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -1041,6 +1049,7 @@ impl Default for NodeProps {
 				source: SharedString::default(),
 				object_fit: wire::ObjectFit::Contain,
 				grayscale: false,
+				reports_load: false,
 			},
 			focusable: false,
 			svg: SharedString::default(),

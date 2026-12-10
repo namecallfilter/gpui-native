@@ -53,7 +53,8 @@ wire_enum! {
 		/// A list of rows that scrolls up and down. It has no children: the host asks for the
 		/// rows it shows, and is given a node for each.
 		List = 4,
-		/// An image, which the host loads from the node's `ImageSource`. It has no children.
+		/// An image, which the host loads from the node's `ImageSource`. Its children are shown in
+		/// the image's place, until the host has an image to show.
 		Image = 5,
 		/// An SVG, which the host renders from the node's `SvgDocument` in the node's
 		/// `TextColor`. It has no children.

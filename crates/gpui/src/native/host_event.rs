@@ -1,14 +1,19 @@
 use std::time::Duration;
 
-use gpui_native_wire::{AttachmentId, BatchSeq, ClickSource, NodeId, PointerPhase, ValueId};
+use gpui_native_wire::{
+	AttachmentId, BatchSeq, ClickSource, ImageLoad, NodeId, PointerPhase, ValueId,
+};
 
-use crate::native::{DragEnded, Environment, HostError, RangeAction, RequestId, Settled};
+use crate::native::{
+	AppCallId, DragEnded, Environment, HostError, RangeAction, RequestId, Settled,
+};
 
 /// What a host tells the engine. Each event starts a turn on the app thread.
 ///
-/// Every event but the four that answer a [`HostRequest`](crate::native::HostRequest) names the
-/// attachment it comes from, and one from an attachment that is no longer the current one is dropped.
-/// A request outlives attachments, and an answer to one that the app has dropped is dropped.
+/// Every event but the last six names the attachment it comes from, and one from an attachment that is
+/// no longer the current one is dropped. Those six are of the calls that the app and its Android code
+/// make of each other, which need no attachment and outlive them: four answer a
+/// [`HostRequest`](crate::native::HostRequest), and are dropped if the app has dropped the request.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum HostEvent {
@@ -132,6 +137,16 @@ pub enum HostEvent {
 		node: NodeId,
 		width: f32,
 		height: f32,
+	},
+	/// The host's load of the image at `source` for the image `node`, whose `ReportsImageLoad`
+	/// prop is set, stands as `load`. A host reports that it is loading once that has taken 200
+	/// ms, and each time it ends. It reports where the load stands again when it is given that
+	/// prop after the fact. The app drops a report of a source that the node no longer has.
+	ImageLoad {
+		attachment: AttachmentId,
+		node: NodeId,
+		source: String,
+		load: ImageLoad,
 	},
 	/// The host wants a node for each of the rows from `start` up to `end` of the list `node`,
 	/// as the list is after the `ListSplice`, `ListScrollTo` or `ListScrollToStart` op that gave
@@ -291,4 +306,14 @@ pub enum HostEvent {
 		request: RequestId,
 		error: HostError,
 	},
+	/// The Android code makes `call` of the method that the app registered as `name`, with `arguments`,
+	/// which are JSON. The app answers with a [`HostRequest::Reply`](crate::native::HostRequest::Reply) or
+	/// a [`HostRequest::Fail`](crate::native::HostRequest::Fail).
+	MethodCalled {
+		call: AppCallId,
+		name: String,
+		arguments: String,
+	},
+	/// The Android code has given `call` up. The app drops what answers it, if it has not answered yet.
+	CallCancelled { call: AppCallId },
 }

@@ -1,6 +1,10 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.PlaybackState
 import android.os.SystemClock
 import android.view.View
 import android.view.View.MeasureSpec
@@ -10,7 +14,9 @@ import androidx.media3.ui.PlayerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.GpuiHost
 import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -213,10 +219,113 @@ class VideoTest {
 		}
 	}
 
+	@Test
+	fun theVideoPlaysOnAloneInPictureInPictureAndTheAppComesBackWhole() {
+		show { scenario ->
+			val video = onActivity(scenario) { player(it) }
+
+			onActivity(scenario) { click(it, "Pop out") }
+
+			fillsPictureInPicture(scenario)
+			assertSame("the video keeps its view", video, onActivity(scenario) { player(it) })
+
+			comeBack()
+			shown(scenario, "Shrink")
+			showsTheVideo(scenario, LARGE)
+		}
+	}
+
+	@Test
+	fun leavingTheAppGoesIntoPictureInPictureOnlyWhileTheAppAsksForThatAndTheVideoPlays() {
+		show { scenario ->
+			val activity = onActivity(scenario) { it }
+			val staysOnLeaving = {
+				leave()
+				awaitStage(activity, Stage.STOPPED)
+				assertFalse("the app is left", activity.isInPictureInPictureMode)
+				comeBack()
+			}
+			staysOnLeaving()
+			shown(scenario, "Pop out on leaving")
+
+			toggle(scenario, "Pop out on leaving", "Stay on leaving")
+			toggle(scenario, "Pause", "Play")
+			staysOnLeaving()
+			shown(scenario, "Stay on leaving")
+
+			toggle(scenario, "Play", "Pause")
+			leave()
+			fillsPictureInPicture(scenario)
+
+			comeBack()
+			shown(scenario, "Stay on leaving")
+		}
+	}
+
+	@Test
+	fun androidIsToldOfTheVideoAndItsMediaControlsControlIt() {
+		show { scenario ->
+			val (session, player) = awaitValue(scenario) { activity ->
+				val player = player(activity).player ?: return@awaitValue null
+				GpuiHost.mediaSessionToken?.let { MediaController(activity.applicationContext, it) to player }
+			}
+			val state = { session.playbackState?.state }
+			await(scenario) {
+				val metadata = session.metadata
+				metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) == "Quadrants" &&
+					metadata.getLong(MediaMetadata.METADATA_KEY_DURATION) == player.duration && state() == PlaybackState.STATE_PLAYING
+			}
+
+			session.transportControls.pause()
+			shown(scenario, "Play")
+			await(scenario) { !player.isPlaying && state() == PlaybackState.STATE_PAUSED }
+
+			val middle = onActivity(scenario) { player.duration / 2 }
+			session.transportControls.seekTo(middle)
+			await(scenario) { player.currentPosition == middle && session.playbackState?.position == middle }
+
+			session.transportControls.play()
+			shown(scenario, "Pause")
+			await(scenario) { player.isPlaying && state() == PlaybackState.STATE_PLAYING }
+		}
+	}
+
+	/** Waits until the activity is in picture-in-picture, where the video plays and fills the window. */
+	private fun fillsPictureInPicture(scenario: ActivityScenario<GpuiActivity>) {
+		val (width, height) = awaitValue(scenario) { activity ->
+			val window = activity.window.decorView
+			val video = player(activity)
+			val density = video.resources.displayMetrics.density
+			((video.width / density).toInt() to (video.height / density).toInt()).takeIf {
+				activity.isInPictureInPictureMode && video.player?.isPlaying == true &&
+					video.width == window.width && abs(video.height - window.height) <= 1 &&
+					abs(window.height - window.width * 9 / 16f) <= 1
+			}
+		}
+		awaitShown(scenario, RED, width / 4, height / 4, ENCODED) { player(it) }
+		awaitShown(scenario, GREEN, width * 3 / 4, height / 4, ENCODED) { player(it) }
+		awaitShown(scenario, BLUE, width / 4, height * 3 / 4, ENCODED) { player(it) }
+		awaitShown(scenario, YELLOW, width * 3 / 4, height * 3 / 4, ENCODED) { player(it) }
+	}
+
+	/** Leaves the app for the home screen, as the user does. */
+	private fun leave() {
+		InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+	}
+
+	/** Goes back to the activity that the app was left in, as the launcher does. */
+	private fun comeBack() {
+		val context = InstrumentationRegistry.getInstrumentation().targetContext
+		shell(
+			"am start --activity-single-top -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " +
+				"-n ${context.packageName}/${GpuiActivity::class.java.name}",
+		)
+	}
+
 	/**
-	 * Shows the app in touch mode with the video large, neither a poster nor framed, once its buttons
-	 * have been laid out and the window shown, to [check]. The app outlives each test's activities, so
-	 * it can start in another state.
+	 * Shows the app in touch mode with the video large and playing, neither a poster nor framed, and the
+	 * app staying behind as the user leaves it, once its buttons have been laid out and the window shown,
+	 * to [check]. The app outlives each test's activities, so it can start in another state.
 	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		// A test can leave the device out of touch mode and the app with the caption focused, which the
@@ -224,7 +333,14 @@ class VideoTest {
 		// nothing has.
 		InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			for ((label, otherwise) in listOf("Shrink" to "Grow", "Poster" to "Video", "Frame" to "Unframe")) {
+			val start = listOf(
+				"Shrink" to "Grow",
+				"Poster" to "Video",
+				"Frame" to "Unframe",
+				"Pause" to "Play",
+				"Pop out on leaving" to "Stay on leaving",
+			)
+			for ((label, otherwise) in start) {
 				if (shown(scenario, label, otherwise) == otherwise) toggle(scenario, otherwise, label)
 			}
 			check(scenario)

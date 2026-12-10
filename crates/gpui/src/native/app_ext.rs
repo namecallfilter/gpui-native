@@ -1,13 +1,18 @@
-use crate::App;
 use crate::element::seal::Sealed;
+use crate::native::media_session::{MediaAction, MediaActions, MediaSession, SetMediaSession};
+use crate::native::picture_in_picture::{
+	EnterPictureInPicture, PictureInPictureChanges, SetPictureInPictureOnLeave,
+};
 use crate::native::system_method::{
 	HapticFeedback, OpenCustomTab, PerformHapticFeedback, ShowToast, ToastDuration,
 };
 use crate::native::window_controls::{ScreenOrientation, SetKeepScreenOn, SetScreenOrientation};
-use crate::native::{HostCall, HostItems, HostMethod, HostStream};
+use crate::native::{AppMethod, HostCall, HostItems, HostMethod, HostStream};
+use crate::{App, Task};
 
-/// What this engine adds to [`App`]: the app's own Android code, Custom Tabs, haptic feedback,
-/// toasts, whether the screen stays on and which way up it is.
+/// What this engine adds to [`App`]: calls to and from its own Android code, Custom Tabs, haptic feedback,
+/// toasts, whether the screen stays on and which way up it is, picture-in-picture, and the media
+/// session.
 pub trait AppExt: Sealed {
 	/// Calls `method` on Android's main thread, once the turn that this is called in ends. The
 	/// methods that an app calls are started in the order it called them.
@@ -21,6 +26,21 @@ pub trait AppExt: Sealed {
 	///
 	/// It stays open as a call goes on, and is closed by dropping what this returns.
 	fn open_host_stream<S: HostStream>(&self, stream: &S) -> HostItems<S::Item>;
+
+	/// Registers `method` as what the app's Android code calls with `GpuiHost.callApp` for an
+	/// [`AppMethod`] of this name, in place of any registered as it before. `method` runs on the app's
+	/// thread, and the call returns what its task returns, or fails with the error.
+	///
+	/// The app registers its methods in the function it gives
+	/// [`Application::run`](crate::Application::run), as a call can be what starts the app, and fails if
+	/// nothing is registered by the time that function returns. The app then has no Activity: the
+	/// function runs as it always does, and the window is rendered once an Activity shows the app.
+	///
+	/// A call goes on across Activities, and the app's process for as long as the Android code waits for
+	/// it. If the Android code gives the call up, as when Android stops a worker, the task is dropped.
+	fn register_method<M: AppMethod>(
+		&mut self, method: impl Fn(M, &mut App) -> Task<anyhow::Result<M::Output>> + 'static,
+	);
 
 	/// Opens the web page at `url` in a Custom Tab of the user's browser, which is shown over the
 	/// Activity that shows the app and goes back to it. A browser that has no Custom Tabs opens the
@@ -57,6 +77,45 @@ pub trait AppExt: Sealed {
 	/// [`viewport_size`](crate::Window::viewport_size) says which way up it is.
 	#[track_caller]
 	fn set_screen_orientation(&self, orientation: Option<ScreenOrientation>);
+
+	/// Shows the app in picture-in-picture, in a small window over the other apps that is
+	/// `aspect_ratio` times as wide as it is high, or as near to that as Android allows, from 1:2.39 to
+	/// 2.39:1.
+	///
+	/// The call returns whether Android took the app there. It does not on a device that has no
+	/// picture-in-picture, as some with little memory have none, and for a user who turned it off for
+	/// the app. The call fails if the Activity is not in front or its manifest entry does not set
+	/// `android:supportsPictureInPicture="true"`.
+	fn enter_picture_in_picture(&self, aspect_ratio: f32) -> HostCall<bool>;
+
+	/// Has Android show the app in picture-in-picture, as
+	/// [`enter_picture_in_picture`](Self::enter_picture_in_picture) does, when the user leaves it for the
+	/// home screen or another app, or lets them leave it with `None`. It holds until the app sets it
+	/// again, in each Activity that shows the app.
+	///
+	/// An app sets it while it plays a video, and not while the video is paused.
+	#[track_caller]
+	fn set_picture_in_picture_on_leave(&self, aspect_ratio: Option<f32>);
+
+	/// Opens a stream of whether the app is shown in picture-in-picture: first whether it is now, and
+	/// then each change.
+	///
+	/// There is room for the video alone there, and the user's touches do not reach the app. A change
+	/// to `false` is the user's going back to the app or closing the window, after which the Activity
+	/// is not resumed.
+	fn picture_in_picture_changes(&self) -> HostItems<bool>;
+
+	/// Tells Android what the app plays, with `None` for nothing. Android shows it, and gives the app
+	/// what the user asks of it in [`media_actions`](Self::media_actions), with the buttons of the
+	/// picture-in-picture window, those of a headset and other devices that control media.
+	///
+	/// The app tells of it again at each change of what `session` says.
+	#[track_caller]
+	fn set_media_session(&self, session: Option<&MediaSession>);
+
+	/// Opens a stream of what the user asks of the media that the app plays, from now on. The app does
+	/// it, and tells of the change with [`set_media_session`](Self::set_media_session).
+	fn media_actions(&self) -> HostItems<MediaAction>;
 }
 
 impl Sealed for App {}
@@ -68,6 +127,12 @@ impl AppExt for App {
 
 	fn open_host_stream<S: HostStream>(&self, stream: &S) -> HostItems<S::Item> {
 		self.host_requests.open_stream(stream)
+	}
+
+	fn register_method<M: AppMethod>(
+		&mut self, method: impl Fn(M, &mut App) -> Task<anyhow::Result<M::Output>> + 'static,
+	) {
+		self.methods.register(method);
 	}
 
 	fn open_custom_tab(&self, url: &str) {
@@ -93,5 +158,25 @@ impl AppExt for App {
 
 	fn set_screen_orientation(&self, orientation: Option<ScreenOrientation>) {
 		self.tell_host(&SetScreenOrientation { orientation });
+	}
+
+	fn enter_picture_in_picture(&self, aspect_ratio: f32) -> HostCall<bool> {
+		self.call_host(&EnterPictureInPicture { aspect_ratio })
+	}
+
+	fn set_picture_in_picture_on_leave(&self, aspect_ratio: Option<f32>) {
+		self.tell_host(&SetPictureInPictureOnLeave { aspect_ratio });
+	}
+
+	fn picture_in_picture_changes(&self) -> HostItems<bool> {
+		self.open_host_stream(&PictureInPictureChanges)
+	}
+
+	fn set_media_session(&self, session: Option<&MediaSession>) {
+		self.tell_host(&SetMediaSession { session });
+	}
+
+	fn media_actions(&self) -> HostItems<MediaAction> {
+		self.open_host_stream(&MediaActions)
 	}
 }

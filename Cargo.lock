@@ -1206,6 +1206,7 @@ dependencies = [
  "gpui-native",
  "gpui-native-layout",
  "gpui-native-wire",
+ "serde",
 ]
 
 [[package]]

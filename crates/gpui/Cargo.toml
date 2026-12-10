@@ -46,6 +46,10 @@ name = "executor"
 required-features = ["test-support"]
 
 [[test]]
+name = "app_methods"
+required-features = ["test-support"]
+
+[[test]]
 name = "host_requests"
 required-features = ["test-support"]
 

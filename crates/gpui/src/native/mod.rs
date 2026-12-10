@@ -6,8 +6,9 @@
 //! drawn, transitions that the host runs, Android's ripple, boxes larger than an element that it takes
 //! touches in, numbers on the host that move props
 //! without a render, overlays, props that take their lengths from the frames of other
-//! elements, calls of the app's own Android code, Custom Tabs, haptic feedback, toasts, whether the
-//! screen stays on and which way up it is, and Android's permissions, pickers, share sheet and intents.
+//! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
+//! screen stays on and which way up it is, picture-in-picture, the media session, and Android's
+//! permissions, pickers, share sheet and intents.
 
 mod accessibility;
 mod activity;
@@ -15,6 +16,7 @@ mod activity;
 mod android;
 mod android_entry;
 mod app_ext;
+mod app_method;
 mod attachment;
 mod back;
 pub(crate) mod connection;
@@ -34,8 +36,10 @@ mod intents;
 mod keyboard;
 mod list_element;
 mod measured_element;
+mod media_session;
 mod native_view;
 mod overlay;
+mod picture_in_picture;
 mod queue;
 mod ripple;
 mod scroll_handle_ext;
@@ -55,6 +59,8 @@ mod window_ext;
 pub use accessibility::{Accessibility, AccessibleElement, DismissAction, RangeAction};
 pub use activity::ContextExt;
 pub use app_ext::AppExt;
+pub(crate) use app_method::AppMethods;
+pub use app_method::{AppCallId, AppMethod};
 pub(crate) use attachment::Base;
 pub use back::{BackEvent, BackHandlingElement};
 pub use connection::connect;
@@ -70,8 +76,8 @@ pub use environment::{Environment, LayoutDirection, SafeAreaElement};
 pub(crate) use frame_handle::FrameIds;
 pub use frame_handle::{FrameElement, FrameHandle, FrameLength};
 pub use gpui_native_wire::{
-	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase,
-	Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,
+	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, ImageLoad, LiveRegion, NodeId,
+	PointerPhase, Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,
 };
 pub use group_focus::GroupFocusElement;
 pub use host::{Clipboard, Fonts, Host};
@@ -88,6 +94,7 @@ pub use intents::{
 pub use keyboard::KeyboardAvoidingElement;
 pub use list_element::ListElement;
 pub use measured_element::MeasuredElement;
+pub use media_session::{MediaAction, MediaSession, PlaybackState};
 pub use native_view::{NativeView, native_view};
 pub(crate) use overlay::Anchor;
 pub use overlay::{Overlay, overlay};

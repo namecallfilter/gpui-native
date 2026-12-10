@@ -26,7 +26,7 @@ internal object SystemServices {
 
 	private lateinit var context: Context
 
-	/** Called on the main thread as each view is made, the first of which is made before the app starts. */
+	/** Called by [GpuiHost.start]. */
 	fun start(context: Context) {
 		if (::context.isInitialized) return
 		val app = context.applicationContext
@@ -43,6 +43,8 @@ internal object SystemServices {
 			Toast.makeText(app, it.getString("text"), it.getInt("duration")).show()
 		}
 		WindowControls.registerMethods()
+		PictureInPicture.registerMethods()
+		MediaSessions.registerMethods(app)
 		SystemIntents.register()
 	}
 

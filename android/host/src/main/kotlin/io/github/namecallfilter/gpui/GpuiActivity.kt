@@ -3,7 +3,7 @@ package io.github.namecallfilter.gpui
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -11,11 +11,7 @@ import android.view.View
 import android.view.WindowManager
 
 /**
- * Shows the app of a Rust library. The manifest names the library on the activity:
- *
- * ```xml
- * <meta-data android:name="io.github.namecallfilter.gpui.library" android:value="hello" />
- * ```
+ * Shows the app of the Rust library that the manifest names, as [GpuiView.load] says.
  *
  * In an app that is debuggable or profileable from the shell, the boolean extra [PERFORMANCE_OVERLAY] of the intent
  * that starts it, or of a new intent to it, shows or hides [GpuiView.performanceOverlay]:
@@ -30,11 +26,7 @@ open class GpuiActivity : Activity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		val metaData = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA).metaData
-		val library = checkNotNull(metaData?.getString(LIBRARY)) {
-			"the manifest gives ${componentName.className} no `$LIBRARY` meta-data naming the app's library"
-		}
-		GpuiView.load(library)
+		GpuiView.load(this)
 
 		drawEdgeToEdge()
 		view = GpuiView(this)
@@ -88,10 +80,18 @@ open class GpuiActivity : Activity() {
 		if (!view.onBackPressed()) super.onBackPressed()
 	}
 
+	override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+		super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+		view.onPictureInPictureModeChanged(isInPictureInPictureMode)
+	}
+
+	override fun onUserLeaveHint() {
+		super.onUserLeaveHint()
+		view.onUserLeaveHint()
+	}
+
 	companion object {
 		/** The boolean extra of an intent to the activity that shows or hides [GpuiView.performanceOverlay]. */
 		const val PERFORMANCE_OVERLAY = "io.github.namecallfilter.gpui.PERFORMANCE_OVERLAY"
-
-		private const val LIBRARY = "io.github.namecallfilter.gpui.library"
 	}
 }

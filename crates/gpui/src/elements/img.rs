@@ -1,8 +1,10 @@
 // Adapted from gpui 0.2.2, `src/elements/img.rs`.
 
+use std::fmt::{self, Debug, Formatter};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use gpui_native_wire::ImageLoad;
 use http::Uri;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC};
 
@@ -104,10 +106,37 @@ impl From<PathBuf> for ImageSource {
 }
 
 /// The style of an image element.
-#[derive(Debug)]
 pub struct ImageStyle {
 	pub(crate) grayscale: bool,
 	pub(crate) object_fit: ObjectFit,
+	loading: Option<Box<dyn Fn() -> AnyElement>>,
+	fallback: Option<Box<dyn Fn() -> AnyElement>>,
+}
+
+impl ImageStyle {
+	/// Whether anything is shown in the image's place while it is not.
+	pub(crate) fn has_replacement(&self) -> bool {
+		self.loading.is_some() || self.fallback.is_some()
+	}
+
+	/// What is shown in the place of an image whose load stands as `load`.
+	pub(crate) fn replacement(&self, load: ImageLoad) -> Option<AnyElement> {
+		let replacement = match load {
+			ImageLoad::Loading => &self.loading,
+			ImageLoad::Loaded => &None,
+			ImageLoad::Failed => &self.fallback,
+		};
+		replacement.as_ref().map(|element| element())
+	}
+}
+
+impl Debug for ImageStyle {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("ImageStyle")
+			.field("grayscale", &self.grayscale)
+			.field("object_fit", &self.object_fit)
+			.finish_non_exhaustive()
+	}
 }
 
 impl Default for ImageStyle {
@@ -115,6 +144,8 @@ impl Default for ImageStyle {
 		Self {
 			grayscale: false,
 			object_fit: ObjectFit::Contain,
+			loading: None,
+			fallback: None,
 		}
 	}
 }
@@ -137,6 +168,21 @@ pub trait StyledImage: Sized {
 		self.image_style().object_fit = object_fit;
 		self
 	}
+
+	/// Set what is shown in the place of an image that cannot be loaded, inside its element.
+	#[must_use]
+	fn with_fallback(mut self, fallback: impl Fn() -> AnyElement + 'static) -> Self {
+		self.image_style().fallback = Some(Box::new(fallback));
+		self
+	}
+
+	/// Set what is shown in the place of an image, inside its element, once it has been loading
+	/// for 200 milliseconds and until it is loaded.
+	#[must_use]
+	fn with_loading(mut self, loading: impl Fn() -> AnyElement + 'static) -> Self {
+		self.image_style().loading = Some(Box::new(loading));
+		self
+	}
 }
 
 impl StyledImage for Img {
@@ -153,13 +199,15 @@ impl StyledImage for Stateful<Img> {
 
 /// An image element.
 ///
-/// It becomes an image view on the host, which loads the image, keeps the images it has loaded
-/// and shows nothing until it has this one. An image that fails to load shows nothing either.
+/// It becomes an image view on the host, which loads the image and keeps the images it has loaded.
+/// Until it has this one, or if it cannot load it, it shows what
+/// [`with_loading`](StyledImage::with_loading) and [`with_fallback`](StyledImage::with_fallback)
+/// give it, and nothing without them.
 ///
 /// The image is as large as its style makes it. Where that leaves its width or its height auto,
-/// it is as many pixels wide or high as the image is once the host has loaded it, and nothing
-/// before. If only one of the two is auto and the other is a length in pixels or rems, the image
-/// keeps its ratio.
+/// it is as many pixels wide or high as the image is once the host has loaded it, and as what is
+/// shown in its place before. If only one of the two is auto and the other is a length in pixels
+/// or rems, the image keeps its ratio.
 #[derive(Debug)]
 pub struct Img {
 	interactivity: Interactivity,

@@ -9,7 +9,7 @@ use std::time::Duration;
 use async_task::Runnable;
 use gpui_native_layout::LayoutTree;
 use gpui_native_wire::{
-	AttachmentId, Batch, BatchSeq, ClickSource, Header, NodeId, PointerPhase, ValueId,
+	AttachmentId, Batch, BatchSeq, ClickSource, Header, ImageLoad, NodeId, PointerPhase, ValueId,
 };
 
 use crate::executor::send_task;
@@ -328,6 +328,24 @@ impl TestApp {
 		});
 	}
 
+	/// Reports that the load of the image at `source` for the image `node` stands as `load`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn image_load(&mut self, node: NodeId, source: &str, load: ImageLoad) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("an image is loaded for a view of the host that is attached");
+		self.send(HostEvent::ImageLoad {
+			attachment: attached.id,
+			node,
+			source: source.to_owned(),
+			load,
+		});
+	}
+
 	/// Asks for a node for each of the rows `rows` of the list `node`, which the host has as it
 	/// is after the splice that gave it `version`.
 	///
@@ -598,8 +616,8 @@ impl TestApp {
 		mem::take(&mut self.batches)
 	}
 
-	/// Returns what the app asked of its Android code since the last call, oldest first. The test
-	/// answers with [`send`](Self::send).
+	/// Returns what the app asked of its Android code and answered it since the last call, oldest first.
+	/// The test answers, and calls the app's methods, with [`send`](Self::send).
 	pub fn take_host_requests(&mut self) -> Vec<HostRequest> {
 		self.requests.try_iter().collect()
 	}
@@ -697,6 +715,7 @@ impl TestApp {
 			| HostEvent::Pointer { .. }
 			| HostEvent::Scroll { .. }
 			| HostEvent::CanvasSize { .. }
+			| HostEvent::ImageLoad { .. }
 			| HostEvent::ListRange { .. }
 			| HostEvent::ListScroll { .. }
 			| HostEvent::RowReleased { .. }
@@ -714,7 +733,9 @@ impl TestApp {
 			| HostEvent::Reply { .. }
 			| HostEvent::StreamItem { .. }
 			| HostEvent::StreamEnded { .. }
-			| HostEvent::RequestFailed { .. } => {}
+			| HostEvent::RequestFailed { .. }
+			| HostEvent::MethodCalled { .. }
+			| HostEvent::CallCancelled { .. } => {}
 		}
 		self.engine.handle(event);
 	}

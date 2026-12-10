@@ -12,7 +12,7 @@ use std::{iter, mem, vec};
 use canvas::Canvas;
 use collections::FxHashSet;
 use gpui_native_wire::{
-	AnimatedValues, BatchWriter, DisplayListBuf, ListAlignment, NodeId, NodeKind, Rows,
+	AnimatedValues, BatchWriter, DisplayListBuf, ImageLoad, ListAlignment, NodeId, NodeKind, Rows,
 };
 use inherited_text::InheritedText;
 use list::List;
@@ -32,9 +32,9 @@ use crate::native::{
 use crate::node_props::NodeProps;
 use crate::window::ElementStates;
 use crate::{
-	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, Interactivity,
-	ListScrollEvent, ListState, Pixels, Point, ScrollHandle, SharedString, Size, Style, StyledText,
-	TextStyle, Window,
+	AnyElement, AnyView, App, ElementId, Entity, EntityId, FocusHandle, ImageSource, ImageStyle,
+	Interactivity, ListScrollEvent, ListState, Pixels, Point, ScrollHandle, SharedString, Size,
+	Style, StyledText, TextStyle, Window,
 };
 
 /// The node tree as the host has it after the last batch.
@@ -89,6 +89,9 @@ struct Node {
 	list: Option<List>,
 	/// Present on a canvas.
 	canvas: Option<Canvas>,
+	/// How the load of the image at an image's source stands while something can take the image's
+	/// place: none before the host tells of it and once the image is loaded.
+	image_load: Option<ImageLoad>,
 	/// Present on a text input once it shows a state.
 	input: Option<InputNode>,
 	/// Present on an overlay.
@@ -517,6 +520,28 @@ impl Tree {
 		}
 	}
 
+	/// Records that the host's load of the image at `source` for the image `node` stands as
+	/// `load`. If that changes what takes the image's place, returns the view that gave the image
+	/// its element, whose render shows it.
+	///
+	/// A host tells of the views it has, which are without the last batch until it applies it. The
+	/// node can be gone, and can have another source.
+	pub(crate) fn image_load(
+		&mut self, node: NodeId, source: &str, load: ImageLoad,
+	) -> Option<EntityId> {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		let image = slot.and_then(Option::as_mut)?;
+		if image.kind != NodeKind::Image || image.props.image_source() != source {
+			return None;
+		}
+		let load = Some(load).filter(|&load| load != ImageLoad::Loaded);
+		if mem::replace(&mut image.image_load, load) == load {
+			None
+		} else {
+			self.rendered_by(node)
+		}
+	}
+
 	/// The text input `node`, unless it is gone or shows no state. A host tells of the nodes it
 	/// has, which are without the last batch until it applies it.
 	pub(crate) fn text_input(&mut self, node: NodeId) -> Option<&mut InputNode> {
@@ -918,10 +943,7 @@ impl Commit<'_> {
 				interactivity,
 				source,
 				style,
-			} => {
-				let shown = |props: NodeProps, _: &TextStyle| props.with_image(&source, &style);
-				self.interactive(existing, kind, interactivity, shown, text, around)
-			}
+			} => self.reconcile_image(existing, interactivity, &source, &style, text, around),
 			NodeElement::Svg {
 				interactivity,
 				path,
@@ -992,6 +1014,32 @@ impl Commit<'_> {
 			group: None,
 			text,
 			around,
+		}
+	}
+
+	/// Does what [`reconcile`](Self::reconcile) does for an image, which holds what is shown in its
+	/// place while the host loads it, or once the host cannot.
+	fn reconcile_image<'update>(
+		&mut self, existing: Option<NodeId>, interactivity: Interactivity, source: &ImageSource,
+		style: &ImageStyle, text: Cow<'update, InheritedText>, around: Around<'update>,
+	) -> Made<'update> {
+		let source = source.location();
+		let load = if source.is_empty() {
+			Some(ImageLoad::Failed)
+		} else {
+			existing
+				.map(|id| self.nodes.get(id))
+				.filter(|node| *node.props.image_source() == source)
+				.and_then(|node| node.image_load)
+		};
+		let shown = |props: NodeProps, _: &TextStyle| props.with_image(source, style);
+		let kind = NodeKind::Image;
+		let made = self.interactive(existing, kind, interactivity, shown, text, around);
+		self.nodes.get_mut(made.id).image_load = load;
+		let replacement = load.and_then(|load| style.replacement(load));
+		Made {
+			held: Held::Children(replacement.into_iter().collect()),
+			..made
 		}
 	}
 
@@ -1413,6 +1461,7 @@ impl Commit<'_> {
 			scroll: kind.scrolls().then(Scroll::default),
 			list: (kind == NodeKind::List).then(List::default),
 			canvas: (kind == NodeKind::Canvas).then(Canvas::default),
+			image_load: None,
 			input: None,
 			overlay: None,
 			group: None,
