@@ -1306,6 +1306,17 @@ features and font fallbacks.
     it changes. A state too large for Android to take crashes the app as the Activity stops.
   - The host reads the state in `onActivityPostCreated`, so a `GpuiView` made after its Activity's `onCreate` restores
     nothing.
+- **Passkeys**, which GPUI lacks, are two methods of the host's own through Android's Credential Manager, which shows
+  its sheet over the Activity that shows the app. `CreatePasskey` makes one from the JSON of WebAuthn's creation
+  options and returns the JSON of its registration, or `None` if the user closed the sheet. `GetPasskey` signs in
+  with one from the JSON of WebAuthn's request options and returns `PasskeySignIn`: `Signed` with the JSON of the
+  signature, `Cancelled`, or `NoPasskey` where the Credential Manager has none to offer and shows no sheet. Another
+  failure fails the call with the Credential Manager's exception.
+  - The host starts the request in the Activity and waits for the answer outside it, so the user's choice comes back
+    even if Android makes the Activity again while the sheet is up.
+  - The website has to name the app in its Digital Asset Links. Before Android 14 the Credential Manager needs Google
+    Play services, which the app's Android code brings in with `androidx.credentials:credentials-play-services-auth`;
+    without it each call fails.
 - **Canvases:** a `canvas` draws with `Window::paint_path`, `paint_quad`, `with_content_mask` and the text and
   images below in its closures, and what they draw is sent to the host, which draws it again whenever it shows the
   canvas. Painting outside of a canvas's closures panics.

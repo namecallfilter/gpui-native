@@ -22,6 +22,8 @@ dependencies {
 	// The contracts of the system's pickers.
 	implementation("androidx.activity:activity:1.10.1")
 	implementation("androidx.core:core:1.16.0")
+	// Passkeys. Before Android 14 it needs `credentials-play-services-auth`, which an app that wants passkeys there adds.
+	implementation("androidx.credentials:credentials:1.6.0")
 	implementation("androidx.recyclerview:recyclerview:1.4.0")
 	// An app sets up the image loader that the host uses through Coil's own API.
 	api("io.coil-kt.coil3:coil:3.6.3")

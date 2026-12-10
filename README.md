@@ -134,7 +134,8 @@ written from right to left, `examples/desktop` is a mail that Tab and the arrow 
 order of its own, past the buttons that are no stop, that shortcuts send and discard and that a mouse
 lightens what it hovers over in, `examples/storage` shows the app's directories and keeps a note in
 its preferences and a secret that the Keystore encrypts, `examples/login` is a sign-in form whose
-inputs a password manager can fill, `examples/overflow`
+inputs a password manager can fill and whose buttons make a passkey and sign in with one,
+`examples/overflow`
 is children drawn past their parents
 and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red
 child cut off as GPUI's content mask cuts it, by parents whose overflow is hidden both ways, across

@@ -75,6 +75,7 @@ internal object SystemServices {
 		MediaSessions.registerMethods(app)
 		SystemIntents.register()
 		Notifications(app).registerMethods()
+		Passkeys.registerMethods()
 		SavedState.registerMethods()
 		Storage(app).registerMethods()
 	}
