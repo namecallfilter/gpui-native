@@ -70,8 +70,9 @@ def memory(folder):
             return f"{int(found.group(1)) / 1024:.1f}" if found else "-"
 
         views = len(re.findall(r"^\s+\S+\{[0-9a-f]+ ", text, re.MULTILINE))
-        rows.append([file.stem, megabytes(r"TOTAL PSS:"), megabytes(r"TOTAL RSS:"), megabytes(r"VmHWM:"), views])
-    return table(["App", "PSS MB", "RSS MB", "Peak RSS MB", "Views"], rows)
+        rows.append([file.stem, megabytes(r"TOTAL PSS:"), megabytes(r"Graphics:"), megabytes(r"VmRSS:"),
+                     megabytes(r"VmHWM:"), views])
+    return table(["App", "PSS MB", "Graphics in PSS MB", "RSS MB", "Peak RSS MB", "Views"], rows)
 
 
 def sizes(folder):
@@ -107,7 +108,7 @@ def rows(processor, sql):
 def slices(app, where):
     """The app's slices that `where` picks, with `main` true of those on its main thread."""
     return f"""
-        select s.id, s.ts, s.dur, s.name, s.depth, s.track_id, t.tid = p.pid as main
+        select s.id, s.ts, s.dur, s.name, s.depth, s.track_id, p.upid, t.tid = p.pid as main
         from slice s join thread_track tt on s.track_id = tt.id join thread t using (utid) join process p using (upid)
         where {process(app)} and ({where})"""
 
@@ -125,25 +126,27 @@ def sections(processor, app):
 
 
 def started(processor, app):
-    """From the app's `bindApplication` to the end of its first frame's draw, and of the first draw after its first
-    batch, which for gpui can be later: that frame is the first with the app's views."""
-    bound = rows(processor, slices(app, "s.name = 'bindApplication'"))
+    """For each start, from the app's `bindApplication` to the end of its first frame's draw, and of the first draw after
+    its first batch, which for gpui can be later: that frame is the first with the app's views."""
     draws = rows(processor, slices(app, "s.name like 'DrawFrame%'") + " order by s.ts")
-    if not bound or not draws:
-        return "No `bindApplication` or no frame drawn."
-    start = bound[0].ts
-    line = f"First frame drawn {(draws[0].ts + draws[0].dur - start) / MS:.0f} ms after `bindApplication`"
     applies = rows(processor, slices(app, "s.name = 'gpui:apply'") + " order by s.ts")
-    shown = applies and next((draw for draw in draws if draw.ts > applies[0].ts + applies[0].dur), None)
-    if shown:
-        line += f"; the first with the app's batch {(shown.ts + shown.dur - start) / MS:.0f} ms after"
-    return line + "."
+    first, shown = [], []
+    for bound in rows(processor, slices(app, "s.name = 'bindApplication'")):
+        drawn = [draw for draw in draws if draw.upid == bound.upid]
+        applied = next((apply for apply in applies if apply.upid == bound.upid), None)
+        if drawn:
+            first.append(round((drawn[0].ts + drawn[0].dur - bound.ts) / MS))
+        with_batch = applied and next((draw for draw in drawn if draw.ts > applied.ts + applied.dur), None)
+        if with_batch:
+            shown.append(round((with_batch.ts + with_batch.dur - bound.ts) / MS))
+    line = f"After `bindApplication`, over {len(first)} starts: first frame drawn {spread(first)} ms"
+    return line + (f", first with the app's batch {spread(shown)} ms ({len(shown)} starts)." if shown else ".")
 
 
 def frames(processor, app):
     found = rows(processor, f"""
         select f.dur, f.jank_type from actual_frame_timeline_slice f join process p using (upid)
-        where {process(app)}""")
+        where {process(app)} and f.layer_name like '%{app}/%'""")
     if not found:
         return "No frames in the frame timeline."
     durations = [row.dur / MS for row in found]
