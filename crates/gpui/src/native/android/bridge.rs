@@ -13,8 +13,8 @@ use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread::{self, AppThread};
 use crate::native::{
-	AppCallId, DragEnded, Environment, HostError, HostEvent, RangeAction, RequestId, Settled,
-	SystemPalette,
+	AppCallId, DragEnded, Environment, HostError, HostEvent, LayoutDirection, RangeAction,
+	RequestId, Settled, SystemPalette,
 };
 use crate::{Edges, WindowAppearance, image_location, px, svg_renderer};
 
@@ -103,6 +103,10 @@ struct Screen {
 	dialog_width: jfloat,
 	dark: bool,
 	palette: Option<Box<SystemPalette>>,
+	/// Whether the host lays its view out from right to left.
+	rtl: bool,
+	/// The language tags of the user's locales, with a comma between them.
+	locales: String,
 }
 
 impl Screen {
@@ -134,6 +138,16 @@ impl Screen {
 				WindowAppearance::Light
 			},
 			system_palette: self.palette,
+			layout_direction: if self.rtl {
+				LayoutDirection::RightToLeft
+			} else {
+				LayoutDirection::LeftToRight
+			},
+			locales: self
+				.locales
+				.split(',')
+				.map(|tag| tag.to_owned().into())
+				.collect(),
 		}
 	}
 }
@@ -162,7 +176,7 @@ pub fn native_attach<'local>(
 	density: jfloat, font_scale: jfloat, duration_scale: jfloat, interactive_timeout: jint,
 	non_interactive_timeout: jint, touch_exploration: jboolean, top: jfloat, right: jfloat,
 	bottom: jfloat, left: jfloat, keyboard: jfloat, dialog_width: jfloat, dark: jboolean,
-	palette: JIntArray<'local>,
+	palette: JIntArray<'local>, rtl: jboolean, locales: JString<'local>,
 ) -> jint {
 	env.with_env_no_catch(|env| -> Result<jint> {
 		let screen = Screen {
@@ -184,6 +198,8 @@ pub fn native_attach<'local>(
 			dialog_width,
 			dark,
 			palette: system_palette(env, &palette)?,
+			rtl,
+			locales: locales.try_to_string(env)?,
 		};
 		MAIN_THREAD.with_borrow_mut(|main| {
 			main.start(env, &class)?;
@@ -588,17 +604,19 @@ pub fn native_drag_ended<'local>(
 /// `keyboard` pixels up from its bottom, that the platform prefers dialogs `dialog_width` pixels
 /// wide, or 0 where it has no such width, and whether the system is in dark mode.
 /// `palette` is the colors of the system's palette, as the host's `systemPalette` reads them, or
-/// null where it has none.
+/// null where it has none. The host shows the mirror image of the layout if `rtl`, and each x that
+/// crosses this bridge is then from the right, `right` and `left` swapped with it. `locales` is the
+/// language tags of the user's locales, as `LocaleList.toLanguageTags` writes them.
 ///
 /// Returns whether that pads a node differently, which is when the host lays its views out again.
-/// A host whose density or font scale changes attaches again instead.
+/// A host whose density, font scale, layout direction or locales change attaches again instead.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_environment<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, width: jfloat, height: jfloat,
 	density: jfloat, font_scale: jfloat, duration_scale: jfloat, interactive_timeout: jint,
 	non_interactive_timeout: jint, touch_exploration: jboolean, top: jfloat, right: jfloat,
 	bottom: jfloat, left: jfloat, keyboard: jfloat, dialog_width: jfloat, dark: jboolean,
-	palette: JIntArray<'local>,
+	palette: JIntArray<'local>, rtl: jboolean, locales: JString<'local>,
 ) -> jboolean {
 	env.with_env_no_catch(|env| -> Result<jboolean> {
 		let screen = Screen {
@@ -620,6 +638,8 @@ pub fn native_environment<'local>(
 			dialog_width,
 			dark,
 			palette: system_palette(env, &palette)?,
+			rtl,
+			locales: locales.try_to_string(env)?,
 		};
 		Ok(MAIN_THREAD.with_borrow_mut(|main| {
 			let attached = main.attached();

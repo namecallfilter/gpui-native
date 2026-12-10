@@ -1,13 +1,13 @@
 use std::time::Duration;
 
 use crate::element::seal::Sealed;
-use crate::native::{SystemBarIcons, SystemPalette};
-use crate::{Edges, Pixels, Window};
+use crate::native::{LayoutDirection, SystemBarIcons, SystemPalette};
+use crate::{Edges, Pixels, SharedString, Window};
 
 /// What this engine adds to [`Window`]: the Activity that shows it, the icons of the system bars,
 /// what covers the host's view, how large the system draws text, how long animations take, how
 /// long UI that hides itself stays, whether touch exploration is on, how wide the platform prefers
-/// dialogs and the system's color palette.
+/// dialogs, the system's color palette, which way the window is laid out and the user's locales.
 ///
 /// The host measures what covers its view against the view itself. The host's `GpuiActivity`
 /// draws its view edge to edge, under the system bars, the display cutout and the keyboard.
@@ -115,6 +115,26 @@ pub trait WindowExt: Sealed {
 	/// Every view is rendered again when it changes.
 	#[must_use]
 	fn system_palette(&self) -> Option<&SystemPalette>;
+
+	/// Which way the host lays the window out, as Android resolves the layout direction of the
+	/// host's view: from right to left where the language of the first of the
+	/// [`locales`](Self::locales) is written so and the app's manifest has
+	/// `android:supportsRtl="true"`. The host mirrors the window by itself, as [`LayoutDirection`]
+	/// says, so an app asks only for what it draws differently.
+	///
+	/// Every view is rendered again when it changes.
+	#[must_use]
+	fn layout_direction(&self) -> LayoutDirection;
+
+	/// The user's locales, the one they prefer first, each as a BCP 47 language tag such as `ar-EG`:
+	/// those of the system's settings, or those that the user or the app chose for the app. There is
+	/// at least one once a host has shown the window.
+	///
+	/// Every view is rendered again when they change. An app that keeps something in the user's
+	/// language, such as a table of translations, loads it again in
+	/// [`ContextExt::observe_locales`](super::ContextExt::observe_locales).
+	#[must_use]
+	fn locales(&self) -> &[SharedString];
 }
 
 /// What UI that hides itself after a while shows, which picks the user's timeouts that it stays
@@ -190,5 +210,13 @@ impl WindowExt for Window {
 
 	fn system_palette(&self) -> Option<&SystemPalette> {
 		self.environment().system_palette.as_deref()
+	}
+
+	fn layout_direction(&self) -> LayoutDirection {
+		self.environment().layout_direction
+	}
+
+	fn locales(&self) -> &[SharedString] {
+		&self.environment().locales
 	}
 }

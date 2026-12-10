@@ -3,7 +3,7 @@ use std::time::Duration;
 use gpui_native_wire::Sides;
 
 use crate::native::SystemPalette;
-use crate::{Edges, InteractiveElement, Pixels, Size, WindowAppearance, px, size};
+use crate::{Edges, InteractiveElement, Pixels, SharedString, Size, WindowAppearance, px, size};
 
 /// What a host tells the app of its view and the screen the view is on. The host tells it when it
 /// attaches and whenever it changes, and every view is rendered again then.
@@ -43,13 +43,17 @@ pub struct Environment {
 	pub appearance: WindowAppearance,
 	/// The system's color palette, which Android has from Android 12 on.
 	pub system_palette: Option<Box<SystemPalette>>,
+	/// Which way the host lays the window out.
+	pub layout_direction: LayoutDirection,
+	/// The user's locales, the one they prefer first, each as a BCP 47 language tag such as `ar-EG`.
+	pub locales: Vec<SharedString>,
 }
 
 impl Default for Environment {
 	/// The environment of a view that no host has told of: empty, at one device pixel to the pixel,
 	/// with text at its size, animations at their own durations, UI that hides itself at its own
 	/// timeout, touch exploration off, nothing over it, dialogs preferred 320 dp wide, as on a
-	/// phone, light, and with no system palette.
+	/// phone, light, with no system palette, from left to right and with no locales.
 	fn default() -> Self {
 		Self {
 			viewport_size: size(px(0.), px(0.)),
@@ -64,8 +68,26 @@ impl Default for Environment {
 			preferred_dialog_width: px(320.),
 			appearance: WindowAppearance::Light,
 			system_palette: None,
+			layout_direction: LayoutDirection::LeftToRight,
+			locales: Vec::new(),
 		}
 	}
+}
+
+/// Which way the host lays a window out.
+///
+/// GPUI names the horizontal edges left and right. Here they are the edges that the window starts
+/// and ends at: in a window that is laid out from right to left, the host shows the mirror image of
+/// what the app lays out, so `left`, `pl` and `rounded_tl` are at the right, a row starts at the
+/// right, each x that the app gives or is told, as of a mouse event, a scroll or a drag, grows to the
+/// left, and a back gesture from the right edge of the screen is one from the left. What is drawn inside an element, such as its text, its image or a canvas's drawing, is
+/// not mirrored, nor are a rotation and a box shadow's offset.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum LayoutDirection {
+	#[default]
+	LeftToRight,
+	/// As for a user whose language is Arabic, Hebrew or Persian.
+	RightToLeft,
 }
 
 /// What this engine adds to [`InteractiveElement`]: padding by the safe area.

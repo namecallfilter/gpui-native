@@ -9,6 +9,7 @@ import android.text.Layout
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.text.TextUtils
 import android.text.style.BackgroundColorSpan
@@ -29,6 +30,12 @@ import kotlin.math.roundToInt
 
 internal class TextNodeView(context: Context, override val node: Int, private val animatedImages: AnimatedImages) :
 	View(context), NodeView {
+	/**
+	 * Whether a paragraph with no letter that has a direction runs from right to left, as in Android's own text views. Any
+	 * other runs the way its first such letter does.
+	 */
+	private val rtl get() = layoutDirection == LAYOUT_DIRECTION_RTL
+
 	private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 
 	private var text = ""
@@ -190,7 +197,10 @@ internal class TextNodeView(context: Context, override val node: Int, private va
 		content.getSpans(start, end, InlineImage::class.java).fold(linePixels) { height, image -> max(height, image.height) }
 
 	override fun onDraw(canvas: Canvas) {
-		layoutFor(width).draw(canvas)
+		val layout = layoutFor(width)
+		// Text wider than the view goes past the edge it ends at.
+		if (rtl) canvas.translate((width - layout.width).toFloat(), 0f)
+		layout.draw(canvas)
 	}
 
 	override fun onAttachedToWindow() {
@@ -310,6 +320,7 @@ internal class TextNodeView(context: Context, override val node: Int, private va
 		return layout?.takeIf { it.width == lineWidth }
 			?: StaticLayout.Builder.obtain(content, 0, content.length, paint, lineWidth)
 				.setAlignment(alignment)
+				.setTextDirection(if (rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
 				.setMaxLines(maxLines)
 				.setEllipsize(if (ellipsis) TextUtils.TruncateAt.END else null)
 				.build()

@@ -58,6 +58,8 @@ internal object Bridge {
 		dialogWidth: Float,
 		dark: Boolean,
 		palette: IntArray?,
+		rtl: Boolean,
+		locales: String,
 	): Int
 
 	@JvmStatic
@@ -182,8 +184,11 @@ internal object Bridge {
 	 * [touchExploration], that the system bars and the display cutout cover the view [top],
 	 * [right], [bottom] and [left] pixels in from its edges and the keyboard [keyboard] pixels up from its bottom, that
 	 * the platform prefers dialogs [dialogWidth] pixels wide, or 0 where it has no such width, and whether the system is
-	 * [dark]. [palette] is the system's tonal palettes as [systemPalette] reads them, or null where it has none. A host
-	 * whose density or font scale changes attaches again instead.
+	 * [dark]. [palette] is the system's tonal palettes as [systemPalette] reads them, or null where it has none.
+	 *
+	 * The host shows the app from right to left if [rtl], and the app takes every x from there: [left] is then in from the
+	 * right edge. [locales] are the language tags of the user's locales, the one they like best first, with commas between
+	 * them. A host whose density, font scale, direction or locales change attaches again instead.
 	 *
 	 * Returns whether that pads a node differently, which the host's next [nativeLayout] does.
 	 */
@@ -205,6 +210,8 @@ internal object Bridge {
 		dialogWidth: Float,
 		dark: Boolean,
 		palette: IntArray?,
+		rtl: Boolean,
+		locales: String,
 	): Boolean
 
 	/**

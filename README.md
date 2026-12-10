@@ -124,8 +124,9 @@ browser and in a Custom Tab, give haptic feedback and show a toast, `examples/in
 asks for a permission, has the user pick photos and a file in the system's pickers, opens the share
 sheet and is opened by links, `examples/background` is an app that a `WorkManager` worker and a
 broadcast receiver call with no Activity, and that posts a notification of each message they bring,
-whose tap opens the app with a link, `examples/desktop` is a mail that Tab and the arrow keys go
-through in an order of its own, past the buttons that are no stop, `examples/overflow`
+whose tap opens the app with a link, `examples/locale` is an app that greets the user in their language
+and that Android mirrors where it is written from right to left, `examples/desktop` is a mail that Tab
+and the arrow keys go through in an order of its own, past the buttons that are no stop, `examples/overflow`
 is children drawn past their parents
 and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red
 child cut off as GPUI's content mask cuts it, by parents whose overflow is hidden both ways, across

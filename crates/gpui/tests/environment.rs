@@ -9,8 +9,9 @@ use std::{array, mem, thread};
 
 use batches::batches;
 use gpui::native::{
-	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase,
-	SafeAreaElement, Sides, SystemPalette, TestApp, TimedContent, TonalPalette, WindowExt,
+	self, AttachmentId, BatchSeq, ContextExt, Environment, Host, HostEvent, LayoutDirection,
+	NodeId, PointerPhase, SafeAreaElement, Sides, SystemPalette, TestApp, TimedContent,
+	TonalPalette, WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -23,7 +24,7 @@ const TEXT: NodeId = NodeId(1);
 const ON_THE_PHONE: &str = concat!(
 	"400px by 800px at 2.5 with text at 1.3 and animations at 0.5, Dark, ",
 	"24px/0px/48px/0px with the keyboard at 300px, timeouts 10s/30s/30s, dialogs at 360px, ",
-	"touch exploration on"
+	"touch exploration on, RightToLeft in ar-EG/en-US"
 );
 /// How long the UI that [`Screen`] shows the timeouts of stays unless the user asked for longer.
 const TIMEOUT: Duration = Duration::from_secs(4);
@@ -48,7 +49,8 @@ const TIMED: [TimedContent; 3] = [
 
 /// A phone in portrait, in dark mode, with animations taking half as long as their own, UI that
 /// hides itself kept 10 s or, with controls, 30 s, and touch exploration on, drawn under its
-/// system bars with the keyboard up, which prefers dialogs 360 dp wide.
+/// system bars with the keyboard up, which prefers dialogs 360 dp wide, of a user who reads Arabic and
+/// then English.
 fn phone() -> Environment {
 	Environment {
 		viewport_size: size(px(400.), px(800.)),
@@ -68,6 +70,8 @@ fn phone() -> Environment {
 		preferred_dialog_width: px(360.),
 		appearance: WindowAppearance::Dark,
 		system_palette: None,
+		layout_direction: LayoutDirection::RightToLeft,
+		locales: vec!["ar-EG".into(), "en-US".into()],
 	}
 }
 
@@ -76,7 +80,9 @@ struct Screen {
 	inner: AnyView,
 	renders: usize,
 	appearances: Vec<WindowAppearance>,
+	locales: Vec<String>,
 	_appearance: Subscription,
+	_locales: Subscription,
 }
 
 impl Render for Screen {
@@ -86,7 +92,7 @@ impl Render for Screen {
 		let safe_area = window.safe_area_insets();
 		let text = format!(
 			"{} by {} at {} with text at {} and animations at {}, {:?}, {}/{}/{}/{} with the keyboard at {}, \
-			 timeouts {:?}/{:?}/{:?}, dialogs at {}, touch exploration {}",
+			 timeouts {:?}/{:?}/{:?}, dialogs at {}, touch exploration {}, {:?} in {}",
 			viewport.width,
 			viewport.height,
 			window.scale_factor(),
@@ -107,6 +113,8 @@ impl Render for Screen {
 			} else {
 				"off"
 			},
+			window.layout_direction(),
+			window.locales().join("/"),
 		);
 		div().child(text).child(self.inner.clone())
 	}
@@ -132,11 +140,16 @@ fn open(app: &mut TestApp) -> (Entity<Screen>, Entity<Inner>) {
 				let appearance = cx.observe_window_appearance(window, |screen, window, _| {
 					screen.appearances.push(window.appearance());
 				});
+				let locales = cx.observe_locales(window, |screen, window, _| {
+					screen.locales.push(window.locales().join("/"));
+				});
 				Screen {
 					inner: inner.clone().into(),
 					renders: 0,
 					appearances: Vec::new(),
+					locales: Vec::new(),
 					_appearance: appearance,
+					_locales: locales,
 				}
 			});
 			screen = Some(entity.clone());
@@ -273,6 +286,30 @@ fn appearance_observers_hear_only_of_a_change_of_appearance() {
 
 	app.environment_changed(Environment::default());
 	assert_eq!(appearances(&mut app, &screen), [WindowAppearance::Light]);
+}
+
+#[test]
+fn locale_observers_hear_only_of_a_change_of_locales() {
+	let mut app = TestApp::new();
+	let (screen, _) = open(&mut app);
+	let heard = |app: &mut TestApp| {
+		app.update(|cx| screen.update(cx, |screen, _| mem::take(&mut screen.locales)))
+	};
+
+	app.environment_changed(phone());
+	assert_eq!(heard(&mut app), ["ar-EG/en-US"]);
+
+	app.environment_changed(Environment {
+		layout_direction: LayoutDirection::LeftToRight,
+		..phone()
+	});
+	assert_eq!(heard(&mut app), [""; 0]);
+
+	app.environment_changed(Environment {
+		locales: vec!["en-US".into()],
+		..phone()
+	});
+	assert_eq!(heard(&mut app), ["en-US"]);
 }
 
 #[test]

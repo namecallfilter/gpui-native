@@ -64,6 +64,9 @@ internal class Drags(context: Context, private val host: Host, private val value
 		 * is gone, and the node's id is another node's once the engine gives it out again.
 		 */
 		fun isViewOf(node: Int, view: View): Boolean
+
+		/** Whether the app is shown from right to left, where a finger that moves to the left moves along the horizontal axis. */
+		val rtl: Boolean
 	}
 
 	private val declared = SparseArray<Wire.Drag>()
@@ -200,7 +203,8 @@ internal class Drags(context: Context, private val host: Host, private val value
 			val size = (if (across) view.width else view.height).toFloat()
 			val travel = drag.travel * if (drag.travelUnit == Wire.TravelUnit.DP) density else size
 			if (travel == 0f) return@forEachNodeAt
-			val candidate = Candidate(node, view, travel, size, if (across) x else y, fromHost(view))
+			val along = if (!across) y else if (host.rtl) size - x else x
+			val candidate = Candidate(node, view, travel, size, along, fromHost(view))
 			if (across) horizontal = candidate else vertical = candidate
 		}
 		if (horizontal == null && vertical == null) return
@@ -374,10 +378,13 @@ internal class Drags(context: Context, private val host: Host, private val value
 
 	/**
 	 * Of ([x], [y]), a movement or a speed in the host's view, the part along the horizontal axis or the vertical one of
-	 * the view that [fromHost] maps the host's view into, or of the host's view if it is null.
+	 * the view that [fromHost] maps the host's view into, or of the host's view if it is null. The horizontal axis goes the
+	 * way the app is shown.
 	 */
-	private fun along(x: Float, y: Float, fromHost: Matrix?, horizontal: Boolean): Float =
-		toNode(x, y, fromHost)[if (horizontal) 0 else 1]
+	private fun along(x: Float, y: Float, fromHost: Matrix?, horizontal: Boolean): Float {
+		val moved = toNode(x, y, fromHost)
+		return if (!horizontal) moved[1] else if (host.rtl) -moved[0] else moved[0]
+	}
 
 	/**
 	 * ([x], [y]), a movement or a speed in the host's view, in the view that [fromHost] maps the host's view into, or in
@@ -420,7 +427,7 @@ internal class Drags(context: Context, private val host: Host, private val value
 	/**
 	 * A drag of [node], whose view is [view], that a touch may start, whose finger moves [travel] pixels in the view to
 	 * take its value across its bounds, and whose view is [size] pixels long along the axis, which the finger came down on
-	 * [along] pixels from its left or top edge, and which [fromHost] maps the host's view into.
+	 * [along] pixels from its top edge or the edge it starts at, and which [fromHost] maps the host's view into.
 	 */
 	private class Candidate(
 		val node: Int,
