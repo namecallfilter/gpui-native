@@ -44,7 +44,7 @@ pub struct Div {
 }
 
 /// The interactivity state of an element: what identifies it between renders, its style, the
-/// group it names, how it is pressed, its event listeners, the handle that tracks how far it is
+/// group it names, how it is pressed and hovered over, its event listeners, the handle that tracks how far it is
 /// scrolled, the handle that tracks whether it has focus, its place in the tab order, its key
 /// context, what it
 /// tells accessibility services, whether it is padded by the safe area or avoids the keyboard,
@@ -59,6 +59,7 @@ pub struct Interactivity {
 	pub(crate) base_style: Box<StyleRefinement>,
 	pub(crate) group: Option<SharedString>,
 	pub(crate) press: Press,
+	pub(crate) hover_style: Option<Box<StyleRefinement>>,
 	pub(crate) focus: Focus,
 	pub(crate) listeners: Listeners,
 	pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
@@ -87,7 +88,8 @@ pub struct Interactivity {
 ///
 /// The mouse is the first finger of a touch. It presses [`MouseButton::Left`] when it goes down,
 /// moves only while it is down, and releases the button when it lifts. A listener for another
-/// button never runs.
+/// button never runs. A mouse and a stylus do the same when they go down, and move while they hover
+/// too, with no button pressed.
 ///
 /// A mouse event over an element runs the listeners of the innermost element under the finger
 /// that has any for the mouse, then those of each element around it. Those of one element run
@@ -209,6 +211,23 @@ pub trait InteractiveElement: Sized {
 	#[must_use]
 	fn focus_visible(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
 		self.interactivity().focus.visible_style = Some(Box::new(f(StyleRefinement::default())));
+		self
+	}
+
+	/// Apply the given style to this element when the mouse hovers over it.
+	///
+	/// A mouse or a stylus that hovers over an element hovers over those around it too, out to an
+	/// overlay or one that [occludes](Self::occlude). A finger does not hover, and nothing is hovered
+	/// over while a button of the mouse or the stylus is down. These styles are shown over those of
+	/// [`focus_visible`](Self::focus_visible), and those of
+	/// [`active`](StatefulInteractiveElement::active) over these. An element that moves under a
+	/// pointer that stays where it is is hovered over once the pointer moves.
+	///
+	/// Of the given styles, those that [`active`](StatefulInteractiveElement::active) shows are
+	/// shown.
+	#[must_use]
+	fn hover(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
+		self.interactivity().hover_style = Some(Box::new(f(StyleRefinement::default())));
 		self
 	}
 
@@ -513,6 +532,23 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 		self.interactivity()
 			.listeners
 			.click
+			.push(ElementListener::new(listener));
+		self
+	}
+
+	/// Bind the given callback on the hover start and end events of this element. Note that the boolean
+	/// passed to the callback is true when the hover starts and false when it ends.
+	///
+	/// The mouse hovers over the element as [`hover`](InteractiveElement::hover) says. The callback is
+	/// not told of the end of a hover over an element that is removed.
+	///
+	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
+	/// this callback.
+	#[must_use]
+	fn on_hover(mut self, listener: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+		self.interactivity()
+			.listeners
+			.hover
 			.push(ElementListener::new(listener));
 		self
 	}

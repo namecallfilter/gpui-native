@@ -464,6 +464,23 @@ pub fn native_pointer<'local>(
 	});
 }
 
+/// Tells the app that a mouse or a stylus started to hover over the view of `node` if `hovered`, and
+/// stopped if not, when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_hover<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, hovered: jboolean,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::Hover {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+			hovered,
+		});
+	});
+}
+
 /// Tells the app that the view of `node`, which scrolls, has its children `x` dp left and `y` dp
 /// up of where they start.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]

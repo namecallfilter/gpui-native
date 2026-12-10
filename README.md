@@ -128,7 +128,8 @@ whose tap opens the app with a link, `examples/gestures` is cards in a page that
 tells a click, a double tap and a long press apart, and a puck that a finger drags both ways at once,
 `examples/locale` is an app that greets the user in their language and that Android mirrors where it is
 written from right to left, `examples/desktop` is a mail that Tab and the arrow keys go through in an
-order of its own, past the buttons that are no stop, and that shortcuts send and discard,
+order of its own, past the buttons that are no stop, that shortcuts send and discard and that a mouse
+lightens what it hovers over in,
 `examples/overflow`
 is children drawn past their parents
 and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red

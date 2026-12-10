@@ -362,6 +362,25 @@ impl TestApp {
 		});
 	}
 
+	/// Has a mouse start to hover over the view of `node` as the host has it, if `hovered`, or stop.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the node has no listener for a hover in the last batch
+	/// reported applied.
+	pub fn hover(&mut self, node: NodeId, hovered: bool) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a mouse hovers over a view of the host that is attached");
+		self.send(HostEvent::Hover {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			hovered,
+		});
+	}
+
 	/// Reports the view of `node`, which scrolls, scrolled until its children are `x` dp left and
 	/// `y` dp up of where they start.
 	///
@@ -838,6 +857,7 @@ impl TestApp {
 			| HostEvent::Layout { .. }
 			| HostEvent::Back { .. }
 			| HostEvent::Pointer { .. }
+			| HostEvent::Hover { .. }
 			| HostEvent::Scroll { .. }
 			| HostEvent::CanvasSize { .. }
 			| HostEvent::ImageLoad { .. }

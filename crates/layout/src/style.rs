@@ -148,6 +148,8 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::TabIndex(_)
 		| Prop::TabGroup(_)
 		| Prop::TabStop(_)
+		| Prop::Hovered(_)
+		| Prop::ReportsHover(_)
 		| Prop::Exit(_)
 		| Prop::TouchTarget(_)
 		| Prop::Elevation(_)

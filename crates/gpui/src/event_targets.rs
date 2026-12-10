@@ -114,6 +114,17 @@ impl EventTargets {
 			.expect("the host reported a double tap on a node that had no listener for it then")
 	}
 
+	/// The listeners of `node`, which the host reported that a mouse hovers over, or no longer does.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for it. A host reports the hover only of the nodes it was
+	/// told to, so that is a bug in the host.
+	pub(crate) fn hovered(&self, node: NodeId) -> &Listeners {
+		self.listeners_with(node, |listeners| !listeners.hover.is_empty())
+			.expect("the host reported the hover of a node that had no listener for it then")
+	}
+
 	/// The listeners of `node`, whose range an accessibility service asked for an action on.
 	///
 	/// # Panics

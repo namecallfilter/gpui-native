@@ -127,7 +127,7 @@ impl EventQueue {
 /// Something of the host's whose latest value is all the app needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum State {
-	/// Where the pointer is while it is down.
+	/// Where the pointer is while it is down, or while it hovers.
 	Pointer,
 	/// How far a node is scrolled.
 	Scroll(AttachmentId, NodeId),
@@ -151,7 +151,7 @@ impl State {
 	fn reported_by(message: &Message) -> Option<Self> {
 		match *message {
 			Message::Host(HostEvent::Pointer {
-				phase: PointerPhase::Move,
+				phase: PointerPhase::Move | PointerPhase::Hover,
 				..
 			}) => Some(Self::Pointer),
 			Message::Host(HostEvent::Scroll {

@@ -155,6 +155,14 @@ impl Engine {
 					app.double_tap(node, event, shown);
 				});
 			}
+			HostEvent::Hover {
+				attachment,
+				seq,
+				node,
+				hovered,
+			} => self.on_views(attachment, seq, |app, shown| {
+				app.hover(node, hovered, shown);
+			}),
 			HostEvent::OutsideClick {
 				attachment,
 				seq,

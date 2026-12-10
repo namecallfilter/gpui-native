@@ -7,6 +7,9 @@
 //! Ctrl+Enter sends the mail, Ctrl+K and then Ctrl+D discards it, and X archives the draft that has
 //! focus. Everywhere else X is a letter, as in the note at the bottom. A third button has the app say
 //! which key went down, before Android does with it what it does.
+//!
+//! What a mouse or a stylus hovers over lightens less than what has focus, and hovering over the
+//! button for help shows the shortcuts.
 
 use gpui::native::{SafeAreaElement, TextInputState, text_input};
 use gpui::prelude::*;
@@ -36,6 +39,7 @@ pub struct Mail {
 	/// What the app did last.
 	status: String,
 	says_keys: bool,
+	shows_help: bool,
 }
 
 impl Mail {
@@ -61,7 +65,15 @@ impl Render for Mail {
 					.tab_index(0)
 					.on_click(|_, window, cx| window.dispatch_action(Box::new(Discard), cx)),
 			)
-			.child(item("Help").on_click(|_, _, _| {}).tab_stop(false));
+			.child(
+				item("Help")
+					.on_click(|_, _, _| {})
+					.tab_stop(false)
+					.on_hover(cx.listener(|mail, hovered: &bool, _, cx| {
+						mail.shows_help = *hovered;
+						cx.notify();
+					})),
+			);
 		let fields = row()
 			.child(item("To").tab_index(0))
 			.child(item("Subject").tab_index(0));
@@ -126,6 +138,9 @@ impl Render for Mail {
 			.on_action(cx.listener(|mail, _: &Discard, _, cx| mail.say("Discarded", cx)))
 			.when(self.says_keys, |screen| screen.on_key_down(says_key))
 			.child(buttons)
+			.when(self.shows_help, |screen| {
+				screen.child("Ctrl+Enter sends, Ctrl+K Ctrl+D discards, X archives a draft")
+			})
 			.child(fields)
 			.child(files.flex_none().h(px(112.)))
 			.child(drafts)
@@ -145,6 +160,7 @@ fn item(label: &'static str) -> Stateful<Div> {
 		.flex_none()
 		.p_3()
 		.bg(rgb(0x3b_3d44))
+		.hover(|style| style.bg(rgb(0x52_555d)))
 		.focus_visible(|style| style.bg(rgb(0x6d_6f78)))
 		.child(label)
 }
@@ -166,6 +182,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Mail>> {
 			note,
 			status: "Not sent".to_owned(),
 			says_keys: false,
+			shows_help: false,
 		})
 	})
 }

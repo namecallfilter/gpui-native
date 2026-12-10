@@ -11,6 +11,8 @@ wire_enum! {
 		/// The pointer is no longer the app's: something else on the host took its gesture. No
 		/// `Up` follows.
 		Cancel = 3,
+		/// The pointer, a mouse or a stylus, moved while it was not down.
+		Hover = 4,
 	}
 }
 

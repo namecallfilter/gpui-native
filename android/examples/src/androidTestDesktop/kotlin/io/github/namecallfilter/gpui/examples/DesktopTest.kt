@@ -1,7 +1,10 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Point
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -78,6 +81,30 @@ class DesktopTest {
 	}
 
 	@Test
+	fun aMouseLightensWhatItHoversOverAndShowsTheHelpOverItsButton() = unfocused { scenario ->
+		val help = middleOf(scenario, "Help")
+		hover(scenario, MotionEvent.ACTION_HOVER_ENTER, help.x, help.y)
+		hovered(scenario, "Help")
+		says(scenario, HELP)
+		val send = middleOf(scenario, "Send")
+		hover(scenario, MotionEvent.ACTION_HOVER_MOVE, send.x, send.y)
+		hovered(scenario, "Send")
+		await("the help to go") { onActivity(scenario) { textViewOrNull(it, HELP) == null } }
+		hover(scenario, MotionEvent.ACTION_HOVER_EXIT, send.x, send.y)
+		await("Send to be drawn as it is") { onActivity(scenario) { color(it, "Send") == PLAIN } }
+	}
+
+	@Test
+	fun aStylusHoversAsAMouseDoes() = unfocused { scenario ->
+		val help = middleOf(scenario, "Help")
+		hover(scenario, MotionEvent.ACTION_HOVER_ENTER, help.x, help.y, MotionEvent.TOOL_TYPE_STYLUS)
+		hovered(scenario, "Help")
+		says(scenario, HELP)
+		hover(scenario, MotionEvent.ACTION_HOVER_EXIT, help.x, help.y, MotionEvent.TOOL_TYPE_STYLUS)
+		await("the help to go") { onActivity(scenario) { textViewOrNull(it, HELP) == null } }
+	}
+
+	@Test
 	fun theArrowsGoToTheNearestStopAndPassOverWhatIsNone() = unfocused { scenario ->
 		val moves = listOf(
 			// The first key leaves touch mode, and gives the focus to the first stop.
@@ -125,6 +152,17 @@ class DesktopTest {
 			test(scenario)
 		}
 	}
+
+	/** The middle of the element labelled [label] on the screen. */
+	private fun middleOf(scenario: ActivityScenario<GpuiActivity>, label: String): Point = onActivity(scenario) {
+		val at = Rect().also { rect -> element(it, label).getGlobalVisibleRect(rect) }
+		val window = IntArray(2).also { window -> it.window.decorView.getLocationOnScreen(window) }
+		Point(at.centerX() + window[0], at.centerY() + window[1])
+	}
+
+	/** Waits until the element labelled [label] is lightened as what a pointer hovers over is. */
+	private fun hovered(scenario: ActivityScenario<GpuiActivity>, label: String) =
+		await("$label to be hovered over") { onActivity(scenario) { color(it, label) == HOVERED } }
 
 	/** Presses the key [code] with the modifier keys [meta] held, through Android. */
 	private fun press(code: Int, meta: Int) {
@@ -185,6 +223,9 @@ class DesktopTest {
 
 	private companion object {
 		const val FOCUSED = 0xff6d6f78.toInt()
+		const val HOVERED = 0xff52555d.toInt()
+		const val PLAIN = 0xff3b3d44.toInt()
+		const val HELP = "Ctrl+Enter sends, Ctrl+K Ctrl+D discards, X archives a draft"
 		const val SHIFT = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
 		const val CTRL = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
 		val ORDER = listOf("To", "Subject", "File 1", "File 2", "Draft 1", "Draft 3", "Draft 4", "Draft 5", "Send", "Discard")

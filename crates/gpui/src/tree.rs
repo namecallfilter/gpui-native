@@ -1134,6 +1134,7 @@ impl Commit<'_> {
 			base_style,
 			group,
 			press,
+			hover_style,
 			listeners,
 			tracked_scroll_handle,
 			tracked_focus_handle,
@@ -1155,7 +1156,11 @@ impl Commit<'_> {
 			tracked_frame,
 			frame_lengths,
 		} = interactivity;
-		let states = [press.pressed_style(), focus.focused_style()];
+		let states = [
+			press.pressed_style(),
+			hover_style.as_deref(),
+			focus.focused_style(),
+		];
 		let bindings = bindings.into_iter().map(|binding| {
 			binding.lower(
 				&base_style,
@@ -1218,7 +1223,9 @@ impl Commit<'_> {
 			.with_exit(exit_style.as_ref());
 		let focused_group = around.focused_with.group();
 		let kept = existing.map(|id| &self.nodes.get(id).props);
-		let (props, dropped_focus) = props.with_focus(focus, kind, focused_group, &style, kept);
+		let (props, dropped_focus) = props
+			.with_hover(hover_style, &style, !listeners.hover.is_empty())
+			.with_focus(focus, kind, focused_group, &style, kept);
 		let entrance = entrance_style.map(|entrance| props.drawn_values(&entrance));
 		let id = self.node(existing, kind, element_id, props);
 		if let Some(entrance) = entrance
