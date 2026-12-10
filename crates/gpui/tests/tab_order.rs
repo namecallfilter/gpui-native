@@ -3,6 +3,8 @@
 
 mod batches;
 
+use std::iter;
+
 use batches::batches;
 use gpui::native::{NodeId, TestApp, overlay};
 use gpui::prelude::*;
@@ -30,7 +32,7 @@ impl Render for Screen {
 		let go = cx.listener(|screen, _, window, cx| {
 			(screen.go)(screen, window);
 			let focused = window.focused(cx);
-			let mut named = std::iter::zip(NAMES, &screen.handles);
+			let mut named = iter::zip(NAMES, &screen.handles);
 			let named = named.find(|(_, handle)| focused.as_ref() == Some(*handle));
 			screen.focused = named.map(|(name, _)| name);
 			cx.notify();
