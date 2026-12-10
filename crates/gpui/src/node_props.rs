@@ -75,6 +75,7 @@ pub(crate) struct NodeProps {
 	/// not their own value.
 	pressed: wire::AnimatedValuesBuf,
 	focus: FocusProps,
+	hover: HoverProps,
 	tab_place: TabPlace,
 	/// Where the node's props that are drawn and not laid out go when it is removed, where that is
 	/// not their own value.
@@ -96,6 +97,16 @@ pub(crate) struct NodeProps {
 	tracked_frame: Option<wire::FrameId>,
 	/// The props that take their lengths from frames, each once.
 	frame_lengths: wire::FrameLengthsBuf,
+}
+
+/// What a node does while a mouse or a stylus hovers over it.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct HoverProps {
+	/// What the node's props that a transition can move show then, where that is not their own
+	/// value.
+	shown: wire::AnimatedValuesBuf,
+	/// Whether the host reports when the hover starts and ends.
+	reported: bool,
 }
 
 /// How a node shows focus.
@@ -406,6 +417,7 @@ impl NodeProps {
 			ripple: self.ripple,
 			pressed: self.pressed.clone(),
 			focus: self.focus.clone(),
+			hover: self.hover.clone(),
 			tab_place: self.tab_place,
 			exit: wire::AnimatedValuesBuf::default(),
 			text: self.text.clone(),
@@ -518,6 +530,19 @@ impl NodeProps {
 				.is_some_and(|kept| kept.focus.target == target && kept.focus.shown_inside),
 		};
 		(self, dropped)
+	}
+
+	/// These props for a node with the `style` that has `hovered` over it while a mouse or a stylus
+	/// hovers over it, and whose hover the host reports if `reported`.
+	pub(crate) fn with_hover(
+		mut self, hovered: Option<Box<StyleRefinement>>, style: &Style, reported: bool,
+	) -> Self {
+		self.hover = HoverProps {
+			shown: hovered
+				.map_or_default(|hovered| self.shown_values(&style.clone().refined(*hovered))),
+			reported,
+		};
+		self
 	}
 
 	/// These props for a node in which a node shows focus through its view if `shown_inside`.
@@ -866,6 +891,7 @@ impl NodeProps {
 			transitions: self.transitions.clone(),
 			pressed: self.pressed.clone(),
 			focus: self.focus.clone(),
+			hover: self.hover.clone(),
 			tab_place: self.tab_place,
 			exit: self.exit.clone(),
 			avoids_keyboard: self.avoids_keyboard,
@@ -911,7 +937,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 147] {
+	fn props(&self) -> [Prop<'_>; 149] {
 		self.props_with_style(&self.style)
 	}
 
@@ -924,7 +950,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 147] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 149] {
 		let Self {
 			style: _,
 			text,
@@ -952,6 +978,7 @@ impl NodeProps {
 			transitions,
 			pressed,
 			focus,
+			hover,
 			tab_place,
 			exit,
 			avoids_keyboard,
@@ -1059,6 +1086,8 @@ impl NodeProps {
 			Prop::TabGroup(tab_place.group),
 			Prop::TabStop(tab_place.stop.unwrap_or(true)),
 			Prop::Pinch(pinch.as_ref().map(NodePinch::wire)),
+			Prop::Hovered(hover.shown.as_records()),
+			Prop::ReportsHover(hover.reported),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -1165,6 +1194,7 @@ impl Default for NodeProps {
 			transitions: wire::TransitionsBuf::default(),
 			pressed: wire::AnimatedValuesBuf::default(),
 			focus: FocusProps::default(),
+			hover: HoverProps::default(),
 			tab_place: TabPlace::default(),
 			exit: wire::AnimatedValuesBuf::default(),
 			avoids_keyboard: false,

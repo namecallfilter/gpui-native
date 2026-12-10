@@ -133,6 +133,13 @@ internal object Bridge {
 	external fun nativePointer(seq: Int, node: Int, phase: Int, x: Float, y: Float)
 
 	/**
+	 * Tells the app that a mouse or a stylus started to hover over the view of [node] if [hovered], and stopped if not, when
+	 * batch [seq] was the last applied.
+	 */
+	@JvmStatic
+	external fun nativeHover(seq: Int, node: Int, hovered: Boolean)
+
+	/**
 	 * Tells the app that the view of [node], which scrolls, has its children [x] dp left and [y] dp up
 	 * of where they start.
 	 */

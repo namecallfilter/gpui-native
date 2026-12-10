@@ -173,6 +173,30 @@ internal fun tap(text: Text) {
 /** Touches the screen at the point [x], [y] and lifts, as a finger does. */
 internal fun tap(x: Int, y: Int) = tap(Text("", Rect(x, y, x, y)))
 
+/**
+ * Has a pointer of the tool [tool], a mouse or a stylus, do [action] at ([x], [y]) on the screen, and the views take it
+ * before this returns.
+ */
+internal fun hover(
+	scenario: ActivityScenario<GpuiActivity>,
+	action: Int,
+	x: Int,
+	y: Int,
+	tool: Int = MotionEvent.TOOL_TYPE_MOUSE,
+) = onActivity(scenario) {
+	val window = IntArray(2).also { at -> it.window.decorView.getLocationOnScreen(at) }
+	val pointer = MotionEvent.PointerProperties().apply { toolType = tool }
+	val coords = MotionEvent.PointerCoords().apply {
+		this.x = (x - window[0]).toFloat()
+		this.y = (y - window[1]).toFloat()
+	}
+	val source = if (tool == MotionEvent.TOOL_TYPE_STYLUS) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_MOUSE
+	val time = SystemClock.uptimeMillis()
+	val event = MotionEvent.obtain(time, time, action, 1, arrayOf(pointer), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, source, 0)
+	it.window.decorView.dispatchGenericMotionEvent(event)
+	event.recycle()
+}
+
 /** Sends one event of a touch that went down at [downTime] in the middle of [text]. */
 internal fun touch(text: Text, action: Int, downTime: Long) {
 	val event = motion(text, action, downTime)

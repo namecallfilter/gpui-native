@@ -904,6 +904,26 @@ impl App {
 		.expect("a host has views to tap only once the app has opened its window");
 	}
 
+	/// Runs the hover listeners of `node`, which a mouse starts to hover over if `hovered` and stops
+	/// hovering over if not, from the first added to the last.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports the
+	/// hover only of the nodes it was told to.
+	pub(crate) fn hover(&mut self, node: NodeId, hovered: bool, shown: Option<&EventTargets>) {
+		self.propagate_event = true;
+		self.with_presentation(|presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listeners = shown.unwrap_or(rendered).hovered(node);
+			dispatch(listeners.hover.iter(), &hovered, window, cx);
+		})
+		.expect("a host has views to hover over only once the app has opened its window");
+	}
+
 	/// Runs the listeners of the overlay `node` for a touch outside it, from the first added to
 	/// the last, until one of them stops the propagation. An overlay with none has nothing run.
 	///
@@ -1008,7 +1028,7 @@ impl App {
 	}
 
 	/// Runs the mouse listeners that the pointer reaches as it goes through `phase` at
-	/// `position`: it is the mouse, with the left button down.
+	/// `position`: it is the mouse, with the left button down unless it hovers.
 	///
 	/// `node` is the innermost node under the pointer that the host reports that phase on, if
 	/// there is one. Going down and moving reach its listeners and then those of each element
@@ -1049,10 +1069,10 @@ impl App {
 						.flat_map(|listeners| listeners.mouse_down.iter().rev());
 					dispatch(reached, &event, window, cx);
 				}
-				PointerPhase::Move => {
+				PointerPhase::Move | PointerPhase::Hover => {
 					let event = MouseMoveEvent {
 						position,
-						pressed_button: Some(button),
+						pressed_button: (phase == PointerPhase::Move).then_some(button),
 						modifiers,
 					};
 					let reached = targets

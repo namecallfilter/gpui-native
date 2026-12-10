@@ -2,7 +2,6 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Rect
 import android.os.SystemClock
-import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -270,20 +269,6 @@ class TargetsTest {
 	}
 
 	private fun touchAt(x: Int, y: Int, action: Int, downTime: Long) = touch(Text("", Rect(x, y, x, y)), action, downTime)
-
-	/** Has a mouse do [action] at ([x], [y]) on the screen, and the views take it before this returns. */
-	private fun hover(scenario: ActivityScenario<GpuiActivity>, action: Int, x: Int, y: Int) = onActivity(scenario) {
-		val window = IntArray(2).also { at -> it.window.decorView.getLocationOnScreen(at) }
-		val pointer = MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_MOUSE }
-		val coords = MotionEvent.PointerCoords().apply {
-			this.x = (x - window[0]).toFloat()
-			this.y = (y - window[1]).toFloat()
-		}
-		val time = SystemClock.uptimeMillis()
-		val event = MotionEvent.obtain(time, time, action, 1, arrayOf(pointer), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
-		it.window.decorView.dispatchGenericMotionEvent(event)
-		event.recycle()
-	}
 
 	private companion object {
 		val BOXES = listOf("Small", "Left", "Right", "Covered", "Under", "Cut", "Late")
