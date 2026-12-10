@@ -5,12 +5,14 @@ use std::{panic, process, thread};
 
 use android_logger::Config;
 use anyhow::{Context as _, bail};
+use jni::errors::Error;
 use jni::objects::{Global, JByteArray, JClass, JObjectArray, JString};
 use jni::{JValue, JavaVM, jni_sig, jni_str};
 use log::LevelFilter;
 
+use crate::ClipboardItem;
 use crate::native::android::turn_times::TurnTimes;
-use crate::native::{self, EventSender, Fonts, Host, HostRequest};
+use crate::native::{self, Clipboard, EventSender, Fonts, Host, HostRequest};
 
 // SAFETY: `android_entry!` is what defines this symbol, as a safe function of this signature.
 unsafe extern "Rust" {
@@ -86,6 +88,63 @@ impl Host for Bridge {
 
 	fn fonts(&self) -> Arc<dyn Fonts> {
 		Arc::new(self.clone())
+	}
+
+	fn clipboard(&self) -> Box<dyn Clipboard> {
+		Box::new(self.clone())
+	}
+}
+
+impl Clipboard for Bridge {
+	fn read(&self) -> Option<ClipboardItem> {
+		self.vm
+			.attach_current_thread(|env| {
+				let clip = env
+					.call_static_method(
+						&*self.class,
+						jni_str!("readClipboard"),
+						jni_sig!("()[Ljava/lang/String;"),
+						&[],
+					)?
+					.l()?;
+				if clip.is_null() {
+					return Ok(None);
+				}
+				let clip = env.cast_local::<JObjectArray<JString>>(clip)?;
+				let text = clip.get_element(env, 0)?.try_to_string(env)?;
+				let metadata = clip.get_element(env, 1)?;
+				Ok(Some(if metadata.is_null() {
+					ClipboardItem::new_string(text)
+				} else {
+					ClipboardItem::new_string_with_metadata(text, metadata.try_to_string(env)?)
+				}))
+			})
+			.unwrap_or_else(|error: Error| {
+				log::error!("the clipboard could not be read: {error}");
+				None
+			})
+	}
+
+	fn write(&self, item: ClipboardItem) {
+		let text = item
+			.text()
+			.expect("an item has an entry, and every entry is a string");
+		self.vm
+			.attach_current_thread(|env| {
+				let text = env.new_string(text)?;
+				let metadata = match item.metadata() {
+					Some(metadata) => env.new_string(metadata)?,
+					None => JString::null(),
+				};
+				env.call_static_method(
+					&*self.class,
+					jni_str!("writeClipboard"),
+					jni_sig!("(Ljava/lang/String;Ljava/lang/String;)V"),
+					&[JValue::Object(&text), JValue::Object(&metadata)],
+				)
+				.map(drop)
+			})
+			.unwrap_or_else(|error: Error| log::error!("the clipboard took no text: {error}"));
 	}
 }
 
