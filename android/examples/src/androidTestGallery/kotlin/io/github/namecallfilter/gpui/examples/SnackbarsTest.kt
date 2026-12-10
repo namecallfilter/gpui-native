@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
@@ -8,8 +9,10 @@ import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,6 +82,7 @@ class SnackbarsTest {
 				)
 				val snackbar = checkNotNull(told.source) { "the event comes from the snackbar" }
 				assertTrue("the live region that is told of is the snackbar", shows(snackbar, DELETED))
+				assertEquals("Alert", snackbar.paneTitle?.toString())
 				assertTrue(
 					"the snackbar offers its dismiss: ${snackbar.actionList}",
 					AccessibilityAction.ACTION_DISMISS in snackbar.actionList,
@@ -86,6 +90,23 @@ class SnackbarsTest {
 				assertTrue(snackbar.performAction(AccessibilityNodeInfo.ACTION_DISMISS))
 			}
 			ended(scenario, "Dismissed")
+		}
+	}
+
+	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	fun theSnackbarAndItsDismissButtonAreNamedInTheLocaleThatTheAppIsShownIn() {
+		setAppLocale("ar")
+		try {
+			show { scenario ->
+				tap(text(scenario, "Show snackbar with action"))
+				shown(scenario, DELETED)
+				assertEquals("تنبيه", onActivity(scenario) { snackbar(it).accessibilityPaneTitle?.toString() })
+				tap(onScreen(scenario, "إغلاق"))
+				ended(scenario, "Dismissed")
+			}
+		} finally {
+			setAppLocale("")
 		}
 	}
 

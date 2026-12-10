@@ -23,7 +23,7 @@ use futures_channel::oneshot;
 use gpui::native::{
 	AccessibleElement, Animated, BackHandlingElement, Bound, Drag, DragBound, DragEnded,
 	DrivenElement, DrivenValue, KeyboardAvoidingElement, MeasuredElement, RippleElement,
-	SafeAreaElement, Settled, Sides, Timing, TransitionElement, overlay,
+	SafeAreaElement, Settled, Sides, Timing, TransitionElement, WindowExt, overlay,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -462,14 +462,15 @@ impl SheetState {
 /// and by the keyboard, which the sheet reaches behind.
 ///
 /// Accessibility services see only the sheet while it is shown, as for a dialog, and are told it
-/// is a pane titled as the app gives it with [`pane_title`](Self::pane_title).
+/// is a pane titled "Bottom Sheet", in the user's language, unless the app gives it another title with
+/// [`pane_title`](Self::pane_title).
 #[derive(IntoElement)]
 #[must_use]
 pub struct ModalBottomSheet {
 	state: Entity<SheetState>,
 	on_dismiss_request: DismissHandler,
 	pane_title: Option<SharedString>,
-	drag_handle_label: Option<SharedString>,
+	drag_handle: bool,
 	children: Vec<AnyElement>,
 }
 
@@ -478,7 +479,7 @@ impl fmt::Debug for ModalBottomSheet {
 		f.debug_struct("ModalBottomSheet")
 			.field("state", &self.state)
 			.field("pane_title", &self.pane_title)
-			.field("drag_handle_label", &self.drag_handle_label)
+			.field("drag_handle", &self.drag_handle)
 			.finish_non_exhaustive()
 	}
 }
@@ -495,26 +496,27 @@ impl ModalBottomSheet {
 			state: state.clone(),
 			on_dismiss_request: Rc::new(on_dismiss_request),
 			pane_title: None,
-			drag_handle_label: None,
+			drag_handle: true,
 			children: Vec::new(),
 		}
 	}
 
-	/// The title of the pane that accessibility services are told the sheet is. A sheet without
-	/// one is no pane. An empty pane title is none.
+	/// The title of the pane that accessibility services are told the sheet is, in place of "Bottom
+	/// Sheet" in the user's language. A sheet with an empty one is no pane.
 	pub fn pane_title(mut self, pane_title: impl Into<SharedString>) -> Self {
 		self.pane_title = Some(pane_title.into());
 		self
 	}
 
-	/// Shows the visual marker on top of the sheet, which accessibility services read as `label`.
+	/// Whether the sheet has the visual marker on top of it, as it does unless the app says
+	/// otherwise, which accessibility services read as "Drag handle" in the user's language.
 	///
 	/// A click on it expands a partially expanded sheet, hides an expanded one and then asks the
 	/// app to dismiss it, and shows a hidden one. Services are offered to expand a partially
 	/// expanded sheet, and to dismiss the sheet, which hides it and then asks the app to dismiss
 	/// it.
-	pub fn drag_handle(mut self, label: impl Into<SharedString>) -> Self {
-		self.drag_handle_label = Some(label.into());
+	pub fn drag_handle(mut self, shown: bool) -> Self {
+		self.drag_handle = shown;
 		self
 	}
 }
@@ -531,7 +533,7 @@ impl RenderOnce for ModalBottomSheet {
 			state,
 			on_dismiss_request,
 			pane_title,
-			drag_handle_label,
+			drag_handle: has_drag_handle,
 			children,
 		} = self;
 		let key = ("modal-bottom-sheet", state.entity_id().as_u64());
@@ -557,7 +559,8 @@ impl RenderOnce for ModalBottomSheet {
 		let scaled = sheet.size.map(|size| BackScale::new(sheet, size));
 		let current = sheet.current;
 		let drag_handle =
-			drag_handle_label.map(|label| drag_handle(&state, label, current, &scheme, corner));
+			has_drag_handle.then(|| drag_handle(&state, current, &scheme, corner, window));
+		let pane_title = pane_title.unwrap_or_else(|| window.host_strings().bottom_sheet.clone());
 		let content = div()
 			.flex()
 			.flex_col()
@@ -588,7 +591,6 @@ impl RenderOnce for ModalBottomSheet {
 		let laid_out = state.clone();
 		let backed = state.clone();
 		let on_click_outside = state;
-		let pane_title = pane_title.unwrap_or_default();
 		overlay()
 			.modal()
 			.safe_area_padding_at(Sides::TOP)
@@ -630,11 +632,10 @@ impl RenderOnce for ModalBottomSheet {
 	}
 }
 
-/// The visual marker on top of a sheet whose state is `state` and whose value is `current`,
-/// which accessibility services read as `label`.
+/// The visual marker on top of a sheet whose state is `state` and whose value is `current`.
 fn drag_handle(
-	state: &Entity<SheetState>, label: SharedString, current: SheetValue, scheme: &ColorScheme,
-	corner: Pixels,
+	state: &Entity<SheetState>, current: SheetValue, scheme: &ColorScheme, corner: Pixels,
+	window: &Window,
 ) -> Stateful<Div> {
 	let click = state.clone();
 	let dismiss = state.clone();
@@ -644,7 +645,7 @@ fn drag_handle(
 		.justify_center()
 		.py(px(DRAG_HANDLE_VERTICAL_PADDING))
 		.accessibility(|a| {
-			let a = a.label(label);
+			let a = a.label(window.host_strings().drag_handle.clone());
 			if current == SheetValue::PartiallyExpanded {
 				a.expanded(false)
 			} else {

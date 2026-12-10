@@ -46,7 +46,6 @@ impl Render for Sheets {
 					requests.borrow_mut().push(*request);
 				})
 				.pane_title("Sheet")
-				.drag_handle("Drag handle")
 				.child(div().h(px(self.content))),
 			)
 		})

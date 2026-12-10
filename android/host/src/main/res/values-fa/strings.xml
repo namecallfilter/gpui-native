@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-fa/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-fa/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-fa/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -25,4 +25,10 @@
 	<string name="gpui_in_progress">درحال انجام</string>
 	<string name="gpui_tab">زبانه</string>
 	<string name="gpui_invalid_input">ورودی نامعتبر</string>
+	<string name="gpui_bottom_sheet">برگ زیرین</string>
+	<string name="gpui_drag_handle">دستگیره کشاندن</string>
+	<string name="gpui_dialog">کادر گفتگو</string>
+	<string name="gpui_alert">هشدار</string>
+	<string name="gpui_dismiss">بستن</string>
+	<string name="gpui_navigation_rail">ریل پیمایش</string>
 </resources>

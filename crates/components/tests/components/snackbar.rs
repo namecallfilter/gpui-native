@@ -46,8 +46,7 @@ fn open(environment: &Environment) -> (TestApp, Entity<SnackbarHostState>) {
 	let state = app.update(|cx| cx.new(|_| SnackbarHostState::default()));
 	let host = state.clone();
 	support::open(&mut app, move || {
-		SnackbarHost::new("snackbars", host.clone(), "Dismiss", svg().path("add.svg"))
-			.into_any_element()
+		SnackbarHost::new("snackbars", host.clone(), svg().path("add.svg")).into_any_element()
 	});
 	(app, state)
 }

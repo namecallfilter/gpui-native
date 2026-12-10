@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-te/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-te/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-te/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -25,4 +25,10 @@
 	<string name="gpui_in_progress">ప్రోగ్రెస్‌లో ఉంది</string>
 	<string name="gpui_tab">ట్యాబ్</string>
 	<string name="gpui_invalid_input">ఇన్‌పుట్ చెల్లదు</string>
+	<string name="gpui_bottom_sheet">దిగువున ఉన్న షీట్</string>
+	<string name="gpui_drag_handle">లాగే హ్యాండిల్</string>
+	<string name="gpui_dialog">డైలాగ్</string>
+	<string name="gpui_alert">హెచ్చరిక</string>
+	<string name="gpui_dismiss">విస్మరించండి</string>
+	<string name="gpui_navigation_rail">నావిగేషన్ రైలు</string>
 </resources>

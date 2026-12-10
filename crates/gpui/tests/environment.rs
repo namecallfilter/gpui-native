@@ -72,6 +72,7 @@ fn phone() -> Environment {
 		system_palette: None,
 		layout_direction: LayoutDirection::RightToLeft,
 		locales: vec!["ar-EG".into(), "en-US".into()],
+		host_strings: Box::default(),
 	}
 }
 

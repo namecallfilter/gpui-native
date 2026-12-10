@@ -67,9 +67,7 @@ impl Render for BottomSheets {
 		let theme = Theme::global(cx);
 		let body = theme.typography.body_large;
 		let sheet = self.shown.map(|shown| {
-			let sheet = ModalBottomSheet::new(&self.state, dismiss)
-				.pane_title("Sheet")
-				.drag_handle("Drag handle");
+			let sheet = ModalBottomSheet::new(&self.state, dismiss);
 			match shown {
 				Sheet::Tall => {
 					let items = (1..=ITEMS).map(|item| {

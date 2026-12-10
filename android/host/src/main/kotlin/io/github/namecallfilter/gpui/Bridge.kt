@@ -60,6 +60,7 @@ internal object Bridge {
 		palette: IntArray?,
 		rtl: Boolean,
 		locales: String,
+		hostStrings: Array<String>,
 	): Int
 
 	@JvmStatic
@@ -222,7 +223,8 @@ internal object Bridge {
 	 *
 	 * The host shows the app from right to left if [rtl], and the app takes every x from there: [left] is then in from the
 	 * right edge. [locales] are the language tags of the user's locales, the one they like best first, with commas between
-	 * them. A host whose density, font scale, direction or locales change attaches again instead.
+	 * them, and [hostStrings] are in the user's language, as the function of that name reads them. A host whose density,
+	 * font scale, direction or locales change attaches again instead.
 	 *
 	 * Returns whether that pads a node differently, which the host's next [nativeLayout] does.
 	 */
@@ -246,6 +248,7 @@ internal object Bridge {
 		palette: IntArray?,
 		rtl: Boolean,
 		locales: String,
+		hostStrings: Array<String>,
 	): Boolean
 
 	/**

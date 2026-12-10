@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-zh-rTW/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-zh-rTW/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-zh-rTW/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -25,4 +25,10 @@
 	<string name="gpui_in_progress">處理中</string>
 	<string name="gpui_tab">Tab 鍵</string>
 	<string name="gpui_invalid_input">輸入內容無效</string>
+	<string name="gpui_bottom_sheet">底部功能表</string>
+	<string name="gpui_drag_handle">拖曳控點</string>
+	<string name="gpui_dialog">對話方塊</string>
+	<string name="gpui_alert">快訊</string>
+	<string name="gpui_dismiss">關閉</string>
+	<string name="gpui_navigation_rail">導覽邊欄</string>
 </resources>

@@ -620,6 +620,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Bridge.nativeAttach(
 				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
 				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl, locales,
+				hostStrings.toTypedArray(),
 			)
 		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
@@ -728,6 +729,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Bridge.nativeEnvironment(
 				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
 				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl, locales,
+				hostStrings.toTypedArray(),
 			)
 		}
 	}
@@ -776,6 +778,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		fun fromTop(inset: Int) = (inset - y).coerceIn(0, height).toFloat()
 		fun fromRight(inset: Int) = (x + width - (window.width - inset)).coerceIn(0, width).toFloat()
 		val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+		val locales = configuration.locales.toLanguageTags()
 		return Environment(
 			width = width.toFloat(),
 			height = height.toFloat(),
@@ -794,7 +797,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			dark = dark,
 			palette = palette,
 			rtl = rtl,
-			locales = configuration.locales.toLanguageTags(),
+			locales = locales,
+			hostStrings = environment?.takeIf { it.locales == locales }?.hostStrings ?: hostStrings(resources),
 		)
 	}
 
@@ -3215,6 +3219,7 @@ private data class Environment(
 	val palette: List<Int>?,
 	val rtl: Boolean,
 	val locales: String,
+	val hostStrings: List<String>,
 )
 
 /** The color that Android has for the `0xRRGGBBAA` bits of a wire color. */

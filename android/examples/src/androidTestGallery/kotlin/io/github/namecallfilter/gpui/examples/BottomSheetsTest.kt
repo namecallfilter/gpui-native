@@ -219,7 +219,7 @@ class BottomSheetsTest {
 
 	/** The view of the shown sheet, which is the pane of its title, and as tall as the sheet. */
 	private fun pane(activity: GpuiActivity): View =
-		views(activity.findViewById(android.R.id.content)).single { it.accessibilityPaneTitle?.toString() == "Sheet" }
+		views(activity.findViewById(android.R.id.content)).single { it.accessibilityPaneTitle?.toString() == "Bottom Sheet" }
 
 	private fun text(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }

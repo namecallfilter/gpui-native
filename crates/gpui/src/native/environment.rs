@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use gpui_native_wire::Sides;
 
-use crate::native::SystemPalette;
+use crate::native::{HostStrings, SystemPalette};
 use crate::{Edges, InteractiveElement, Pixels, SharedString, Size, WindowAppearance, px, size};
 
 /// What a host tells the app of its view and the screen the view is on. The host tells it when it
@@ -47,13 +47,15 @@ pub struct Environment {
 	pub layout_direction: LayoutDirection,
 	/// The user's locales, the one they prefer first, each as a BCP 47 language tag such as `ar-EG`.
 	pub locales: Vec<SharedString>,
+	/// The strings that the host has in the first of those locales that they are translated to.
+	pub host_strings: Box<HostStrings>,
 }
 
 impl Default for Environment {
 	/// The environment of a view that no host has told of: empty, at one device pixel to the pixel,
 	/// with text at its size, animations at their own durations, UI that hides itself at its own
 	/// timeout, touch exploration off, nothing over it, dialogs preferred 320 dp wide, as on a
-	/// phone, light, with no system palette, from left to right and with no locales.
+	/// phone, light, with no system palette, from left to right, with no locales and with strings in English.
 	fn default() -> Self {
 		Self {
 			viewport_size: size(px(0.), px(0.)),
@@ -70,6 +72,7 @@ impl Default for Environment {
 			system_palette: None,
 			layout_direction: LayoutDirection::LeftToRight,
 			locales: Vec::new(),
+			host_strings: Box::default(),
 		}
 	}
 }

@@ -232,8 +232,8 @@ impl SnackbarVisuals {
 		self
 	}
 
-	/// Whether the snackbar shows a button that dismisses it, which its host draws with the label
-	/// and icon given to [`SnackbarHost::new`]. One is recommended for better
+	/// Whether the snackbar shows a button that dismisses it, which its host draws with the icon
+	/// given to [`SnackbarHost::new`]. One is recommended for better
 	/// accessibility on a snackbar that is shown for [`SnackbarDuration::Indefinite`].
 	pub fn with_dismiss_action(mut self, with_dismiss_action: bool) -> Self {
 		self.with_dismiss_action = with_dismiss_action;
@@ -310,7 +310,8 @@ pub enum SnackbarResult {
 /// [`SnackbarDuration`], or for longer where the user's accessibility timeouts ask for it, as
 /// [`WindowExt::recommended_timeout`] gives for UI with text and icons, and with controls where
 /// the snackbar has an action. Accessibility services are told of the snackbar politely, as of a
-/// live region, as it appears, and are offered to dismiss it.
+/// live region, as it appears, and that it is a pane titled "Alert", in the user's language, and
+/// are offered to dismiss it.
 ///
 /// The host keeps the timer of the snackbar that it shows with [`Window::use_keyed_state`] by its
 /// `id`, inside which are the ids of the snackbar's elements. So a snackbar's time passes only
@@ -356,7 +357,6 @@ pub enum SnackbarResult {
 /// 			.child(SnackbarHost::new(
 /// 				"snackbars",
 /// 				self.snackbars.clone(),
-/// 				"Dismiss",
 /// 				svg().path("icons/close.svg"),
 /// 			))
 /// 	}
@@ -367,7 +367,6 @@ pub enum SnackbarResult {
 pub struct SnackbarHost {
 	id: ElementId,
 	state: Entity<SnackbarHostState>,
-	dismiss_label: SharedString,
 	dismiss_icon: Svg,
 }
 
@@ -383,16 +382,13 @@ impl fmt::Debug for SnackbarHost {
 impl SnackbarHost {
 	/// A host that shows the snackbars of `state`. It draws the button that dismisses a snackbar,
 	/// where the snackbar's visuals ask for one, as a standard icon button of `dismiss_icon`, which
-	/// accessibility services read as `dismiss_label`. Upstream's is a close icon, labelled
-	/// "Dismiss" in the user's language.
+	/// accessibility services read as "Dismiss" in the user's language. Upstream's is a close icon.
 	pub fn new(
-		id: impl Into<ElementId>, state: Entity<SnackbarHostState>,
-		dismiss_label: impl Into<SharedString>, dismiss_icon: Svg,
+		id: impl Into<ElementId>, state: Entity<SnackbarHostState>, dismiss_icon: Svg,
 	) -> Self {
 		Self {
 			id: id.into(),
 			state,
-			dismiss_label: dismiss_label.into(),
 			dismiss_icon,
 		}
 	}
@@ -414,7 +410,6 @@ impl RenderOnce for SnackbarHost {
 		let Self {
 			id,
 			state,
-			dismiss_label,
 			dismiss_icon,
 		} = self;
 		let shown = state
@@ -447,9 +442,10 @@ impl RenderOnce for SnackbarHost {
 		}
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
+		let strings = window.host_strings();
 		let snackbar = shown.map(|(snackbar, visuals)| {
 			let dismiss_button = visuals.with_dismiss_action.then(|| {
-				IconButton::standard("dismiss", dismiss_label, dismiss_icon)
+				IconButton::standard("dismiss", strings.dismiss.clone(), dismiss_icon)
 					.content_color(scheme.inverse_on_surface.into())
 					.flex_none()
 					.on_click(answer(&state, snackbar, SnackbarResult::Dismissed))
@@ -477,7 +473,10 @@ impl RenderOnce for SnackbarHost {
 				.transition(Animated::Scale, theme.motion.fast_spatial)
 				.entrance(|style| style.opacity(0.).scale(HIDDEN_SCALE))
 				.exit(|style| style.opacity(0.).scale(HIDDEN_SCALE))
-				.accessibility(|a| a.live_region(LiveRegion::Polite))
+				.accessibility(|a| {
+					a.live_region(LiveRegion::Polite)
+						.pane_title(strings.alert.clone())
+				})
 				.on_dismiss_action(answer(&state, snackbar, SnackbarResult::Dismissed))
 				.child(
 					div()

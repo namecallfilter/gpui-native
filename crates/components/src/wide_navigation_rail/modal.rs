@@ -21,7 +21,7 @@ use std::{fmt, mem};
 
 use gpui::native::{
 	AccessibleElement, Animated, BackHandlingElement, Bound, Drag, DragEnded, DrivenElement,
-	DrivenValue, MeasuredElement, Timing, TransitionElement, overlay,
+	DrivenValue, MeasuredElement, Timing, TransitionElement, WindowExt, overlay,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -166,8 +166,8 @@ impl ModalWideNavigationRail {
 		self
 	}
 
-	/// The title of the pane that accessibility services are told the expanded rail is. A rail
-	/// without one is no pane. An empty pane title is none.
+	/// The title of the pane that accessibility services are told the expanded rail is, in place of
+	/// "Navigation rail" in the user's language. A rail with an empty one is no pane.
 	pub fn pane_title(mut self, pane_title: impl Into<SharedString>) -> Self {
 		self.pane_title = Some(pane_title.into());
 		self
@@ -245,13 +245,14 @@ impl RenderOnce for ModalWideNavigationRail {
 			});
 			let ask = asks(expanded, &on_collapse_request);
 			let dismissed = Rc::clone(&ask);
+			let title = pane_title.unwrap_or_else(|| window.host_strings().navigation_rail.clone());
 			let container = div()
 				.id(id.clone())
 				.flex()
 				.h_full()
 				.bg(scheme.surface_container)
 				.rounded(corner)
-				.accessibility(|a| a.pane_title(pane_title.unwrap_or_default()))
+				.accessibility(|a| a.pane_title(title))
 				.on_dismiss_action(move |_, window, cx| {
 					dismissed(&DismissRequest::ClickOutside, window, cx);
 				})

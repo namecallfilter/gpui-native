@@ -7,17 +7,22 @@ use gpui_native_wire::{
 	ImageLoad, Length, NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
-use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JObject, JString};
+use jni::objects::{
+	JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JObject, JObjectArray, JString,
+};
 use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 
 use crate::native::android::app_thread::{self, AppThread};
 use crate::native::android_key::AndroidKey;
 use crate::native::{
-	AppCallId, DragEnded, Environment, HostError, HostEvent, KeyClaims, KeyId, LayoutDirection,
-	RangeAction, RequestId, Settled, SystemPalette,
+	AppCallId, DragEnded, Environment, HostError, HostEvent, HostStrings, KeyClaims, KeyId,
+	LayoutDirection, RangeAction, RequestId, Settled, SystemPalette,
 };
-use crate::{Edges, KeyDownEvent, KeyUpEvent, WindowAppearance, image_location, px, svg_renderer};
+use crate::{
+	Edges, KeyDownEvent, KeyUpEvent, SharedString, WindowAppearance, image_location, px,
+	svg_renderer,
+};
 
 thread_local! {
 	// Android calls every native here that uses this on the main thread.
@@ -115,6 +120,7 @@ struct Screen {
 	rtl: bool,
 	/// The language tags of the user's locales, with a comma between them.
 	locales: String,
+	host_strings: Box<HostStrings>,
 }
 
 impl Screen {
@@ -156,6 +162,7 @@ impl Screen {
 				.split(',')
 				.map(|tag| tag.to_owned().into())
 				.collect(),
+			host_strings: self.host_strings,
 		}
 	}
 }
@@ -176,6 +183,26 @@ fn system_palette(env: &Env<'_>, colors: &JIntArray<'_>) -> Result<Option<Box<Sy
 	Ok(Some(Box::new(SystemPalette::from_argb(&argb))))
 }
 
+/// The strings that `strings` holds, in the order that the host's `hostStrings` reads them in.
+fn read_host_strings<'local>(
+	env: &mut Env<'local>, strings: &JObjectArray<'local, JString<'local>>,
+) -> Result<Box<HostStrings>> {
+	let mut at = 0;
+	let mut next = || -> Result<SharedString> {
+		let string = strings.get_element(env, at)?.try_to_string(env)?;
+		at += 1;
+		Ok(string.into())
+	};
+	Ok(Box::new(HostStrings {
+		bottom_sheet: next()?,
+		drag_handle: next()?,
+		dialog: next()?,
+		alert: next()?,
+		dismiss: next()?,
+		navigation_rail: next()?,
+	}))
+}
+
 /// Attaches a host whose view and screen are as [`native_environment`] takes them, and returns
 /// the id of the new attachment.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
@@ -185,6 +212,7 @@ pub fn native_attach<'local>(
 	non_interactive_timeout: jint, touch_exploration: jboolean, top: jfloat, right: jfloat,
 	bottom: jfloat, left: jfloat, keyboard: jfloat, dialog_width: jfloat, dark: jboolean,
 	palette: JIntArray<'local>, rtl: jboolean, locales: JString<'local>,
+	host_strings: JObjectArray<'local, JString<'local>>,
 ) -> jint {
 	env.with_env_no_catch(|env| -> Result<jint> {
 		let screen = Screen {
@@ -208,6 +236,7 @@ pub fn native_attach<'local>(
 			palette: system_palette(env, &palette)?,
 			rtl,
 			locales: locales.try_to_string(env)?,
+			host_strings: read_host_strings(env, &host_strings)?,
 		};
 		MAIN_THREAD.with_borrow_mut(|main| {
 			main.start(env, &class)?;
@@ -738,7 +767,9 @@ pub fn native_drag_ended<'local>(
 /// `palette` is the colors of the system's palette, as the host's `systemPalette` reads them, or
 /// null where it has none. The host shows the mirror image of the layout if `rtl`, and each x that
 /// crosses this bridge is then from the right, `right` and `left` swapped with it. `locales` is the
-/// language tags of the user's locales, as `LocaleList.toLanguageTags` writes them.
+/// language tags of the user's locales, as `LocaleList.toLanguageTags` writes them, and
+/// `host_strings` the strings of [`HostStrings`] in the user's language, as the host's `hostStrings`
+/// reads them.
 ///
 /// Returns whether that pads a node differently, which is when the host lays its views out again.
 /// A host whose density, font scale, layout direction or locales change attaches again instead.
@@ -749,6 +780,7 @@ pub fn native_environment<'local>(
 	non_interactive_timeout: jint, touch_exploration: jboolean, top: jfloat, right: jfloat,
 	bottom: jfloat, left: jfloat, keyboard: jfloat, dialog_width: jfloat, dark: jboolean,
 	palette: JIntArray<'local>, rtl: jboolean, locales: JString<'local>,
+	host_strings: JObjectArray<'local, JString<'local>>,
 ) -> jboolean {
 	env.with_env_no_catch(|env| -> Result<jboolean> {
 		let screen = Screen {
@@ -772,6 +804,7 @@ pub fn native_environment<'local>(
 			palette: system_palette(env, &palette)?,
 			rtl,
 			locales: locales.try_to_string(env)?,
+			host_strings: read_host_strings(env, &host_strings)?,
 		};
 		Ok(MAIN_THREAD.with_borrow_mut(|main| {
 			let attached = main.attached();

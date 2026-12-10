@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-nb/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-nb/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-nb/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -25,4 +25,10 @@
 	<string name="gpui_in_progress">Pågår</string>
 	<string name="gpui_tab">Fane</string>
 	<string name="gpui_invalid_input">Ugyldige inndata</string>
+	<string name="gpui_bottom_sheet">Felt nederst</string>
+	<string name="gpui_drag_handle">Håndtak</string>
+	<string name="gpui_dialog">Dialogboks</string>
+	<string name="gpui_alert">Varsel</string>
+	<string name="gpui_dismiss">Lukk</string>
+	<string name="gpui_navigation_rail">Navigasjonslinje</string>
 </resources>

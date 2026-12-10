@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-ko/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-ko/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-ko/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -25,4 +25,10 @@
 	<string name="gpui_in_progress">진행 중</string>
 	<string name="gpui_tab">탭</string>
 	<string name="gpui_invalid_input">입력이 잘못됨</string>
+	<string name="gpui_bottom_sheet">하단 시트</string>
+	<string name="gpui_drag_handle">드래그 핸들</string>
+	<string name="gpui_dialog">대화상자</string>
+	<string name="gpui_alert">주의</string>
+	<string name="gpui_dismiss">닫기</string>
+	<string name="gpui_navigation_rail">탐색 레일</string>
 </resources>
