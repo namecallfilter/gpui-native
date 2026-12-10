@@ -497,12 +497,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun longPress(node: Int, source: Int, x: Float, y: Float) {
 			val density = resources.displayMetrics.density
-			Bridge.nativeLongPress(applied, node, source, x / density, y / density)
+			Bridge.nativeLongPress(applied, node, source, fromStart(x) / density, y / density)
 		}
 
 		override fun doubleTap(node: Int, x: Float, y: Float) {
 			val density = resources.displayMetrics.density
-			Bridge.nativeDoubleTap(applied, node, x / density, y / density)
+			Bridge.nativeDoubleTap(applied, node, fromStart(x) / density, y / density)
 		}
 	})
 
