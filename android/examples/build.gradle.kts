@@ -76,6 +76,10 @@ abstract class CargoNdk : DefaultTask() {
 	@get:Input
 	abstract val release: Property<Boolean>
 
+	// The app's minSdk. The engine's library calls Android's `ATrace_*`, which no platform library before 23 has.
+	@get:Input
+	abstract val platform: Property<Int>
+
 	@get:Input
 	abstract val abis: ListProperty<String>
 
@@ -96,7 +100,7 @@ abstract class CargoNdk : DefaultTask() {
 		exec.exec {
 			workingDir = workspace.get().asFile
 			commandLine(
-				listOf("cargo", "ndk") + abis.get().flatMap { listOf("-t", it) } + listOf("-o", jniLibs.get().asFile.path) +
+				listOf("cargo", "ndk", "--platform", platform.get().toString()) + abis.get().flatMap { listOf("-t", it) } + listOf("-o", jniLibs.get().asFile.path) +
 					listOf("build", "-p", cargoPackage.get()) + profile,
 			)
 		}
@@ -124,6 +128,7 @@ androidComponents {
 		val cargo = tasks.register<CargoNdk>("cargo$variantName") {
 			cargoPackage = variant.flavorName
 			release = variant.buildType == "release"
+			platform = variant.minSdk.apiLevel
 			abis = providers.gradleProperty("abis").orElse("arm64-v8a,x86_64").map { it.split(',') }
 			workspace = rootDir.resolve("..")
 			// Cargo decides what is out of date.

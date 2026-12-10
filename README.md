@@ -138,7 +138,9 @@ The Rust libraries are built for `arm64-v8a` and `x86_64`. `-Pabis=x86_64` build
 alone, and `-Pabis=arm64-v8a` for a phone alone.
 
 `android/examples` builds each example as an app of its own. `android/host` is the Kotlin half of the engine. An app is a Rust `cdylib` that names its entry point with
-`gpui::native::android_entry!`, and an activity that extends or is `GpuiActivity`.
+`gpui::native::android_entry!`, and an activity that extends or is `GpuiActivity`. The library is linked for API level
+23 or later, `cargo ndk --platform 23`, as the examples' build links it for their `minSdk`: the engine marks its
+turns in the system trace with Android's `ATrace_*`, which earlier platform libraries do not have.
 
 ## License
 

@@ -950,7 +950,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		val seq = buffer.getInt()
 
 		// After this the ops need no checking.
-		Bridge.nativeApply(batch)
+		traced("gpui:decode") { Bridge.nativeApply(batch) }
 		// While the views change, Android would move focus to another of them when the focused one
 		// goes or a `Blur` op clears it, so none of them can take focus until a `Focus` op runs.
 		applying = true
