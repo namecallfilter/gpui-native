@@ -126,7 +126,7 @@ internal fun <T> whileStopped(stopped: () -> T): T {
  * Waits until [activity] is in [stage], which the main thread tells without waiting to be idle. A stop has taken up to
  * 6 s on a loaded emulator, as the cover's process starts and draws, so the wait gives it five times that.
  */
-private fun awaitStage(activity: Activity, stage: Stage) {
+internal fun awaitStage(activity: Activity, stage: Stage) {
 	val start = SystemClock.uptimeMillis()
 	while (true) {
 		var seen: Stage? = null

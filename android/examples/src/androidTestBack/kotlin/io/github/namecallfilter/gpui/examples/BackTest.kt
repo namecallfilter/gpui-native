@@ -1,5 +1,6 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.os.Build
 import android.view.KeyEvent
@@ -8,6 +9,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -379,18 +381,51 @@ class BackTest {
 	@Test
 	fun backLeavesAnActivityWhoseAppASecondActivityTookOnceTheSecondHasClosed() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-			// With no page open, back closes the second activity, and then leaves the first.
-			closeEveryPage(scenario)
-			// The second activity's view takes the app from the first's as it is attached to its window.
-			scenario.onActivity { it.startActivity(Intent(it, GpuiActivity::class.java)) }
-			awaitState(scenario, Lifecycle.State.CREATED)
-			await("the second activity to have the window's focus") { now { it.hasWindowFocus() } }
-			back()
-			awaitState(scenario, Lifecycle.State.RESUMED)
+			openAndCloseASecondActivity(scenario)
 			await("the first activity to have the window's focus") { onActivity(scenario) { it.hasWindowFocus() } }
 
 			back()
 			awaitLeft(scenario)
+		}
+	}
+
+	@Test
+	fun anActivityWhoseAppASecondActivityTookShowsItAgainOnceTheSecondHasClosed() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			openAndCloseASecondActivity(scenario)
+			await(scenario, "Pages: 0")
+		}
+	}
+
+	@Test
+	fun anActivityWhoseAppASecondActivityInAnotherTaskTookShowsItAgainWhenItsTaskComesBackAfterTheSecondStopped() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			closeEveryPage(scenario)
+			val task = onActivity(scenario) { it.taskId }
+			val tasks = instrumentation.targetContext.getSystemService(ActivityManager::class.java)
+			// Android 10 takes a task out of the recent tasks, and so out of appTasks, as another task of its affinity starts.
+			val first = tasks.appTasks.single { it.taskInfo?.taskId == task }
+			val cover = Intent(instrumentation.context, Cover::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+			var covered = false
+			scenario.onActivity {
+				val second = Intent(it, GpuiActivity::class.java)
+				it.startActivity(second.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
+			}
+			try {
+				awaitState(scenario, Lifecycle.State.CREATED)
+				await("the second activity to have the window's focus") { now { it.hasWindowFocus() } }
+				val second = now { it }
+				// Going Home would stop it too, but Android 10 drops a move of a task to the front for 5 s after Home.
+				instrumentation.context.startActivity(cover)
+				covered = true
+				awaitStage(second, Stage.STOPPED)
+
+				first.moveToFront()
+				await(scenario, "Pages: 0")
+			} finally {
+				for (other in tasks.appTasks) if (other.taskInfo?.let { it.taskId != task } == true) other.finishAndRemoveTask()
+				if (covered) instrumentation.context.startActivity(cover.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+			}
 		}
 	}
 
@@ -427,6 +462,19 @@ class BackTest {
 	/** Presses Back through Android, which hands it to the app's back callbacks as it does a user's. */
 	private fun back() {
 		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+	}
+
+	/**
+	 * Closes every page, so that back closes the activity it is in, and starts a second activity over [scenario]'s,
+	 * whose view takes the app from the first's, and closes it with back once it has the window's focus.
+	 */
+	private fun openAndCloseASecondActivity(scenario: ActivityScenario<GpuiActivity>) {
+		closeEveryPage(scenario)
+		scenario.onActivity { it.startActivity(Intent(it, GpuiActivity::class.java)) }
+		awaitState(scenario, Lifecycle.State.CREATED)
+		await("the second activity to have the window's focus") { now { it.hasWindowFocus() } }
+		back()
+		awaitState(scenario, Lifecycle.State.RESUMED)
 	}
 
 	/**
