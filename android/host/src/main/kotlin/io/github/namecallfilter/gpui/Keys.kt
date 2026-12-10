@@ -10,7 +10,8 @@ import android.view.inputmethod.InputMethodManager
  *
  * Android wants to know at once whether a key is used, and the app answers later, from its own thread. So a key that is
  * offered counts as used, and is given back to Android if the app answers that it is not. Keys that go down meanwhile are
- * offered too, whether or not the app could use them, and Android is given back each in its turn.
+ * offered too, whether or not the app could use them, and Android is given back each in its turn. Only those that GPUI
+ * has no name for, such as Back and a modifier alone, go to Android at once.
  */
 internal class Keys(private val host: View) {
 	/** A key that the app was offered, or that came up behind one. [used] is null until the app answers. */
@@ -55,10 +56,13 @@ internal class Keys(private val host: View) {
 		return true
 	}
 
-	/** Offers [event], which no view handled, to the app as [offer] does if that is for want of a view that has focus. */
+	/**
+	 * Offers [event], which no view handled, to the app as [offer] does if that is for want of a view that has focus, or if
+	 * it is the release of a key that the app used while a view had focus.
+	 */
 	fun offerUnhandled(event: KeyEvent): Boolean {
 		val code = event.keyCode
-		if (event.action == KeyEvent.ACTION_UP) return captured.remove(code) && offer(event)
+		if (event.action == KeyEvent.ACTION_UP) return (captured.remove(code) || code in used) && offer(event)
 		if (code !in captured && host.rootView.findFocus() != null) return false
 		return offer(event).also { if (it) captured.add(code) }
 	}

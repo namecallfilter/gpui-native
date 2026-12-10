@@ -184,18 +184,16 @@ pub trait InteractiveElement: Sized {
 	///
 	/// The bindings of a [`KeyBinding`](crate::KeyBinding) that names a context apply while an element
 	/// with that context, or one in it, has focus.
-	///
-	/// # Panics
-	///
-	/// Panics if `key_context` is a text that is no [`KeyContext`].
 	#[must_use]
 	fn key_context<C, E>(mut self, key_context: C) -> Self
 	where
 		C: TryInto<KeyContext, Error = E>,
 		E: Debug,
 	{
-		let key_context = key_context.try_into();
-		self.interactivity().key_context = Some(key_context.expect("the text is a key context"));
+		match key_context.try_into() {
+			Ok(key_context) => self.interactivity().key_context = Some(key_context),
+			Err(error) => log::error!("{error:?}"),
+		}
 		self
 	}
 
