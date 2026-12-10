@@ -109,10 +109,10 @@ class EnvironmentTest {
 		ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(callback)
 		try {
 			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
-				await("a frame drawn with the app's status") { onActivity(scenario) { frames.any(Frame::shown) } }
+				await("a frame drawn") { onActivity(scenario) { frames.isNotEmpty() } }
 				scenario.onActivity {
-					val first = frames.first(Frame::shown)
-					assertTrue("the first frame drawn with the app's status shows the view's size and safe area: $first", first.right)
+					val first = frames.first()
+					assertTrue("the first frame drawn shows the app's status, with the view's size and safe area: $first", first.right)
 				}
 			}
 		} finally {
@@ -496,7 +496,7 @@ class EnvironmentTest {
 	 * the view, in sight or not. Read them on the main thread.
 	 */
 	private fun noteFrames(view: GpuiView, frames: MutableList<Frame>) {
-		view.viewTreeObserver.addOnPreDrawListener {
+		view.viewTreeObserver.addOnDrawListener {
 			val density = view.density
 			val bars = bars(view)
 			frames += Frame(
@@ -504,7 +504,6 @@ class EnvironmentTest {
 				floatArrayOf(view.width / density, view.height / density),
 				floatArrayOf(bars.top / density, bars.right / density, bars.bottom / density, bars.left / density),
 			)
-			true
 		}
 	}
 

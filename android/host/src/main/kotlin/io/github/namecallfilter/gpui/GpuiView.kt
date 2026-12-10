@@ -18,6 +18,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Trace
 import android.util.SparseArray
 import android.util.SparseBooleanArray
@@ -49,6 +50,9 @@ import kotlin.math.max
  *
  * The app has one host at a time. A view takes it at its first layout in a window, from the view
  * that had it, and gives it up when it is detached.
+ *
+ * A window that is new when the view joins it is first drawn once the view shows the app, or
+ * without the app if that takes longer than a second.
  */
 class GpuiView(context: Context) : ViewGroup(context) {
 	/** The id of this view's attachment to the app, while it is the app's host. */
@@ -134,6 +138,22 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * since it last took it. A view that another took the app from takes it back as [reattach] says.
 	 */
 	private var attachesAtLayout = false
+
+	/** Until when, on the clock of [SystemClock.uptimeMillis], [firstDraw] can hold the window's first draw. */
+	private var firstDrawDeadline = 0L
+
+	/**
+	 * Holds the first draw of the view's window until the app's first batch is applied, which can be no sooner than the
+	 * frame after the layout that the view attaches at. Android keeps the starting window up until that draw, and tries it
+	 * again on each frame. An app that has sent no batch by [firstDrawDeadline] has the window drawn without it.
+	 */
+	private val firstDraw = object : ViewTreeObserver.OnPreDrawListener {
+		override fun onPreDraw(): Boolean {
+			val holds = attachment != null && applied == 0 && SystemClock.uptimeMillis() < firstDrawDeadline
+			if (!holds) viewTreeObserver.removeOnPreDrawListener(this)
+			return !holds
+		}
+	}
 
 	/**
 	 * Tells the app of this view and its screen if they changed, pads the nodes that avoid the keyboard by where it is,
@@ -482,6 +502,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.addOnTouchModeChangeListener(touchModeChanges)
 		viewTreeObserver.addOnGlobalLayoutListener(layoutsInWindow)
+		// A window that was laid out before the view joined it goes on drawing what else it shows.
+		if (!rootView.isLaidOut) {
+			firstDrawDeadline = SystemClock.uptimeMillis() + FIRST_DRAW_HOLD
+			viewTreeObserver.addOnPreDrawListener(firstDraw)
+		}
 		if (performanceOverlay) showPerformance()
 	}
 
@@ -531,6 +556,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		viewTreeObserver.removeOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.removeOnTouchModeChangeListener(touchModeChanges)
 		viewTreeObserver.removeOnGlobalLayoutListener(layoutsInWindow)
+		viewTreeObserver.removeOnPreDrawListener(firstDraw)
 		scaleWatch.close()
 		timeoutsWatch.close()
 		touchExplorationWatch.close()
@@ -2768,6 +2794,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	companion object {
 		private const val NO_NODE = -1
+
+		/** How long a window's first draw waits for the app's first batch, in milliseconds. */
+		private const val FIRST_DRAW_HOLD = 1_000L
 
 		private val BORDER_WIDTHS = Wire.PropId.BORDER_TOP_WIDTH..Wire.PropId.BORDER_LEFT_WIDTH
 
