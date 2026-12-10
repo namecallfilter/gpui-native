@@ -103,7 +103,7 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `padding` | |
 | `margin` | The root and an item of a list are laid out inside their margins, and an item of a list takes its top and bottom margins in the list, where GPUI lays both out at their origin and leaves an item's margins out of its height. A host view that takes its size from what it shows leaves the root's margins out of it, so they cut the root. |
 | `position`, `inset` | An element positioned `Absolute` is placed against the padding box of its parent, whatever the parent's position, as in GPUI. Inside an element that scrolls it is placed against the element's box before it scrolls, scrolls with the children, and what the element scrolls reaches as far as it does. An element positioned `Relative` is moved by its insets, and so are the root and an item of a list, which GPUI keeps at their origin. |
-| `background` | A solid color. A gradient or a pattern is shown as no fill. |
+| `background` | A solid color, a linear gradient, placed as in GPUI, or a radial one, as [Radial gradients](#different) says. A gradient is mixed in sRGB whatever color space it was given, and one with a number that is infinite or not a number fills nothing. A pattern is shown as no fill. |
 | `border_widths` | A border takes room in the layout and is drawn over what is in the element, as in GPUI, unless it is an overlay, as [Border overlays](#different) says. What an element scrolls, and what a list shows, pass under its border, where GPUI cuts what it scrolls inside a border that has a color, as an element whose overflow is hidden here does. |
 | `border_color` | A dashed `border_style` is drawn solid. |
 | `corner_radii` | A radius larger than half the shorter side of the element is drawn as that half, as in GPUI. The corners cut what is in the element, which GPUI paints past them, and an image or an SVG is cut to the corners of its element, where GPUI rounds the corners of the image as it is fitted. |
@@ -124,7 +124,9 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 
 Of the style given to `active` or `group_active`, only these are shown: the opacity, the translation,
 the scale, the rotation, the background, the border color, the widths of a border, the gap in a border,
-the corner radii, the width and the height, the padding, the margin and the gaps.
+the corner radii, the width and the height, the padding, the margin and the gaps. Of the backgrounds, only
+a solid color is shown, over the element's own gradient if it has one. With a gradient there, the element
+keeps the background it has.
 
 Everything else in `Style` and `TextStyle` is ignored for now, including the width of a scrollbar, font
 features and font fallbacks.
@@ -189,7 +191,8 @@ features and font fallbacks.
   view and a text input out from right to left too, and Tab and screen readers go through a row from its right.
   What is drawn in an element is not mirrored: an image, an SVG, what a canvas draws, or text, each paragraph of
   which runs the way its first letter with a direction does, and the window's way if it has none. Nor is a
-  rotation or a box shadow's offset. `gpui::native::WindowExt::layout_direction` tells an app which way the window
+  rotation, a gradient, the path that an element is cut to or a box shadow's offset.
+  `gpui::native::WindowExt::layout_direction` tells an app which way the window
   is laid out, for what it draws differently. An element cannot be laid out another way than its window.
 - **Locales**, which GPUI lacks: `gpui::native::WindowExt::locales` is the user's locales as BCP 47 language tags,
   the one they like best first. They are those of the host's view, so they follow the language that the user picks
@@ -508,6 +511,15 @@ features and font fallbacks.
   border is drawn as any other is, inside the element's bounds and over what is in it, with the same widths,
   color and corners, and its color moves and binds as one's does. An element whose overflow is hidden cuts
   what is in it at its bounds, not inside the overlay, which is drawn over what is cut.
+- **Radial gradients**, which GPUI lacks: `gpui::native::radial_gradient(center, radius, from, to)` is a
+  `Background` that goes out from a point in a circle, for an element or for a path in a canvas. The center
+  is in fractions of the width and the height of what it fills, and the radius is a fraction of its shorter
+  side.
+- **Elements cut to a path**, which GPUI lacks: `gpui::native::ClippedElement` gives every interactive element
+  `clip_path(path, view_box)`, which cuts everything the element draws to the inside of a path, by its fill
+  rule: its background, its border, its ripple and what is in it. The path is drawn in a box of the size
+  `view_box`, and stretched with that box to the element's. The shadows of the element's box are not cut, and
+  the element takes touches in all of its bounds. No transition moves the path.
 - **Border gaps**, which GPUI lacks: `gpui::native::StyledExt::border_gap(edge, start, length)` leaves a gap
   `length` long in an element's border along one `gpui::native::Edge`, `start` from the edge's left or top end
   whichever way the element's text runs, or from its right where the window is laid out from right to left, as the notch of an outlined text field's label does. The gap cuts the
@@ -530,7 +542,9 @@ features and font fallbacks.
   app's thread is busy, and the app sees only the values it gives. A change while a value moves starts from
   where it is drawn, and a spring keeps its speed. Where a spring overshoots, opacity and a color's channels
   stay from 0 to 1, and a radius, an elevation, a border's width, the start and length of its gap, a size, a
-  padding and a gap stay at 0 or more, where a margin does not. A color moves through its alpha and its red, green and
+  padding and a gap stay at 0 or more, where a margin does not. A gradient changes at once, and where a
+  background changes between a color and a gradient, the color fades in or out over what is there once the
+  gradient has come or gone. A color moves through its alpha and its red, green and
   blue each times its alpha, so a color that goes to or from transparent keeps its own and only fades. A
   prop that goes back to the value it has with no style of its own, as when its style is removed, moves
   there like to any other value: opacity to 1, a translation, a scale and a rotation to none, a background
@@ -1241,7 +1255,7 @@ features and font fallbacks.
   - An arc is four cubic Béziers, whatever it turns through, so that two paths built from the same calls
     have the same segments. A dash array with a negative length or lengths that add up to nothing is solid,
     where GPUI loops forever on the second.
-  - A linear gradient spans the bounds of the path, as in GPUI, with a stroke's bounds those of its path
+  - A gradient spans the bounds of the path, as in GPUI, with a stroke's bounds those of its path
     widened by half its width, where GPUI's are those of its tessellation. It is mixed in sRGB whatever color
     space it was given. A pattern paints nothing.
   - `paint_quad` draws a quad as a div's box is drawn: its corners are no rounder than half its shorter side,

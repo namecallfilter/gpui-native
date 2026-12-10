@@ -416,8 +416,8 @@ impl Window {
 	/// over that, inside its edges. See [`fill`], [`outline`] and [`quad`] to construct it.
 	///
 	/// Its corners are no rounder than half its shorter side, as a div's are, where GPUI lets
-	/// them reach past its bounds. As with a div, a dashed border is drawn solid, and a gradient
-	/// or a pattern fills nothing.
+	/// them reach past its bounds. As with a div, a dashed border is drawn solid. A gradient or a
+	/// pattern fills nothing: [`paint_path`](Self::paint_path) paints a gradient.
 	///
 	/// # Panics
 	///
@@ -535,7 +535,7 @@ impl Window {
 	/// Paint the given `Path` in the canvas whose closures are running, over what they painted
 	/// before it.
 	///
-	/// A linear gradient spans the bounds of the path, as GPUI's does, and is mixed in sRGB
+	/// A gradient spans the bounds of the path, as GPUI's does, and is mixed in sRGB
 	/// whatever color space it was given. A pattern paints nothing.
 	///
 	/// # Panics

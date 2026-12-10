@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
@@ -248,6 +249,8 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		val methods = context.getSystemService(InputMethodManager::class.java)
 		if (methods.isActive(this)) methods.showSoftInput(this, 0) else keyboardWanted = true
 	}
+
+	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
 	// The input method asks a view for its connection once it takes the view's input, and refuses to
 	// show the keyboard for a view whose input it has yet to take.

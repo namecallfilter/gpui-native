@@ -1,10 +1,10 @@
 //! What this engine has that GPUI does not: the boundary to the host that owns the native views,
 //! images in text, what elements tell accessibility services, views that the app makes itself,
 //! the frames the host lays elements out in, text inputs, the system's back, canvas drawing in
-//! transformed groups and with trimmed strokes, the Activity that shows the window, what covers
-//! the host's view and the system's colors, transforms that move, scale and turn where an element is
-//! drawn, transitions that the host runs, Android's ripple, boxes larger than an element that it takes
-//! touches in, numbers on the host that move props
+//! transformed groups and with trimmed strokes, radial gradients, elements cut to a path, the
+//! Activity that shows the window, what covers the host's view and the system's colors, transforms
+//! that move, scale and turn where an element is drawn, transitions that the host runs, Android's
+//! ripple, boxes larger than an element that it takes touches in, numbers on the host that move props
 //! without a render, long presses and double taps, overlays, props that take their lengths from the frames of other
 //! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
 //! screen stays on and which way up it is, picture-in-picture, the media session, and Android's
@@ -21,6 +21,7 @@ mod app_ext;
 mod app_method;
 mod attachment;
 mod back;
+mod clipped_element;
 pub(crate) mod connection;
 mod drag;
 mod drawing;
@@ -69,10 +70,11 @@ pub(crate) use app_method::AppMethods;
 pub use app_method::{AppCallId, AppMethod};
 pub(crate) use attachment::Base;
 pub use back::{BackEvent, BackHandlingElement};
+pub use clipped_element::ClippedElement;
 pub use connection::connect;
 pub(crate) use drag::NodeDrag;
 pub use drag::{Drag, DragBound, DragEnded};
-pub use drawing::{StrokeTrim, Transform, TransformedDrawing};
+pub use drawing::{StrokeTrim, Transform, TransformedDrawing, radial_gradient};
 pub(crate) use driven_canvas::DrivenPaint;
 pub use driven_canvas::{DrawingStops, IntervalEnd, driven_canvas};
 pub use driven_value::{Bound, DrivenElement, DrivenValue, Edge, Settled};
