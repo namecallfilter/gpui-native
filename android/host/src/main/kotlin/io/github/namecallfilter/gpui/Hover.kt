@@ -39,14 +39,14 @@ internal class Hover(private val host: Host) {
 			declared.add(node)
 		} else {
 			declared.remove(node)
-			told -= node
+			if (node in told) told -= node
 		}
 	}
 
 	/** Forgets [node], which is gone. */
 	fun forget(node: Int) {
 		declare(node, false)
-		over -= node
+		if (node in over) over -= node
 	}
 
 	fun clear() {

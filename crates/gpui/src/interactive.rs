@@ -139,7 +139,8 @@ pub enum NavigationDirection {
 
 /// A mouse move event from the platform.
 ///
-/// The mouse is the first finger of a touch, so it moves only while the left button is pressed.
+/// The mouse is the first finger of a touch, which moves with the left button pressed, or a mouse
+/// or a stylus that hovers, which moves with no button pressed.
 #[derive(Clone, Debug, Default)]
 pub struct MouseMoveEvent {
 	/// The position of the mouse on the window.
