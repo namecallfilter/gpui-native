@@ -1,8 +1,10 @@
-//! Boxes that the box model and flexbox place: a row that wraps with gaps between its boxes, boxes
-//! spread along a row and in the middle across it, a box in the middle of its row by its auto
+//! Boxes that the box model, flexbox and grid place: a row that wraps with gaps between its boxes,
+//! boxes spread along a row and in the middle across it, a box in the middle of its row by its auto
 //! margins, a box kept to its largest width and its smallest height, a box as high as its aspect
 //! ratio makes it, a box placed against the corner of its parent, a box in one that only places
-//! it, which a tap on the inner box colors, and the next tap clears, and a box that is not displayed.
+//! it, which a tap on the inner box colors, and the next tap clears, a box that is not displayed,
+//! and boxes in the columns of a grid, one across two of them and one placed by a line counted from
+//! the grid's end.
 //!
 //! Each box shows its label, by which the example's tests find it.
 
@@ -99,6 +101,18 @@ impl Render for Boxes {
 				),
 			)
 			.child(div().hidden().child("H"))
+			.child(
+				area()
+					.grid()
+					.grid_cols(3)
+					.w(px(200.))
+					.gap_x(px(10.))
+					.gap_y(px(10.))
+					.child(labelled("I1").h(px(20.)).col_span(2))
+					.child(labelled("I2").h(px(20.)))
+					.child(labelled("I3").h(px(20.)))
+					.child(labelled("I4").h(px(20.)).col_start(-2)),
+			)
 	}
 }
 

@@ -1,7 +1,8 @@
 use gpui_native_wire::{self as wire, DefiniteLength, Length, Prop, Sides};
+use taffy::style_helpers::{TaffyGridLine, TaffyGridSpan, evenly_sized_tracks};
 use taffy::{
-	AlignContent, AlignItems, Dimension, Display, FlexDirection, FlexWrap, LengthPercentage,
-	LengthPercentageAuto, Overflow, Position, Style,
+	AlignContent, AlignItems, Dimension, Display, FlexDirection, FlexWrap, GridPlacement,
+	GridTemplateComponent, LengthPercentage, LengthPercentageAuto, Overflow, Position, Style,
 };
 
 /// What a prop means to layout.
@@ -73,6 +74,12 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		Prop::BorderRightWidth(width) => style.border.right = pixels(width, density),
 		Prop::BorderBottomWidth(width) => style.border.bottom = pixels(width, density),
 		Prop::BorderLeftWidth(width) => style.border.left = pixels(width, density),
+		Prop::GridColumns(count) => style.grid_template_columns = tracks(count),
+		Prop::GridRows(count) => style.grid_template_rows = tracks(count),
+		Prop::GridColumnStart(start) => style.grid_column.start = grid_placement(start),
+		Prop::GridColumnEnd(end) => style.grid_column.end = grid_placement(end),
+		Prop::GridRowStart(start) => style.grid_row.start = grid_placement(start),
+		Prop::GridRowEnd(end) => style.grid_row.end = grid_placement(end),
 		Prop::Text(_)
 		| Prop::TextSize(_)
 		| Prop::FontWeight(_)
@@ -192,6 +199,20 @@ fn display(display: wire::Display) -> Display {
 		wire::Display::Block => Display::Block,
 		wire::Display::Flex => Display::Flex,
 		wire::Display::None => Display::None,
+		wire::Display::Grid => Display::Grid,
+	}
+}
+
+/// `count` tracks that share the room evenly, or none.
+fn tracks(count: Option<u16>) -> Vec<GridTemplateComponent<String>> {
+	count.map_or_default(evenly_sized_tracks)
+}
+
+fn grid_placement(placement: wire::GridPlacement) -> GridPlacement {
+	match placement {
+		wire::GridPlacement::Auto => GridPlacement::Auto,
+		wire::GridPlacement::Line(line) => GridPlacement::from_line_index(line),
+		wire::GridPlacement::Span(span) => GridPlacement::from_span(span),
 	}
 }
 

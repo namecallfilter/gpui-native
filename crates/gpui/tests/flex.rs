@@ -1,5 +1,5 @@
-//! The margins, gaps, alignment, wrapping, size limits and position of an element reach the host as
-//! the props of its node.
+//! The margins, gaps, alignment, wrapping, size limits, grid and position of an element reach the
+//! host as the props of its node.
 
 mod batches;
 mod support;
@@ -67,6 +67,27 @@ fn an_element_sends_its_margins_its_limits_and_where_it_is_placed() {
 		 Set(FlexBasis(Dp(4.0))), Set(MinWidth(Dp(3.0))), Set(MaxHeight(Fraction(1.0))), \
 		 Set(AspectRatio(Some(2.0))), Set(Position(Absolute)), Set(InsetTop(Dp(5.0))), \
 		 Set(InsetRight(Dp(0.0)))] }"
+	]);
+}
+
+#[test]
+fn a_grid_sends_its_columns_and_rows_and_each_child_where_it_is_placed() {
+	let props = set_props(|| {
+		div()
+			.grid()
+			.grid_cols(3)
+			.grid_rows(2)
+			.child(div().col_span(2).row_start(2).row_end_auto())
+			.child(div().col_span_full().row_span_full())
+			.into_any_element()
+	});
+	assert_eq!(props, [
+		"SetProps { node: NodeId(0), props: [Set(Display(Grid)), Set(GridColumns(Some(3))), \
+		 Set(GridRows(Some(2)))] }",
+		"SetProps { node: NodeId(1), props: [Set(GridColumnStart(Span(2))), \
+		 Set(GridColumnEnd(Span(2))), Set(GridRowStart(Line(2)))] }",
+		"SetProps { node: NodeId(2), props: [Set(GridColumnStart(Line(1))), \
+		 Set(GridColumnEnd(Line(-1))), Set(GridRowStart(Line(1))), Set(GridRowEnd(Line(-1)))] }"
 	]);
 }
 

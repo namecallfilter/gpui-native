@@ -19,8 +19,8 @@ use crate::text_runs::TextRuns;
 use crate::transition::Transitions;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
-	FlexDirection, FlexWrap, ImageCachePolicy, ImeAction, InputType, Length, ListAlignment,
-	ObjectFit, Overflow, PointerEvents, Position, Rgba, TextAlign, Value,
+	FlexDirection, FlexWrap, GridPlacement, ImageCachePolicy, ImeAction, InputType, Length,
+	ListAlignment, ObjectFit, Overflow, PointerEvents, Position, Rgba, TextAlign, Value,
 };
 use crate::value_ids::ValueIds;
 
@@ -164,9 +164,11 @@ props! {
 	MarginRight = 41 => Length = Length::Dp(0.),
 	MarginBottom = 42 => Length = Length::Dp(0.),
 	MarginLeft = 43 => Length = Length::Dp(0.),
-	/// The room between the children of a flex node that are side by side.
+	/// The room between the children of a flex node that are side by side, and between the columns
+	/// of a grid node.
 	ColumnGap = 44 => DefiniteLength = DefiniteLength::Dp(0.),
-	/// The room between the children of a flex node that are one above the other.
+	/// The room between the children of a flex node that are one above the other, and between the
+	/// rows of a grid node.
 	RowGap = 45 => DefiniteLength = DefiniteLength::Dp(0.),
 	/// `None` is `Stretch`.
 	AlignItems = 46 => Option<AlignItems> = None,
@@ -312,6 +314,18 @@ props! {
 	/// Whether the host reports when a mouse or a stylus starts to hover over the node's view, as
 	/// [`Hovered`](Self::Hovered) says, and when it stops.
 	ReportsHover = 99 => bool = false,
+	/// How many columns a grid node has, each an equal share of the room that its gaps leave, as
+	/// CSS's `repeat(n, minmax(0, 1fr))`. None is no explicit columns: a child placed past them
+	/// makes columns as wide as what is in them.
+	GridColumns = 100 => Option<u16> = None,
+	/// How many rows a grid node has, as [`GridColumns`](Self::GridColumns) says of its columns.
+	GridRows = 101 => Option<u16> = None,
+	/// Where a child of a grid node starts along the grid's columns.
+	GridColumnStart = 102 => GridPlacement = GridPlacement::Auto,
+	GridColumnEnd = 103 => GridPlacement = GridPlacement::Auto,
+	/// Where a child of a grid node starts along the grid's rows.
+	GridRowStart = 104 => GridPlacement = GridPlacement::Auto,
+	GridRowEnd = 105 => GridPlacement = GridPlacement::Auto,
 	/// The radius of the top left corner of a node's box, in dp. The box is drawn with its corners
 	/// rounded, and what the node shows is cut to them. A radius larger than half the box's width
 	/// or height is drawn as that half.

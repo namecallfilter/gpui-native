@@ -13,7 +13,7 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   length types and their constructors `px`, `rems`, `relative`), the color types and constructors (`Rgba`,
   `Hsla`, `rgb`, `rgba`, `hsla`, the named colors), `Style`, `StyleRefinement`, `TextStyle`, `SharedString`
   and the font value types.
-- **Styling:** `Styled` and every helper method on it, apart from the grid and debug ones.
+- **Styling:** `Styled` and every helper method on it, apart from the debug ones.
 - **Elements:** `div()`, `ParentElement::child` and `children`, text from `&'static str`, `String` and
   `SharedString`, `StyledText` with `new`, `with_runs`, `with_highlights` and `with_default_highlights`,
   `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with
@@ -100,6 +100,7 @@ Every `Styled` method compiles and is stored in the element's style. The host is
 | `size.width`, `size.height` | |
 | `min_size`, `max_size` | |
 | `aspect_ratio` | |
+| `grid_cols`, `grid_rows`, `grid_location` | An element with `Display::Grid` lays its children out in the grid that taffy computes, as in GPUI: `grid_cols` and `grid_rows` make that many tracks of an equal share of the room the gaps leave, and a child's `grid_location` places it by lines and spans. `justify_content`, `align_content`, `align_items` and `align_self` align the tracks and the children in them, and the gaps are between the tracks. |
 | `padding` | |
 | `margin` | The root and an item of a list are laid out inside their margins, and an item of a list takes its top and bottom margins in the list, where GPUI lays both out at their origin and leaves an item's margins out of its height. A host view that takes its size from what it shows leaves the root's margins out of it, so they cut the root. |
 | `position`, `inset` | An element positioned `Absolute` is placed against the padding box of its parent, whatever the parent's position, as in GPUI. Inside an element that scrolls it is placed against the element's box before it scrolls, scrolls with the children, and what the element scrolls reaches as far as it does. An element positioned `Relative` is moved by its insets, and so are the root and an item of a list, which GPUI keeps at their origin. |
@@ -1467,7 +1468,6 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   `List::with_sizing_behavior`, and `ListState`'s `measure_all`, `splice_focusable`, `scroll_by`,
   `scroll_to_reveal_item`, `bounds_for_item`, `viewport_bounds` and scrollbar methods, and with them
   `ListMeasuringBehavior`.
-- Layout: grid.
 - Assets: the `Asset` trait with `App::fetch_asset` and `remove_asset` and `Window::use_asset` and
   `get_asset` and the image caches.
 - The clipboard's images: `ClipboardEntry::Image` and `ClipboardItem::new_image`.

@@ -6,9 +6,10 @@
 //! screen, with no code of the app's: a box with a border and a round corner where it starts, more
 //! padding there than at its end, two parts in a row, one moved from its place and a badge, a strip
 //! of items that scrolls, a column narrower than what it scrolls in, a slider, the menus of a button,
-//! and an input with a year in it. Pressing an item says how far it is from where the window starts
-//! and how far the strip is scrolled, "Jump" and "Back" scroll the strip on and back to its start, and
-//! "Fewer" and "More" take items from its end and put them back.
+//! a grid of a wide cell and a narrow one, and an input with a year in it. Pressing an item says how
+//! far it is from where the window starts and how far the strip is scrolled, "Jump" and "Back"
+//! scroll the strip on and back to its start, and "Fewer" and "More" take items from its end and
+//! put them back.
 //!
 //! An SVG, a canvas and an image are mirrored only where the app says so: beside "Drawn" is one of each
 //! that is, and one that is not, and last a canvas that is, which writes an L that still reads as one.
@@ -244,6 +245,14 @@ impl Render for Screen {
 									.child(menu("Beside", AnchorSide::Right, AnchorAlign::Center))
 							}),
 					),
+			)
+			.child(
+				div()
+					.grid()
+					.grid_cols(3)
+					.gap_x(px(4.))
+					.child(part("Wide cell").col_span(2))
+					.child(part("Cell")),
 			)
 			.child(text_input(&self.year).p(px(8.)).bg(rgb(GRAY)))
 	}

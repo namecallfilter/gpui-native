@@ -166,6 +166,12 @@ internal object Wire {
 		const val PINCH = 97
 		const val HOVERED = 98
 		const val REPORTS_HOVER = 99
+		const val GRID_COLUMNS = 100
+		const val GRID_ROWS = 101
+		const val GRID_COLUMN_START = 102
+		const val GRID_COLUMN_END = 103
+		const val GRID_ROW_START = 104
+		const val GRID_ROW_END = 105
 		const val TOP_LEFT_RADIUS = 200
 		const val TOP_RIGHT_RADIUS = 201
 		const val BOTTOM_RIGHT_RADIUS = 202
@@ -232,6 +238,13 @@ internal object Wire {
 		const val BLOCK = 0
 		const val FLEX = 1
 		const val NONE = 2
+		const val GRID = 3
+	}
+
+	object GridPlacementTag {
+		const val AUTO = 0
+		const val LINE = 1
+		const val SPAN = 2
 	}
 
 	object FlexDirection {
@@ -1158,6 +1171,7 @@ internal object Wire {
 
 	/**
 	 * Is given the value of each prop. A length is its [LengthTag] and its number, which is 0 for an
+	 * automatic one, and a grid placement its [GridPlacementTag] and its line or span, which is 0 for an
 	 * automatic one. A color is its `0xRRGGBBAA` bits, or null where a prop can have none.
 	 */
 	abstract class PropReader {
@@ -1255,6 +1269,12 @@ internal object Wire {
 		abstract fun pinch(value: Pinch?)
 		abstract fun hovered(value: AnimatedValues)
 		abstract fun reportsHover(value: Boolean)
+		abstract fun gridColumns(value: Int?)
+		abstract fun gridRows(value: Int?)
+		abstract fun gridColumnStart(tag: Int, value: Int)
+		abstract fun gridColumnEnd(tag: Int, value: Int)
+		abstract fun gridRowStart(tag: Int, value: Int)
+		abstract fun gridRowEnd(tag: Int, value: Int)
 		abstract fun topLeftRadius(value: Float)
 		abstract fun topRightRadius(value: Float)
 		abstract fun bottomRightRadius(value: Float)
@@ -1407,6 +1427,12 @@ internal object Wire {
 				PropId.PINCH -> pinch(if (buffer.get().toInt() != 0) readPinch(buffer) else null)
 				PropId.HOVERED -> hovered(readAnimatedValues(buffer))
 				PropId.REPORTS_HOVER -> reportsHover(buffer.get().toInt() != 0)
+				PropId.GRID_COLUMNS -> gridColumns(if (buffer.get().toInt() != 0) buffer.getShort().toInt() and 0xFFFF else null)
+				PropId.GRID_ROWS -> gridRows(if (buffer.get().toInt() != 0) buffer.getShort().toInt() and 0xFFFF else null)
+				PropId.GRID_COLUMN_START -> readGridPlacement(buffer) { tag, value -> gridColumnStart(tag, value) }
+				PropId.GRID_COLUMN_END -> readGridPlacement(buffer) { tag, value -> gridColumnEnd(tag, value) }
+				PropId.GRID_ROW_START -> readGridPlacement(buffer) { tag, value -> gridRowStart(tag, value) }
+				PropId.GRID_ROW_END -> readGridPlacement(buffer) { tag, value -> gridRowEnd(tag, value) }
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(buffer.getFloat())
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(buffer.getFloat())
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(buffer.getFloat())
@@ -1562,6 +1588,12 @@ internal object Wire {
 				PropId.PINCH -> pinch(null)
 				PropId.HOVERED -> hovered(AnimatedValues.NONE)
 				PropId.REPORTS_HOVER -> reportsHover(false)
+				PropId.GRID_COLUMNS -> gridColumns(null)
+				PropId.GRID_ROWS -> gridRows(null)
+				PropId.GRID_COLUMN_START -> gridColumnStart(0, 0)
+				PropId.GRID_COLUMN_END -> gridColumnEnd(0, 0)
+				PropId.GRID_ROW_START -> gridRowStart(0, 0)
+				PropId.GRID_ROW_END -> gridRowEnd(0, 0)
 				PropId.TOP_LEFT_RADIUS -> topLeftRadius(0.0f)
 				PropId.TOP_RIGHT_RADIUS -> topRightRadius(0.0f)
 				PropId.BOTTOM_RIGHT_RADIUS -> bottomRightRadius(0.0f)
@@ -1716,6 +1748,12 @@ internal object Wire {
 			pinch(null)
 			hovered(AnimatedValues.NONE)
 			reportsHover(false)
+			gridColumns(null)
+			gridRows(null)
+			gridColumnStart(0, 0)
+			gridColumnEnd(0, 0)
+			gridRowStart(0, 0)
+			gridRowEnd(0, 0)
 			topLeftRadius(0.0f)
 			topRightRadius(0.0f)
 			bottomRightRadius(0.0f)
@@ -1782,5 +1820,17 @@ internal object Wire {
 	private inline fun readLength(buffer: ByteBuffer, take: (Int, Float) -> Unit) {
 		val tag = buffer.get().toInt()
 		take(tag, if (tag == LengthTag.AUTO) 0f else buffer.getFloat())
+	}
+
+	private inline fun readGridPlacement(buffer: ByteBuffer, take: (Int, Int) -> Unit) {
+		val tag = buffer.get().toInt()
+		take(
+			tag,
+			when (tag) {
+				GridPlacementTag.LINE -> buffer.getShort().toInt()
+				GridPlacementTag.SPAN -> buffer.getShort().toInt() and 0xFFFF
+				else -> 0
+			},
+		)
 	}
 }

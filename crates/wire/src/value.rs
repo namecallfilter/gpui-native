@@ -145,6 +145,16 @@ impl Value<'_> for i32 {
 	}
 }
 
+impl Value<'_> for u16 {
+	fn write(&self, out: &mut Vec<u8>) {
+		out.extend_from_slice(&self.to_le_bytes());
+	}
+
+	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+		reader.u16()
+	}
+}
+
 impl Value<'_> for u32 {
 	fn write(&self, out: &mut Vec<u8>) {
 		out.extend_from_slice(&self.to_le_bytes());
@@ -289,6 +299,52 @@ wire_enum! {
 		Flex = 1,
 		/// The node and its subtree take no space and are not shown.
 		None = 2,
+		/// Children are placed in the cells of a grid, as in CSS.
+		Grid = 3,
+	}
+}
+
+/// Where a child of a grid node starts or ends along the grid's columns or its rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum GridPlacement {
+	/// Where the grid's auto-placement puts the child, one track from its other end.
+	Auto,
+	/// At the grid line of this index, counted from 1 at the grid's start, or back from -1 at the
+	/// end of its explicit tracks if it is negative. 0 is `Auto`.
+	Line(i16),
+	/// This many tracks from the child's other end.
+	Span(u16),
+}
+
+wire_enum! {
+	pub(crate) enum GridPlacementTag {
+		Auto = 0,
+		Line = 1,
+		Span = 2,
+	}
+}
+
+impl Value<'_> for GridPlacement {
+	fn write(&self, out: &mut Vec<u8>) {
+		match self {
+			Self::Auto => GridPlacementTag::Auto.write(out),
+			Self::Line(line) => {
+				GridPlacementTag::Line.write(out);
+				line.cast_unsigned().write(out);
+			}
+			Self::Span(span) => {
+				GridPlacementTag::Span.write(out);
+				span.write(out);
+			}
+		}
+	}
+
+	fn read(reader: &mut Reader<'_>) -> Result<Self, DecodeError> {
+		Ok(match GridPlacementTag::read(reader)? {
+			GridPlacementTag::Auto => Self::Auto,
+			GridPlacementTag::Line => Self::Line(reader.u16()?.cast_signed()),
+			GridPlacementTag::Span => Self::Span(reader.u16()?),
+		})
 	}
 }
 

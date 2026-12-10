@@ -14,9 +14,9 @@ use crate::native::{
 use crate::tab_order::TabPlace;
 use crate::{
 	AbsoluteLength, AlignContent, AlignItems, App, Background, BoxShadow, DefiniteLength, Display,
-	Entity, Fill, FlexDirection, FlexWrap, FontStyle, Hsla, ImageStyle, Length, ObjectFit,
-	Overflow, Pixels, Position, Rgba, SharedString, Size, Style, StyleRefinement, StyledText,
-	TextAlign, TextRun, TextStyle, Visibility, WhiteSpace, px, transparent_black,
+	Entity, Fill, FlexDirection, FlexWrap, FontStyle, GridPlacement, Hsla, ImageStyle, Length,
+	ObjectFit, Overflow, Pixels, Position, Rgba, SharedString, Size, Style, StyleRefinement,
+	StyledText, TextAlign, TextRun, TextStyle, Visibility, WhiteSpace, px, transparent_black,
 };
 
 /// Geometry in rems does not follow the system font scale. Text sizes do, because they are sent in
@@ -191,6 +191,10 @@ struct StyleProps {
 	max_width: wire::Length,
 	max_height: wire::Length,
 	aspect_ratio: Option<f32>,
+	grid_columns: Option<u16>,
+	grid_rows: Option<u16>,
+	grid_column: Range<wire::GridPlacement>,
+	grid_row: Range<wire::GridPlacement>,
 	position: wire::Position,
 	inset_top: wire::Length,
 	inset_right: wire::Length,
@@ -935,7 +939,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 148] {
+	fn props(&self) -> [Prop<'_>; 154] {
 		self.props_with_style(&self.style)
 	}
 
@@ -948,7 +952,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 148] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 154] {
 		let Self {
 			style: _,
 			text,
@@ -1086,6 +1090,12 @@ impl NodeProps {
 			Prop::Pinch(pinch.as_ref().map(NodePinch::wire)),
 			Prop::Hovered(hover.shown.as_records()),
 			Prop::ReportsHover(hover.reported),
+			Prop::GridColumns(style.grid_columns),
+			Prop::GridRows(style.grid_rows),
+			Prop::GridColumnStart(style.grid_column.start),
+			Prop::GridColumnEnd(style.grid_column.end),
+			Prop::GridRowStart(style.grid_row.start),
+			Prop::GridRowEnd(style.grid_row.end),
 			Prop::TopLeftRadius(style.top_left_radius),
 			Prop::TopRightRadius(style.top_right_radius),
 			Prop::BottomRightRadius(style.bottom_right_radius),
@@ -1221,6 +1231,7 @@ impl StyleProps {
 			display: match style.display {
 				Display::Block => wire::Display::Block,
 				Display::Flex => wire::Display::Flex,
+				Display::Grid => wire::Display::Grid,
 				Display::None => wire::Display::None,
 			},
 			flex_direction: match style.flex_direction {
@@ -1263,6 +1274,10 @@ impl StyleProps {
 			max_width: length(style.max_size.width),
 			max_height: length(style.max_size.height),
 			aspect_ratio: style.aspect_ratio,
+			grid_columns: style.grid_cols,
+			grid_rows: style.grid_rows,
+			grid_column: grid_line(style.grid_location.as_ref().map(|at| &at.column)),
+			grid_row: grid_line(style.grid_location.as_ref().map(|at| &at.row)),
 			position: match style.position {
 				Position::Relative => wire::Position::Relative,
 				Position::Absolute => wire::Position::Absolute,
@@ -1493,6 +1508,20 @@ fn align_content(align: AlignContent) -> wire::AlignContent {
 		AlignContent::SpaceEvenly => wire::AlignContent::SpaceEvenly,
 		AlignContent::SpaceAround => wire::AlignContent::SpaceAround,
 	}
+}
+
+/// Where an element starts and ends along one axis of its grid, auto at both ends if it has no
+/// grid location.
+fn grid_line(line: Option<&Range<GridPlacement>>) -> Range<wire::GridPlacement> {
+	let placement = |placement| match placement {
+		GridPlacement::Line(line) => wire::GridPlacement::Line(line),
+		GridPlacement::Span(span) => wire::GridPlacement::Span(span),
+		GridPlacement::Auto => wire::GridPlacement::Auto,
+	};
+	line.map_or(
+		wire::GridPlacement::Auto..wire::GridPlacement::Auto,
+		|line| placement(line.start)..placement(line.end),
+	)
 }
 
 fn box_shadows(shadows: &[BoxShadow]) -> wire::BoxShadowsBuf {

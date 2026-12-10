@@ -90,4 +90,15 @@ fn each_box_is_laid_out_where_its_styles_place_it() {
 		"the absolute box is at its insets from its parent's corner, and takes no room from the box \
 		 before it"
 	);
+	assert_eq!(
+		["I1", "I2", "I3", "I4"].map(frame),
+		[
+			[0., 0., 130., 20.],
+			[140., 0., 60., 20.],
+			[0., 30., 60., 20.],
+			[140., 30., 60., 20.]
+		],
+		"the columns share what the gaps leave, the first box spans two of them, and the last starts \
+		 at the line before the grid's end"
+	);
 }

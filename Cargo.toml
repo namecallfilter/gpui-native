@@ -32,7 +32,7 @@ serde = { version = "1.0.229", features = ["derive", "rc"] }
 serde_json = "1.0.154"
 slotmap = "1.1.1"
 smallvec = "1.16.6"
-taffy = { version = "0.16.1", default-features = false, features = ["std", "taffy_tree", "flexbox", "block_layout"] }
+taffy = { version = "0.16.1", default-features = false, features = ["std", "taffy_tree", "flexbox", "grid", "block_layout"] }
 thiserror = "2"
 
 [workspace.lints.clippy]
