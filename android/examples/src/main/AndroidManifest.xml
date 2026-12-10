@@ -3,6 +3,7 @@
 	<application
 		android:enableOnBackInvokedCallback="true"
 		android:label="${label}"
+		android:supportsRtl="true"
 		android:theme="${theme}">
 		<profileable android:shell="true" />
 		<meta-data

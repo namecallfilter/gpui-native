@@ -52,7 +52,20 @@ class BackTest {
 
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	@Test
-	fun aBackGestureSlidesTheSheetOffTheSideItComesFromAndBackClosesItOnceItIsOff() = byGestures { scenario ->
+	fun aBackGestureSlidesTheSheetOffTheSideItComesFromAndBackClosesItOnceItIsOff() = slideOffEachSide()
+
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	@Test
+	fun aBackGestureSlidesTheSheetOffTheSideItComesFromInAnAppShownFromRightToLeft() {
+		setAppLocale("ar-EG")
+		try {
+			slideOffEachSide()
+		} finally {
+			setAppLocale("")
+		}
+	}
+
+	private fun slideOffEachSide() = byGestures { scenario ->
 		withAnimators(scenario) {
 			val pages = reset(scenario)
 			for (fromRight in listOf(false, true)) {
