@@ -357,6 +357,9 @@ props! {
 	BorderGapStart = 222 => f32 = 0.,
 	/// How long the gap in a node's border is along its edge, in dp. Less than 0 is 0.
 	BorderGapLength = 223 => f32 = 0.,
+	/// Whether the host reports how the load of an image node's image stands, as an
+	/// [`ImageLoad`](crate::ImageLoad).
+	ReportsImageLoad = 224 => bool = false,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

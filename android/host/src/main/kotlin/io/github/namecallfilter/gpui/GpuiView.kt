@@ -1623,7 +1623,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node, this)
 			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node, this)
 			Wire.NodeKind.LIST -> ListView(context, node, this)
-			Wire.NodeKind.IMAGE -> ImageNodeView(context, node, this)
+			Wire.NodeKind.IMAGE -> ImageNodeView(context, node, this, drags)
 			Wire.NodeKind.SVG -> SvgNodeView(context, node)
 			Wire.NodeKind.TEXT_INPUT -> TextInputView(context, node, this)
 			Wire.NodeKind.NATIVE_VIEW -> NativeSlotView(context, node, this)
@@ -2691,6 +2691,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun grayscale(value: Boolean) {
 			(view as? ImageNodeView)?.grayscale(value)
+		}
+
+		override fun reportsImageLoad(value: Boolean) {
+			(view as? ImageNodeView)?.reportsLoad = value
 		}
 
 		override fun svgDocument(value: String) {

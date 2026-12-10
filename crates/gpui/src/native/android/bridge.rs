@@ -4,7 +4,7 @@ use std::time::Duration;
 use gpui_native_layout::{Constraint, Insets, LayoutTree, Size};
 use gpui_native_wire::{
 	AccessibilityAction, AnimatedProp, AttachmentId, Batch, BatchSeq, ClickSource, DefiniteLength,
-	Length, NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
+	ImageLoad, Length, NodeId, PointerPhase, Prop, PropId, ValueId, WIRE_VERSION,
 };
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JObject, JString};
@@ -420,6 +420,33 @@ pub fn native_canvas_size<'local>(
 			height,
 		});
 	});
+}
+
+/// Tells the app that the load of the image at `source` for the image `node` stands as `load`, the
+/// code of an [`ImageLoad`].
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_image_load<'local>(
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, node: jint, source: JString<'local>,
+	load: jint,
+) {
+	let load = u8::try_from(load)
+		.ok()
+		.and_then(ImageLoad::from_code)
+		.expect("the host has the image loads of the wire version it checked when it loaded");
+	env.with_env_no_catch(|env| -> Result<()> {
+		let source = source.try_to_string(env)?;
+		MAIN_THREAD.with_borrow_mut(|main| {
+			let attachment = main.attached().id;
+			main.send(HostEvent::ImageLoad {
+				attachment,
+				node: NodeId(node.cast_unsigned()),
+				source,
+				load,
+			});
+		});
+		Ok(())
+	})
+	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
 /// Tells the app that the host wants a node for each of the rows from `start` up to `end` of

@@ -9,7 +9,7 @@ use std::time::Duration;
 use async_task::Runnable;
 use gpui_native_layout::LayoutTree;
 use gpui_native_wire::{
-	AttachmentId, Batch, BatchSeq, ClickSource, Header, NodeId, PointerPhase, ValueId,
+	AttachmentId, Batch, BatchSeq, ClickSource, Header, ImageLoad, NodeId, PointerPhase, ValueId,
 };
 
 use crate::executor::send_task;
@@ -325,6 +325,24 @@ impl TestApp {
 			node,
 			width,
 			height,
+		});
+	}
+
+	/// Reports that the load of the image at `source` for the image `node` stands as `load`.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn image_load(&mut self, node: NodeId, source: &str, load: ImageLoad) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("an image is loaded for a view of the host that is attached");
+		self.send(HostEvent::ImageLoad {
+			attachment: attached.id,
+			node,
+			source: source.to_owned(),
+			load,
 		});
 	}
 
@@ -697,6 +715,7 @@ impl TestApp {
 			| HostEvent::Pointer { .. }
 			| HostEvent::Scroll { .. }
 			| HostEvent::CanvasSize { .. }
+			| HostEvent::ImageLoad { .. }
 			| HostEvent::ListRange { .. }
 			| HostEvent::ListScroll { .. }
 			| HostEvent::RowReleased { .. }

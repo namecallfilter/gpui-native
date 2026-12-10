@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use gpui_native_wire::{AttachmentId, BatchSeq, ClickSource, NodeId, PointerPhase, ValueId};
+use gpui_native_wire::{
+	AttachmentId, BatchSeq, ClickSource, ImageLoad, NodeId, PointerPhase, ValueId,
+};
 
 use crate::native::{DragEnded, Environment, HostError, RangeAction, RequestId, Settled};
 
@@ -132,6 +134,16 @@ pub enum HostEvent {
 		node: NodeId,
 		width: f32,
 		height: f32,
+	},
+	/// The host's load of the image at `source` for the image `node`, whose `ReportsImageLoad`
+	/// prop is set, stands as `load`. A host reports that it is loading once that has taken 200
+	/// ms, and each time it ends. It reports where the load stands again when it is given that
+	/// prop after the fact. The app drops a report of a source that the node no longer has.
+	ImageLoad {
+		attachment: AttachmentId,
+		node: NodeId,
+		source: String,
+		load: ImageLoad,
 	},
 	/// The host wants a node for each of the rows from `start` up to `end` of the list `node`,
 	/// as the list is after the `ListSplice`, `ListScrollTo` or `ListScrollToStart` op that gave

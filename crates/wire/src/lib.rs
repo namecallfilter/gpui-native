@@ -97,6 +97,7 @@ mod decode_error;
 mod display_list;
 mod drag;
 mod frame_length;
+mod image_load;
 #[cfg(test)]
 mod kotlin;
 mod pointer_phase;
@@ -132,6 +133,7 @@ pub use display_list::{
 };
 pub use drag::{ContentScroll, Drag, DragKind, SnapPoints, SnapPointsBuf, TravelUnit};
 pub use frame_length::{FrameId, FrameLength, FrameLengths, FrameLengthsBuf, FrameQuantity};
+pub use image_load::ImageLoad;
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use records::{Records, RecordsBuf};

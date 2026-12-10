@@ -6,12 +6,12 @@ use gpui_native_wire::{
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect,
 	Command, ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf,
 	Drag, DragKind, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf,
-	FrameQuantity, Header, InlineImage, Interval, Length, LineCap, LineJoin, LinearGradient,
-	LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, Op, Paint, PointerPhase, Position, Prop,
-	PropChange, PropId, Quad, Repeat, Rgba, Role, Rows, Segment, Sides, SnapPointsBuf, StopsBuf,
-	Stroke, SystemBarIcons, TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform,
-	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
-	WIRE_VERSION,
+	FrameQuantity, Header, ImageLoad, InlineImage, Interval, Length, LineCap, LineJoin,
+	LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, Op, Paint, PointerPhase,
+	Position, Prop, PropChange, PropId, Quad, Repeat, Rgba, Role, Rows, Segment, Sides,
+	SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons, TextRun, TextRunsBuf, Timing, TimingKind,
+	Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange,
+	ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -1037,6 +1037,14 @@ fn a_pointer_phase_is_one_of_four_codes() {
 	assert_eq!(PointerPhase::from_code(2), Some(PointerPhase::Up));
 	assert_eq!(PointerPhase::from_code(3), Some(PointerPhase::Cancel));
 	assert_eq!(PointerPhase::from_code(4), None);
+}
+
+#[test]
+fn an_image_load_is_read_from_its_code() {
+	assert_eq!(ImageLoad::from_code(0), Some(ImageLoad::Loading));
+	assert_eq!(ImageLoad::from_code(1), Some(ImageLoad::Loaded));
+	assert_eq!(ImageLoad::from_code(2), Some(ImageLoad::Failed));
+	assert_eq!(ImageLoad::from_code(3), None);
 }
 
 #[test]

@@ -20,7 +20,7 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `Stateful`, `group`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
   `StatefulInteractiveElement::on_click`, `active`, `group_active`, `overflow_scroll`, `overflow_x_scroll`,
   `overflow_y_scroll` and `track_scroll`. `img` with `ImageSource`, `Resource`, `SharedUri`, `ObjectFit` and
-  `StyledImage`'s `grayscale` and `object_fit` has GPUI's signatures, and what it shows is under
+  `StyledImage`'s `grayscale`, `object_fit`, `with_loading` and `with_fallback` has GPUI's signatures, and what it shows is under
   [Different](#different), as is what `svg` with `path` shows. `uniform_list`, `list`, `ListAlignment`, `ListOffset`,
   `ListScrollEvent` and `ListState` with `new`, `reset`, `item_count`, `splice`, `set_scroll_handler`,
   `logical_scroll_top` and `scroll_to` have GPUI's signatures, and what they do is under
@@ -897,8 +897,8 @@ features and font fallbacks.
   one as it plays an `img`'s, while some of the text is in sight. An image that a changed text still has is
   kept, and plays on. Nothing is drawn in an image's place until it is loaded, and the text is laid out before,
   so loading it changes nothing else.
-- **Images:** an `img` is an Android `ImageView`, and the host loads its image with
-  [Coil](https://coil-kt.github.io/coil/).
+- **Images:** an `img` is a view that accessibility services are told is an `ImageView`, and the host loads
+  its image with [Coil](https://coil-kt.github.io/coil/).
   - A URI is one of the schemes `http`, `https`, `file`, `content`, `data` and, with the number of a resource,
     `android.resource`, and a URI that is only a path names a file, where GPUI gives every URI to its HTTP
     client. A path is the absolute path of a file, and any other path is not shown. An embedded resource, which is what a string that is not a
@@ -915,7 +915,13 @@ features and font fallbacks.
     keeps the image's ratio. An image with no size of its own, which a drawable resource can be, gives its
     element none.
   - Until its image is loaded an element shows nothing and has only the size its style gives it, and it stays
-    that way if the image cannot be loaded. `with_loading` and `with_fallback` are absent.
+    that way if the image cannot be loaded, unless `with_loading` or `with_fallback` give it another element to
+    show. As in GPUI, that element is inside the `img`, which is as large as it where its style leaves its size
+    auto, and the one of `with_loading` is shown once the image has been loading for 200 ms. Unlike in GPUI,
+    it is also shown in an `img` that has no id. An `img` whose source the host is given nowhere to load from
+    shows its fallback at once. An image that could not be loaded is loaded again when its element comes back
+    to the window, as a list's row that scrolls back into sight does, and `with_loading`'s element takes the
+    fallback's place if that takes 200 ms.
   - Coil keeps the images it has loaded in memory and on disk. The host uses Coil's singleton image loader,
     which the app's Android code can set up with `SingletonImageLoader`, in place of GPUI's image caches. An
     image replaces what its element showed at once: the loader's transitions, such as a crossfade, are not run.
@@ -1174,8 +1180,8 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   conversions from lyon's types, `Path::new`, `scale` and the methods that build a `Path` by hand,
   `ContentMask::scale` and `intersect`, and `Window`'s other paint methods.
 - Images: `ImageSource`'s `Render`, `Image` and `Custom` variants and what converts into them,
-  `StyledImage::with_loading` and `with_fallback`, `Img::image_cache` and `extensions`, and
-  `StatefulInteractiveElement` for an `img` with no id.
+  `Img::image_cache` and `extensions`, `LOADING_DELAY`, and `StatefulInteractiveElement` for an `img` with
+  no id.
 - Lists: `UniformList`'s `track_scroll`, `with_sizing_behavior`, `with_horizontal_sizing_behavior`,
   `with_width_from_item`, `with_decoration` and `y_flipped`, and with them `UniformListScrollHandle`,
   `ScrollStrategy`, `UniformListDecoration`, `ListSizingBehavior` and `ListHorizontalSizingBehavior`.

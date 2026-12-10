@@ -70,8 +70,8 @@ pub use environment::{Environment, SafeAreaElement};
 pub(crate) use frame_handle::FrameIds;
 pub use frame_handle::{FrameElement, FrameHandle, FrameLength};
 pub use gpui_native_wire::{
-	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, LiveRegion, NodeId, PointerPhase,
-	Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,
+	AnchorAlign, AnchorSide, AttachmentId, BatchSeq, ClickSource, ImageLoad, LiveRegion, NodeId,
+	PointerPhase, Repeat, Role, Sides, SystemBarIcons, Toggled, ValueId,
 };
 pub use group_focus::GroupFocusElement;
 pub use host::{Clipboard, Fonts, Host};

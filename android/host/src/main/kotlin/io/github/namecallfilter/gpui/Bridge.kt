@@ -124,6 +124,10 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeCanvasSize(node: Int, width: Float, height: Float)
 
+	/** Tells the app that the load of the image at [source] for the image [node] stands as [load], a [Wire.ImageLoad]. */
+	@JvmStatic
+	external fun nativeImageLoad(node: Int, source: String, load: Int)
+
 	/**
 	 * Tells the app that the host wants a node for each of the rows from [start] up to [end] of the
 	 * list [node], which it has as it is after the `ListSplice` op that gave it [version].
