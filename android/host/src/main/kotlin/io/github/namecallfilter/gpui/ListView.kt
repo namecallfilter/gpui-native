@@ -504,11 +504,12 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	/**
 	 * Takes [row], the view of a row that a splice removes, out of the slot that shows it, or, if the list animates its
-	 * rows and lays that slot out, has the slot show it as it is while the list fades it out: its node goes.
+	 * rows, is in a window and lays that slot out, has the slot show it as it is while the list fades it out: its node
+	 * goes.
 	 */
 	private fun remove(row: View) {
 		val slot = row.parent as? RowView
-		if (itemAnimator == null || slot == null || slot === pinned) return detach(row)
+		if (itemAnimator == null || !isAttachedToWindow || slot == null || slot === pinned) return detach(row)
 		slot.leaving = true
 		host.keepRemovedRow(row)
 	}
