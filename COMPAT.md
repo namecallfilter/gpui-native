@@ -1281,6 +1281,9 @@ features and font fallbacks.
     down.
   - Text in an SVG is not drawn, and an asset that is not UTF-8 text, which a compressed `.svgz` is not, is
     not shown.
+  - `gpui-native-material-symbols`, which GPUI lacks, serves Material Symbols as assets: `MaterialSymbols` is an
+    `AssetSource` of them, and each symbol's constant, such as `ARROW_BACK`, makes the `svg` that loads it, outlined
+    or filled.
 - **Native views**, which GPUI lacks, are made by the app's own Android code: `gpui::native::native_view(name)`
   shows the view that the factory registered as `name` makes, as a video player is shown.
   - The app registers a factory with `GpuiView.registerNativeView(name) { context -> view }` on the main

@@ -24,7 +24,7 @@ a part of it can be given and with images in the place of parts of it, `examples
 their own sizes and at the sizes and
 fits that their styles give them, an image with other elements in its place until it is loaded, an image
 that the app has in memory, and animated images, `examples/icons` is SVG icons in the colors and at the sizes that their styles give
-them, `examples/layout` is boxes that margins, gaps, alignment, size
+them, and one of the Material Symbols that `crates/material-symbols` builds into an app, `examples/layout` is boxes that margins, gaps, alignment, size
 limits and positions place, `examples/focus` is fields that say which of them has focus, the buttons that
 move it and one that locks the notes out of it, `examples/decoration` is boxes with borders, rounded
 corners, shadows and opacity,
@@ -268,8 +268,16 @@ is made and used.
 
 [COMPAT.md](COMPAT.md) has the rest.
 
+## Icons
+
+`gpui-native-material-symbols`, in `crates/material-symbols`, builds the Material Symbols that apps use most into the
+app's library, so that the app bundles no SVGs for them. `ARROW_BACK.svg()` is an `svg` element that shows that symbol,
+outlined, and `ARROW_BACK.filled()` one that shows it filled. The app gives `MaterialSymbols` to
+`Application::with_assets`, or serves `MaterialSymbols::get` from its own `AssetSource`, as `examples/icons` does.
+`crates/material-symbols/generate.sh` adds a symbol that `symbols.txt` names.
+
 ## License
 
 Apache-2.0. Parts of the API surface are adapted from GPUI, which is also Apache-2.0. The components crate
-adapts parts of Compose Material 3 and of graphics-shapes, both of which are Apache-2.0 too.
-[UPSTREAM.md](UPSTREAM.md) lists the adapted files.
+adapts parts of Compose Material 3 and of graphics-shapes, both of which are Apache-2.0 too, and the Material Symbols
+crate has Google's Material Symbols, which are Apache-2.0 as well. [UPSTREAM.md](UPSTREAM.md) lists the adapted files.
