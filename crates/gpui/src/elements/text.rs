@@ -5,8 +5,12 @@ use std::ops::Range;
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
+use crate::listeners::ElementListener;
 use crate::native::InlineImage;
-use crate::{AnyElement, Element, HighlightStyle, IntoElement, SharedString, TextRun, TextStyle};
+use crate::{
+	AnyElement, App, Element, ElementId, HighlightStyle, IntoElement, SharedString, TextRun,
+	TextStyle, Window,
+};
 
 type InlineImages = Vec<(Range<usize>, InlineImage)>;
 
@@ -212,6 +216,84 @@ impl Element for StyledText {
 }
 
 impl IntoElement for StyledText {
+	type Element = Self;
+
+	fn into_element(self) -> Self::Element {
+		self
+	}
+}
+
+/// A text whose parts a tap clicks, as the links of a paragraph are.
+#[derive(Debug)]
+pub struct InteractiveText {
+	element_id: ElementId,
+	text: StyledText,
+	clicks: Option<TextClicks>,
+}
+
+/// The ranges of bytes of an [`InteractiveText`] that a tap clicks, and the listener that is
+/// given the index of the one clicked among them.
+#[derive(Debug)]
+pub(crate) struct TextClicks {
+	pub(crate) ranges: Vec<Range<usize>>,
+	pub(crate) listener: ElementListener<usize>,
+}
+
+impl InteractiveText {
+	/// Creates a new `InteractiveText` from the given text.
+	pub fn new(id: impl Into<ElementId>, text: StyledText) -> Self {
+		Self {
+			element_id: id.into(),
+			text,
+			clicks: None,
+		}
+	}
+
+	/// Calls `listener` with the index in `ranges` of the range of bytes of the text that a tap
+	/// clicks, once for each range that holds where the finger came down. A finger that comes down
+	/// on no range leaves the touch to the elements around the text. A later call replaces the
+	/// ranges and the listener of an earlier one.
+	///
+	/// # Panics
+	///
+	/// Panics if a range starts after it ends, ends past the text, or starts or ends between the
+	/// bytes of a character.
+	#[must_use]
+	pub fn on_click(
+		mut self, ranges: Vec<Range<usize>>,
+		listener: impl Fn(usize, &mut Window, &mut App) + 'static,
+	) -> Self {
+		for range in &ranges {
+			assert!(
+				self.text.text.get(range.clone()).is_some(),
+				"invalid clickable range {range:?}"
+			);
+		}
+		self.clicks = Some(TextClicks {
+			ranges,
+			listener: ElementListener::new(move |&index, window, cx| listener(index, window, cx)),
+		});
+		self
+	}
+
+	pub(crate) fn id(&self) -> &ElementId {
+		&self.element_id
+	}
+
+	pub(crate) fn into_parts(self) -> (ElementId, StyledText, Option<TextClicks>) {
+		(self.element_id, self.text, self.clicks)
+	}
+}
+
+impl Sealed for InteractiveText {}
+
+impl Element for InteractiveText {
+	fn into_any(self) -> AnyElement {
+		AnyElement(ElementKind::Node(NodeElement::InteractiveText(self)))
+	}
+}
+
+impl IntoElement for InteractiveText {
 	type Element = Self;
 
 	fn into_element(self) -> Self::Element {

@@ -14,8 +14,8 @@ use crate::elements::RenderAnimation;
 use crate::native::{DrivenPaint, ListLayout, Overlay, TextInput};
 use crate::util::FluentBuilder;
 use crate::{
-	AnyView, App, Bounds, Context, ElementId, ImageSource, ImageStyle, Interactivity, ListState,
-	Overflow, Pixels, SharedString, StyledText, Window,
+	AnyView, App, Bounds, Context, ElementId, ImageSource, ImageStyle, InteractiveText,
+	Interactivity, ListState, Overflow, Pixels, SharedString, StyledText, Window,
 };
 
 pub(crate) mod seal {
@@ -124,6 +124,7 @@ pub(crate) enum NodeElement {
 		children: Vec<AnyElement>,
 	},
 	Text(StyledText),
+	InteractiveText(InteractiveText),
 	/// A list of rows. `render` renders those of them that the host asks for.
 	List {
 		interactivity: Interactivity,
@@ -203,7 +204,7 @@ impl NodeElement {
 					NodeKind::Container
 				}
 			}
-			Self::Text(_) => NodeKind::Text,
+			Self::Text(_) | Self::InteractiveText(_) => NodeKind::Text,
 			Self::List { .. } => NodeKind::List,
 			Self::Img { .. } => NodeKind::Image,
 			Self::Svg { .. } => NodeKind::Svg,
@@ -224,6 +225,7 @@ impl NodeElement {
 			| Self::Canvas { interactivity, .. } => interactivity.element_id.as_ref(),
 			Self::TextInput(input) => input.interactivity.element_id.as_ref(),
 			Self::Overlay(overlay) => overlay.interactivity.element_id.as_ref(),
+			Self::InteractiveText(text) => Some(text.id()),
 			Self::Text(_) => None,
 		}
 	}

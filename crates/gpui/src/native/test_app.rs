@@ -222,6 +222,26 @@ impl TestApp {
 		});
 	}
 
+	/// Taps the range `range`, by its index among the text's clickable ranges, of the text `node`,
+	/// as the host has it, which is as the last batch reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the text has no clickable ranges in the last batch
+	/// reported applied.
+	pub fn click_text(&mut self, node: NodeId, range: u32) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a tap is on a view of the host that is attached");
+		self.send(HostEvent::TextClick {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			range,
+		});
+	}
+
 	/// Touches the modal overlay `node` outside its children, as the host has it, which is as the
 	/// last batch reported applied left it.
 	///
@@ -869,6 +889,7 @@ impl TestApp {
 			HostEvent::Click { .. }
 			| HostEvent::LongPress { .. }
 			| HostEvent::DoubleTap { .. }
+			| HostEvent::TextClick { .. }
 			| HostEvent::OutsideClick { .. }
 			| HostEvent::RangeAction { .. }
 			| HostEvent::DismissAction { .. }

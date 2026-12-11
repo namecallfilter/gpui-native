@@ -96,6 +96,13 @@ internal object Bridge {
 	external fun nativeDoubleTap(seq: Int, node: Int, x: Float, y: Float)
 
 	/**
+	 * Tells the app that a touch tapped the range [range], by its index among the text's clickable ranges, of the text
+	 * [node] when batch [seq] was the last applied.
+	 */
+	@JvmStatic
+	external fun nativeTextClick(seq: Int, node: Int, range: Int)
+
+	/**
 	 * Tells the app that a touch went down and came up on the modal overlay [node] and on none of its
 	 * children when batch [seq] was the last applied.
 	 */

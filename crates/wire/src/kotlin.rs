@@ -27,7 +27,7 @@ use crate::pinch::Pinch;
 use crate::pointer_phase::PointerPhase;
 use crate::prop::{self, PropChange, PropId};
 use crate::system_bar_icons::SystemBarIcons;
-use crate::text_runs::{InlineImage, TextRun};
+use crate::text_runs::{InlineImage, TextRange, TextRun};
 use crate::timing::{Timing, TimingKind};
 use crate::transition::Transition;
 use crate::value::{
@@ -122,6 +122,8 @@ enum Kind {
 	Text,
 	/// A list of the `TextRun` class that [`text_runs`] writes.
 	TextRuns,
+	/// A list of the `TextRange` class that [`text_runs`] writes.
+	TextRanges,
 	/// The `InlineImage` class that [`text_runs`] writes.
 	InlineImage,
 	/// A list of the `BoxShadow` class that [`box_shadows`] writes.
@@ -223,6 +225,7 @@ impl One {
 			"Rgba" => Kind::Rgba,
 			"&'text str" => Kind::Text,
 			"TextRuns<'text>" => Kind::TextRuns,
+			"TextRanges<'text>" => Kind::TextRanges,
 			"InlineImage<'text>" => Kind::InlineImage,
 			"BoxShadows<'text>" => Kind::BoxShadows,
 			"ValueIds<'text>" => Kind::ValueIds,
@@ -254,6 +257,7 @@ impl One {
 			Kind::Float => "Float",
 			Kind::Text => "String",
 			Kind::TextRuns => "List<TextRun>",
+			Kind::TextRanges => "List<TextRange>",
 			Kind::InlineImage => "InlineImage",
 			Kind::BoxShadows => "List<BoxShadow>",
 			Kind::ValueIds => "IntArray",
@@ -283,6 +287,7 @@ impl One {
 			Kind::Float => "buffer.getFloat()",
 			Kind::Text => "readString(buffer)",
 			Kind::TextRuns => "readTextRuns(buffer)",
+			Kind::TextRanges => "readTextRanges(buffer)",
 			Kind::InlineImage => "readInlineImage(buffer)",
 			Kind::BoxShadows => "readBoxShadows(buffer)",
 			Kind::ValueIds => "IntArray(buffer.getInt()) { buffer.getInt() }",
@@ -331,7 +336,11 @@ impl One {
 				);
 				format!("\"{text}\"")
 			}
-			Kind::TextRuns | Kind::BoxShadows | Kind::Transitions | Kind::FrameLengths => {
+			Kind::TextRuns
+			| Kind::TextRanges
+			| Kind::BoxShadows
+			| Kind::Transitions
+			| Kind::FrameLengths => {
 				assert_eq!(
 					bytes, [0; 4],
 					"write the Kotlin for a list that is not empty"
@@ -471,8 +480,8 @@ fn generate() -> String {
 	kotlin
 }
 
-/// The Kotlin classes that a run of a text and its image are read into, and the function that
-/// reads the runs of a text.
+/// The Kotlin classes that a run of a text, its image and a range of a text are read into, and the
+/// functions that read the runs and the ranges of a text.
 fn text_runs() -> String {
 	let run = class(
 		"TextRun",
@@ -488,10 +497,17 @@ fn text_runs() -> String {
 		&["An image that is drawn in the place of a part of a text, [width] by [height] dp."],
 		InlineImage::FIELDS,
 	);
+	let range = class(
+		"TextRange",
+		&["A part of a text, from [start] to [end] in UTF-16 code units."],
+		TextRange::FIELDS,
+	);
 	format!(
-		"{run}{image}\n\
+		"{run}{image}{range}\n\
 		 \tprivate fun readTextRuns(buffer: ByteBuffer): List<TextRun> =\n\
-		 \t\tList(buffer.getInt()) {{ readTextRun(buffer) }}\n"
+		 \t\tList(buffer.getInt()) {{ readTextRun(buffer) }}\n\n\
+		 \tprivate fun readTextRanges(buffer: ByteBuffer): List<TextRange> =\n\
+		 \t\tList(buffer.getInt()) {{ readTextRange(buffer) }}\n"
 	)
 }
 

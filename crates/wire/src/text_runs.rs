@@ -2,6 +2,7 @@ use std::fmt::{self, Debug, Formatter};
 
 use crate::decode_error::DecodeError;
 use crate::reader::Reader;
+use crate::records::{Records, RecordsBuf, records};
 use crate::value::{Rgba, Value, wire_struct};
 
 wire_struct! {
@@ -39,6 +40,22 @@ wire_struct! {
 		height: f32,
 	}
 }
+
+wire_struct! {
+	/// A part of a text, from `start` to `end` in UTF-16 code units.
+	TextRange {
+		start: u32,
+		end: u32,
+	}
+}
+
+/// Parts of a text, in the order an engine gave them.
+pub type TextRanges<'text> = Records<'text, TextRange>;
+
+/// [`TextRanges`] as an engine keeps them, which is as it sends them.
+pub type TextRangesBuf = RecordsBuf<TextRange>;
+
+records!(TextRange);
 
 impl TextRun<'_> {
 	/// A run from `start` to `end` that is drawn in the text's own style.

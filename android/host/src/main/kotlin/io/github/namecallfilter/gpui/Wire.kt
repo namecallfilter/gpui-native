@@ -202,6 +202,7 @@ internal object Wire {
 		const val CLIP_SHAPE = 231
 		const val BLUR = 232
 		const val AUTOFILL_HINTS = 233
+		const val CLICKABLE_RANGES = 234
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val OVERLAY_MODAL = 502
@@ -545,8 +546,25 @@ internal object Wire {
 			buffer.getFloat(),
 		)
 
+	/**
+	 * A part of a text, from [start] to [end] in UTF-16 code units.
+	 */
+	data class TextRange(
+		val start: Int,
+		val end: Int,
+	)
+
+	internal fun readTextRange(buffer: ByteBuffer) =
+		TextRange(
+			buffer.getInt(),
+			buffer.getInt(),
+		)
+
 	private fun readTextRuns(buffer: ByteBuffer): List<TextRun> =
 		List(buffer.getInt()) { readTextRun(buffer) }
+
+	private fun readTextRanges(buffer: ByteBuffer): List<TextRange> =
+		List(buffer.getInt()) { readTextRange(buffer) }
 
 	/**
 	 * A shadow of a box, in the color [color], with its lengths in dp.
@@ -1309,6 +1327,7 @@ internal object Wire {
 		abstract fun clipShape(value: Outline?)
 		abstract fun blur(value: Float)
 		abstract fun autofillHints(value: String)
+		abstract fun clickableRanges(value: List<TextRange>)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun overlayModal(value: Boolean)
@@ -1471,6 +1490,7 @@ internal object Wire {
 				PropId.CLIP_SHAPE -> clipShape(if (buffer.get().toInt() != 0) readOutline(buffer) else null)
 				PropId.BLUR -> blur(buffer.getFloat())
 				PropId.AUTOFILL_HINTS -> autofillHints(readString(buffer))
+				PropId.CLICKABLE_RANGES -> clickableRanges(readTextRanges(buffer))
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.OVERLAY_MODAL -> overlayModal(buffer.get().toInt() != 0)
@@ -1636,6 +1656,7 @@ internal object Wire {
 				PropId.CLIP_SHAPE -> clipShape(null)
 				PropId.BLUR -> blur(0.0f)
 				PropId.AUTOFILL_HINTS -> autofillHints("")
+				PropId.CLICKABLE_RANGES -> clickableRanges(emptyList())
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.OVERLAY_MODAL -> overlayModal(false)
@@ -1800,6 +1821,7 @@ internal object Wire {
 			clipShape(null)
 			blur(0.0f)
 			autofillHints("")
+			clickableRanges(emptyList())
 			nativeViewName("")
 			ripple(null)
 			overlayModal(false)

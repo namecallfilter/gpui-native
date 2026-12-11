@@ -139,7 +139,8 @@ inputs a password manager can fill and whose buttons make a passkey and sign in 
 `examples/navigation` is three tabs that each keep a stack of screens while another is shown, which links
 open at a message, a reply or a contact with the screens under it, where a reply returns its text to its
 message, and which the app puts back as they were after Android killed its process,
-`examples/overflow`
+`examples/paragraphs` is paragraphs whose mentions, links and images a tap clicks, across lines and
+from right to left, `examples/overflow`
 is children drawn past their parents
 and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red
 child cut off as GPUI's content mask cuts it, by parents whose overflow is hidden both ways, across

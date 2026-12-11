@@ -249,6 +249,8 @@ struct TextProps {
 	strikethrough: bool,
 	background: wire::Rgba,
 	runs: wire::TextRunsBuf,
+	/// The parts of the text that a host reports taps on.
+	clickable: wire::TextRangesBuf,
 	/// Where the host loads the images in `runs` from.
 	images: Vec<ImageLocation>,
 }
@@ -829,7 +831,7 @@ impl NodeProps {
 
 	/// These props for a text input that `input` describes, whose text is in `style`.
 	pub(crate) fn with_text_input(mut self, input: &TextInput, style: &TextStyle) -> Self {
-		self.text = TextProps::lower(StyledText::new(""), style);
+		self.text = TextProps::lower(StyledText::new(""), &[], style);
 		self.input = InputProps {
 			hint: input.hint.clone(),
 			hint_color: input.hint_color.map(rgba),
@@ -878,10 +880,12 @@ impl NodeProps {
 	}
 
 	/// These props with the ones a text node's content and resolved `style` decide replaced.
-	pub(crate) fn with_text(&self, text: StyledText, style: &TextStyle) -> Self {
+	pub(crate) fn with_text(
+		&self, text: StyledText, clickable: &[Range<usize>], style: &TextStyle,
+	) -> Self {
 		Self {
 			style: self.style.clone(),
-			text: TextProps::lower(text, style),
+			text: TextProps::lower(text, clickable, style),
 			clickable: self.clickable,
 			long_pressable: self.long_pressable,
 			double_tappable: self.double_tappable,
@@ -952,7 +956,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 158] {
+	fn props(&self) -> [Prop<'_>; 159] {
 		self.props_with_style(&self.style)
 	}
 
@@ -965,7 +969,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 158] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 159] {
 		let Self {
 			style: _,
 			text,
@@ -1139,6 +1143,7 @@ impl NodeProps {
 			Prop::ClipShape(clip_shape.as_ref().map(wire::OutlineBuf::as_outline)),
 			Prop::Blur(style.blur),
 			Prop::AutofillHints(&input.autofill_hints),
+			Prop::ClickableRanges(text.clickable.as_records()),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -1176,7 +1181,7 @@ impl Default for NodeProps {
 	fn default() -> Self {
 		Self {
 			style: StyleProps::lower(&Style::default()),
-			text: TextProps::lower(StyledText::new(""), &TextStyle::default()),
+			text: TextProps::lower(StyledText::new(""), &[], &TextStyle::default()),
 			clickable: false,
 			long_pressable: false,
 			double_tappable: false,
@@ -1340,8 +1345,23 @@ impl StyleProps {
 }
 
 impl TextProps {
-	fn lower(text: StyledText, style: &TextStyle) -> Self {
+	fn lower(text: StyledText, clickable: &[Range<usize>], style: &TextStyle) -> Self {
 		let (text, runs, images) = text.into_runs(style);
+		// A host counts a text in UTF-16 code units.
+		let units = |byte: usize| {
+			let before = text
+				.get(..byte)
+				.expect("an `InteractiveText` checks its clickable ranges against its text");
+			u32::try_from(before.encode_utf16().count())
+				.expect("a text on the wire is shorter than 4 GiB")
+		};
+		let mut clickable_units = wire::TextRangesBuf::default();
+		for range in clickable {
+			clickable_units.push(&wire::TextRange {
+				start: units(range.start),
+				end: units(range.end),
+			});
+		}
 		let size = dp(style.font_size);
 		let mut props = Self {
 			text,
@@ -1367,6 +1387,7 @@ impl TextProps {
 			strikethrough: style.strikethrough.is_some(),
 			background: text_background(style.background_color),
 			runs: wire::TextRunsBuf::default(),
+			clickable: clickable_units,
 			images: images
 				.iter()
 				.map(|(_, image)| image.source.location())

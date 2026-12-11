@@ -10,9 +10,9 @@ use gpui_native_wire::{
 	ImageLoad, ImageRect, InlineImage, Interval, Length, LineCap, LineJoin, LinearGradient,
 	LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Paint, Pinch,
 	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialGradient, Repeat, Rgba, Role,
-	Rows, Segment, Sides, SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons, TextLine, TextRun,
-	TextRunsBuf, Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit,
-	ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
+	Rows, Segment, Sides, SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons, TextLine, TextRange,
+	TextRangesBuf, TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform, Transition,
+	TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -899,6 +899,33 @@ fn autofill_hints_are_prop_233() {
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"SetProps { node: NodeId(3), props: [Set(AutofillHints(\"username emailAddress\"))] }"
+	]);
+}
+
+#[test]
+fn clickable_ranges_are_prop_234_their_number_and_then_each_start_and_end() {
+	let mut ranges = TextRangesBuf::default();
+	ranges.push(&TextRange { start: 1, end: 2 });
+	ranges.push(&TextRange {
+		start: 0x0102,
+		end: 0x0103,
+	});
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::ClickableRanges(
+		ranges.as_records(),
+	))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		234, 0, 2, 0, 0, 0,
+		1, 0, 0, 0, 2, 0, 0, 0,           // from 1 to 2
+		2, 1, 0, 0, 3, 1, 0, 0,           // from 258 to 259
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(ClickableRanges([TextRange { start: 1, end: 2 }, \
+		 TextRange { start: 258, end: 259 }]))] }"
 	]);
 }
 

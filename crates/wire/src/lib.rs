@@ -151,7 +151,9 @@ pub use records::{Records, RecordsBuf};
 pub use rows::Rows;
 pub use sides::Sides;
 pub use system_bar_icons::SystemBarIcons;
-pub use text_runs::{InlineImage, TextRun, TextRuns, TextRunsBuf};
+pub use text_runs::{
+	InlineImage, TextRange, TextRanges, TextRangesBuf, TextRun, TextRuns, TextRunsBuf,
+};
 pub use timing::{Timing, TimingKind};
 pub use transition::{Transition, Transitions, TransitionsBuf};
 pub use value::{

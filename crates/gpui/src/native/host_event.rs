@@ -72,6 +72,15 @@ pub enum HostEvent {
 		/// Where the second tap came down, in dp from the top of the host's view.
 		y: f32,
 	},
+	/// A touch tapped the range `range` of the text `node`, its index among the text's
+	/// `ClickableRanges`, when `seq` was the last batch the host had applied, or 0 if it had
+	/// applied none. A tap on parts of the text that ranges share is reported once for each.
+	TextClick {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		range: u32,
+	},
 	/// A touch went down and came up on the modal overlay `node` and on none of its children when
 	/// `seq` was the last batch the host had applied, or 0 if it had applied none. A host reports
 	/// it on any modal overlay, whatever its listeners.

@@ -904,6 +904,25 @@ impl App {
 		.expect("a host has views to tap only once the app has opened its window");
 	}
 
+	/// Runs the listener of the text `node` for a tap on its range `range`, the index of the range
+	/// among those the text was given.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for it there, which is a bug in the host: it reports taps
+	/// on the ranges only of the texts it was given ranges of.
+	pub(crate) fn text_click(&mut self, node: NodeId, range: usize, shown: Option<&EventTargets>) {
+		self.with_presentation(|presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listener = shown.unwrap_or(rendered).text_clicked(node);
+			listener.call(&range, window, cx);
+		})
+		.expect("a host has views to tap only once the app has opened its window");
+	}
+
 	/// Runs the hover listeners of `node`, which a mouse starts to hover over if `hovered` and stops
 	/// hovering over if not, from the first added to the last.
 	///

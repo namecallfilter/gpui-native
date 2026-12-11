@@ -16,8 +16,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
 - **Styling:** `Styled` and every helper method on it, apart from the debug ones.
 - **Elements:** `div()`, `ParentElement::child` and `children`, text from `&'static str`, `String` and
   `SharedString`, `StyledText` with `new`, `with_runs`, `with_highlights` and `with_default_highlights`,
-  `Empty`, `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with
-  `Stateful`, `group`, `hover`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
+  `InteractiveText` with `new` and `on_click`, whose taps are under [Different](#different), `Empty`,
+  `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with `Stateful`, `group`, `hover`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
   `StatefulInteractiveElement::on_click`, `on_hover`, `active`, `group_active`, `overflow_scroll`, `overflow_x_scroll`,
   `overflow_y_scroll` and `track_scroll`. `img` with `ImageSource`, `Resource`, `SharedUri`, `Image`,
   `ImageFormat`, `RenderImage`, `ObjectFit` and `StyledImage`'s `grayscale`, `object_fit`, `with_loading` and
@@ -1092,6 +1092,16 @@ features and font fallbacks.
   one as it plays an `img`'s, while some of the text is in sight. An image that a changed text still has is
   kept, and plays on. Nothing is drawn in an image's place until it is loaded, and the text is laid out before,
   so loading it changes nothing else.
+- **Clickable text:** the host finds which ranges of an `InteractiveText` a tap is on, where GPUI compares the
+  indexes of the characters under a mouse down and a mouse up. A finger that comes down on a range and lifts
+  within Android's touch slop clicks it, and `on_click`'s listener is called once for each range drawn where the
+  finger came down: on any line that the range is broken over, on an inline image that the range covers, and in
+  text that runs from right to left. A range is not under a point where the text's ellipsis or line clamp cuts
+  it off. A touch that comes down on no range goes to the elements around the text, and one that comes down on
+  a range is the text's alone, where GPUI also clicks an element around the text. A finger that moves past the
+  slop clicks nothing, and the page it scrolls takes it. Accessibility services are told of each range as a link
+  of the text, which TalkBack lists and clicks. `on_click` panics on a range that starts after it ends, ends past
+  the text or starts or ends inside a character, in every build.
 - **Images:** an `img` is a view that accessibility services are told is an `ImageView`, and the host loads
   its image with [Coil](https://coil-kt.github.io/coil/).
   - A URI is one of the schemes `http`, `https`, `file`, `content`, `data` and, with the number of a resource,
@@ -1528,8 +1538,8 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   and `BackgroundExecutor`'s `block`, `block_with_timeout`, `scoped`, `now`, `num_cpus`, `is_main_thread`,
   `spawn_labeled` with `TaskLabel`, and the methods that tests use to run tasks and move time by hand.
 - Entity access outside `read` and `update`: `Entity::as_mut` and `update_in`, and `WeakEntity::update_in`.
-- Elements: `anchored` and `deferred`, which overlays take the place of, `InteractiveText`,
-  `StyledText::layout` with `TextLayout`, and `Svg::with_transformation` with `Transformation`.
+- Elements: `anchored` and `deferred`, which overlays take the place of, `InteractiveText`'s `on_hover`
+  and `tooltip`, `StyledText::layout` with `TextLayout`, and `Svg::with_transformation` with `Transformation`.
 - Drawing: `PathBuilder::transform` with lyon's `Transform`, `relative_arc_to`, `build_path` and the
   conversions from lyon's types, `Path::new`, `scale` and the methods that build a `Path` by hand,
   `ContentMask::scale` and `intersect`, and `Window`'s other paint methods.

@@ -3,6 +3,9 @@ package io.github.namecallfilter.gpui
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PointF
+import android.graphics.Region
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.text.Layout
@@ -14,22 +17,32 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.text.style.BackgroundColorSpan
 import android.text.style.CharacterStyle
+import android.text.style.ClickableSpan
 import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
 import android.text.style.ReplacementSpan
 import android.util.TypedValue
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import coil3.size.Size
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-internal class TextNodeView(context: Context, override val node: Int, private val animatedImages: AnimatedImages) :
-	View(context), NodeView {
+internal class TextNodeView(
+	context: Context,
+	override val node: Int,
+	private val animatedImages: AnimatedImages,
+	/** Reports a tap on the range of [clickableRanges] at this index. */
+	private val clicked: (range: Int) -> Unit,
+) : View(context),
+	NodeView {
 	/**
 	 * Whether a paragraph with no letter that has a direction runs from right to left, as in Android's own text views. Any
 	 * other runs the way its first such letter does.
@@ -41,6 +54,21 @@ internal class TextNodeView(context: Context, override val node: Int, private va
 	private var text = ""
 	private var runs = emptyList<Wire.TextRun>()
 	private var background = 0
+
+	/** The parts of [text] that a tap clicks. */
+	private var clickable = emptyList<Wire.TextRange>()
+
+	/**
+	 * [text] with a [ClickableSpan] over each of [clickable], which accessibility services click it by. An accessibility
+	 * service finds the span it clicks by the span's id, so the spans are made again only when the text or the ranges
+	 * change.
+	 */
+	private var accessibleText: CharSequence? = null
+
+	/** The indexes in [clickable] of the ranges that the finger that is down came down on, until it strays past the slop. */
+	private var pressed = emptyList<Int>()
+	private val down = PointF()
+	private val slop = ViewConfiguration.get(context).scaledTouchSlop
 
 	/**
 	 * The text with [lines] and its background over all of it and its style over each of its
@@ -94,6 +122,7 @@ internal class TextNodeView(context: Context, override val node: Int, private va
 
 	fun text(value: String) {
 		text = value
+		accessibleText = null
 		textChanged()
 		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT)
 	}
@@ -101,6 +130,13 @@ internal class TextNodeView(context: Context, override val node: Int, private va
 	fun runs(value: List<Wire.TextRun>) {
 		runs = value
 		textChanged()
+	}
+
+	fun clickableRanges(value: List<Wire.TextRange>) {
+		clickable = value
+		accessibleText = null
+		pressed = emptyList()
+		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT)
 	}
 
 	val color: Int get() = paint.color
@@ -218,7 +254,75 @@ internal class TextNodeView(context: Context, override val node: Int, private va
 	// The text that an image takes the place of is what is read in its place.
 	override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
 		super.onInitializeAccessibilityNodeInfo(info)
-		info.text = text
+		info.text = accessibleText ?: run {
+			if (clickable.isEmpty()) return@run text
+			val spanned = SpannableString(text)
+			clickable.forEachIndexed { index, range ->
+				if (range.start < range.end) spanned.setSpan(RangeSpan(index), range.start, range.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+			}
+			spanned
+		}.also { accessibleText = it }
+	}
+
+	private inner class RangeSpan(private val index: Int) : ClickableSpan() {
+		override fun onClick(widget: View) = clicked(index)
+	}
+
+	// A touch that comes down on no range is left to the views around this one, as a link's text leaves it.
+	override fun onTouchEvent(event: MotionEvent): Boolean {
+		when (event.actionMasked) {
+			MotionEvent.ACTION_DOWN -> {
+				pressed = rangesAt(event.x, event.y)
+				down.set(event.x, event.y)
+				return pressed.isNotEmpty()
+			}
+			MotionEvent.ACTION_MOVE -> if (hypot(event.x - down.x, event.y - down.y) > slop) pressed = emptyList()
+			MotionEvent.ACTION_UP -> {
+				for (range in pressed) clicked(range)
+				pressed = emptyList()
+			}
+			MotionEvent.ACTION_CANCEL -> pressed = emptyList()
+		}
+		return true
+	}
+
+	/**
+	 * The indexes in [clickable] of the ranges that are drawn under ([x], [y]), on whichever lines and in whichever
+	 * direction each runs. A range is not under a point where an ellipsis cuts it off.
+	 */
+	private fun rangesAt(x: Float, y: Float): List<Int> {
+		if (clickable.isEmpty()) return emptyList()
+		val layout = layoutFor(width)
+		// As [onDraw] has it, text wider than the view goes past the edge it ends at.
+		val left = if (rtl) x - (width - layout.width) else x
+		val last = layout.lineCount - 1
+		val shownEnd = if (layout.getEllipsisCount(last) > 0) {
+			layout.getLineStart(last) + layout.getEllipsisStart(last)
+		} else {
+			layout.getLineEnd(last)
+		}
+		val path = Path()
+		val region = Region()
+		// The path of a range that is broken over lines runs on to the edges of the layout beside them, where nothing is
+		// drawn, so a point is tested only against what is drawn of the line it is on.
+		val line = layout.getLineForVertical(y.toInt())
+		val bounds = Region(
+			floor(layout.getLineLeft(line)).toInt(),
+			layout.getLineTop(line),
+			ceil(layout.getLineRight(line)).toInt(),
+			layout.getLineBottom(line),
+		)
+		val under = ArrayList<Int>()
+		clickable.forEachIndexed { index, range ->
+			val start = shownOffset(runs, range.start, atStart = true)
+			val end = min(shownOffset(runs, range.end, atStart = false), shownEnd)
+			if (start >= end) return@forEachIndexed
+			path.reset()
+			layout.getSelectionPath(start, end, path)
+			region.setPath(path, bounds)
+			if (region.contains(left.toInt(), y.toInt())) under.add(index)
+		}
+		return under
 	}
 
 	/**
@@ -360,10 +464,24 @@ internal class TextNodeView(context: Context, override val node: Int, private va
 	}
 
 	private fun pixels(dp: Float): Int = (dp * resources.displayMetrics.density).roundToInt()
+}
 
-	private companion object {
-		const val OBJECT_REPLACEMENT = "\uFFFC"
+private const val OBJECT_REPLACEMENT = "\uFFFC"
+
+/**
+ * Where [offset] of a text is in what a [TextNodeView] draws of it, in which each of [runs] that has an image takes the
+ * place of its run as one character. An offset inside such a run is at the start of that character if [atStart], and at
+ * its end if not.
+ */
+internal fun shownOffset(runs: List<Wire.TextRun>, offset: Int, atStart: Boolean): Int {
+	var taken = 0
+	for (run in runs) {
+		if (run.image == null) continue
+		if (run.start >= offset) break
+		if (run.end > offset) return run.start - taken + if (atStart) 0 else OBJECT_REPLACEMENT.length
+		taken += run.end - run.start - OBJECT_REPLACEMENT.length
 	}
+	return offset - taken
 }
 
 /** The typeface of the font [family] in [weight], italic or not: the app's family of that name, else the device's. */
