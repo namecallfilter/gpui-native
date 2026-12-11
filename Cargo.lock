@@ -496,6 +496,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-native-preview"
+version = "0.0.0"
+dependencies = [
+ "counter",
+ "gpui-native",
+ "gpui-native-layout",
+ "gpui-native-wire",
+ "resvg",
+]
+
+[[package]]
 name = "gpui-native-video"
 version = "0.0.0"
 dependencies = [

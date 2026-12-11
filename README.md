@@ -216,6 +216,11 @@ let add_one = app.find_tag("add-one").expect("a node is tagged add-one");
 app.click(add_one);
 ```
 
+The `gpui-native-preview` crate's `Preview` runs the app in a `TestApp` on a screen of a given size and draws the
+screen as an SVG, without Android: each node's background, border, corners, opacity and text, laid out by the host's
+layout, with the text measured roughly. `cargo run -p gpui-native-preview --example counter > counter.svg` draws the
+counter after a click.
+
 An instrumented test on Android finds the same element by its view's tag, with Espresso's `withTagValue(is("add-one"))`
 or `View.findViewWithTag`, or by the resource name of its accessibility node, with UI Automator's `By.res("add-one")`.
 `examples/counter`'s tests do both.
