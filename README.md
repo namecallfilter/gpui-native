@@ -183,6 +183,21 @@ gpui {
 A build that applies the plugin gets the Android Gradle plugin that the host is built with, and the Kotlin Gradle
 plugin that compiles the app's Kotlin against the host's dependencies.
 
+## Starting an app
+
+`gpui-native new <path>` makes an app in a directory of its own, a count and a button whose Rust library and Android app
+are ready to build, test and run, named after the directory:
+
+```sh
+cargo run -p gpui-native-cli -- new ../my-app
+cd ../my-app
+cargo test                  # runs the app's headless tests
+./gradlew installDebug      # builds the library with the Gradle plugin, then the app, and installs it
+```
+
+The app builds the engine and the host from the checkout that `gpui-native` is built from, and its build needs what the
+examples' does. `cargo install --path crates/cli` installs `gpui-native`.
+
 ## Testing an app
 
 An element's `test_tag` names it for tests. A headless Rust test runs the app in a `gpui::native::TestApp`, of the
