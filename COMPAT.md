@@ -517,9 +517,9 @@ features and font fallbacks.
     two nodes have is a bug of the test, and `find_tag` panics on it.
   - Without Android, `gpui_native_preview::Preview` runs the app in a `TestApp` on a screen of a given size and draws
     the screen as an SVG: laid out by the host's layout, with each node's background, border, corners, opacity and
-    text, and the text measured with an average width for each character. It draws no images, SVGs, canvases, native
-    views, list rows, overlays, shadows, gradients, transforms or text runs, and a prop that a driven value moves keeps
-    the value it was set to.
+    text, and the text measured with an average width for each character and drawn at the start of each line, upright,
+    plain and whole, in a sans-serif font. It draws no images, SVGs, canvases, native views, list rows, overlays,
+    shadows, gradients, transforms or text runs, and a prop that a driven value moves keeps the value it was set to.
   - On Android the tag is the tag of the element's view, which Espresso's `withTagValue` and `View.findViewWithTag`
     match, and the resource name of the view's accessibility node, which UI Automator's `By.res` matches, as Compose's
     `testTag` is with `testTagsAsResourceId`. A tag tells services nothing else of the element. A list is found by its

@@ -152,10 +152,10 @@ impl Scene {
 }
 
 /// The size of the content of `node`, which the layout measures: of its text, as
-/// [`Look::lines`] breaks it.
+/// [`Look::lines`] breaks it at a whole number of pixels, as is the frame that it is drawn in.
 fn measure(node: &Node, constraint: Size<Constraint>) -> Size<f32> {
 	let wrap_width = match constraint.width {
-		Constraint::Exactly(width) | Constraint::AtMost(width) => Some(width),
+		Constraint::Exactly(width) | Constraint::AtMost(width) => Some(width.floor()),
 		Constraint::MinContent => Some(0.),
 		Constraint::MaxContent => None,
 	};

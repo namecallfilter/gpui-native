@@ -5,14 +5,15 @@
 //! The screen is laid out by the layout that the host runs, at one device pixel to the dp. Each
 //! node's background, border, corners, opacity and text are drawn, and a node that is hidden or
 //! not displayed is not. Text is measured with an average width for each character, so its lines
-//! can break elsewhere than on a device. Images, SVGs, canvases, native views, list rows,
-//! overlays, shadows, gradients, transforms and the runs of a text are not drawn, and a prop that a
-//! driven value moves keeps the value it was set to.
+//! can break elsewhere than on a device, and it is drawn at the start of each line, upright, plain
+//! and whole, in a sans-serif font. Images, SVGs, canvases, native views, list rows, overlays,
+//! shadows, gradients, transforms and the runs of a text are not drawn, and a prop that a driven
+//! value moves keeps the value it was set to.
 //!
 //! A debug build of the engine takes more stack than the 1 MiB that Windows gives a main thread,
-//! so there a preview runs on another thread, as a test does and as Android runs the app.
+//! so a preview runs on a spawned thread, as a test does and as Android runs the app.
 //!
-//! ```no_run
+//! ```
 //! use gpui::prelude::*;
 //! use gpui::{Window, WindowOptions, div, rgb};
 //! use gpui_native_preview::Preview;
@@ -25,12 +26,16 @@
 //! 	}
 //! }
 //!
-//! let mut preview = Preview::new(200., 100.);
-//! preview
-//! 	.app()
-//! 	.update(|cx| cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Screen)))
-//! 	.expect("the app has no window yet");
-//! let svg = preview.svg();
+//! let svg = std::thread::spawn(|| {
+//! 	let mut preview = Preview::new(200., 100.);
+//! 	preview
+//! 		.app()
+//! 		.update(|cx| cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Screen)))
+//! 		.expect("the app has no window yet");
+//! 	preview.svg()
+//! })
+//! .join()
+//! .expect("the preview does not panic");
 //! assert!(svg.contains(">Hello</text>"));
 //! ```
 
