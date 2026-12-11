@@ -275,7 +275,8 @@ GpuiView.registerNativeView("com.example.rating", object : NativeViewFactory<Rat
 - **Plugins** package a native view, plus the methods and streams behind it, as a Rust crate with a matching Android
   library. [PLUGINS.md](../PLUGINS.md) covers writing one. The first-party ones are `gpui-native-webview`
   (`web_view(url)`) and `gpui-native-video` (`Player::open(cx, &Media { uri, looping, playing })`, then `player.view()`,
-  `set_playing` and `seek_to`). Use names prefixed with your package; names starting `gpui.` belong to the host.
+  `set_playing`, `seek_to` and `set_speed`). Use names prefixed with your package; names starting `gpui.` belong to the
+  host.
 
 ## Calling Android code
 

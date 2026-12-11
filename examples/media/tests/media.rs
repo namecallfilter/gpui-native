@@ -1,0 +1,320 @@
+//! The player plays the episode the user picks, moves through the queue from the screen, from the
+//! media session and as an episode ends, plays at the speed the user picks, opens from its
+//! mini-player and shows only the video in picture-in-picture.
+
+use std::collections::HashMap;
+use std::iter;
+
+use gpui::native::{Environment, HostEvent, HostRequest, NodeId, RequestId, TestApp};
+use gpui::{px, size};
+use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use media::Assets;
+
+const PLAYBACK: &str = "io.github.namecallfilter.gpui.video.playback";
+const MEDIA_ACTIONS: &str = "gpui.media_actions";
+const PICTURE_IN_PICTURE_CHANGES: &str = "gpui.picture_in_picture_changes";
+
+/// The app open in a phone's window, with what it has sent the host so far.
+struct Media {
+	app: TestApp,
+	batches: Vec<Vec<u8>>,
+	streams: HashMap<&'static str, RequestId>,
+}
+
+impl Media {
+	fn open() -> Self {
+		let mut app = TestApp::with_assets(Assets);
+		app.environment_changed(Environment {
+			viewport_size: size(px(412.), px(915.)),
+			..Environment::default()
+		});
+		app.update(media::open).expect("the app has no window yet");
+		let mut media = Self {
+			app,
+			batches: Vec::new(),
+			streams: HashMap::new(),
+		};
+		media.requests();
+		media
+	}
+
+	/// What the app asked of the host since the last call, as `open`, `call` or `cancel` lines.
+	fn requests(&mut self) -> Vec<String> {
+		self.app
+			.take_host_requests()
+			.into_iter()
+			.map(|request| match request {
+				HostRequest::OpenStream {
+					request,
+					name,
+					arguments,
+				} => {
+					self.streams.insert(name, request);
+					format!("open {name} {arguments}")
+				}
+				HostRequest::Call {
+					name, arguments, ..
+				} => format!("call {name} {arguments}"),
+				other => format!("{other:?}"),
+			})
+			.collect()
+	}
+
+	/// The value of each `AnimateValue` the app sent since the last call.
+	fn animations(&mut self) -> Vec<f32> {
+		let batches = self.app.take_batches();
+		let targets = batches
+			.iter()
+			.flat_map(|bytes| {
+				let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+				batch
+					.ops()
+					.filter_map(|op| match op {
+						Op::AnimateValue { target, .. } => Some(target),
+						_ => None,
+					})
+					.collect::<Vec<_>>()
+			})
+			.collect();
+		self.batches.extend(batches);
+		targets
+	}
+
+	/// The node that the user taps to press what reads `label`, inside the node tagged `within`.
+	///
+	/// # Panics
+	///
+	/// Panics unless exactly one such node is on screen.
+	fn find(&mut self, label: &str, within: &str) -> NodeId {
+		self.animations();
+		let within = self
+			.app
+			.find_tag(within)
+			.unwrap_or_else(|| panic!("nothing is tagged {within:?}"));
+		let mut labels: HashMap<NodeId, String> = HashMap::new();
+		let mut clickable: HashMap<NodeId, bool> = HashMap::new();
+		let mut parents: HashMap<NodeId, NodeId> = HashMap::new();
+		for bytes in &self.batches {
+			let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+			for op in batch.ops() {
+				match op {
+					Op::SetProps { node, props } => {
+						for change in props {
+							match change {
+								PropChange::Set(
+									Prop::Text(text) | Prop::AccessibilityLabel(text),
+								) => {
+									labels.insert(node, text.to_owned());
+								}
+								PropChange::Set(Prop::Clickable(on)) => {
+									clickable.insert(node, on);
+								}
+								_ => {}
+							}
+						}
+					}
+					Op::SetChildren { node, children } => {
+						parents.extend(children.map(|child| (child, node)));
+					}
+					Op::Delete { node } => {
+						labels.remove(&node);
+						parents.remove(&node);
+					}
+					_ => {}
+				}
+			}
+		}
+		let ancestors = |node| iter::successors(Some(node), |node| parents.get(node).copied());
+		let found: Vec<NodeId> = labels
+			.iter()
+			.filter(|(node, text)| *text == label && ancestors(**node).any(|node| node == within))
+			.filter_map(|(&node, _)| {
+				ancestors(node).find(|node| clickable.get(node) == Some(&true))
+			})
+			.collect();
+		let [node] = found[..] else {
+			panic!("one node reads {label:?}, not {found:?}");
+		};
+		node
+	}
+
+	fn press(&mut self, label: &str, within: &str) {
+		let node = self.find(label, within);
+		self.app.click(node);
+	}
+
+	fn tap_tag(&mut self, tag: &str) {
+		let node = self
+			.app
+			.find_tag(tag)
+			.unwrap_or_else(|| panic!("nothing is tagged {tag:?}"));
+		self.app.click(node);
+	}
+
+	/// Sends `value` on the stream named `name` that the app opened last.
+	fn stream_item(&mut self, name: &str, value: &str) {
+		let request = self.streams[name];
+		self.app.send(HostEvent::StreamItem {
+			request,
+			value: value.to_owned(),
+		});
+	}
+}
+
+/// Whether `requests` opens a player of the bundled clip that plays at once.
+fn plays(requests: &[String]) -> bool {
+	requests.iter().any(|request| {
+		request.starts_with(&format!("open {PLAYBACK} "))
+			&& request.contains(r#""uri":"asset:///media/sample.mp4""#)
+			&& request.contains(r#""playing":true"#)
+	})
+}
+
+/// The title that the last media session in `requests` gives Android.
+fn session_title(requests: &[String]) -> Option<&str> {
+	requests
+		.iter()
+		.rev()
+		.filter(|request| request.starts_with("call gpui.set_media_session "))
+		.find_map(|request| request.split(r#""title":""#).nth(1)?.split('"').next())
+}
+
+#[test]
+fn tapping_an_episode_plays_it_and_tells_the_media_session() {
+	let mut media = Media::open();
+	media.tap_tag("episode-3");
+	let requests = media.requests();
+	assert!(plays(&requests), "{requests:#?}");
+	assert_eq!(
+		session_title(&requests),
+		Some("Why coffee costs what it costs"),
+		"{requests:#?}"
+	);
+	assert!(
+		requests.iter().any(|request| request.starts_with("Cancel")),
+		"the player of the episode that was on closes: {requests:#?}"
+	);
+}
+
+#[test]
+fn the_queue_plays_on_from_the_mini_player_and_from_the_media_session() {
+	let mut media = Media::open();
+	media.tap_tag("episode-3");
+	media.requests();
+
+	media.press("Next episode", "mini-player");
+	let requests = media.requests();
+	assert!(plays(&requests), "{requests:#?}");
+	assert_eq!(
+		session_title(&requests),
+		Some("Harbor Lights, live in one take")
+	);
+
+	media.stream_item(MEDIA_ACTIONS, r#""skip_to_next""#);
+	assert_eq!(
+		session_title(&media.requests()),
+		Some("What the anemone knows")
+	);
+
+	media.stream_item(MEDIA_ACTIONS, r#""skip_to_previous""#);
+	assert_eq!(
+		session_title(&media.requests()),
+		Some("Harbor Lights, live in one take"),
+		"previous goes back to the episode that was on before"
+	);
+}
+
+#[test]
+fn an_episode_that_ends_plays_the_next_in_the_queue() {
+	let mut media = Media::open();
+	media.tap_tag("episode-3");
+	media.requests();
+
+	media.stream_item(
+		PLAYBACK,
+		r#"{"playing":true,"ended":true,"position_millis":59950,"duration_millis":60000}"#,
+	);
+	let requests = media.requests();
+	assert!(plays(&requests), "{requests:#?}");
+	assert_eq!(
+		session_title(&requests),
+		Some("Harbor Lights, live in one take")
+	);
+}
+
+#[test]
+fn a_speed_holds_for_the_episodes_that_play_after_it() {
+	let mut media = Media::open();
+	media.press("1.5×", "now-playing");
+	let requests = media.requests();
+	assert!(
+		requests.contains(
+			&r#"call io.github.namecallfilter.gpui.video.set_speed {"player":1,"speed":1.5}"#
+				.to_owned()
+		),
+		"{requests:#?}"
+	);
+
+	media.tap_tag("episode-3");
+	let requests = media.requests();
+	assert!(
+		requests.contains(
+			&r#"call io.github.namecallfilter.gpui.video.set_speed {"player":2,"speed":1.5}"#
+				.to_owned()
+		),
+		"{requests:#?}"
+	);
+	assert!(
+		requests.iter().any(
+			|request| request.starts_with("call gpui.set_media_session ")
+				&& request.contains(r#""speed":1.5"#)
+		),
+		"{requests:#?}"
+	);
+}
+
+#[test]
+fn the_mini_player_opens_the_sheet_and_back_closes_it() {
+	let mut media = Media::open();
+	media.animations();
+
+	media.tap_tag("mini-player");
+	assert_eq!(media.animations(), [1.]);
+
+	let sheet = media
+		.app
+		.find_tag("now-playing")
+		.expect("the sheet is on screen");
+	media.app.back(sheet, false);
+	assert_eq!(media.animations(), [0.]);
+}
+
+#[test]
+fn a_button_in_a_row_or_the_mini_player_does_only_its_own_job() {
+	let mut media = Media::open();
+	media.animations();
+
+	media.press("Play", "mini-player");
+	assert!(media.animations().is_empty(), "the sheet stays closed");
+
+	media.requests();
+	media.press("Add to queue", "episode-0");
+	let requests = media.requests();
+	assert!(
+		!plays(&requests),
+		"the episode is queued, not played: {requests:#?}"
+	);
+}
+
+#[test]
+fn picture_in_picture_shows_only_the_video() {
+	let mut media = Media::open();
+	assert!(media.app.find_tag("mini-player").is_some());
+
+	media.stream_item(PICTURE_IN_PICTURE_CHANGES, "true");
+	assert_eq!(media.app.find_tag("mini-player"), None);
+	assert_eq!(media.app.find_tag("episode-3"), None);
+
+	media.stream_item(PICTURE_IN_PICTURE_CHANGES, "false");
+	assert!(media.app.find_tag("mini-player").is_some());
+}

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<application
+		android:name=".MediaApp"
+		android:enableOnBackInvokedCallback="true"
+		android:label="Media"
+		android:supportsRtl="true"
+		android:theme="@style/DayNight">
+		<!-- The library that GpuiActivity loads, libmedia.so. -->
+		<meta-data
+			android:name="io.github.namecallfilter.gpui.library"
+			android:value="media" />
+		<!-- The host's manifest has the activity take a change of size, orientation and night mode without being made
+		     again, which keeps the player's view through picture-in-picture and full screen. -->
+		<activity
+			android:name="io.github.namecallfilter.gpui.GpuiActivity"
+			android:exported="true"
+			android:supportsPictureInPicture="true">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity>
+	</application>
+</manifest>
