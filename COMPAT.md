@@ -1028,6 +1028,13 @@ features and font fallbacks.
   as do any other scroll, such as a drag or what an accessibility service scrolls, and a later `set_offset`
   and `scroll_to_bottom`. A later `animate_to` takes over from where the element is, and a spring at the speed
   it has. While the system's settings turn animations off, the element goes to the offset at once.
+  `gpui::native::ScrollSnapElement::snap_offsets`, which GPUI lacks, has an element that scrolls sideways
+  settle, once a finger lets it go, at one of the app's offsets or at either end of what it scrolls, with the
+  spring that Compose's carousels snap with: after a fling at the next one the way it moved, however fast, as
+  Compose's `CarouselDefaults.singleAdvanceFlingBehavior` does, and otherwise at the nearest. The values that
+  its scrolls move follow the settle, as they follow a fling. An accessibility service's scrolls move it to the
+  next offset right or left, and a view brought into sight in it, as one that takes the focus is, takes it to
+  the nearest offset that shows the view. Any other scroll that a key or a wheel makes rests where it ends.
 - **Lists:** `uniform_list` and `list` are each an Android `RecyclerView`, which scrolls and flings it
   without the app. What follows is said of `uniform_list` and holds for `list` too, apart from what is said
   of `list` after it. The

@@ -8,7 +8,7 @@ use crate::binding::Binding;
 use crate::box_shadows::BoxShadows;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::display_list::DisplayList;
-use crate::drag::Drag;
+use crate::drag::{Drag, SnapPoints};
 use crate::frame_length::{FrameId, FrameLengths};
 use crate::gradient::Gradient;
 use crate::outline::Outline;
@@ -575,6 +575,13 @@ props! {
 	/// at the next version answers it, and any other op that gives the list a version undoes the
 	/// drag first. Only a list reads it.
 	ListReorderable = 625 => bool = false,
+	/// Where a node that scrolls sideways settles once a finger lets it go, in dp from the start
+	/// of its content, in ascending order, besides the two ends of its content: a fling on the
+	/// next the way it moves, and a release with no fling on the nearest. Accessibility services'
+	/// scrolls right and left, forward and backward among them, move it to the next that way, and
+	/// a view brought into sight in it, as a focused one is, to the nearest that shows it. With
+	/// none, it rests wherever it is let go.
+	ScrollSnapOffsets = 626 => SnapPoints<'text> = SnapPoints::NONE,
 }
 
 pub(crate) const END: u16 = 0;

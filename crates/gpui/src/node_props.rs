@@ -85,6 +85,8 @@ pub(crate) struct NodeProps {
 	/// gives it, and not the one the fields above give it.
 	bindings: Vec<NodeBinding>,
 	scroll_link: NamedValues,
+	/// Where the node settles as it scrolls sideways, in dp from the start of its content.
+	scroll_snap: wire::SnapPointsBuf,
 	presses: NamedValues,
 	drag: Option<NodeDrag>,
 	pinch: Option<NodePinch>,
@@ -479,6 +481,7 @@ impl NodeProps {
 			occludes: self.occludes,
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
+			scroll_snap: self.scroll_snap.clone(),
 			presses: self.presses.clone(),
 			drag: self.drag.clone(),
 			pinch: self.pinch.clone(),
@@ -816,6 +819,16 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a node that settles at `offsets` as it scrolls sideways.
+	pub(crate) fn with_scroll_snap(mut self, offsets: &[f32]) -> Self {
+		let mut snap = wire::SnapPointsBuf::default();
+		for offset in offsets {
+			snap.push(offset);
+		}
+		self.scroll_snap = snap;
+		self
+	}
+
 	/// These props for a node that the host reports the long presses and the double taps of that
 	/// `listeners` are for, and the long presses of if it is a click target and `long_pressed_around`
 	/// says that an element around it takes them.
@@ -975,6 +988,7 @@ impl NodeProps {
 			occludes: self.occludes,
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
+			scroll_snap: self.scroll_snap.clone(),
 			presses: self.presses.clone(),
 			drag: self.drag.clone(),
 			pinch: self.pinch.clone(),
@@ -1016,7 +1030,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 169] {
+	fn props(&self) -> [Prop<'_>; 170] {
 		self.props_with_style(&self.style)
 	}
 
@@ -1029,7 +1043,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 169] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 170] {
 		let Self {
 			style: _,
 			text,
@@ -1064,6 +1078,7 @@ impl NodeProps {
 			occludes,
 			bindings: _,
 			scroll_link,
+			scroll_snap,
 			presses,
 			drag,
 			pinch,
@@ -1244,6 +1259,7 @@ impl NodeProps {
 			Prop::ListPaged(list.paged),
 			Prop::ListAnimated(list.animated),
 			Prop::ListReorderable(list.reorderable),
+			Prop::ScrollSnapOffsets(scroll_snap.as_records()),
 		]
 	}
 }
@@ -1312,6 +1328,7 @@ impl Default for NodeProps {
 			occludes: false,
 			bindings: Vec::new(),
 			scroll_link: NamedValues::default(),
+			scroll_snap: wire::SnapPointsBuf::default(),
 			presses: NamedValues::default(),
 			drag: None,
 			pinch: None,

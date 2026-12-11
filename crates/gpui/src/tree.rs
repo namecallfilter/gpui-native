@@ -1294,6 +1294,7 @@ impl Commit<'_> {
 			hover_style,
 			listeners,
 			tracked_scroll_handle,
+			snap_offsets,
 			tracked_focus_handle,
 			focusable,
 			tab_place,
@@ -1352,6 +1353,11 @@ impl Commit<'_> {
 			Some(handle) if kind.scrolls() => props.with_scroll_link(handle.scroll_link()),
 			_ => props,
 		};
+		assert!(
+			snap_offsets.is_empty() || kind == NodeKind::ScrollX,
+			"only an element that scrolls sideways and not up and down has snap offsets"
+		);
+		let props = props.with_scroll_snap(&snap_offsets);
 		let adjustable = !listeners.range_action.is_empty();
 		let own_focus_handle = (focusable && tracked_focus_handle.is_none()).then(|| {
 			let kept = existing.and_then(|id| self.nodes.get(id).focus_handle.clone());

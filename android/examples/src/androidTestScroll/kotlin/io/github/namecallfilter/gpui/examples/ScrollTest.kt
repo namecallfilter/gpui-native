@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui.examples
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -15,11 +16,13 @@ import android.widget.HorizontalScrollView
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -220,6 +223,79 @@ class ScrollTest {
 			touch(chip, MotionEvent.ACTION_DOWN, down)
 			texts(scenario) { it[1].text == "Down on chip 3" }
 			touch(chip, MotionEvent.ACTION_UP, down)
+		}
+	}
+
+	@Test
+	fun aFlingTakesTheChipsToTheNextChipHoweverFast() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val chip = started(scenario).named("Chip 2").bounds
+			flingChips(scenario, chip, -1)
+			awaitChipsAt(scenario, 1)
+		}
+	}
+
+	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	fun aFlingTakesChipsShownFromRightToLeftToTheNextChipOnTheirLeft() = inArabic {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			scenario.onActivity { activity ->
+				val chips = chips(activity)
+				chips.scrollTo(chips.getChildAt(0).width - chips.width, 0)
+			}
+			val chip = texts(scenario) { shown -> shown.any { it.text == "Chip 2" } }.named("Chip 2").bounds
+			flingChips(scenario, chip, 1)
+			awaitChipsAt(scenario, 1)
+		}
+	}
+
+	@Test
+	fun aFingerThatLiftsWithNoFlingLeavesTheChipsAtTheNearestChip() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val chip = started(scenario).named("Chip 2").bounds
+			val density = onActivity(scenario) { it.resources.displayMetrics.density }
+
+			val short = slide(scenario, chip, -CHIP / 3 * density)
+			assertTrue("the chips moved with the finger, $short px", short > 0)
+			awaitChipsAt(scenario, 0)
+
+			val long = slide(scenario, chip, -CHIP * 2 / 3 * density)
+			assertTrue("the chips moved more than half a chip with the finger, $long px", long > CHIP / 2 * density)
+			awaitChipsAt(scenario, 1)
+		}
+	}
+
+	@Test
+	fun aScreenReaderScrollsTheChipsAChipAtATime() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			val scroll = { action: Int -> onActivity(scenario) { chips(it).performAccessibilityAction(action, null) } }
+
+			assertTrue("the chips scroll forward", scroll(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD))
+			awaitChipsAt(scenario, 1)
+			assertTrue("the chips scroll forward again", scroll(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD))
+			awaitChipsAt(scenario, 2)
+			assertTrue("the chips scroll back", scroll(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD))
+			awaitChipsAt(scenario, 1)
+		}
+	}
+
+	@Test
+	fun aChipThatAScreenReaderBringsIntoSightLeavesTheChipsAtAChipThatShowsIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			val showOnScreen = AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id
+			assertTrue("chip 6 comes into sight", onActivity(scenario) { textView(it, "Chip 6").performAccessibilityAction(showOnScreen, null) })
+
+			onActivity(scenario) { activity ->
+				val chips = chips(activity)
+				val chip = Rect().also { textView(activity, "Chip 6").getGlobalVisibleRect(it) }
+				val shown = Rect().also { chips.getGlobalVisibleRect(it) }
+				assertTrue("chip 6, at $chip, is in sight in $shown", shown.contains(chip))
+				val at = chips.scrollX / (CHIP * activity.resources.displayMetrics.density)
+				assertEquals("the chips are scrolled a whole number of chips, $at", at.roundToInt().toFloat(), at, 0.01f)
+			}
 		}
 	}
 
@@ -533,6 +609,56 @@ class ScrollTest {
 		find(activity.findViewById(android.R.id.content), HorizontalScrollView::class.java)!!.scrollX
 	}
 
+	private fun chips(activity: GpuiActivity): HorizontalScrollView =
+		find(activity.findViewById(android.R.id.content), HorizontalScrollView::class.java)!!
+
+	/** How far the chips are scrolled from the side that they start at, in pixels. */
+	private fun chipsFromStart(scenario: ActivityScenario<GpuiActivity>): Int = onActivity(scenario) { activity ->
+		val chips = chips(activity)
+		val rtl = activity.findViewById<View>(android.R.id.content).layoutDirection == View.LAYOUT_DIRECTION_RTL
+		if (rtl) chips.getChildAt(0).width - chips.width - chips.scrollX else chips.scrollX
+	}
+
+	/** Waits for the chips to settle [chips] chips from their start, and checks that they rest there. */
+	private fun awaitChipsAt(scenario: ActivityScenario<GpuiActivity>, chips: Int) {
+		val at = onActivity(scenario) { (chips * CHIP * it.resources.displayMetrics.density).roundToInt() }
+		await("the chips to settle $chips chips from their start, at $at px") { chipsFromStart(scenario) == at }
+		SystemClock.sleep(500)
+		assertEquals("the chips rest $chips chips from their start", at, chipsFromStart(scenario))
+	}
+
+	/**
+	 * Flings the chips from the middle of [from] by a quarter of a chip, which leaves them nearer the chip they were at
+	 * than the next, in a twentieth of a second, to the right if [direction] is 1 and to the left if it is -1.
+	 */
+	private fun flingChips(scenario: ActivityScenario<GpuiActivity>, from: Rect, direction: Int) {
+		val density = onActivity(scenario) { it.resources.displayMetrics.density }
+		val to = Rect(from).apply { offset((direction * CHIP / 4 * density).roundToInt(), 0) }
+		fling(Text("", from), Text("", to))
+	}
+
+	/**
+	 * Puts a finger down in the middle of [from], moves it [dx] pixels sideways, holds it still for long enough that it
+	 * lifts with no speed, and lifts it. Returns how far the chips were scrolled from their start just before it lifted.
+	 */
+	private fun slide(scenario: ActivityScenario<GpuiActivity>, from: Rect, dx: Float): Int {
+		val down = SystemClock.uptimeMillis()
+		val at = { x: Float -> Text("", Rect(x.roundToInt(), from.centerY(), x.roundToInt(), from.centerY())) }
+		var x = from.exactCenterX()
+		touch(at(x), MotionEvent.ACTION_DOWN, down)
+		repeat(SLIDE_MOVES) {
+			// Android makes up where a finger is between moves that are closer together.
+			SystemClock.sleep(25)
+			x += dx / SLIDE_MOVES
+			touch(at(x), MotionEvent.ACTION_MOVE, down)
+		}
+		SystemClock.sleep(150)
+		touch(at(x), MotionEvent.ACTION_MOVE, down)
+		val moved = chipsFromStart(scenario)
+		touch(at(x), MotionEvent.ACTION_UP, down)
+		return moved
+	}
+
 	/**
 	 * Puts a finger down in the middle of [from] and moves it to the middle of [to], where it stays
 	 * down. Returns when it went down.
@@ -558,6 +684,11 @@ class ScrollTest {
 
 	private companion object {
 		const val FOCUSED = 0xff2b2d31.toInt()
+
+		/** How wide a chip is, in dp, and so how far apart the places that the chips settle at are. */
+		const val CHIP = 120f
+
+		const val SLIDE_MOVES = 4
 
 		/** How many times slower than set the glides go, for frames enough to see them move in. */
 		const val DURATION_SCALE = 10

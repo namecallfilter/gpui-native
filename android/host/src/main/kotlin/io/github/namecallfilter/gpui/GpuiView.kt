@@ -3083,6 +3083,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? ListView)?.reorder?.reorderable(value)
 		}
 
+		override fun scrollSnapOffsets(value: FloatArray) {
+			(view as? ScrollXView)?.snapOffsets = value
+		}
+
 		override fun imageSource(value: String) {
 			(view as? ImageNodeView)?.source(value)
 		}

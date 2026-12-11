@@ -308,6 +308,27 @@ fn the_sticky_headers_prop_is_its_code_the_number_of_rows_and_each_row() {
 }
 
 #[test]
+fn the_scroll_snap_offsets_prop_is_its_code_the_number_of_offsets_and_each_offset() {
+	let mut offsets = SnapPointsBuf::default();
+	for offset in [0., 96.5] {
+		offsets.push(&offset);
+	}
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	let offsets = Prop::ScrollSnapOffsets(offsets.as_records());
+	writer.set_props(NodeId(3), [PropChange::Set(offsets)]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x72, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xc1, 0x42,  // ScrollSnapOffsets = [0, 96.5]
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(ScrollSnapOffsets([0.0, 96.5]))] }"
+	]);
+}
+
+#[test]
 fn the_border_corner_opacity_and_hidden_props_have_the_pinned_bytes() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(
