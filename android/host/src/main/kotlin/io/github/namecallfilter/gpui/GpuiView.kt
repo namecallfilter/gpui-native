@@ -1087,7 +1087,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (parent.touchDelegate !is TouchTargets) parent.touchDelegate = TouchTargets(parent, this)
 	}
 
-	/** Tells the app that a touch went down and came up on the modal overlay [node] and on none of its children. */
+	/**
+	 * Tells the app that a touch went down and came up on the modal overlay [node] and on none of its children, or went
+	 * down outside the overlay [node] that is not modal.
+	 */
 	internal fun outsideClick(node: Int) = Bridge.nativeOutsideClick(applied, node)
 
 	/** Places each anchored overlay again: a view that scrolls has scrolled. */
