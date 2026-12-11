@@ -248,12 +248,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 		override fun onViewRecycled(slot: Slot) {
 			val view = slot.itemView as RowView
+			if (view.leaving) return view.stopLeaving()
 			val row = view.getChildAt(0) ?: return
 			view.removeAllViews()
-			if (view.leaving) {
-				view.leaving = false
-				return host.endRemovedRow(row)
-			}
 			val index = rows.indexOfValue(row)
 			if (!wants(rows.keyAt(index))) {
 				rows.removeAt(index)
@@ -782,6 +779,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		return max(-startOf(first), 0) / resources.displayMetrics.density
 	}
 
+	override fun onDetachedFromWindow() {
+		// Ends the fades that run, which recycles their slots.
+		super.onDetachedFromWindow()
+		// A row removed since the list was last laid out has yet to start its fade, which only a layout starts.
+		for (index in 0 until childCount) (getChildAt(index) as RowView).takeIf { it.leaving }?.stopLeaving()
+	}
+
 	override fun stopScroll() {
 		super.stopScroll()
 		// A pager's `PagerSnapHelper` starts to settle it as `stopScroll` has it go idle, and `stopScroll` then cuts that
@@ -928,6 +932,14 @@ internal class RowView(context: Context, private val list: ListView, private val
 			field = leaving
 			importantForAccessibility = if (leaving) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
 		}
+
+	/** Stops showing the view of the row that the slot shows while it is [leaving], and lets the host drop it. */
+	fun stopLeaving() {
+		val row = getChildAt(0)
+		removeAllViews()
+		leaving = false
+		host.endRemovedRow(row)
+	}
 
 	override fun takes(x: Float, y: Float) = !leaving
 
