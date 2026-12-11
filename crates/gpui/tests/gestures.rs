@@ -1,5 +1,6 @@
 //! A long press and a double tap run the listeners of their element alone, which is a click target
-//! whether or not it has click listeners.
+//! whether or not it has click listeners, and a long press on a click target that takes none runs
+//! those of the nearest element around it that does.
 
 mod batches;
 
@@ -8,7 +9,7 @@ use std::mem;
 use batches::batches;
 use gpui::native::{
 	AttachmentId, BatchSeq, ClickSource, DoubleTapEvent, GestureElement, HostEvent, LongPressEvent,
-	NodeId, TestApp,
+	NodeId, TestApp, overlay,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -79,6 +80,24 @@ fn double_tap_in_clickable(cx: &mut Context<Gestures>) -> AnyElement {
 		.on_click(click("outer click", cx))
 		.on_long_press(long_press("outer long press", cx))
 		.child(div().on_double_tap(double_tap("inner double tap", cx)))
+		.into_any_element()
+}
+
+/// An element that takes long presses, with a button in it, one in an element that occludes and
+/// one in an overlay, each of which takes only clicks.
+fn buttons_in_long_pressable(cx: &mut Context<Gestures>) -> AnyElement {
+	div()
+		.id("outer")
+		.on_long_press(long_press("outer long press", cx))
+		.child(div().id("button").on_click(click("button click", cx)))
+		.child(
+			div()
+				.id("scrim")
+				.occlude()
+				.on_click(click("scrim click", cx))
+				.child(div().id("occluded").on_click(click("occluded click", cx))),
+		)
+		.child(overlay().child(div().id("overlaid").on_click(click("overlaid click", cx))))
 		.into_any_element()
 }
 
@@ -158,7 +177,7 @@ fn an_element_with_only_a_double_tap_is_a_click_target_whose_clicks_go_to_the_el
 		"Create { node: NodeId(0), kind: Container }",
 		"SetProps { node: NodeId(0), props: [Set(Clickable(true)), Set(LongPressable(true))] }",
 		"Create { node: NodeId(1), kind: Container }",
-		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), Set(DoubleTappable(true))] }",
+		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), Set(LongPressable(true)), Set(DoubleTappable(true))] }",
 		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
 		"SetRoot { node: NodeId(0) }",
 	]]);
@@ -174,4 +193,88 @@ fn a_listener_that_stops_the_propagation_is_the_last_to_run() {
 	app.long_press(OUTER, 0., 0.);
 	app.double_tap(OUTER, 0., 0.);
 	assert_eq!(logged(&mut app, &gestures), []);
+}
+
+#[test]
+fn a_long_press_on_a_button_that_takes_none_goes_to_the_element_around_it_that_does() {
+	let mut app = TestApp::new();
+	let gestures = open(&mut app, buttons_in_long_pressable);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"SetProps { node: NodeId(0), props: [Set(Clickable(true)), Set(LongPressable(true))] }",
+		"Create { node: NodeId(1), kind: Container }",
+		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), Set(LongPressable(true))] }",
+		"Create { node: NodeId(2), kind: Container }",
+		"SetProps { node: NodeId(2), props: [Set(Clickable(true)), Set(Occlude(true))] }",
+		"Create { node: NodeId(3), kind: Container }",
+		"SetProps { node: NodeId(3), props: [Set(Clickable(true))] }",
+		"SetChildren { node: NodeId(2), children: [NodeId(3)] }",
+		"Create { node: NodeId(4), kind: Overlay }",
+		"SetProps { node: NodeId(4), props: [Set(OverlayOrder(1))] }",
+		"Create { node: NodeId(5), kind: Container }",
+		"SetProps { node: NodeId(5), props: [Set(Clickable(true))] }",
+		"SetChildren { node: NodeId(4), children: [NodeId(5)] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(2), NodeId(4)] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+
+	let button = NodeId(1);
+	app.long_press(button, 20., 30.);
+	assert_eq!(logged(&mut app, &gestures), [(
+		"outer long press",
+		Some(point(px(20.), px(30.)))
+	)]);
+	app.click(button);
+	assert_eq!(logged(&mut app, &gestures), [("button click", None)]);
+}
+
+/// An element that takes long presses once `long_press` is set, around a view of a button.
+struct Toggled {
+	long_press: bool,
+	button: Entity<Button>,
+}
+
+struct Button;
+
+impl Render for Button {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		div().id("button").on_click(|_, _, _| {})
+	}
+}
+
+impl Render for Toggled {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		div()
+			.id("outer")
+			.when(self.long_press, |outer| outer.on_long_press(|_, _, _| {}))
+			.child(self.button.clone())
+	}
+}
+
+#[test]
+fn a_button_in_a_view_that_is_kept_takes_long_presses_once_an_element_around_it_does() {
+	let mut app = TestApp::new();
+	let toggled = app.update(|cx| {
+		let button = cx.new(|_| Button);
+		let toggled = cx.new(|_| Toggled {
+			long_press: false,
+			button,
+		});
+		let root = toggled.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		toggled
+	});
+	batches(&mut app);
+
+	app.update(|cx| {
+		toggled.update(cx, |toggled, cx| {
+			toggled.long_press = true;
+			cx.notify();
+		});
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(0), props: [Set(Clickable(true)), Set(LongPressable(true))] }",
+		"SetProps { node: NodeId(1), props: [Set(LongPressable(true))] }",
+	]]);
 }

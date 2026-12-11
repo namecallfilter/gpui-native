@@ -82,6 +82,19 @@ class GesturesTest {
 	}
 
 	@Test
+	fun aLongPressOnAButtonThatTakesNoneIsTheCardsAndMakesNoClick() {
+		show { scenario, _, _ ->
+			val share = texts(scenario) { texts -> texts.any { it.text == "Share" } }.first { it.text == "Share" }
+			val down = SystemClock.uptimeMillis()
+			touch(share, MotionEvent.ACTION_DOWN, down)
+			val (held) = made(scenario, "Photo held by Touch")
+			touch(share, MotionEvent.ACTION_UP, down)
+			madeAndNoMore(scenario, "Photo held by Touch")
+			assertAt(scenario, share, held.text)
+		}
+	}
+
+	@Test
 	fun aLongPressIsWhereItsFingerIsWhileAnotherFingerIsDownElsewhere() {
 		show { scenario, photo, note ->
 			val down = SystemClock.uptimeMillis()
@@ -481,9 +494,9 @@ class GesturesTest {
 				click(it, line)
 				page(it).scrollTo(0, 0)
 			}
-			val (_, photo, note) = texts(scenario) { it.size == 9 && it[0].text == "No gesture yet" }
+			val texts = texts(scenario) { it.size == 10 && it[0].text == "No gesture yet" }
 			await("the puck to be at its corner") { puck(scenario).left == field(scenario).left }
-			test(scenario, photo, note)
+			test(scenario, texts.first { it.text == "Photo" }, texts.first { it.text == "Note" })
 		}
 	}
 

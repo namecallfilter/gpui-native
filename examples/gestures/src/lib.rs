@@ -1,7 +1,8 @@
 //! Cards in a page that scrolls, under a line that names each gesture made on them, in order.
 //! "Photo" is opened by a click, liked by a double tap and held by a long press. The line says
-//! where the finger was, in dp, for the last two, and what made a long press. "Note" is opened by a
-//! click and takes neither of the others.
+//! where the finger was, in dp, for the last two, and what made a long press. "Share", a button in
+//! it, shares it with a click, which opens it too, and a long press on the button holds the photo.
+//! "Note" is opened by a click and takes neither of the others.
 //!
 //! Under them, a finger drags "Puck" both ways at once in its field, and the page does not scroll
 //! with it. The puck then goes on to the side of the field that the finger flings it to or left it
@@ -264,6 +265,12 @@ impl Gestures {
 			.on_click(Self::show("Photo opened", cx))
 			.on_double_tap(like)
 			.on_long_press(hold)
+			.child(
+				div()
+					.id("share")
+					.on_click(Self::show("Photo shared", cx))
+					.child("Share"),
+			)
 	}
 }
 

@@ -778,9 +778,11 @@ impl NodeProps {
 	}
 
 	/// These props for a node that the host reports the long presses and the double taps of that
-	/// `listeners` are for.
-	pub(crate) fn with_taps(mut self, listeners: &Listeners) -> Self {
-		self.long_pressable = !listeners.long_press.is_empty();
+	/// `listeners` are for, and the long presses of if it is a click target and `long_pressed_around`
+	/// says that an element around it takes them.
+	pub(crate) fn with_taps(mut self, listeners: &Listeners, long_pressed_around: bool) -> Self {
+		self.long_pressable =
+			!listeners.long_press.is_empty() || (long_pressed_around && self.clickable);
 		self.double_tappable = !listeners.double_tap.is_empty();
 		self
 	}
@@ -873,6 +875,14 @@ impl NodeProps {
 
 	pub(crate) fn clickable(&self) -> bool {
 		self.clickable
+	}
+
+	pub(crate) fn long_pressable(&self) -> bool {
+		self.long_pressable
+	}
+
+	pub(crate) fn occludes(&self) -> bool {
+		self.occludes
 	}
 
 	/// Whether the node is hidden or gone from the layout, and with it what is in it.
