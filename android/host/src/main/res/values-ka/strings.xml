@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">გაფართოებული</string>
 	<string name="gpui_menu_collapsed">ჩაკეცილი</string>
 	<string name="gpui_toggle_dropdown_menu">გადართეთ ჩამოსაშლელი მენიუ</string>
+	<string name="gpui_search">ძიება</string>
+	<string name="gpui_suggestions_available">შემოთავაზებები იხილეთ ქვემოთ</string>
 </resources>

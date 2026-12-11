@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">મોટી કરેલી</string>
 	<string name="gpui_menu_collapsed">નાની કરેલી</string>
 	<string name="gpui_toggle_dropdown_menu">ડ્રૉપડાઉન મેનૂ ટૉગલ કરો</string>
+	<string name="gpui_search">શોધો</string>
+	<string name="gpui_suggestions_available">સૂચનો નીચે છે</string>
 </resources>

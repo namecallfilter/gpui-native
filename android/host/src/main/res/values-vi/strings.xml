@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Đã mở rộng</string>
 	<string name="gpui_menu_collapsed">Đã thu gọn</string>
 	<string name="gpui_toggle_dropdown_menu">Bật/tắt trình đơn thả xuống</string>
+	<string name="gpui_search">Tìm kiếm</string>
+	<string name="gpui_suggestions_available">Các đề xuất ở bên dưới</string>
 </resources>

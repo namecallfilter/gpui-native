@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">開いています</string>
 	<string name="gpui_menu_collapsed">閉じています</string>
 	<string name="gpui_toggle_dropdown_menu">プルダウン メニューを切り替えます</string>
+	<string name="gpui_search">検索</string>
+	<string name="gpui_suggestions_available">検索候補は次のとおりです</string>
 </resources>

@@ -1,0 +1,130 @@
+package io.github.namecallfilter.gpui.examples
+
+import android.os.Build
+import android.view.KeyEvent
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.math.ceil
+
+/**
+ * Expands, searches with and collapses the gallery's docked search bar for fruits, whose results are the fruits with
+ * what is typed in their names. Lines under it say whether it is expanded and what was last searched for.
+ */
+@RunWith(AndroidJUnit4::class)
+class SearchBarsTest {
+	private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+	@Test
+	fun aTapOnTheFieldExpandsTheSearchBarWithEveryFruitUnderTheFieldAndTellsScreenReadersOfThem() {
+		show { scenario ->
+			val node = onActivity(scenario) { field(it).createAccessibilityNodeInfo() }
+			assertEquals("Search, Search fruits", node.hintText?.toString())
+			assertEquals(null, stateDescription(node))
+			expand(scenario)
+			await("the results to be under the field and its divider") {
+				onActivity(scenario) { activity ->
+					val divider = ceil(activity.resources.displayMetrics.density).toInt()
+					onScreen(element(activity, "Apple")).top - onScreen(field(activity)).bottom in divider..divider + 1
+				}
+			}
+			assertEquals("Suggestions below", stateDescription(onActivity(scenario) { field(it).createAccessibilityNodeInfo() }))
+		}
+	}
+
+	@Test
+	fun typingKeepsTheFruitsWithItAndATapOnOnePutsItInTheFieldAndCollapsesTheSearchBar() {
+		show { scenario ->
+			expand(scenario)
+			onActivity(scenario) { commit(field(it), "ap") }
+			texts(scenario) { texts -> FRUITS.all { fruit -> texts.any { it.text == fruit } == (fruit in MATCHES) } }
+			tap(texts(scenario) { true }.first { it.text == "Grape" })
+			collapsed(scenario, "Grape")
+			assertEquals("Grape", onActivity(scenario) { field(it).text.toString() })
+		}
+	}
+
+	@Test
+	fun theSearchKeySearchesForWhatIsTypedAndCollapsesTheSearchBar() {
+		show { scenario ->
+			expand(scenario)
+			onActivity(scenario) { activity ->
+				commit(field(activity), "man")
+				field(activity).onEditorAction(EditorInfo.IME_ACTION_SEARCH)
+			}
+			collapsed(scenario, "man")
+		}
+	}
+
+	@Test
+	fun backHidesTheKeyboardAndThenCollapsesTheSearchBar() {
+		show { scenario ->
+			expand(scenario)
+			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+			awaitKeyboardGone(scenario)
+			texts(scenario) { texts -> texts.any { it.text == "Search bar: expanded" } }
+			instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+			collapsed(scenario, "nothing")
+		}
+	}
+
+	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	fun theMagnifyingGlassIsAtTheRightOfTheFieldInAnAppShownFromRightToLeft() = inArabic {
+		show { scenario ->
+			val (icon, bar) = onActivity(scenario) { activity ->
+				val bar = field(activity).parent as ViewGroup
+				onScreen(bar.getChildAt(1)) to onScreen(bar)
+			}
+			assertTrue("the magnifying glass is at the bar's right: $icon in $bar", icon.centerX() > bar.centerX())
+			assertEquals("شريط بحث, Search fruits", onActivity(scenario) { field(it).createAccessibilityNodeInfo().hintText?.toString() })
+		}
+	}
+
+	/** Shows the gallery's search bars, chosen anew, to [check]. */
+	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			choose("Search bars")
+			texts(scenario) { texts -> texts.any { it.text == "Search bar: collapsed" } && texts.none { it.text in FRUITS } }
+			check(scenario)
+		}
+	}
+
+	/** Taps the field and waits until it has focus and the keyboard, and the search bar shows every fruit. */
+	private fun expand(scenario: ActivityScenario<GpuiActivity>) {
+		tap(Text("", onActivity(scenario) { onScreen(field(it)) }))
+		texts(scenario) { texts -> texts.any { it.text == "Search bar: expanded" } && FRUITS.all { fruit -> texts.any { it.text == fruit } } }
+		await("the field to keep focus and the keyboard") { onActivity(scenario) { field(it).let { field -> field.isFocused && keyboardShown(field) } } }
+	}
+
+	/**
+	 * Waits until the search bar is collapsed, with no results but what the field shows, the field has lost focus and
+	 * the keyboard is gone, and [searched] was searched for.
+	 */
+	private fun collapsed(scenario: ActivityScenario<GpuiActivity>, searched: String) {
+		texts(scenario) { texts ->
+			texts.any { it.text == "Search bar: collapsed" } && texts.any { it.text == "Searched: $searched" } && texts.none { it.text in FRUITS - searched }
+		}
+		await("the field to lose focus") { onActivity(scenario) { !field(it).isFocused } }
+		awaitKeyboardGone(scenario)
+	}
+
+	private fun field(activity: GpuiActivity): EditText =
+		views(activity.findViewById(android.R.id.content)).filterIsInstance<EditText>().single()
+
+	private companion object {
+		val FRUITS = listOf("Apple", "Apricot", "Banana", "Cherry", "Grape", "Mango", "Orange", "Pear")
+
+		/** The fruits with "ap" in their names. */
+		val MATCHES = setOf("Apple", "Apricot", "Grape")
+	}
+}

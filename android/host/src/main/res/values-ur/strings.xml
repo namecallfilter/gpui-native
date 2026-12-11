@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">پھیلایا گیا</string>
 	<string name="gpui_menu_collapsed">سکیڑا گیا</string>
 	<string name="gpui_toggle_dropdown_menu">ڈراپ ڈاؤن مینیو کو ٹوگل کریں</string>
+	<string name="gpui_search">تلاش کریں</string>
+	<string name="gpui_suggestions_available">تلاش کی تجاویز نیچے دستیاب ہیں</string>
 </resources>

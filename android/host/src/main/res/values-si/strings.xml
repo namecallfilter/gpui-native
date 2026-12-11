@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">දිග හරින ලදි</string>
 	<string name="gpui_menu_collapsed">හකුළන ලදි</string>
 	<string name="gpui_toggle_dropdown_menu">පතන මෙනුව ටොගල් කරන්න</string>
+	<string name="gpui_search">සෙවීම</string>
+	<string name="gpui_suggestions_available">පහත යෝජනා</string>
 </resources>

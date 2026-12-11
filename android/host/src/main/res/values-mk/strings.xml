@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Проширено</string>
 	<string name="gpui_menu_collapsed">Собрано</string>
 	<string name="gpui_toggle_dropdown_menu">Вклучување/исклучување паѓачко мени</string>
+	<string name="gpui_search">Пребарување</string>
+	<string name="gpui_suggestions_available">Предлозите се наведени подолу</string>
 </resources>

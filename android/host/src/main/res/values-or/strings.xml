@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">ବିସ୍ତାର କରାଯାଇଛି</string>
 	<string name="gpui_menu_collapsed">ସଙ୍କୁଚିତ କରାଯାଇଛି</string>
 	<string name="gpui_toggle_dropdown_menu">ଡ୍ରପଡାଉନ ମେନୁକୁ ଟୋଗଲ କରନ୍ତୁ</string>
+	<string name="gpui_search">ସର୍ଚ୍ଚ କରନ୍ତୁ</string>
+	<string name="gpui_suggestions_available">ପରାମର୍ଶ ତଳେ ଦିଆଯାଇଛି</string>
 </resources>

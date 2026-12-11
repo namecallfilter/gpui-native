@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Laiendatud</string>
 	<string name="gpui_menu_collapsed">Ahendatud</string>
 	<string name="gpui_toggle_dropdown_menu">Rippmenüü lülitamine</string>
+	<string name="gpui_search">Otsing</string>
+	<string name="gpui_suggestions_available">Soovitused on allpool</string>
 </resources>

@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Laajennettu</string>
 	<string name="gpui_menu_collapsed">Tiivistetty</string>
 	<string name="gpui_toggle_dropdown_menu">Laita avattava valikko päälle</string>
+	<string name="gpui_search">Hae</string>
+	<string name="gpui_suggestions_available">Ehdotuksia alla</string>
 </resources>

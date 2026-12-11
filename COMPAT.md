@@ -510,7 +510,7 @@ features and font fallbacks.
   their translations, as Android resources whose names start with `gpui_`, which an app can replace with its own.
   `WindowExt::host_strings` gives the app more of them, Compose's and Material Components for Android's names for a
   sheet, a side sheet, a dialog, a snackbar, a rail, a drawer, a tooltip, a range slider's thumbs, an exposed dropdown
-  menu's toggle and their parts, which the components take where the app gives no name.
+  menu's toggle, a search bar's field and their parts, which the components take where the app gives no name.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list

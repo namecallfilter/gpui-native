@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Жайылып көрсөтүлдү</string>
 	<string name="gpui_menu_collapsed">Жыйыштырылды</string>
 	<string name="gpui_toggle_dropdown_menu">Түрүлмө менюну өчүрүү/күйгүзүү</string>
+	<string name="gpui_search">Издөө</string>
+	<string name="gpui_suggestions_available">Сунуштар төмөндө келтирилди</string>
 </resources>

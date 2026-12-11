@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Αναπτυγμένο</string>
 	<string name="gpui_menu_collapsed">Συμπτυγμένο</string>
 	<string name="gpui_toggle_dropdown_menu">Εναλλαγή αναπτυσσόμενου μενού</string>
+	<string name="gpui_search">Αναζήτηση</string>
+	<string name="gpui_suggestions_available">Προτάσεις παρακάτω</string>
 </resources>

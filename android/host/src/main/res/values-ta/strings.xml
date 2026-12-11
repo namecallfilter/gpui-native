@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">விரிவாக்கப்பட்டது</string>
 	<string name="gpui_menu_collapsed">சுருக்கப்பட்டது</string>
 	<string name="gpui_toggle_dropdown_menu">கீழ்த்தோன்றல் மெனுவை நிலைமாற்றும்</string>
+	<string name="gpui_search">தேடல்</string>
+	<string name="gpui_suggestions_available">பரிந்துரைகள் கீழே கிடைக்கும்</string>
 </resources>

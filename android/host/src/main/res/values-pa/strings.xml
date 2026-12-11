@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">ਵਿਸਤਾਰ ਕੀਤਾ ਗਿਆ</string>
 	<string name="gpui_menu_collapsed">ਸਮੇਟਿਆ ਗਿਆ</string>
 	<string name="gpui_toggle_dropdown_menu">ਡ੍ਰੌਪ-ਡਾਊਨ ਮੀਨੂ ਨੂੰ ਟੌਗਲ ਕਰੋ</string>
+	<string name="gpui_search">ਖੋਜੋ</string>
+	<string name="gpui_suggestions_available">ਸੁਝਾਅ ਹੇਠਾਂ ਹਨ</string>
 </resources>

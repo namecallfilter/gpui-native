@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Diperluas</string>
 	<string name="gpui_menu_collapsed">Diciutkan</string>
 	<string name="gpui_toggle_dropdown_menu">Aktifkan/nonaktifkan menu dropdown</string>
+	<string name="gpui_search">Telusuri</string>
+	<string name="gpui_suggestions_available">Saran di bawah</string>
 </resources>

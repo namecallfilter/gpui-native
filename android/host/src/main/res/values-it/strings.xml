@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Espanso</string>
 	<string name="gpui_menu_collapsed">Compresso</string>
 	<string name="gpui_toggle_dropdown_menu">Attiva/disattiva menu a discesa</string>
+	<string name="gpui_search">Cerca</string>
+	<string name="gpui_suggestions_available">Suggerimenti sotto</string>
 </resources>

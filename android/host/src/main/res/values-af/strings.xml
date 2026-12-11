@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Uitgevou</string>
 	<string name="gpui_menu_collapsed">Ingevou</string>
 	<string name="gpui_toggle_dropdown_menu">Wissel aftrekkieslys</string>
+	<string name="gpui_search">Soek</string>
+	<string name="gpui_suggestions_available">Voorstelle hieronder</string>
 </resources>

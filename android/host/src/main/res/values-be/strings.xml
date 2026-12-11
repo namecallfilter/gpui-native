@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Разгорнута</string>
 	<string name="gpui_menu_collapsed">Згорнута</string>
 	<string name="gpui_toggle_dropdown_menu">Уключыць (выключыць) выпадное меню</string>
+	<string name="gpui_search">Пошук</string>
+	<string name="gpui_suggestions_available">Прапановы ўнізе</string>
 </resources>

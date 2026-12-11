@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Yoyilgan</string>
 	<string name="gpui_menu_collapsed">Yigʻilgan</string>
 	<string name="gpui_toggle_dropdown_menu">Pastga ochiluvchi menyuni koʻrsatish/yashirish</string>
+	<string name="gpui_search">Qidiruv</string>
+	<string name="gpui_suggestions_available">Takliflar quyida</string>
 </resources>

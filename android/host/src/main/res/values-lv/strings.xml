@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Izvērsta</string>
 	<string name="gpui_menu_collapsed">Sakļauta</string>
 	<string name="gpui_toggle_dropdown_menu">Pārslēgt nolaižamo izvēlni</string>
+	<string name="gpui_search">Meklēšana</string>
+	<string name="gpui_suggestions_available">Tālāk ir sniegti ieteikumi</string>
 </resources>

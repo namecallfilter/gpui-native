@@ -38,6 +38,11 @@ pub struct HostStrings {
 	pub menu_collapsed: SharedString,
 	/// The label of an exposed dropdown menu's toggle, "Toggle dropdown menu" in English.
 	pub toggle_dropdown_menu: SharedString,
+	/// The label of a search bar's field, "Search" in English.
+	pub search: SharedString,
+	/// What a search bar's field says while its suggestions are shown, "Suggestions below" in
+	/// English.
+	pub suggestions_available: SharedString,
 }
 
 impl Default for HostStrings {
@@ -58,6 +63,8 @@ impl Default for HostStrings {
 			menu_expanded: "Expanded".into(),
 			menu_collapsed: "Collapsed".into(),
 			toggle_dropdown_menu: "Toggle dropdown menu".into(),
+			search: "Search".into(),
+			suggestions_available: "Suggestions below".into(),
 		}
 	}
 }

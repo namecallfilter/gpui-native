@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">വിപുലീകരിച്ചത്</string>
 	<string name="gpui_menu_collapsed">ചുരുക്കിയത്</string>
 	<string name="gpui_toggle_dropdown_menu">ഡ്രോപ്പ്ഡൗൺ മെനു ടോഗിൾ ചെയ്യുക</string>
+	<string name="gpui_search">തിരയുക</string>
+	<string name="gpui_suggestions_available">നിദ്ദേശങ്ങൾ ചുവടെയുണ്ട്</string>
 </resources>

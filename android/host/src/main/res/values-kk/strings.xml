@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Жайылды</string>
 	<string name="gpui_menu_collapsed">Жиылды</string>
 	<string name="gpui_toggle_dropdown_menu">Ашылмалы мәзірді жаю/жию</string>
+	<string name="gpui_search">Іздеу</string>
+	<string name="gpui_suggestions_available">Төмендегі ұсыныстар</string>
 </resources>

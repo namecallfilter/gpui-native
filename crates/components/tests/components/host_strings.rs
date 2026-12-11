@@ -1,12 +1,12 @@
 //! A component that the app gives no name tells accessibility services the host's, which is in the
 //! user's language.
 
-use gpui::native::{Environment, HostStrings, TestApp};
+use gpui::native::{Environment, HostStrings, TestApp, TextInputState};
 use gpui::prelude::*;
 use gpui::{div, px, size, svg};
 use gpui_native_components::{
 	AlertDialog, DrawerSheet, ModalBottomSheet, ModalWideNavigationRail, PermanentNavigationDrawer,
-	SheetState, SnackbarHost, SnackbarHostState, SnackbarVisuals,
+	SearchBar, SheetState, SnackbarHost, SnackbarHostState, SnackbarVisuals,
 };
 use gpui_native_wire::Prop;
 
@@ -32,16 +32,22 @@ fn what_the_app_does_not_name_has_the_hosts_name() {
 			menu_expanded: "Utökad".into(),
 			menu_collapsed: "Komprimerad".into(),
 			toggle_dropdown_menu: "Utöka/komprimera rullgardinsmeny".into(),
+			search: "Sök".into(),
+			suggestions_available: "Se förslag nedan".into(),
 		}),
 		..Environment::default()
 	});
-	let (sheet, snackbars) = app.update(|cx| {
+	let (sheet, snackbars, query) = app.update(|cx| {
 		let snackbars = cx.new(|_| SnackbarHostState::default());
 		let visuals = SnackbarVisuals::new("Meddelande").with_dismiss_action(true);
 		snackbars
 			.update(cx, |snackbars, cx| snackbars.show(visuals, cx))
 			.detach();
-		(cx.new(SheetState::new), snackbars)
+		(
+			cx.new(SheetState::new),
+			snackbars,
+			cx.new(TextInputState::new),
+		)
 	});
 	support::open(&mut app, move || {
 		div()
@@ -54,6 +60,7 @@ fn what_the_app_does_not_name_has_the_hosts_name() {
 			))
 			.child(ModalWideNavigationRail::new("rail", |_, _, _| {}).expanded(true))
 			.child(PermanentNavigationDrawer::new(DrawerSheet::new()))
+			.child(SearchBar::docked("search", &query, false, |_, _, _| {}))
 			.into_any_element()
 	});
 	let batches = app.take_batches();
@@ -73,6 +80,7 @@ fn what_the_app_does_not_name_has_the_hosts_name() {
 		"Navigeringsmeny",
 		"Navigeringsskena",
 		"Stäng",
+		"Sök",
 		"Varning",
 	]);
 }

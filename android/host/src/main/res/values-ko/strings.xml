@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">펼침</string>
 	<string name="gpui_menu_collapsed">접힘</string>
 	<string name="gpui_toggle_dropdown_menu">전환 드롭다운 메뉴</string>
+	<string name="gpui_search">검색</string>
+	<string name="gpui_suggestions_available">아래의 추천 검색어</string>
 </resources>

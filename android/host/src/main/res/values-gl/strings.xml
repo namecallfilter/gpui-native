@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Despregado</string>
 	<string name="gpui_menu_collapsed">Contraído</string>
 	<string name="gpui_toggle_dropdown_menu">Activa ou desactiva o menú despregable</string>
+	<string name="gpui_search">Buscar</string>
+	<string name="gpui_suggestions_available">Hai suxestións abaixo</string>
 </resources>

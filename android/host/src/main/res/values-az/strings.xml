@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Genişləndirilb</string>
 	<string name="gpui_menu_collapsed">Yığcamlaşdırılıb</string>
 	<string name="gpui_toggle_dropdown_menu">Aşağı açılan menyunu aktiv/deaktiv edin</string>
+	<string name="gpui_search">Axtarış</string>
+	<string name="gpui_suggestions_available">Təkliflər aşağıdadır</string>
 </resources>

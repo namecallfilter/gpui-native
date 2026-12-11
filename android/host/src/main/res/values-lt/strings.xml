@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Išskleista</string>
 	<string name="gpui_menu_collapsed">Sutraukta</string>
 	<string name="gpui_toggle_dropdown_menu">Perjungti išskleidžiamąjį meniu</string>
+	<string name="gpui_search">Paieška</string>
+	<string name="gpui_suggestions_available">Pasiūlymai pateikti toliau</string>
 </resources>

@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">বড় করা হয়েছে</string>
 	<string name="gpui_menu_collapsed">আড়াল করা হয়েছে</string>
 	<string name="gpui_toggle_dropdown_menu">ড্রপডাউন মেনু টগল করুন</string>
+	<string name="gpui_search">সার্চ করুন</string>
+	<string name="gpui_suggestions_available">নিচে দেওয়া সাজেশন</string>
 </resources>

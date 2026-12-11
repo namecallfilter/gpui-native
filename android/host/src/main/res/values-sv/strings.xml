@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Utökad</string>
 	<string name="gpui_menu_collapsed">Komprimerad</string>
 	<string name="gpui_toggle_dropdown_menu">Utöka/komprimera rullgardinsmeny</string>
+	<string name="gpui_search">Sök</string>
+	<string name="gpui_suggestions_available">Se förslag nedan</string>
 </resources>

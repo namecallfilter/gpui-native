@@ -208,6 +208,8 @@ fn read_host_strings<'local>(
 		menu_expanded: next()?,
 		menu_collapsed: next()?,
 		toggle_dropdown_menu: next()?,
+		search: next()?,
+		suggestions_available: next()?,
 	}))
 }
 
