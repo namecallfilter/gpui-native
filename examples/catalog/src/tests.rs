@@ -233,6 +233,9 @@ fn the_search_field_narrows_the_cards_to_the_components_that_match() {
 	assert!(catalog.shows("Sliders") && catalog.shows("Range sliders"));
 	assert!(!catalog.shows("Buttons") && !catalog.shows("Checkboxes"));
 
+	catalog.type_in_field("FABs & FAB");
+	assert!(catalog.shows("FABs & FAB menus") && !catalog.shows("Sliders"));
+
 	catalog.type_in_field("zzz");
 	assert!(catalog.shows("No components match"));
 }

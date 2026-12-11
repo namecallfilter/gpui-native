@@ -193,14 +193,13 @@ impl Component {
 	}
 
 	/// Whether the component is found by `query`: whether each of its words starts a word of the
-	/// component's name, its category's or its keywords, whatever their case.
+	/// component's name, its category's or its keywords, whatever their case and the punctuation
+	/// between them.
 	pub(crate) fn matches(self, query: &str) -> bool {
 		let info = self.info();
 		let words = [info.name, info.category.name(), info.keywords];
-		let words = words
-			.iter()
-			.flat_map(|text| text.split(|c: char| !c.is_alphanumeric()));
-		query.split_whitespace().all(|term| {
+		let words = words.iter().flat_map(|text| words_of(text));
+		words_of(query).all(|term| {
 			let term = term.to_lowercase();
 			words
 				.clone()
@@ -499,4 +498,10 @@ impl Component {
 			),
 		}
 	}
+}
+
+/// The words of `text`: its runs of letters and digits.
+fn words_of(text: &str) -> impl Iterator<Item = &str> + Clone {
+	text.split(|c: char| !c.is_alphanumeric())
+		.filter(|word| !word.is_empty())
 }
