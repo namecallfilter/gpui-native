@@ -441,6 +441,13 @@ internal object Bridge {
 	@JvmStatic
 	fun cancel(request: Long) = requests.cancel(request)
 
+	/**
+	 * Called on a thread of the app's Rust code that panicked, with Rust's [message] of the panic and the [frames] of its
+	 * stack, as [RustPanic] reads them. The process aborts once this returns.
+	 */
+	@JvmStatic
+	fun panicked(message: String, frames: String) = GpuiHost.onPanic(RustPanic(message, frames))
+
 	/** Called on the app thread to read the clipboard, as [SystemServices.readClipboard] does. */
 	@JvmStatic
 	fun readClipboard(): Array<String?>? = SystemServices.readClipboard()

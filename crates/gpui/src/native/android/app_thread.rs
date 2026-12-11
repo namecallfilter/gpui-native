@@ -15,6 +15,7 @@ use log::LevelFilter;
 use parking_lot::Mutex;
 
 use crate::ClipboardItem;
+use crate::native::android::panic_report;
 use crate::native::android::turn_times::TurnTimes;
 use crate::native::{
 	self, Clipboard, ContentFiles, EventSender, Fonts, Host, HostRequest, KeyClaims, KeyId,
@@ -257,8 +258,11 @@ pub(super) fn start(vm: JavaVM, class: Global<JClass<'static>>) -> AppThread {
 			.with_max_level(LevelFilter::Info)
 			.with_tag("gpui"),
 	);
-	panic::set_hook(Box::new(|panic| {
+	let class = Arc::new(class);
+	let (panic_vm, panic_class) = (vm.clone(), Arc::clone(&class));
+	panic::set_hook(Box::new(move |panic| {
 		log::error!("{panic}");
+		panic_report::report(&panic_vm, &panic_class, panic);
 		process::abort();
 	}));
 
@@ -273,7 +277,7 @@ pub(super) fn start(vm: JavaVM, class: Global<JClass<'static>>) -> AppThread {
 			native::connect(
 				Bridge {
 					vm,
-					class: Arc::new(class),
+					class,
 					turns: app_turns,
 					key_claims: app_key_claims,
 				},

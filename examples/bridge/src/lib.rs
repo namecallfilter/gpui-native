@@ -2,9 +2,13 @@
 //! Android it runs on, a stream of the battery's level, a method that waits until the battery is
 //! charged to [`CHARGED`] percent, whichever Activity shows the app by then, and a method that asks
 //! the user a question in a dialog of the Activity, which fails if Android destroys that Activity
-//! first. Each has a line that says what came of it, and all but the first a button.
+//! first. Each has a line that says what came of it, and all but the first a button. A last button
+//! starts a thread that panics, which crashes the app with the panic as the thread's uncaught
+//! exception, Rust's stack its stack trace.
 //!
 //! The example's Android code registers the methods and the stream.
+
+use std::thread;
 
 use gpui::native::{AppExt, HostError, HostMethod, HostStream, SafeAreaElement};
 use gpui::prelude::*;
@@ -223,6 +227,12 @@ impl Render for Screen {
 			.child(charge)
 			.child(self.answer.text.clone())
 			.child(button(cx, "answer", "Ask", Self::ask))
+			.child(button(cx, "panic", "Panic", |_, _| {
+				thread::Builder::new()
+					.name("worker".to_owned())
+					.spawn(|| panic!("the worker gave up"))
+					.expect("Android lets an app start a thread");
+			}))
 	}
 }
 
