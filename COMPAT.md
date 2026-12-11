@@ -486,6 +486,8 @@ features and font fallbacks.
 
   What the host says of its own, which is quoted above, is in the user's language: its strings are Compose UI's, with
   their translations, as Android resources whose names start with `gpui_`, which an app can replace with its own.
+  `WindowExt::host_strings` gives the app more of them, Compose Material 3's names for a sheet, a dialog, a snackbar
+  and their parts, which the components take where the app gives no name.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list

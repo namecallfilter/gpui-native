@@ -1,0 +1,15 @@
+package io.github.namecallfilter.gpui
+
+import android.content.res.Resources
+
+/** The strings that the app is given in the user's language, in the order of the fields of its `HostStrings`. */
+internal fun hostStrings(resources: Resources): List<String> = HOST_STRINGS.map(resources::getString)
+
+private val HOST_STRINGS = intArrayOf(
+	R.string.gpui_bottom_sheet,
+	R.string.gpui_drag_handle,
+	R.string.gpui_dialog,
+	R.string.gpui_alert,
+	R.string.gpui_dismiss,
+	R.string.gpui_navigation_rail,
+)

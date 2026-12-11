@@ -103,8 +103,8 @@ pub(crate) type DismissHandler = Rc<dyn Fn(&DismissRequest, &mut Window, &mut Ap
 /// fit in the height left is cut off. It fades in as it rises 20 dp into place, and fades out.
 ///
 /// Accessibility services see only the dialog while it is shown. They are told it is a pane,
-/// titled with its title or the pane title that the app gives it, and when it appears and when it
-/// goes. A dialog with neither is not told as a pane.
+/// titled with its title or the pane title that the app gives it, or "Dialog" in the user's
+/// language for a dialog with neither, and when it appears and when it goes.
 #[derive(IntoElement)]
 #[must_use]
 pub struct AlertDialog {
@@ -180,8 +180,7 @@ impl AlertDialog {
 	}
 
 	/// The title of the pane that accessibility services are told the dialog is, in place of its
-	/// [title](Self::title). A dialog without a title should be given one, since it is not told as
-	/// a pane without either. An empty pane title is none.
+	/// [title](Self::title). A dialog with an empty one is no pane.
 	pub fn pane_title(mut self, pane_title: impl Into<SharedString>) -> Self {
 		self.pane_title = Some(pane_title.into());
 		self
@@ -246,7 +245,10 @@ impl RenderOnce for AlertDialog {
 					.type_style(typography.label_large)
 					.child(buttons),
 			);
-		let pane_title = self.pane_title.or(self.title).unwrap_or_default();
+		let pane_title = self
+			.pane_title
+			.or(self.title)
+			.unwrap_or_else(|| window.host_strings().dialog.clone());
 		BasicAlertDialog {
 			pane_title,
 			on_dismiss_request: self.on_dismiss_request,

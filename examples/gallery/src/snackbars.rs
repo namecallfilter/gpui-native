@@ -55,7 +55,6 @@ impl Render for Snackbars {
 			.child(SnackbarHost::new(
 				"snackbars",
 				self.state.clone(),
-				"Dismiss",
 				svg().path("icons/close.svg"),
 			))
 	}

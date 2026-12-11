@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-am/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-am/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-am/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -25,4 +25,10 @@
 	<string name="gpui_in_progress">በሂደት ላይ</string>
 	<string name="gpui_tab">ትር</string>
 	<string name="gpui_invalid_input">ልክ ያልሆነ ግቤት</string>
+	<string name="gpui_bottom_sheet">የግርጌ ሉህ</string>
+	<string name="gpui_drag_handle">መያዣ ይጎትቱ</string>
+	<string name="gpui_dialog">መገናኛ</string>
+	<string name="gpui_alert">ማንቂያ</string>
+	<string name="gpui_dismiss">አሰናብት</string>
+	<string name="gpui_navigation_rail">የአሰሳ ሐዲድ</string>
 </resources>

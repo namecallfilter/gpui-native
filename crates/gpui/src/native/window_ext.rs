@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use crate::element::seal::Sealed;
-use crate::native::{LayoutDirection, SystemBarIcons, SystemPalette};
+use crate::native::{HostStrings, LayoutDirection, SystemBarIcons, SystemPalette};
 use crate::{Edges, Pixels, SharedString, Window};
 
 /// What this engine adds to [`Window`]: the Activity that shows it, the icons of the system bars,
@@ -145,6 +145,13 @@ pub trait WindowExt: Sealed {
 	/// [`ContextExt::observe_locales`](super::ContextExt::observe_locales).
 	#[must_use]
 	fn locales(&self) -> &[SharedString];
+
+	/// The host's own words for UI that comes and goes, in the user's language. An app can replace
+	/// each by a string resource of the same name, which `android/host/src/main/res/values` has.
+	///
+	/// Every view is rendered again when they change, as they do with the [`locales`](Self::locales).
+	#[must_use]
+	fn host_strings(&self) -> &HostStrings;
 }
 
 /// What UI that hides itself after a while shows, which picks the user's timeouts that it stays
@@ -232,5 +239,9 @@ impl WindowExt for Window {
 
 	fn locales(&self) -> &[SharedString] {
 		&self.environment().locales
+	}
+
+	fn host_strings(&self) -> &HostStrings {
+		&self.environment().host_strings
 	}
 }

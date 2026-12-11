@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-ka/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-ka/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-ka/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -25,4 +25,10 @@
 	<string name="gpui_in_progress">მუშავდება</string>
 	<string name="gpui_tab">ჩანართი</string>
 	<string name="gpui_invalid_input">შენატანი არასწორია</string>
+	<string name="gpui_bottom_sheet">ქვედა ფურცელი</string>
+	<string name="gpui_drag_handle">სახელური ჩავლებისთვის</string>
+	<string name="gpui_dialog">დიალოგი</string>
+	<string name="gpui_alert">გაფრთხილება</string>
+	<string name="gpui_dismiss">დახურვა</string>
+	<string name="gpui_navigation_rail">ნავიგაციის არხი</string>
 </resources>

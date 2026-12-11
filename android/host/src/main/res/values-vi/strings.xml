@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-vi/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-vi/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-vi/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -25,4 +25,10 @@
 	<string name="gpui_in_progress">Đang thực hiện</string>
 	<string name="gpui_tab">Thẻ</string>
 	<string name="gpui_invalid_input">Giá trị nhập không hợp lệ</string>
+	<string name="gpui_bottom_sheet">Bảng dưới cùng</string>
+	<string name="gpui_drag_handle">Nút kéo</string>
+	<string name="gpui_dialog">Hộp thoại</string>
+	<string name="gpui_alert">Cảnh báo</string>
+	<string name="gpui_dismiss">Đóng</string>
+	<string name="gpui_navigation_rail">Dải điều hướng</string>
 </resources>

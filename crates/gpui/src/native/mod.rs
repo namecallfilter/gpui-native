@@ -38,6 +38,7 @@ mod group_focus;
 mod host;
 mod host_event;
 mod host_request;
+mod host_strings;
 mod image_element;
 mod inline_image;
 mod intents;
@@ -109,6 +110,7 @@ pub(crate) use host_request::HostRequests;
 pub use host_request::{
 	HostCall, HostError, HostItems, HostMethod, HostRequest, HostStream, RequestId,
 };
+pub use host_strings::HostStrings;
 pub use image_element::ImageElement;
 pub use inline_image::{InlineImage, StyledTextExt};
 pub use intents::{

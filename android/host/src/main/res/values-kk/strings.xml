@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-kk/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-kk/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-kk/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -25,4 +25,10 @@
 	<string name="gpui_in_progress">Орындалуда</string>
 	<string name="gpui_tab">Қойынды</string>
 	<string name="gpui_invalid_input">Енгізілген мән жарамсыз.</string>
+	<string name="gpui_bottom_sheet">Төменгі парақша</string>
+	<string name="gpui_drag_handle">Сүйрейтін тетік</string>
+	<string name="gpui_dialog">Диалогтік терезе</string>
+	<string name="gpui_alert">Ескерту</string>
+	<string name="gpui_dismiss">Жабу</string>
+	<string name="gpui_navigation_rail">Навигация жолағы</string>
 </resources>

@@ -155,15 +155,6 @@ fn a_dialog_is_a_pane_titled_with_its_title_or_the_pane_title_the_app_gives_it()
 		}),
 		["Pick a color"]
 	);
-	let untitled = titles(|| {
-		AlertDialog::new(|_, _, _| {}, "Confirm")
-			.text("Text")
-			.into_any_element()
-	});
-	assert!(
-		untitled.iter().all(String::is_empty),
-		"a dialog with no title is no pane: {untitled:?}"
-	);
 }
 
 /// A stand-in for a button, `width` dp wide and 40 dp tall.

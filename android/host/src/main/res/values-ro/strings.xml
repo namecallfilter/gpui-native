@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-ro/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-ro/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-ro/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -25,4 +25,10 @@
 	<string name="gpui_in_progress">În curs</string>
 	<string name="gpui_tab">Filă</string>
 	<string name="gpui_invalid_input">Intrare nevalidă</string>
+	<string name="gpui_bottom_sheet">Foaia din partea de jos</string>
+	<string name="gpui_drag_handle">Ghidaj de tragere</string>
+	<string name="gpui_dialog">Dialog</string>
+	<string name="gpui_alert">Alertă</string>
+	<string name="gpui_dismiss">Închide</string>
+	<string name="gpui_navigation_rail">Bară de navigare</string>
 </resources>
