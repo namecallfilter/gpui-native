@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">ڈراپ ڈاؤن مینیو کو ٹوگل کریں</string>
 	<string name="gpui_search">تلاش کریں</string>
 	<string name="gpui_suggestions_available">تلاش کی تجاویز نیچے دستیاب ہیں</string>
+	<string name="gpui_date_picker_title">تاریخ منتخب کریں</string>
+	<string name="gpui_date_picker_headline">منتخب کردہ تاریخ</string>
+	<string name="gpui_date_picker_switch_to_year_selection">سال تبدیل کرنے کے لیے فعال کریں</string>
+	<string name="gpui_date_picker_switch_to_day_selection">مہینہ اور تاریخ تبدیل کرنے کے لیے فعال کریں</string>
+	<string name="gpui_date_picker_switch_to_next_month">اگلے ماہ میں تبدیل کریں</string>
+	<string name="gpui_date_picker_switch_to_previous_month">گزشتہ ماہ میں تبدیل کریں</string>
+	<string name="gpui_date_picker_navigate_to_year_description">‏سال ‎%1$s پر نیویگیٹ کریں</string>
+	<string name="gpui_date_picker_headline_description">‏موجودہ انتخاب: ‎%1$s</string>
+	<string name="gpui_date_picker_no_selection_description">کوئی نہیں</string>
+	<string name="gpui_date_picker_today_description">آج</string>
+	<string name="gpui_date_picker_year_picker_pane_title">سال کا منتخب کنندہ مرئی ہے</string>
+	<string name="gpui_date_input_title">تاریخ منتخب کریں</string>
+	<string name="gpui_date_input_headline">درج کردہ تاریخ</string>
+	<string name="gpui_date_input_label">تاریخ</string>
+	<string name="gpui_date_input_headline_description">‏درج کردہ تاریخ: %1$s</string>
+	<string name="gpui_date_input_no_input_description">کوئی نہیں</string>
+	<string name="gpui_date_input_invalid_not_allowed">‏تاریخ کی اجازت نہیں ہے: ‎%1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">‏تاریخ متوقع پیٹرن سے مماثل نہیں ہے: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">‏متوقع سال کی حد ‎%1$s‏ - %2$s سے باہر کی تاریخ</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">کیلنڈر اِن پٹ موڈ پر سوئچ کریں</string>
+	<string name="gpui_date_picker_switch_to_input_mode">ٹیکسٹ اِن پٹ موڈ پر سوئچ کریں</string>
 </resources>

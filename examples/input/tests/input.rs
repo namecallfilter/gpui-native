@@ -1,19 +1,22 @@
 //! The screen says what the user has typed in each input and how many edits of the message the app
-//! heard, the send key sends the message and clears it, inserting puts a smiley in the place of what
-//! is selected of the message, and starting over clears every input whatever the user has typed in
-//! it.
+//! heard, the send key sends the message and clears it, a mention in the message is drawn in bold,
+//! the date is formatted to its mask, inserting puts a smiley in the place of what is selected of
+//! the message, and starting over clears every input whatever the user has typed in it, but for the
+//! date, which it starts at its first date again.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-// The root is node 0 and what scrolls above the buttons is node 1, with the five lines of text in
-// it as nodes 2 to 6, the box that outlines the message as node 7 and the inputs after it. Each
-// button follows, with its label after it.
-const MESSAGE: NodeId = NodeId(8);
-const PASSWORD: NodeId = NodeId(9);
-const NOTES: NodeId = NodeId(10);
-const INSERT_SMILEY: NodeId = NodeId(13);
-const START_OVER: NodeId = NodeId(15);
+// The root is node 0 and what scrolls above the buttons is node 1, with the lines of text in it as
+// nodes 2 to 8, the last two in a row that is node 6, the box that outlines the message as node 9
+// and the inputs after it, the notes and the date in a row that is node 12. Each button follows,
+// with its label after it.
+const MESSAGE: NodeId = NodeId(10);
+const PASSWORD: NodeId = NodeId(11);
+const NOTES: NodeId = NodeId(13);
+const DATE: NodeId = NodeId(14);
+const INSERT_SMILEY: NodeId = NodeId(17);
+const START_OVER: NodeId = NodeId(19);
 
 /// The texts shown and the texts the inputs are given, with whether each is forced, by the
 /// batches submitted since the last call.
@@ -46,17 +49,19 @@ fn the_screen_says_what_is_typed_and_sending_or_clearing_empties_an_input() {
 	let mut app = TestApp::new();
 	app.update(input::open).expect("the app has no window yet");
 	let (texts, given) = changes(&mut app);
-	assert_eq!(texts[..5], [
+	assert_eq!(texts[..6], [
 		"Message: ",
 		"Sent: ",
 		"Password: 0 characters",
 		"Notes: 0 lines",
-		"Message edits: 0"
+		"Message edits: 0",
+		"Date: 01012000"
 	]);
 	assert_eq!(given, [
 		(MESSAGE, String::new(), true),
 		(PASSWORD, String::new(), true),
-		(NOTES, String::new(), true)
+		(NOTES, String::new(), true),
+		(DATE, "01012000".to_owned(), true)
 	]);
 
 	app.edit_text(MESSAGE, 1, "hi");
@@ -93,7 +98,8 @@ fn the_screen_says_what_is_typed_and_sending_or_clearing_empties_an_input() {
 			vec![
 				(MESSAGE, String::new(), true),
 				(PASSWORD, String::new(), true),
-				(NOTES, String::new(), true)
+				(NOTES, String::new(), true),
+				(DATE, "01012000".to_owned(), true)
 			]
 		)
 	);
@@ -121,5 +127,42 @@ fn inserting_puts_a_smiley_in_the_place_of_the_selection_and_the_cursor_after_it
 		changes(&mut app).1,
 		[(MESSAGE, "h:):)lo".to_owned(), false)],
 		"the cursor is after the smiley the app put in"
+	);
+}
+
+/// What the batches submitted since the last call set of the props of `node`, each as it debugs.
+fn props(app: &mut TestApp, node: NodeId) -> Vec<String> {
+	let mut set = Vec::new();
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			if let Op::SetProps { node: of, props } = op
+				&& of == node
+			{
+				set.extend(props.map(|change| format!("{change:?}")));
+			}
+		}
+	}
+	set
+}
+
+#[test]
+fn a_mention_in_the_message_is_bold_and_the_date_is_formatted_to_its_mask() {
+	let mut app = TestApp::new();
+	app.update(input::open).expect("the app has no window yet");
+	let date = props(&mut app, DATE);
+	assert!(
+		date.contains(&"Set(InputMask(\"##/##/####\"))".to_owned()),
+		"{date:?}"
+	);
+
+	app.edit_text(MESSAGE, 1, "hi @ada");
+	let message = props(&mut app, MESSAGE);
+	assert!(
+		message.len() == 1
+			&& message[0]
+				.starts_with("Set(TextRuns([TextRun { start: 3, end: 7, text_color: Some(")
+			&& message[0].contains("font_weight: Some(700.0)"),
+		"{message:?}"
 	);
 }

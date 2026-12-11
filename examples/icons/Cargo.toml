@@ -11,6 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 gpui = { package = "gpui-native", path = "../../crates/gpui" }
+gpui-native-material-symbols = { path = "../../crates/material-symbols" }
 
 [dev-dependencies]
 gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }

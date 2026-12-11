@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Activer/désactiver le menu déroulant</string>
 	<string name="gpui_search">Rechercher</string>
 	<string name="gpui_suggestions_available">Suggestions ci-dessous</string>
+	<string name="gpui_date_picker_title">Sélectionner une date</string>
+	<string name="gpui_date_picker_headline">Date sélectionnée</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Activer pour modifier l\'année</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Activer pour modifier le mois et la date</string>
+	<string name="gpui_date_picker_switch_to_next_month">Passer au mois suivant</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Passer au mois précédent</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Accéder à l\'année %1$s</string>
+	<string name="gpui_date_picker_headline_description">Sélection actuelle : %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Aucun</string>
+	<string name="gpui_date_picker_today_description">Aujourd\'hui</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Sélecteur d\'année visible</string>
+	<string name="gpui_date_input_title">Sélectionner une date</string>
+	<string name="gpui_date_input_headline">Date saisie</string>
+	<string name="gpui_date_input_label">Date</string>
+	<string name="gpui_date_input_headline_description">Date saisie : %1$s</string>
+	<string name="gpui_date_input_no_input_description">Aucun</string>
+	<string name="gpui_date_input_invalid_not_allowed">Date non autorisée : %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">La date ne correspond pas au format attendu : %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Date hors de la plage d\'années attendue : %1$s - %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Passer au mode de saisie Agenda</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Passer au mode de saisie Texte</string>
 </resources>

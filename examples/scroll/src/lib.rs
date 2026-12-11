@@ -1,15 +1,18 @@
-//! A gpui-native app that scrolls: chips that scroll sideways, rows that scroll up and down, how
-//! far the rows are scrolled, which chip or row a finger last went down on, and the buttons that
-//! scroll the rows to their ends and past them, that glide the chips and the rows to their ends and
-//! that make the rows taller. After the last row is a box that scrolls, and at its top an inner box
-//! that scrolls what is in it, a row that fits, which a click names and a drag on scrolls the box
-//! around it. The rows lighten while a keyboard
-//! focuses them, where Alt and the arrows scroll them. Under the rows, "Light the chips" has each
-//! chip lighten from then on while a keyboard focuses the chips.
+//! A gpui-native app that scrolls: chips that scroll sideways and settle at the start of a chip,
+//! rows that scroll up and down, how far the rows are scrolled, which chip or row a finger last
+//! went down on, and the buttons that scroll the rows to their ends and past them, that glide the
+//! chips and the rows to their ends and that make the rows taller. After the last row is a box that
+//! scrolls, and at its top an inner box that scrolls what is in it, a row that fits, which a click
+//! names and a drag on scrolls the box around it. The rows lighten while a keyboard focuses them,
+//! where Alt and the arrows scroll them. Under the rows, "Light the chips" has each chip lighten
+//! from then on while a keyboard focuses the chips.
 
+use std::iter;
 use std::time::Duration;
 
-use gpui::native::{CubicBezier, GroupFocusElement, SafeAreaElement, ScrollHandleExt, Timing};
+use gpui::native::{
+	CubicBezier, GroupFocusElement, SafeAreaElement, ScrollHandleExt, ScrollSnapElement, Timing,
+};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, MouseButton, Result, ScrollHandle, SharedString, Stateful,
@@ -18,6 +21,8 @@ use gpui::{
 
 /// How many chips the app shows.
 pub const CHIPS: usize = 8;
+/// How wide a chip is.
+const CHIP: f32 = 120.;
 /// How many rows the app shows.
 pub const ROWS: usize = 30;
 /// How long the chips and the rows take to glide to their ends.
@@ -55,7 +60,7 @@ impl Render for Scroll {
 			});
 			div()
 				.flex_shrink_0()
-				.w(px(120.))
+				.w(px(CHIP))
 				.p_4()
 				.when(chips_light, |chip| {
 					chip.group_focus("chips", |style| style.bg(rgb(0x2b_2d31)))
@@ -100,6 +105,9 @@ impl Render for Scroll {
 					.flex()
 					.overflow_x_scroll()
 					.track_scroll(&self.chips)
+					.snap_offsets(
+						iter::successors(Some(0.), |offset| Some(offset + CHIP)).take(CHIPS),
+					)
 					.children((1..=CHIPS).map(chip)),
 			)
 			.child(

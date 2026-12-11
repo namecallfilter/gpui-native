@@ -16,8 +16,8 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	Application, Entity, FocusHandle, MouseButton, SharedString, Subscription, Window,
-	WindowOptions, div, red, relative,
+	Application, Entity, FocusHandle, FontWeight, HighlightStyle, MouseButton, SharedString,
+	Subscription, Window, WindowOptions, div, red, relative,
 };
 
 const INPUT: NodeId = NodeId(1);
@@ -214,6 +214,44 @@ fn a_new_input_is_given_its_state_s_text_whatever_the_host_has() {
 		first.contains(&set_selecting(INPUT, 0, true, "", 0..0)),
 		"{first:?}"
 	);
+}
+
+#[test]
+fn an_input_s_mask_and_its_highlights_reach_the_host_in_utf_16_code_units_of_its_text() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, |chat| {
+		text_input(&chat.state).mask("(###) ###-####")
+	});
+	let sent = batches(&mut app);
+	assert!(
+		sent[0]
+			.iter()
+			.any(|op| op.starts_with(&format!("SetProps {{ node: {INPUT:?}"))
+				&& op.contains("Set(InputMask(\"(###) ###-####\"))")),
+		"{sent:?}"
+	);
+	app.edit_text(INPUT, 1, "h😀llo");
+	app.take_batches();
+
+	app.update(|cx| {
+		chat.update(cx, |chat, cx| {
+			chat.input = |chat| {
+				let bold = HighlightStyle {
+					font_weight: Some(FontWeight::BOLD),
+					..HighlightStyle::default()
+				};
+				text_input(&chat.state).highlights([(1..6, bold)])
+			};
+			cx.notify();
+		});
+	});
+	// The emoji is two code units and four bytes.
+	assert_eq!(batches(&mut app), [[format!(
+		"SetProps {{ node: {INPUT:?}, props: [Set(TextRuns([TextRun {{ start: 1, end: 4, \
+		 text_color: None, text_background: None, font_weight: Some(700.0), font_italic: None, \
+		 font_family: None, underline: None, strikethrough: None, image: None }}])), \
+		 Reset(InputMask)] }}"
+	)]]);
 }
 
 #[test]

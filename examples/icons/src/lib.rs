@@ -1,5 +1,6 @@
 //! SVG icons scaled to the widths of their elements, in their colors, and icons that a touch
-//! changes. The icons are built into the example's library.
+//! changes. The icons are built into the example's library, with the Material Symbols of
+//! `gpui-native-material-symbols`.
 
 use std::borrow::Cow;
 
@@ -9,6 +10,7 @@ use gpui::{
 	App, Application, AssetSource, Div, Result, SharedString, Svg, Window, WindowHandle,
 	WindowOptions, div, px, rgb, svg, white,
 };
+use gpui_native_material_symbols::{ADD, MaterialSymbols};
 
 /// 20 by 10: its left half is covered.
 const HALF: &str = "icons/half.svg";
@@ -29,14 +31,16 @@ const ICONS: [(&str, &str); 3] = [
 	(NOT_AN_SVG, include_str!("../assets/icons/not-an-svg.txt")),
 ];
 
-/// The example's assets: its icons.
+/// The example's assets: its icons and the Material Symbols.
 #[derive(Debug)]
 pub struct Icons;
 
 impl AssetSource for Icons {
 	fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
 		let icon = ICONS.iter().find(|(icon, _)| *icon == path);
-		Ok(icon.map(|(_, document)| Cow::Borrowed(document.as_bytes())))
+		let document = icon.map(|(_, document)| *document);
+		let document = document.or_else(|| MaterialSymbols::get(path));
+		Ok(document.map(|document| Cow::Borrowed(document.as_bytes())))
 	}
 
 	fn list(&self, path: &str) -> Result<Vec<SharedString>> {
@@ -56,7 +60,7 @@ gpui::native::android_entry!(main);
 /// The app's one screen: a row of icons, then three icons that a click on the last of them changes,
 /// and how many clicks it has had. The first gets the other asset, the second the other color, and
 /// the last turns from red to blue and twice as wide, and back. Last, the tall icon in an element
-/// that hides what overflows it.
+/// that hides what overflows it, and Material's `add` symbol.
 #[derive(Debug)]
 pub struct Screen {
 	clicks: u32,
@@ -101,10 +105,13 @@ impl Render for Screen {
 					.child(div().p_1().child(clicked.id("click").on_click(click)))
 					.child(div().p_1().child(format!("Clicked {}", self.clicks))),
 			)
-			.child(row([icon(TALL)
-				.size(px(40.))
-				.text_color(rgb(0xff_0000))
-				.overflow_hidden()]))
+			.child(row([
+				icon(TALL)
+					.size(px(40.))
+					.text_color(rgb(0xff_0000))
+					.overflow_hidden(),
+				ADD.svg().size(px(40.)).text_color(rgb(0xff_0000)),
+			]))
 	}
 }
 

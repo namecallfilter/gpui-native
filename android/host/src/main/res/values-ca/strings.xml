@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Commuta el menú desplegable</string>
 	<string name="gpui_search">Cerca</string>
 	<string name="gpui_suggestions_available">Suggeriments a continuació</string>
+	<string name="gpui_date_picker_title">Selecciona la data</string>
+	<string name="gpui_date_picker_headline">Data seleccionada</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Activa per canviar l\'any</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Activa per canviar el mes i la data</string>
+	<string name="gpui_date_picker_switch_to_next_month">Canvia al mes següent</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Canvia al mes anterior</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Navega fins a l\'any %1$s</string>
+	<string name="gpui_date_picker_headline_description">Selecció actual: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Cap</string>
+	<string name="gpui_date_picker_today_description">Avui</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Selector d\'any visible</string>
+	<string name="gpui_date_input_title">Selecciona la data</string>
+	<string name="gpui_date_input_headline">Data introduïda</string>
+	<string name="gpui_date_input_label">Data</string>
+	<string name="gpui_date_input_headline_description">Data introduïda: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Cap</string>
+	<string name="gpui_date_input_invalid_not_allowed">Data no permesa: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">La data no coincideix amb el patró esperat: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">La data no es troba dins de l\'interval d\'anys esperat: %1$s-%2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Canvia al mode d\'introducció de calendari</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Canvia al mode d\'introducció de text</string>
 </resources>

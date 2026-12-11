@@ -85,6 +85,8 @@ pub(crate) struct NodeProps {
 	/// gives it, and not the one the fields above give it.
 	bindings: Vec<NodeBinding>,
 	scroll_link: NamedValues,
+	/// Where the node settles as it scrolls sideways, in dp from the start of its content.
+	scroll_snap: wire::SnapPointsBuf,
 	presses: NamedValues,
 	drag: Option<NodeDrag>,
 	pinch: Option<NodePinch>,
@@ -270,6 +272,7 @@ struct InputProps {
 	read_only: bool,
 	disabled: bool,
 	autofill_hints: SharedString,
+	mask: SharedString,
 }
 
 /// The props that only a list reads, but for its alignment.
@@ -479,6 +482,7 @@ impl NodeProps {
 			occludes: self.occludes,
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
+			scroll_snap: self.scroll_snap.clone(),
 			presses: self.presses.clone(),
 			drag: self.drag.clone(),
 			pinch: self.pinch.clone(),
@@ -816,6 +820,16 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a node that settles at `offsets` as it scrolls sideways.
+	pub(crate) fn with_scroll_snap(mut self, offsets: &[f32]) -> Self {
+		let mut snap = wire::SnapPointsBuf::default();
+		for offset in offsets {
+			snap.push(offset);
+		}
+		self.scroll_snap = snap;
+		self
+	}
+
 	/// These props for a node that the host reports the long presses and the double taps of that
 	/// `listeners` are for, and the long presses of if it is a click target and `long_pressed_around`
 	/// says that an element around it takes them.
@@ -871,9 +885,14 @@ impl NodeProps {
 		self
 	}
 
-	/// These props for a text input that `input` describes, whose text is in `style`.
-	pub(crate) fn with_text_input(mut self, input: &TextInput, style: &TextStyle) -> Self {
-		self.text = TextProps::lower(StyledText::new(""), &[], style);
+	/// These props for a text input that `input` describes, whose state has `text` and whose text
+	/// is in `style`. The input's text itself reaches the host by `SetText`, and only its runs by
+	/// these props.
+	pub(crate) fn with_text_input(
+		mut self, input: &TextInput, text: StyledText, style: &TextStyle,
+	) -> Self {
+		self.text = TextProps::lower(text, &[], style);
+		self.text.text = SharedString::default();
 		self.text.line_clamp = input.max_lines.map(host_lines);
 		self.input = InputProps {
 			hint: input.hint.clone(),
@@ -886,6 +905,7 @@ impl NodeProps {
 			read_only: input.read_only,
 			disabled: input.disabled,
 			autofill_hints: input.autofill_hints.clone(),
+			mask: input.mask.clone(),
 		};
 		self
 	}
@@ -975,6 +995,7 @@ impl NodeProps {
 			occludes: self.occludes,
 			bindings: self.bindings.clone(),
 			scroll_link: self.scroll_link.clone(),
+			scroll_snap: self.scroll_snap.clone(),
 			presses: self.presses.clone(),
 			drag: self.drag.clone(),
 			pinch: self.pinch.clone(),
@@ -1016,7 +1037,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 169] {
+	fn props(&self) -> [Prop<'_>; 171] {
 		self.props_with_style(&self.style)
 	}
 
@@ -1029,7 +1050,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 169] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 171] {
 		let Self {
 			style: _,
 			text,
@@ -1064,6 +1085,7 @@ impl NodeProps {
 			occludes,
 			bindings: _,
 			scroll_link,
+			scroll_snap,
 			presses,
 			drag,
 			pinch,
@@ -1208,6 +1230,7 @@ impl NodeProps {
 			Prop::ClickableRanges(text.clickable.as_records()),
 			Prop::Selectable(text.selectable),
 			Prop::TestTag(&accessibility.test_tag),
+			Prop::InputMask(&input.mask),
 			Prop::DebugName(debug_name),
 			Prop::NativeViewName(&native_view.name),
 			Prop::Ripple(*ripple),
@@ -1244,6 +1267,7 @@ impl NodeProps {
 			Prop::ListPaged(list.paged),
 			Prop::ListAnimated(list.animated),
 			Prop::ListReorderable(list.reorderable),
+			Prop::ScrollSnapOffsets(scroll_snap.as_records()),
 		]
 	}
 }
@@ -1291,6 +1315,7 @@ impl Default for NodeProps {
 				read_only: false,
 				disabled: false,
 				autofill_hints: SharedString::default(),
+				mask: SharedString::default(),
 			},
 			native_view: NativeViewProps::default(),
 			accessibility: Accessibility::default(),
@@ -1312,6 +1337,7 @@ impl Default for NodeProps {
 			occludes: false,
 			bindings: Vec::new(),
 			scroll_link: NamedValues::default(),
+			scroll_snap: wire::SnapPointsBuf::default(),
 			presses: NamedValues::default(),
 			drag: None,
 			pinch: None,

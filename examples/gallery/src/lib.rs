@@ -31,9 +31,11 @@ mod button_groups;
 mod button_sizes;
 mod buttons;
 mod cards;
+mod carousels;
 mod checkboxes;
 mod chips;
 mod colors;
+mod date_pickers;
 mod dialogs;
 mod dividers;
 mod exposed_dropdown_menus;
@@ -91,6 +93,7 @@ const SECTIONS: &[Section] = &[
 	list_items::SECTION,
 	chips::SECTION,
 	cards::SECTION,
+	carousels::SECTION,
 	checkboxes::SECTION,
 	radio_buttons::SECTION,
 	switches::SECTION,
@@ -111,19 +114,37 @@ const SECTIONS: &[Section] = &[
 	fab_menus::SECTION,
 	menus::SECTION,
 	exposed_dropdown_menus::SECTION,
+	date_pickers::SECTION,
 	snackbars::SECTION,
 	tooltips::SECTION,
 	navigator::SECTION,
 ];
 
 /// The icons that the sets show, by path.
-const ICONS: [(&str, &str); 7] = [
+const ICONS: [(&str, &str); 12] = [
 	("icons/add.svg", include_str!("../assets/icons/add.svg")),
 	(
 		"icons/arrow_down.svg",
 		include_str!("../assets/icons/arrow_down.svg"),
 	),
+	(
+		"icons/arrow_drop_down.svg",
+		include_str!("../assets/icons/arrow_drop_down.svg"),
+	),
+	(
+		"icons/arrow_left.svg",
+		include_str!("../assets/icons/arrow_left.svg"),
+	),
+	(
+		"icons/arrow_right.svg",
+		include_str!("../assets/icons/arrow_right.svg"),
+	),
 	("icons/close.svg", include_str!("../assets/icons/close.svg")),
+	(
+		"icons/date_range.svg",
+		include_str!("../assets/icons/date_range.svg"),
+	),
+	("icons/edit.svg", include_str!("../assets/icons/edit.svg")),
 	("icons/menu.svg", include_str!("../assets/icons/menu.svg")),
 	(
 		"icons/search.svg",

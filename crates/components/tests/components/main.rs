@@ -10,6 +10,7 @@ mod chip;
 mod circular_progress_indicator;
 mod circular_wavy_progress_indicator;
 mod connected_button_group;
+mod date_picker;
 mod dialog;
 mod divider;
 mod exposed_dropdown_menu;

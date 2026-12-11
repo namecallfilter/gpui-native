@@ -496,6 +496,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-native-material-symbols"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+]
+
+[[package]]
 name = "gpui-native-preview"
 version = "0.0.0"
 dependencies = [
@@ -602,6 +609,7 @@ name = "icons"
 version = "0.0.0"
 dependencies = [
  "gpui-native",
+ "gpui-native-material-symbols",
  "gpui-native-wire",
 ]
 

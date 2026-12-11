@@ -16,8 +16,8 @@ use jni::{Env, EnvUnowned, JValue, JValueOwned, jni_mangle, jni_sig, jni_str};
 use crate::native::android::app_thread::{self, AppThread};
 use crate::native::android_key::AndroidKey;
 use crate::native::{
-	AppCallId, DragEnded, Environment, HostError, HostEvent, HostStrings, KeyClaims, KeyId,
-	LayoutDirection, RangeAction, RequestId, Settled, SystemPalette,
+	AppCallId, DragEnded, Environment, HostCalendar, HostError, HostEvent, HostStrings, KeyClaims,
+	KeyId, LayoutDirection, RangeAction, RequestId, Settled, SystemPalette,
 };
 use crate::{
 	Edges, KeyDownEvent, KeyUpEvent, SharedString, WindowAppearance, image_location, px,
@@ -121,6 +121,7 @@ struct Screen {
 	/// The language tags of the user's locales, with a comma between them.
 	locales: String,
 	host_strings: Box<HostStrings>,
+	host_calendar: Box<HostCalendar>,
 }
 
 impl Screen {
@@ -163,6 +164,7 @@ impl Screen {
 				.map(|tag| tag.to_owned().into())
 				.collect(),
 			host_strings: self.host_strings,
+			host_calendar: self.host_calendar,
 		}
 	}
 }
@@ -210,7 +212,76 @@ fn read_host_strings<'local>(
 		toggle_dropdown_menu: next()?,
 		search: next()?,
 		suggestions_available: next()?,
+		date_picker_title: next()?,
+		date_picker_headline: next()?,
+		date_picker_switch_to_year_selection: next()?,
+		date_picker_switch_to_day_selection: next()?,
+		date_picker_switch_to_next_month: next()?,
+		date_picker_switch_to_previous_month: next()?,
+		date_picker_navigate_to_year_description: next()?,
+		date_picker_headline_description: next()?,
+		date_picker_no_selection_description: next()?,
+		date_picker_today_description: next()?,
+		date_picker_year_picker_pane_title: next()?,
+		date_input_title: next()?,
+		date_input_headline: next()?,
+		date_input_label: next()?,
+		date_input_headline_description: next()?,
+		date_input_no_input_description: next()?,
+		date_input_invalid_not_allowed: next()?,
+		date_input_invalid_for_pattern: next()?,
+		date_input_invalid_year_range: next()?,
+		date_picker_switch_to_calendar_mode: next()?,
+		date_picker_switch_to_input_mode: next()?,
 	}))
+}
+
+/// The calendar of a host whose locale's names, patterns and zero digit `strings` holds, in the
+/// order that the host's `calendarNames` reads them in, whose week starts on `first_day_of_week`
+/// and where today is `today` days since 1 January 1970.
+fn read_host_calendar<'local>(
+	env: &mut Env<'local>, strings: &JObjectArray<'local, JString<'local>>,
+	first_day_of_week: jint, today: jlong,
+) -> Result<Box<HostCalendar>> {
+	let mut at = 0;
+	let mut next = || -> Result<SharedString> {
+		let string = strings.get_element(env, at)?.try_to_string(env)?;
+		at += 1;
+		Ok(string.into())
+	};
+	let months = names(&mut next)?;
+	let standalone_months = names(&mut next)?;
+	let short_months = names(&mut next)?;
+	let weekdays = names(&mut next)?;
+	let standalone_weekdays = names(&mut next)?;
+	let narrow_weekdays = names(&mut next)?;
+	Ok(Box::new(HostCalendar {
+		today,
+		first_day_of_week: u8::try_from(first_day_of_week)
+			.expect("the host numbers the days of the week from 1 to 7"),
+		months,
+		standalone_months,
+		short_months,
+		weekdays,
+		standalone_weekdays,
+		narrow_weekdays,
+		short_date_pattern: next()?,
+		year_month_pattern: next()?,
+		year_abbr_month_day_pattern: next()?,
+		year_month_weekday_day_pattern: next()?,
+		zero_digit: next()?
+			.chars()
+			.next()
+			.expect("the host gives the zero digit as a string of it"),
+	}))
+}
+
+/// The next `N` strings that `next` reads.
+fn names<const N: usize>(
+	next: &mut impl FnMut() -> Result<SharedString>,
+) -> Result<[SharedString; N]> {
+	let names: Vec<SharedString> = (0..N).map(|_| next()).collect::<Result<_>>()?;
+	Ok(names.try_into().expect("N strings were read"))
 }
 
 /// Attaches a host whose view and screen are as [`native_environment`] takes them, and returns
@@ -223,6 +294,7 @@ pub fn native_attach<'local>(
 	bottom: jfloat, left: jfloat, keyboard: jfloat, dialog_width: jfloat, dark: jboolean,
 	palette: JIntArray<'local>, rtl: jboolean, locales: JString<'local>,
 	host_strings: JObjectArray<'local, JString<'local>>,
+	calendar: JObjectArray<'local, JString<'local>>, first_day_of_week: jint, today: jlong,
 ) -> jint {
 	env.with_env_no_catch(|env| -> Result<jint> {
 		let screen = Screen {
@@ -247,6 +319,7 @@ pub fn native_attach<'local>(
 			rtl,
 			locales: locales.try_to_string(env)?,
 			host_strings: read_host_strings(env, &host_strings)?,
+			host_calendar: read_host_calendar(env, &calendar, first_day_of_week, today)?,
 		};
 		MAIN_THREAD.with_borrow_mut(|main| {
 			main.start(env, &class)?;
@@ -832,7 +905,9 @@ pub fn native_drag_ended<'local>(
 /// crosses this bridge is then from the right, `right` and `left` swapped with it. `locales` is the
 /// language tags of the user's locales, as `LocaleList.toLanguageTags` writes them, and
 /// `host_strings` the strings of [`HostStrings`] in the user's language, as the host's `hostStrings`
-/// reads them.
+/// reads them. `calendar` is the names, patterns and zero digit of [`HostCalendar`], as the host's
+/// `calendarNames` reads them, `first_day_of_week` the day its weeks start on and `today` today's
+/// date as a number of days since 1 January 1970.
 ///
 /// Returns whether that pads a node differently, which is when the host lays its views out again.
 /// A host whose density, font scale, layout direction or locales change attaches again instead.
@@ -844,6 +919,7 @@ pub fn native_environment<'local>(
 	bottom: jfloat, left: jfloat, keyboard: jfloat, dialog_width: jfloat, dark: jboolean,
 	palette: JIntArray<'local>, rtl: jboolean, locales: JString<'local>,
 	host_strings: JObjectArray<'local, JString<'local>>,
+	calendar: JObjectArray<'local, JString<'local>>, first_day_of_week: jint, today: jlong,
 ) -> jboolean {
 	env.with_env_no_catch(|env| -> Result<jboolean> {
 		let screen = Screen {
@@ -868,6 +944,7 @@ pub fn native_environment<'local>(
 			rtl,
 			locales: locales.try_to_string(env)?,
 			host_strings: read_host_strings(env, &host_strings)?,
+			host_calendar: read_host_calendar(env, &calendar, first_day_of_week, today)?,
 		};
 		Ok(MAIN_THREAD.with_borrow_mut(|main| {
 			let attached = main.attached();

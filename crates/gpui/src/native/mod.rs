@@ -7,7 +7,7 @@
 //! ripple, boxes larger than an element that it takes touches in, numbers on the host that move props
 //! without a render, long presses and double taps, overlays, props that take their lengths from the frames of other
 //! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
-//! screen stays on and which way up it is, picture-in-picture, the media session, and Android's
+//! screen stays on and which way up it is, picture-in-picture, the media session, the user's calendar, and Android's
 //! permissions, pickers, share sheet, intents, notifications, the files behind `content` URIs, the
 //! app's own directories, preferences and secrets, passkeys, the state that it keeps for its next
 //! process, and its asks that the app free memory.
@@ -36,6 +36,7 @@ mod frame_handle;
 mod gestures;
 mod group_focus;
 mod host;
+mod host_calendar;
 mod host_event;
 mod host_request;
 mod host_strings;
@@ -59,6 +60,7 @@ mod render_cause;
 mod ripple;
 mod saved_state;
 mod scroll_handle_ext;
+mod scroll_snap;
 mod storage;
 mod styled_ext;
 mod system_bars;
@@ -106,6 +108,7 @@ pub use gpui_native_wire::{
 };
 pub use group_focus::GroupFocusElement;
 pub use host::{Clipboard, Fonts, Host};
+pub use host_calendar::HostCalendar;
 pub use host_event::HostEvent;
 pub(crate) use host_request::HostRequests;
 pub use host_request::{
@@ -142,6 +145,7 @@ pub use render_cause::{Notification, NotifySource, RenderCause, ViewRender};
 pub use ripple::RippleElement;
 pub use saved_state::{RestoredState, SaveState};
 pub use scroll_handle_ext::ScrollHandleExt;
+pub use scroll_snap::ScrollSnapElement;
 pub use storage::{AppDirs, Dirs, ReadPreference, ReadSecret, WritePreference, WriteSecret};
 pub use styled_ext::StyledExt;
 pub(crate) use system_bars::SystemBars;

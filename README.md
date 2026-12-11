@@ -24,7 +24,7 @@ a part of it can be given and with images in the place of parts of it, `examples
 their own sizes and at the sizes and
 fits that their styles give them, an image with other elements in its place until it is loaded, an image
 that the app has in memory, and animated images, `examples/icons` is SVG icons in the colors and at the sizes that their styles give
-them, `examples/layout` is boxes that margins, gaps, alignment, size
+them, and one of the Material Symbols that `crates/material-symbols` builds into an app, `examples/layout` is boxes that margins, gaps, alignment, size
 limits and positions place, `examples/focus` is fields that say which of them has focus, the buttons that
 move it and one that locks the notes out of it, `examples/decoration` is boxes with borders, rounded
 corners, shadows and opacity,
@@ -82,7 +82,9 @@ half and all of the way and indeterminate, bare and contained, a divider across 
 one down a row, badges with no content, with a number and with a long one over icons and an icon
 button, list items of one, two and three lines, selectable, toggleable and disabled,
 each kind of chip, flat and elevated, selected or not and disabled, filled, elevated and
-outlined cards, clicked or not, disabled and of a size that the app gives them, checkboxes,
+outlined cards, clicked or not, disabled and of a size that the app gives them, a multi-browse
+and a centered hero carousel of ten items, which a fling moves on an item and a tap on an item
+opens, with a line that says which was opened last, checkboxes,
 checked or not and disabled, and one that a toggleable list item shows, radio buttons, a group
 that the app selects from, disabled ones, and ones that selectable list items show,
 switches, checked or not and disabled, and one that a toggleable list item shows, sliders, one
@@ -104,7 +106,9 @@ and collapses a FAB menu of three items, which back and a click on an item colla
 line that says which item was clicked last, dropdown menus below the buttons that open them, one
 with icons, a disabled item and an item too long for one line, one of more items than fit, which
 scrolls, and one in a dialog, which back closes before the dialog, with lines that say which item
-was picked last and what was closed last, and a navigator of numbered screens that push, replace
+was picked last and what was closed last, a date picker that shows a calendar and one that shows
+the field that a date is typed in, each with a line that says the date it has selected, and a
+navigator of numbered screens that push, replace
 and pop one another and pop to the first, each with a count of its taps and a note, which a pop
 shows as they were,
 under buttons that give the app
@@ -269,8 +273,16 @@ is made and used.
 
 [COMPAT.md](COMPAT.md) has the rest.
 
+## Icons
+
+`gpui-native-material-symbols`, in `crates/material-symbols`, builds the Material Symbols that apps use most into the
+app's library, so that the app bundles no SVGs for them. `ARROW_BACK.svg()` is an `svg` element that shows that symbol,
+outlined, and `ARROW_BACK.filled()` one that shows it filled. The app gives `MaterialSymbols` to
+`Application::with_assets`, or serves `MaterialSymbols::get` from its own `AssetSource`, as `examples/icons` does.
+`crates/material-symbols/generate.sh` adds a symbol that `symbols.txt` names.
+
 ## License
 
 Apache-2.0. Parts of the API surface are adapted from GPUI, which is also Apache-2.0. The components crate
-adapts parts of Compose Material 3 and of graphics-shapes, both of which are Apache-2.0 too.
-[UPSTREAM.md](UPSTREAM.md) lists the adapted files.
+adapts parts of Compose Material 3 and of graphics-shapes, both of which are Apache-2.0 too, and the Material Symbols
+crate has Google's Material Symbols, which are Apache-2.0 as well. [UPSTREAM.md](UPSTREAM.md) lists the adapted files.

@@ -206,7 +206,12 @@ features and font fallbacks.
   for the app in the system's settings from Android 13 on, before the system's own, and one that an app gives its
   Activity with `applyOverrideConfiguration`. Every view is rendered again when they change, and
   `gpui::native::ContextExt::observe_locales` registers a callback that runs before that, in which an app loads
-  its translations again. The engine translates and formats nothing of the app's. An app does that in Rust with a
+  its translations again. `gpui::native::WindowExt::host_calendar` is the host's `gpui::native::HostCalendar` in the
+  first of them: today in the user's time zone, the first day of the week, the names of the months and the days of the
+  week, the short date pattern, the best patterns for a month and for a date, and the zero digit, as `java.time` and
+  Android's `DateFormat` give them in the Gregorian calendar, which the components' date picker writes and reads
+  dates with. Every view is rendered again when it changes, with the locales and when the date, the clock or the time
+  zone changes. The engine translates and formats nothing of the app's. An app does that in Rust with a
   crate that takes the tags as they are, such as ICU4X's `icu`, whose `PluralRules` and formatters know each
   language's plurals, numbers and dates, or `fluent-bundle`, whose messages pick a plural themselves. Both bring
   their own data, where Android has its own on the device: an app that would not ship it calls Android's
@@ -402,7 +407,18 @@ features and font fallbacks.
   input is one line unless it is `multi_line`, where Enter starts a line, but for an input of a number or
   a phone number. A multi-line input grows and shrinks with its lines in the frame that shows the edit, up
   to its `max_lines`, past which it stays as high as that many lines and scrolls its text to keep the
-  cursor in sight. Its text style's line clamp is not used. `input_type`
+  cursor in sight. Its text style's line clamp is not used. `highlights` draws ranges of its text
+  in another style, as `StyledText::with_highlights` does. They are ranges of the text that the app
+  renders the input with: the host moves them with what the user types until the app renders it again,
+  and a character typed at the edge of one is not in it. `mask` formats the text as it is typed: each
+  `#` of the mask takes a digit, each `A` a letter and each `*` either, and each other character is the
+  mask's own, which the input shows up to the last place that is filled, also in an input of a number,
+  whose keyboard types only digits. A character that fits no place left is dropped, and the cursor stays
+  after the character typed before it. The host formats the text once the keyboard ends its batch of
+  edits, as a keyboard puts the cursor after its edit once it has made it, and not while the keyboard
+  composes a word. A text that the app sets is formatted too, and the app hears of the formatted text,
+  with the mask's own characters, as of an edit. Compose's `OutputTransformation`, which formats only
+  what is shown, has no counterpart: Android's `EditText` shows the text that it edits. `input_type`
   makes it an input of a password, an email address, a number, a phone number or a web address, which is
   the type of keyboard that shows for it, and
   `ime_action` names the keyboard's action key: `Next` and `Previous` also move focus, `Done` also hides
@@ -510,7 +526,8 @@ features and font fallbacks.
   their translations, as Android resources whose names start with `gpui_`, which an app can replace with its own.
   `WindowExt::host_strings` gives the app more of them, Compose's and Material Components for Android's names for a
   sheet, a side sheet, a dialog, a snackbar, a rail, a drawer, a tooltip, a range slider's thumbs, an exposed dropdown
-  menu's toggle, a search bar's field and their parts, which the components take where the app gives no name.
+  menu's toggle, a search bar's field, a date picker's titles, buttons and errors, and their parts, which the components
+  take where the app gives no name.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list
@@ -1028,6 +1045,13 @@ features and font fallbacks.
   as do any other scroll, such as a drag or what an accessibility service scrolls, and a later `set_offset`
   and `scroll_to_bottom`. A later `animate_to` takes over from where the element is, and a spring at the speed
   it has. While the system's settings turn animations off, the element goes to the offset at once.
+  `gpui::native::ScrollSnapElement::snap_offsets`, which GPUI lacks, has an element that scrolls sideways
+  settle, once a finger lets it go, at one of the app's offsets or at either end of what it scrolls, with the
+  spring that Compose's carousels snap with: after a fling at the next one the way it moved, however fast, as
+  Compose's `CarouselDefaults.singleAdvanceFlingBehavior` does, and otherwise at the nearest. The values that
+  its scrolls move follow the settle, as they follow a fling. An accessibility service's scrolls move it to the
+  next offset right or left, and a view brought into sight in it, as one that takes the focus is, takes it to
+  the nearest offset that shows the view. Any other scroll that a key or a wheel makes rests where it ends.
 - **Lists:** `uniform_list` and `list` are each an Android `RecyclerView`, which scrolls and flings it
   without the app. What follows is said of `uniform_list` and holds for `list` too, apart from what is said
   of `list` after it. The
@@ -1274,6 +1298,9 @@ features and font fallbacks.
     down.
   - Text in an SVG is not drawn, and an asset that is not UTF-8 text, which a compressed `.svgz` is not, is
     not shown.
+  - `gpui-native-material-symbols`, which GPUI lacks, serves Material Symbols as assets: `MaterialSymbols` is an
+    `AssetSource` of them, and each symbol's constant, such as `ARROW_BACK`, makes the `svg` that loads it, outlined
+    or filled.
 - **Native views**, which GPUI lacks, are made by the app's own Android code: `gpui::native::native_view(name)`
   shows the view that the factory registered as `name` makes, as a video player is shown.
   - The app registers a factory with `GpuiView.registerNativeView(name) { context -> view }` on the main

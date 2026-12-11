@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Превключване на падащото меню</string>
 	<string name="gpui_search">Лента за търсене</string>
 	<string name="gpui_suggestions_available">Предложенията са по-долу</string>
+	<string name="gpui_date_picker_title">Избиране на дата</string>
+	<string name="gpui_date_picker_headline">Избрана дата</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Активирайте, за да промените годината</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Активирайте, за да промените месеца и датата</string>
+	<string name="gpui_date_picker_switch_to_next_month">Преминаване към следващия месец</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Преминаване към предишния месец</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Навигиране до %1$s година</string>
+	<string name="gpui_date_picker_headline_description">Текущ избор: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Няма</string>
+	<string name="gpui_date_picker_today_description">Днес</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Инструментът за избор на година е видим</string>
+	<string name="gpui_date_input_title">Избиране на дата</string>
+	<string name="gpui_date_input_headline">Въведена дата</string>
+	<string name="gpui_date_input_label">Дата</string>
+	<string name="gpui_date_input_headline_description">Въведена дата: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Няма</string>
+	<string name="gpui_date_input_invalid_not_allowed">Датата не е разрешена: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Датата не е в очаквания формат: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Датата е извън очаквания годишен диапазон: %1$s – %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Превключване към режим за въвеждане в календар</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Превключване към режим за въвеждане на текст</string>
 </resources>

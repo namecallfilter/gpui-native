@@ -4,7 +4,11 @@ import android.app.AlertDialog
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
+import android.text.Spanned
+import android.text.TextPaint
 import android.text.method.PasswordTransformationMethod
+import android.text.style.CharacterStyle
+import android.text.style.MetricAffectingSpan
 import android.view.Choreographer
 import android.view.Gravity
 import android.view.KeyEvent
@@ -141,6 +145,57 @@ class InputTest {
 					texts[3].text == "Notes: 6 lines" &&
 					texts[STATUS + 2].bounds.height() == 4 * texts[1].bounds.height() + 2 * padding
 			}
+		}
+	}
+
+	@Test
+	fun theDateIsFormattedAsItIsTypedOnceTheKeyboardIsDoneComposingAndTheAppHearsOfItSo() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario, DATE)
+			scenario.onActivity { inputs(it)[DATE].selectAll() }
+			// An input of numbers takes only digits from the keyboard, and the mask's own characters all the same.
+			type(scenario, DATE, "123")
+			status(scenario, "Date: 12/3") { inputs(it)[DATE].text.toString() == "12/3" }
+
+			// What the keyboard composes is formatted once it is done.
+			scenario.onActivity { inputs(it)[DATE].onCreateInputConnection(EditorInfo())!!.setComposingText("12", 1) }
+			status(scenario, "Date: 12/312") { inputs(it)[DATE].text.toString() == "12/312" }
+			scenario.onActivity { inputs(it)[DATE].onCreateInputConnection(EditorInfo())!!.finishComposingText() }
+			status(scenario, "Date: 12/31/2") { inputs(it)[DATE].text.toString() == "12/31/2" }
+
+			type(scenario, DATE, "024")
+			status(scenario, "Date: 12/31/2024") {
+				val date = inputs(it)[DATE]
+				date.text.toString() == "12/31/2024" && date.selectionStart == date.text.length
+			}
+
+			// The app hears of the format of the digits that it sets.
+			scenario.onActivity { click(it, "Start over") }
+			status(scenario, FIRST_DATE_STATUS, settled = ::cleared)
+		}
+	}
+
+	@Test
+	fun aMentionInTheMessageIsDrawnInBoldAndInItsColor() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario, MESSAGE)
+			type(scenario, MESSAGE, "hi @ada")
+			until(scenario, "the mention was drawn in bold and in its color") {
+				val message = inputs(it)[MESSAGE]
+				drawn(message.text, 4).run { color == MENTION && typeface?.weight == 700 } &&
+					drawn(message.text, 1).run { color == 0 && typeface == null }
+			}
+		}
+	}
+
+	/** The paint that the spans over the character [at] of [text] draw it with. */
+	private fun drawn(text: Spanned, at: Int): TextPaint = TextPaint().apply {
+		color = 0
+		for (span in text.getSpans(at, at + 1, CharacterStyle::class.java)) {
+			if (span is MetricAffectingSpan) span.updateMeasureState(this)
+			span.updateDrawState(this)
 		}
 	}
 
@@ -481,8 +536,11 @@ class InputTest {
 	/** Whether the message is in a box that outlines it. */
 	private fun outlined(activity: GpuiActivity): Boolean = Drawn(inputs(activity)[MESSAGE].parent as View).at(0, 0) == OUTLINE
 
-	/** Whether every input of [activity] is empty and none has input focus. */
-	private fun cleared(activity: GpuiActivity): Boolean = inputs(activity).none { it.isFocused || it.text.isNotEmpty() }
+	/** Whether every input of [activity] but the date is empty, the date is the first one, and none has input focus. */
+	private fun cleared(activity: GpuiActivity): Boolean {
+		val inputs = inputs(activity)
+		return inputs.none { it.isFocused } && inputs.take(DATE).all { it.text.isEmpty() } && inputs[DATE].text.toString() == FIRST_DATE
+	}
 
 	/** Taps the input [index] and waits until it has input focus. */
 	private fun focus(scenario: ActivityScenario<GpuiActivity>, index: Int) {
@@ -545,7 +603,7 @@ class InputTest {
 		return "the keyboard app $keyboard reports ${state.joinToString(" ")}"
 	}
 
-	/** The views of the inputs, top to bottom: the message, the password and the notes. */
+	/** The views of the inputs: the message, the password, the notes and the date beside them. */
 	private fun inputs(activity: GpuiActivity): List<EditText> {
 		val inputs = ArrayList<EditText>()
 		collectInputs(activity.findViewById(android.R.id.content), inputs)
@@ -567,22 +625,28 @@ class InputTest {
 		const val MESSAGE = 0
 		const val PASSWORD = 1
 		const val NOTES = 2
-		const val INPUTS = 3
+		const val DATE = 3
+		const val INPUTS = 4
 
 		const val INPUT = 0xff2b2d31.toInt()
 		const val FOCUSED_INPUT = 0xff383a40.toInt()
 		const val OUTLINE = 0xffc23b3b.toInt()
+		const val MENTION = 0xff8ab4f8.toInt()
 
 		/** The lines that say what the app has of each input and how many edits of the message it heard. */
-		const val STATUS = 5
+		const val STATUS = 6
+
+		/** The date that the app starts the date at, as its input shows it once it is formatted. */
+		const val FIRST_DATE = "01/01/2000"
+		const val FIRST_DATE_STATUS = "Date: $FIRST_DATE"
 
 		/** The lines of status of an app that is as it starts. */
-		val START = listOf("Message: ", "Sent: ", "Password: 0 characters", "Notes: 0 lines", "Message edits: 0")
+		val START = listOf("Message: ", "Sent: ", "Password: 0 characters", "Notes: 0 lines", "Message edits: 0", FIRST_DATE_STATUS)
 
 		/** A message wider than the screen, which an input of one line does not wrap. */
 		const val LONG = "A message that is much too long to fit on one line of the narrowest of screens"
 
 		/** The lines of status, the inputs, which show their text or their hint, and the buttons. */
-		const val TEXTS = 11
+		const val TEXTS = 13
 	}
 }

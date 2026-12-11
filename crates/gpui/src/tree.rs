@@ -1057,12 +1057,15 @@ impl Commit<'_> {
 			}
 			NodeElement::TextInput(mut input) => {
 				let mut interactivity = mem::take(&mut input.interactivity);
-				let state = &input.state;
+				let state = input.state.read(self.cx);
 				interactivity
 					.tracked_focus_handle
-					.get_or_insert_with(|| state.read(self.cx).focus_handle().clone());
-				let shown =
-					|props: NodeProps, style: &TextStyle| props.with_text_input(&input, style);
+					.get_or_insert_with(|| state.focus_handle().clone());
+				let highlighted = StyledText::new(state.text().clone())
+					.with_highlights(mem::take(&mut input.highlights));
+				let shown = |props: NodeProps, style: &TextStyle| {
+					props.with_text_input(&input, highlighted, style)
+				};
 				let made = self.interactive(existing, kind, interactivity, shown, text, around);
 				Made {
 					held: Held::Input(input.state),
@@ -1294,6 +1297,7 @@ impl Commit<'_> {
 			hover_style,
 			listeners,
 			tracked_scroll_handle,
+			snap_offsets,
 			tracked_focus_handle,
 			focusable,
 			tab_place,
@@ -1352,6 +1356,11 @@ impl Commit<'_> {
 			Some(handle) if kind.scrolls() => props.with_scroll_link(handle.scroll_link()),
 			_ => props,
 		};
+		assert!(
+			snap_offsets.is_empty() || kind == NodeKind::ScrollX,
+			"only an element that scrolls sideways and not up and down has snap offsets"
+		);
+		let props = props.with_scroll_snap(&snap_offsets);
 		let adjustable = !listeners.range_action.is_empty();
 		let own_focus_handle = (focusable && tracked_focus_handle.is_none()).then(|| {
 			let kept = existing.and_then(|id| self.nodes.get(id).focus_handle.clone());

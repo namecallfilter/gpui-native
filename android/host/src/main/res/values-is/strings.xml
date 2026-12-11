@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Velja eða afvelja fellivalmynd</string>
 	<string name="gpui_search">Leit</string>
 	<string name="gpui_suggestions_available">Tillögur hér fyrir neðan</string>
+	<string name="gpui_date_picker_title">Velja dagsetningu</string>
+	<string name="gpui_date_picker_headline">Valin dagsetning</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Virkjaðu til að breyta árinu</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Virkjaðu til að breyta mánuði og dagsetningu</string>
+	<string name="gpui_date_picker_switch_to_next_month">Breyta í næsta mánuð</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Breyta í fyrri mánuð</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Fletta til ársins %1$s</string>
+	<string name="gpui_date_picker_headline_description">Núverandi val: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Ekkert</string>
+	<string name="gpui_date_picker_today_description">Í dag</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Ársval birt</string>
+	<string name="gpui_date_input_title">Velja dagsetningu</string>
+	<string name="gpui_date_input_headline">Skráð dagsetning</string>
+	<string name="gpui_date_input_label">Dagsetning</string>
+	<string name="gpui_date_input_headline_description">Skráð dagsetning: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Ekkert</string>
+	<string name="gpui_date_input_invalid_not_allowed">Dagsetning er ekki leyfileg: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Dagsetning passar ekki við áætlað mynstur: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Dagsetning er utan áætlaðra ára: %1$s–%2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Skipta yfir í innfærsluaðferð fyrir dagatal</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Skipta yfir í textainnslátt</string>
 </resources>

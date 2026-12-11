@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Laita avattava valikko päälle</string>
 	<string name="gpui_search">Hae</string>
 	<string name="gpui_suggestions_available">Ehdotuksia alla</string>
+	<string name="gpui_date_picker_title">Valitse päivämäärä</string>
+	<string name="gpui_date_picker_headline">Valittu päivämäärä</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Aktivoi, jos haluat muuttaa vuotta</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Aktivoi, jos haluat muuttaa kuukautta ja päivämäärää</string>
+	<string name="gpui_date_picker_switch_to_next_month">Vaihda seuraavaan kuukauteen</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Vaihda edelliseen kuukauteen</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Siirry vuoteen %1$s</string>
+	<string name="gpui_date_picker_headline_description">Nykyinen valinta: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">–</string>
+	<string name="gpui_date_picker_today_description">Tänään</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Vuosivalitsin näkyvillä</string>
+	<string name="gpui_date_input_title">Valitse päivämäärä</string>
+	<string name="gpui_date_input_headline">Lisätty päivämäärä</string>
+	<string name="gpui_date_input_label">Päivämäärä</string>
+	<string name="gpui_date_input_headline_description">Lisätty päivämäärä: %1$s</string>
+	<string name="gpui_date_input_no_input_description">–</string>
+	<string name="gpui_date_input_invalid_not_allowed">Päivämäärä ei sallittu: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Päivämäärä ei vastaa odotettua mallia: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Päivämäärä ei sisälly odotettuun vuosiaikaväliin: %1$s–%2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Vaihda syöttötavaksi kalenteri</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Vaihda tekstinsyöttötilaan</string>
 </resources>

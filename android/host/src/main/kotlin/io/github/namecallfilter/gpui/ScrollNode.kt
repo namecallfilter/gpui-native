@@ -4,16 +4,19 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Point
 import android.graphics.Rect
+import android.os.Bundle
 import android.view.Choreographer
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.AnimationUtils
 import android.widget.HorizontalScrollView
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.widget.NestedScrollView
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -179,7 +182,13 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 	override var offsetX = 0
 		private set
 
+	/** Where the view settles once a finger lets it go, in dp from the start of its content, in ascending order. */
+	var snapOffsets = FloatArray(0)
+
 	private val rtl = host.rtl
+
+	/** Whether the finger that is down stopped a settle. */
+	private var caught = false
 
 	/** How far `HorizontalScrollView` scrolls. */
 	private val endX get() = max(0, content.width - width)
@@ -215,9 +224,48 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
 		inSight(super.getChildVisibleRect(child, r, offset), r)
 
+	// A touch that a child takes ends here too.
 	override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-		if (ev.actionMasked == MotionEvent.ACTION_DOWN) glide.stop()
-		return super.dispatchTouchEvent(ev)
+		if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+			caught = glide.running && glide.settling
+			glide.stop()
+		}
+		val handled = super.dispatchTouchEvent(ev)
+		val ended = ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL
+		// A fling has started a settle of its own.
+		if (ended && snapOffsets.isNotEmpty() && !glide.running) settle(snapPoint(offsetX, 0f, flung = false), 0f)
+		return handled
+	}
+
+	// A touch that stops a settle is the view's, as one that stops a fling is `HorizontalScrollView`'s, and clicks no child.
+	override fun onInterceptTouchEvent(ev: MotionEvent) =
+		ev.actionMasked == MotionEvent.ACTION_DOWN && caught || super.onInterceptTouchEvent(ev)
+
+	override fun fling(velocityX: Int) {
+		if (snapOffsets.isEmpty()) return super.fling(velocityX)
+		val velocity = (if (rtl) -velocityX else velocityX).toFloat()
+		settle(snapPoint(offsetX, velocity, flung = true), velocity)
+	}
+
+	// `HorizontalScrollView` scrolls a width at a time, forward and right growing its scroll from the left.
+	override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+		val right = when (action) {
+			AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, android.R.id.accessibilityActionScrollRight -> true
+			AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, android.R.id.accessibilityActionScrollLeft -> false
+			else -> null
+		}
+		if (right == null || snapOffsets.isEmpty() || !isEnabled) return super.performAccessibilityAction(action, arguments)
+		return settle(snapPoint(offsetX, if (right != rtl) 1f else -1f, flung = true), 0f)
+	}
+
+	// Of the snap points that show all of [rect], or of all of them if none does, the nearest to where
+	// `HorizontalScrollView` would scroll to show it.
+	override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int {
+		val delta = super.computeScrollDeltaToGetChildRectOnScreen(rect)
+		if (snapOffsets.isEmpty()) return delta
+		val points = snapPoints().map { point -> if (rtl) endX - point.toInt() else point.toInt() }
+		val showing = points.filter { it <= rect.left && rect.right <= it + width }
+		return showing.ifEmpty { points }.minBy { abs(it - scrollX - delta) } - scrollX
 	}
 
 	// Android's arrow keys look for the next view to focus in the scroll view itself first.
@@ -236,6 +284,34 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 		moved(top - oldTop)
 	}
 
+	/**
+	 * Where the view can settle, in pixels from the start of its content, in ascending order: its snap offsets within its
+	 * content, each a whole pixel, and the two ends of the content.
+	 */
+	private fun snapPoints(): FloatArray {
+		val density = resources.displayMetrics.density
+		val end = endX
+		val points = FloatArray(snapOffsets.size + 2)
+		for ((index, offset) in snapOffsets.withIndex()) {
+			points[index + 1] = (offset * density).roundToInt().coerceIn(0, end).toFloat()
+		}
+		points[points.lastIndex] = end.toFloat()
+		return points
+	}
+
+	/** Where the view settles from [from] pixels from the start of its content, moving [velocity] pixels a second. */
+	private fun snapPoint(from: Int, velocity: Float, flung: Boolean): Float {
+		val points = snapPoints()
+		return points[snapPoint(points, from.toFloat(), velocity, flung, threshold = null)]
+	}
+
+	/** Settles the view at [target], from moving [velocity] pixels a second, unless it is there, and tells whether it moves. */
+	private fun settle(target: Float, velocity: Float): Boolean {
+		if (target == offsetX.toFloat()) return false
+		glide.settle(target, velocity)
+		return true
+	}
+
 	/** Takes in where the view is scrolled to along its width, which it may have moved, as it moved [dy] pixels down. */
 	private fun moved(dy: Int) {
 		val dx = (if (rtl) endX - scrollX else scrollX) - offsetX
@@ -252,26 +328,49 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 internal class ScrollTarget(val x: Float, val y: Float, val timing: Wire.Timing?)
 
 /**
- * Takes [view] to where an `AnimateScrollTo` op asked, from where it is, a frame at a time, on the host's own frames. A
- * touch that goes down on the view stops it where it is, as it stops a fling, and so do a scroll that the host does not
- * make and an op that takes the view somewhere at once. Another glide takes over from where the view is, and a spring
- * at the speed this one has. A view that is out of its window on a frame stops, and one moved among its siblings, which
- * is out of its window only within a turn, glides on.
+ * Takes [view] to where an `AnimateScrollTo` op asked, or settles it at a snap offset, from where it is, a frame at a
+ * time, on the host's own frames. A touch that goes down on the view stops it where it is, as it stops a fling, and so
+ * do a scroll that the host does not make and an op that takes the view somewhere at once. Another glide takes over from
+ * where the view is, and a spring at the speed this one has. A view that is out of its window on a frame stops, and one
+ * moved among its siblings, which is out of its window only within a turn, glides on.
  */
 internal class Glide<V>(private val view: V) : Choreographer.FrameCallback where V : View, V : ScrollNode {
 	private val motion = Motion(2, PRECISION)
-	private var running = false
+
+	var running = false
+		private set
+
+	/** Whether the glide settles the view, which moves the values that its scrolls move, as the scroll before it did. */
+	var settling = false
+		private set
+
+	/** Whether the glide is scrolling the view now. */
+	var stepping = false
+		private set
 
 	/** Glides to [x] and [y], in pixels, with [timing]. */
 	fun start(x: Float, y: Float, timing: Wire.Timing) {
 		val now = AnimationUtils.currentAnimationTimeMillis()
-		if (running) {
-			motion.advance(now)
-		} else {
-			motion.velocity.fill(0f)
+		if (running) motion.advance(now) else motion.velocity.fill(0f)
+		glide(x, y, timing, now, settling = false)
+	}
+
+	/**
+	 * Settles the view at [x] pixels along its width, from moving [velocity] pixels a second that way, with the spring of
+	 * Compose's carousels' snapping.
+	 */
+	fun settle(x: Float, velocity: Float) {
+		motion.velocity[0] = velocity
+		motion.velocity[1] = 0f
+		glide(x, view.scrollY.toFloat(), SETTLE, AnimationUtils.currentAnimationTimeMillis(), settling = true)
+	}
+
+	private fun glide(x: Float, y: Float, timing: Wire.Timing, now: Long, settling: Boolean) {
+		if (!running) {
 			running = true
 			Choreographer.getInstance().postFrameCallback(this)
 		}
+		this.settling = settling
 		// The view holds a scroll within its content, which can have shrunk under the glide.
 		motion.value[0] = view.offsetX.toFloat()
 		motion.value[1] = view.scrollY.toFloat()
@@ -290,8 +389,10 @@ internal class Glide<V>(private val view: V) : Choreographer.FrameCallback where
 			return
 		}
 		motion.advance(AnimationUtils.currentAnimationTimeMillis())
-		view.placing = true
+		view.placing = !settling
+		stepping = true
 		view.scrollFromStart(motion.value[0].roundToInt(), motion.value[1].roundToInt())
+		stepping = false
 		view.placing = false
 		if (motion.done) running = false else Choreographer.getInstance().postFrameCallback(this)
 	}
@@ -299,6 +400,9 @@ internal class Glide<V>(private val view: V) : Choreographer.FrameCallback where
 	private companion object {
 		/** How near its target, in pixels, a glide comes to rest. */
 		const val PRECISION = 0.5f
+
+		/** Compose's `spring(stiffness = Spring.StiffnessMediumLow)`, which its carousels snap with. */
+		val SETTLE = Wire.Timing(Wire.TimingKind.SPRING, 0f, 0f, 0f, 0f, 0f, 400f, 1f)
 	}
 }
 
@@ -353,15 +457,15 @@ private fun <V> placeScroll(view: V, left: Int, top: Int, width: Int, height: In
 /**
  * Tells the app where [view] is scrolled to, and moves the values that its scrolls move, by [dx] and [dy] pixels unless
  * the host scrolls it: a movement value follows no jump or glide to where an op asks, nor a scroll that a change in the
- * view's size or its content's makes. Any other scroll, such as a drag, a fling or what an accessibility service or a
- * keyboard scrolls, stops a glide.
+ * view's size or its content's makes. Any other scroll but a settle's own, such as a drag, a fling or what an
+ * accessibility service or a keyboard scrolls, stops a glide.
  */
 private fun <V> scrolled(view: V, host: GpuiView, dx: Int, dy: Int) where V : View, V : ScrollNode {
 	reportScroll(view)
 	if (view.placing) {
 		host.scrolled(view.node, 0, 0)
 	} else {
-		view.glide.stop()
+		if (!view.glide.stepping) view.glide.stop()
 		host.scrolled(view.node, dx, dy)
 	}
 }

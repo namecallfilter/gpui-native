@@ -58,6 +58,7 @@ class IntentsTest {
 			tap(scenario, "Pick a file")
 			awaitPicker()
 			makeAgain(scenario)
+			assertEquals("the request waits in the Activity made again", 1, onActivity(scenario) { fragments(it) })
 			instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
 			awaitText(scenario, "File: none picked")
 			assertEquals("nothing waits in the Activity any more", 0, onActivity(scenario) { fragments(it) })
@@ -221,7 +222,11 @@ class IntentsTest {
 		await("the Activity to be made again") { shown.isDestroyed }
 	}
 
-	/** Leaves out the fragment that `ComponentActivity` reports its lifecycle with. */
+	/**
+	 * Counts the host's result fragments, leaving out the one that `androidx.lifecycle` reports the Activity's lifecycle
+	 * with: `ComponentActivity` adds it, and so does `lifecycle-process`, which `androidx.credentials` brings in, to every
+	 * Activity of the app.
+	 */
 	@Suppress("DEPRECATION")
 	private fun fragments(activity: Activity): Int = activity.fragmentManager.fragments.count { it.javaClass.simpleName == "ResultFragment" }
 

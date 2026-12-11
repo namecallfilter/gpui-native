@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Prepnutie rozbaľovacieho zoznamu</string>
 	<string name="gpui_search">Hľadať</string>
 	<string name="gpui_suggestions_available">Návrhy sú nižšie</string>
+	<string name="gpui_date_picker_title">Vybrať dátum</string>
+	<string name="gpui_date_picker_headline">Vybraný dátum</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Aktiváciou zmeníte rok</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Aktiváciou zmeníte mesiac a dátum</string>
+	<string name="gpui_date_picker_switch_to_next_month">Zmeniť na nasledujúci mesiac</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Zmeniť na predchádzajúci mesiac</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Prejsť na rok %1$s</string>
+	<string name="gpui_date_picker_headline_description">Aktuálny výber: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Žiadne</string>
+	<string name="gpui_date_picker_today_description">Dnes</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Výber roka je viditeľný</string>
+	<string name="gpui_date_input_title">Vybrať dátum</string>
+	<string name="gpui_date_input_headline">Zadaný dátum</string>
+	<string name="gpui_date_input_label">Dátum</string>
+	<string name="gpui_date_input_headline_description">Zadaný dátum: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Žiadne</string>
+	<string name="gpui_date_input_invalid_not_allowed">Nepovolený dátum: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Dátum nezodpovedá očakávanému vzoru: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Dátum sa nenachádza v očakávanom rozsahu rokov: %1$s – %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Prepnúť na kalendárový režim vstupu</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Prepnúť na režim zadávania textu</string>
 </resources>

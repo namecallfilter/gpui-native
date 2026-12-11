@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Բացել/փակել իջնող ցանկը</string>
 	<string name="gpui_search">Որոնում</string>
 	<string name="gpui_suggestions_available">Առաջարկները հասանելի են ստորև</string>
+	<string name="gpui_date_picker_title">Ընտրեք ամսաթիվը</string>
+	<string name="gpui_date_picker_headline">Ընտրված ամսաթիվ</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Ակտիվացրեք՝ տարին փոխելու համար</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Ակտիվացրեք՝ ամիսը և ամսաթիվը փոխելու համար</string>
+	<string name="gpui_date_picker_switch_to_next_month">Անցնել հաջորդ ամսվան</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Անցնել նախորդ ամսվան</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Անցնել %1$s թվական</string>
+	<string name="gpui_date_picker_headline_description">Ընթացիկ ընտրությունը՝ %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Չկա</string>
+	<string name="gpui_date_picker_today_description">Այսօր</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Տարեթվի ցուցադրվող ընտրիչ</string>
+	<string name="gpui_date_input_title">Ընտրեք ամսաթիվը</string>
+	<string name="gpui_date_input_headline">Մուտքագրված ամսաթիվ</string>
+	<string name="gpui_date_input_label">Ամսաթիվ</string>
+	<string name="gpui_date_input_headline_description">Մուտքագրված ամսաթիվ՝ %1$s</string>
+	<string name="gpui_date_input_no_input_description">Չկա</string>
+	<string name="gpui_date_input_invalid_not_allowed">Ամսաթիվը թույլատրված չէ՝ %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Ամսաթիվը չի համընկնում թույլատրելի ձևաչափի հետ՝ %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Ամսաթիվը տարեթվերի թույլատրելի միջակայքից (%1$s – %2$s) դուրս է</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Անցնել օրացույցի մուտքագրման ռեժիմ</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Անցնել տեքստի մուտքագրման ռեժիմին</string>
 </resources>

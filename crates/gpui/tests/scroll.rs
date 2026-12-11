@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use gpui::native::{
 	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase,
-	ScrollHandleExt, TestApp, Timing,
+	ScrollHandleExt, ScrollSnapElement, TestApp, Timing,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -115,6 +115,49 @@ fn an_element_that_scrolls_is_a_node_that_scrolls_along_one_axis() {
 		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(3), NodeId(4), NodeId(5)] }",
 		"SetRoot { node: NodeId(0) }",
 	]]);
+}
+
+#[test]
+fn the_offsets_that_an_element_that_scrolls_sideways_settles_at_reach_the_host() {
+	let mut app = TestApp::new();
+	open(&mut app, |_| {
+		div()
+			.child(
+				div()
+					.id("sideways")
+					.overflow_x_scroll()
+					.snap_offsets([0., 120.5]),
+			)
+			.into_any_element()
+	});
+
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: ScrollX }",
+		"SetProps { node: NodeId(1), props: [Set(OverflowX(Hidden)), \
+		 Set(ScrollSnapOffsets([0.0, 120.5]))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+}
+
+#[test]
+#[should_panic(expected = "only an element that scrolls sideways and not up and down")]
+fn an_element_that_scrolls_up_and_down_has_no_snap_offsets() {
+	let mut app = TestApp::new();
+	open(&mut app, |_| {
+		div()
+			.id("both")
+			.overflow_scroll()
+			.snap_offsets([0., 120.])
+			.into_any_element()
+	});
+}
+
+#[test]
+#[should_panic(expected = "each above the one before")]
+fn snap_offsets_are_in_ascending_order() {
+	let _ = div().snap_offsets([120., 0.]);
 }
 
 #[test]

@@ -42,6 +42,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityEventCompat
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.time.LocalDate
+import java.time.temporal.WeekFields
 import java.util.BitSet
 import kotlin.math.max
 import org.json.JSONObject
@@ -103,6 +105,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** Whether a batch is being applied, which reports where focus is, and shows or hides the keyboard, once it is done. */
 	private var applying = false
+
+	/** The reports of the edits that the batch being applied made, as formatting a text that it set does. */
+	private val editedInBatch = ArrayList<() -> Unit>()
 
 	/**
 	 * Whether the batch being applied hid the view that had input focus or made the focused input read only, so that its
@@ -523,6 +528,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Tells the app whether touch exploration is on each time it turns on or off while the view is in a window. */
 	private lateinit var touchExplorationWatch: AutoCloseable
 
+	/** Tells the app of today's date each time it may have changed while the view is in a window. */
+	private lateinit var dateWatch: AutoCloseable
+
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
 		scaleWatch = DurationScale.watch(context) {
@@ -532,6 +540,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 		timeoutsWatch = watchTimeouts()
 		touchExplorationWatch = watchTouchExploration()
+		dateWatch = watchDate(context, ::reportAndLayOut)
 		inWindows.add(0, this)
 		drivenValues.started = started
 		attachesAtLayout = true
@@ -589,7 +598,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Bridge.nativeAttach(
 				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
 				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl, locales,
-				hostStrings.toTypedArray(),
+				hostStrings.toTypedArray(), calendar.toTypedArray(), firstDayOfWeek, today,
 			)
 		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
@@ -607,6 +616,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		scaleWatch.close()
 		timeoutsWatch.close()
 		touchExplorationWatch.close()
+		dateWatch.close()
 		// A view out of its window hears of no end to the keyboard's moves.
 		keyboardMoving = null
 		inWindows.remove(this)
@@ -703,7 +713,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Bridge.nativeEnvironment(
 				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
 				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl, locales,
-				hostStrings.toTypedArray(),
+				hostStrings.toTypedArray(), calendar.toTypedArray(), firstDayOfWeek, today,
 			)
 		}
 	}
@@ -753,6 +763,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		fun fromRight(inset: Int) = (x + width - (window.width - inset)).coerceIn(0, width).toFloat()
 		val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
 		val locales = configuration.locales.toLanguageTags()
+		val locale = configuration.locales[0]
 		return Environment(
 			width = width.toFloat(),
 			height = height.toFloat(),
@@ -773,6 +784,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			rtl = rtl,
 			locales = locales,
 			hostStrings = environment?.takeIf { it.locales == locales }?.hostStrings ?: hostStrings(resources),
+			calendar = environment?.takeIf { it.locales == locales }?.calendar ?: calendarNames(locale),
+			firstDayOfWeek = WeekFields.of(locale).firstDayOfWeek.value,
+			today = LocalDate.now().toEpochDay(),
 		)
 	}
 
@@ -1291,6 +1305,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		applied = seq
 		Bridge.nativeApplied(seq)
 		if (asksFrame) frameAsked(frameTime)
+		for (report in editedInBatch) report()
+		editedInBatch.clear()
 		reportFocus(always = commandsFocus)
 		backHandlersChanged()
 		drivenValues.wake()
@@ -1927,6 +1943,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * is [revision], with [start] to [end] selected, and lays the nodes out again.
 	 */
 	internal fun textEdited(node: Int, revision: Int, text: String, start: Int, end: Int) {
+		// The app drops a report as of the batch before as one of a text that this batch replaced.
+		if (applying) {
+			editedInBatch.add { textEdited(node, revision, text, start, end) }
+			return
+		}
 		Bridge.nativeTextChanged(applied, node, revision, text, start, end)
 		requestLayout()
 	}
@@ -2860,7 +2881,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun textRuns(value: List<Wire.TextRun>) {
-			(view as? TextNodeView)?.runs(value)
+			when (val view = view) {
+				is TextNodeView -> view.runs(value)
+				is TextInputView -> view.runs(value)
+			}
 		}
 
 		override fun clickableRanges(value: List<Wire.TextRange>) {
@@ -3083,6 +3107,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? ListView)?.reorder?.reorderable(value)
 		}
 
+		override fun scrollSnapOffsets(value: FloatArray) {
+			(view as? ScrollXView)?.snapOffsets = value
+		}
+
 		override fun imageSource(value: String) {
 			(view as? ImageNodeView)?.source(value)
 		}
@@ -3168,6 +3196,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun autofillHints(value: String) {
 			(view as? TextInputView)?.autofillHints(value)
+		}
+
+		override fun inputMask(value: String) {
+			(view as? TextInputView)?.mask(value)
 		}
 
 		override fun multiLine(value: Boolean) {
@@ -3453,6 +3485,9 @@ private data class Environment(
 	val rtl: Boolean,
 	val locales: String,
 	val hostStrings: List<String>,
+	val calendar: List<String>,
+	val firstDayOfWeek: Int,
+	val today: Long,
 )
 
 /** The color that Android has for the `0xRRGGBBAA` bits of a wire color. */

@@ -208,6 +208,7 @@ internal object Wire {
 		const val CLICKABLE_RANGES = 234
 		const val SELECTABLE = 235
 		const val TEST_TAG = 236
+		const val INPUT_MASK = 237
 		const val DEBUG_NAME = 250
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
@@ -244,6 +245,7 @@ internal object Wire {
 		const val LIST_PAGED = 623
 		const val LIST_ANIMATED = 624
 		const val LIST_REORDERABLE = 625
+		const val SCROLL_SNAP_OFFSETS = 626
 	}
 
 	object LengthTag {
@@ -1350,6 +1352,7 @@ internal object Wire {
 		abstract fun clickableRanges(value: List<TextRange>)
 		abstract fun selectable(value: Boolean)
 		abstract fun testTag(value: String)
+		abstract fun inputMask(value: String)
 		abstract fun debugName(value: String)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
@@ -1386,6 +1389,7 @@ internal object Wire {
 		abstract fun listPaged(value: Boolean)
 		abstract fun listAnimated(value: Boolean)
 		abstract fun listReorderable(value: Boolean)
+		abstract fun scrollSnapOffsets(value: FloatArray)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1523,6 +1527,7 @@ internal object Wire {
 				PropId.CLICKABLE_RANGES -> clickableRanges(readTextRanges(buffer))
 				PropId.SELECTABLE -> selectable(buffer.get().toInt() != 0)
 				PropId.TEST_TAG -> testTag(readString(buffer))
+				PropId.INPUT_MASK -> inputMask(readString(buffer))
 				PropId.DEBUG_NAME -> debugName(readString(buffer))
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
@@ -1559,6 +1564,7 @@ internal object Wire {
 				PropId.LIST_PAGED -> listPaged(buffer.get().toInt() != 0)
 				PropId.LIST_ANIMATED -> listAnimated(buffer.get().toInt() != 0)
 				PropId.LIST_REORDERABLE -> listReorderable(buffer.get().toInt() != 0)
+				PropId.SCROLL_SNAP_OFFSETS -> scrollSnapOffsets(FloatArray(buffer.getInt()) { buffer.getFloat() })
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1699,6 +1705,7 @@ internal object Wire {
 				PropId.CLICKABLE_RANGES -> clickableRanges(emptyList())
 				PropId.SELECTABLE -> selectable(false)
 				PropId.TEST_TAG -> testTag("")
+				PropId.INPUT_MASK -> inputMask("")
 				PropId.DEBUG_NAME -> debugName("")
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
@@ -1735,6 +1742,7 @@ internal object Wire {
 				PropId.LIST_PAGED -> listPaged(false)
 				PropId.LIST_ANIMATED -> listAnimated(false)
 				PropId.LIST_REORDERABLE -> listReorderable(false)
+				PropId.SCROLL_SNAP_OFFSETS -> scrollSnapOffsets(FloatArray(0))
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1874,6 +1882,7 @@ internal object Wire {
 			clickableRanges(emptyList())
 			selectable(false)
 			testTag("")
+			inputMask("")
 			debugName("")
 			nativeViewName("")
 			ripple(null)
@@ -1910,6 +1919,7 @@ internal object Wire {
 			listPaged(false)
 			listAnimated(false)
 			listReorderable(false)
+			scrollSnapOffsets(FloatArray(0))
 		}
 	}
 

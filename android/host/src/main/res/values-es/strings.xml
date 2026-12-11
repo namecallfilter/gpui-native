@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Mostrar/ocultar menú desplegable</string>
 	<string name="gpui_search">Buscar</string>
 	<string name="gpui_suggestions_available">Sugerencias a continuación</string>
+	<string name="gpui_date_picker_title">Seleccionar fecha</string>
+	<string name="gpui_date_picker_headline">Fecha seleccionada</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Activa esta opción para cambiar el año</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Activa esta opción para cambiar el mes y la fecha</string>
+	<string name="gpui_date_picker_switch_to_next_month">Cambiar al mes siguiente</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Cambiar al mes anterior</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Ir al año %1$s</string>
+	<string name="gpui_date_picker_headline_description">Seleccionado: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">No hay datos</string>
+	<string name="gpui_date_picker_today_description">Hoy</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Selector de año visible</string>
+	<string name="gpui_date_input_title">Seleccionar fecha</string>
+	<string name="gpui_date_input_headline">Fecha introducida</string>
+	<string name="gpui_date_input_label">Fecha</string>
+	<string name="gpui_date_input_headline_description">Fecha introducida: %1$s</string>
+	<string name="gpui_date_input_no_input_description">No hay datos</string>
+	<string name="gpui_date_input_invalid_not_allowed">Fecha no permitida: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">La fecha no coincide con el patrón esperado: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Fecha fuera del intervalo de años previsto: %1$s - %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Cambiar al modo de introducción de calendario</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Cambiar al modo de introducción de texto</string>
 </resources>

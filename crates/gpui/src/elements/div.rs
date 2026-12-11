@@ -45,7 +45,8 @@ pub struct Div {
 
 /// The interactivity state of an element: what identifies it between renders, its style, the
 /// group it names, how it is pressed and hovered over, its event listeners, the handle that
-/// tracks how far it is scrolled, the handle that tracks whether it has focus, its place in the
+/// tracks how far it is scrolled, where it settles as it scrolls, the handle that tracks whether
+/// it has focus, its place in the
 /// tab order, its key context, what it tells accessibility services, whether it is padded by the
 /// safe area or avoids the keyboard, whether it occludes what is under it, the least size of the
 /// box it takes touches in, the shape it is cut to, the transitions of its props, the style its
@@ -62,6 +63,7 @@ pub struct Interactivity {
 	pub(crate) focus: Focus,
 	pub(crate) listeners: Listeners,
 	pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
+	pub(crate) snap_offsets: Box<[f32]>,
 	pub(crate) tracked_focus_handle: Option<FocusHandle>,
 	/// Whether the element can be focused though it tracks no handle.
 	pub(crate) focusable: bool,

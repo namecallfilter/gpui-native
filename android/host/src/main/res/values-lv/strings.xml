@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Pārslēgt nolaižamo izvēlni</string>
 	<string name="gpui_search">Meklēšana</string>
 	<string name="gpui_suggestions_available">Tālāk ir sniegti ieteikumi</string>
+	<string name="gpui_date_picker_title">Atlasīt datumu</string>
+	<string name="gpui_date_picker_headline">Atlasītais datums</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Aktivizējiet, lai mainītu gadu</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Aktivizējiet, lai mainītu mēnesi un datumu</string>
+	<string name="gpui_date_picker_switch_to_next_month">Mainīt uz nākamo mēnesi</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Mainīt uz iepriekšējo mēnesi</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Pāriet uz %1$s. gadu</string>
+	<string name="gpui_date_picker_headline_description">Pašreizējā atlase: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Nav</string>
+	<string name="gpui_date_picker_today_description">Šodien</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Redzams gada atlasītājs</string>
+	<string name="gpui_date_input_title">Atlasīt datumu</string>
+	<string name="gpui_date_input_headline">Ievadītais datums</string>
+	<string name="gpui_date_input_label">Datums</string>
+	<string name="gpui_date_input_headline_description">Ievadītais datums: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Nav</string>
+	<string name="gpui_date_input_invalid_not_allowed">Datums nav atļauts: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Datums neatbilst paredzētajam formātam: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Datums nav paredzētajā gadu diapazonā (%1$s.–%2$s. g.)</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Pārslēgties uz kalendāra ievades režīmu</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Pārslēgties uz teksta ievades režīmu</string>
 </resources>
