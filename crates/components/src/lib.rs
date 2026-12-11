@@ -118,6 +118,7 @@ mod route;
 mod shape;
 mod short_navigation_bar;
 mod side_back;
+mod side_sheet;
 mod slider;
 mod snackbar;
 mod split_button;
@@ -168,6 +169,7 @@ pub use radio_button::RadioButton;
 pub use route::{LinkParams, Links, Route};
 pub use shape::Shapes;
 pub use short_navigation_bar::{ShortNavigationBar, ShortNavigationBarItem};
+pub use side_sheet::{ModalSideSheet, StandardSideSheet};
 pub use slider::Slider;
 pub use snackbar::{
 	SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,

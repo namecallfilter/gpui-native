@@ -23,7 +23,7 @@ use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, Hsla, ReadGlobal, Window, div};
 
 use super::sheet::{DrawerSheet, Sliding};
-use super::state::{DrawerState, DrawerValue};
+use super::state::{Anchor, DRAWER, DrawerState, DrawerValue};
 use crate::Theme;
 use crate::dialog::SCRIM_OPACITY;
 
@@ -100,40 +100,55 @@ impl RenderOnce for ModalNavigationDrawer {
 			gestures_enabled,
 			children,
 		} = self;
-		let scheme = Theme::global(cx).colors.scheme(window);
 		let drawer = state.read(cx);
-		let id = state.entity_id().as_u64();
-		let value = drawer.value();
-		let shown = drawer.is_open() || drawer.target_value() == DrawerValue::Open;
-		let drags = gestures_enabled.then(|| (drawer.drag(), drawer.drag()));
-		let (opens, closes) = drags.unzip();
-		let dismissed = (gestures_enabled && drawer.is_open()).then(|| state.clone());
-		let scrim = div()
-			.id(("navigation-drawer-scrim", id))
-			.absolute()
-			.size_full()
-			.bg(Hsla::from(scheme.scrim).alpha(SCRIM_OPACITY))
-			.bind(value, Bound::opacity([(0., 0.), (1., 1.)]))
-			.accessibility(Accessibility::hidden)
-			.when_some(dismissed, |scrim, state| {
-				scrim.on_click(move |_, _, cx| {
-					state.update(cx, |state, cx| state.close(cx).detach());
-				})
-			});
-		let layer = div()
-			.id(("navigation-drawer-layer", id))
-			.size_full()
-			.bind(value, Bound::hidden_at(0.))
-			.when_some(closes, DrivenElement::drag)
-			.child(scrim)
-			.child(sheet.sliding(&state, Sliding::Modal, window, cx));
+		let opens = gestures_enabled.then(|| drawer.drag(DRAWER));
+		let sheet = sheet.sliding(&state, Sliding::Modal, window, cx);
+		let layer = modal_layer(&state, DRAWER, gestures_enabled, sheet, window, cx);
 		div()
-			.id(("navigation-drawer", id))
+			.id(("navigation-drawer", state.entity_id().as_u64()))
 			.flex()
 			.flex_col()
 			.size_full()
 			.when_some(opens, DrivenElement::drag)
 			.children(children)
-			.child(overlay().when(shown, Overlay::modal).child(layer))
+			.child(layer)
 	}
+}
+
+/// The overlay of a modal sheet at `anchor` whose state is `state`: a scrim over the window, which
+/// dims what is under it as the sheet opens, and `sheet` over it. The overlay is hidden and passes
+/// touches through while the sheet is closed, and takes all input while the sheet is open or
+/// opening. While `gestures_enabled`, a finger that drags the overlay toward its edge closes the
+/// sheet, and a tap on the scrim closes an open one. Accessibility services do not see the scrim.
+pub(crate) fn modal_layer(
+	state: &Entity<DrawerState>, anchor: Anchor, gestures_enabled: bool, sheet: impl IntoElement,
+	window: &Window, cx: &App,
+) -> Overlay {
+	let scheme = Theme::global(cx).colors.scheme(window);
+	let drawer = state.read(cx);
+	let id = state.entity_id().as_u64();
+	let value = drawer.value();
+	let shown = drawer.is_open() || drawer.target_value() == DrawerValue::Open;
+	let closes = gestures_enabled.then(|| drawer.drag(anchor));
+	let dismissed = (gestures_enabled && drawer.is_open()).then(|| state.clone());
+	let scrim = div()
+		.id(("sheet-scrim", id))
+		.absolute()
+		.size_full()
+		.bg(Hsla::from(scheme.scrim).alpha(SCRIM_OPACITY))
+		.bind(value, Bound::opacity([(0., 0.), (1., 1.)]))
+		.accessibility(Accessibility::hidden)
+		.when_some(dismissed, |scrim, state| {
+			scrim.on_click(move |_, _, cx| {
+				state.update(cx, |state, cx| state.close(cx).detach());
+			})
+		});
+	let layer = div()
+		.id(("sheet-layer", id))
+		.size_full()
+		.bind(value, Bound::hidden_at(0.))
+		.when_some(closes, DrivenElement::drag)
+		.child(scrim)
+		.child(sheet);
+	overlay().when(shown, Overlay::modal).child(layer)
 }

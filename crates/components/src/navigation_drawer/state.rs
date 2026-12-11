@@ -27,11 +27,21 @@ use gpui::{Axis, Entity, Pixels, ReadGlobal, Size, Subscription, Task, px};
 use crate::Theme;
 use crate::bottom_sheet::{BACK_SETTLE_DAMPING_RATIO, BACK_SETTLE_STIFFNESS};
 use crate::motion::FAST_OUT_SLOW_IN;
-use crate::side_back::{BackDistances, BackScale};
+use crate::side_back::{BackDistances, BackScale, Edge};
 
-/// The widest a drawer's sheet is, in dp, as it is unless the drawer is narrower:
-/// `NavigationDrawerTokens.ContainerWidth`.
-pub(super) const MAX_WIDTH: f32 = 360.;
+/// Where a sheet that a [`DrawerState`] moves is: at an edge of the window, and as wide as a width,
+/// in dp, unless its parent is narrower.
+#[derive(Clone, Copy)]
+pub(crate) struct Anchor {
+	pub(crate) edge: Edge,
+	pub(crate) width: f32,
+}
+
+/// A navigation drawer's sheet: at the left edge, 360 dp wide, `NavigationDrawerTokens.ContainerWidth`.
+pub(super) const DRAWER: Anchor = Anchor {
+	edge: Edge::Left,
+	width: 360.,
+};
 
 /// How fast a finger flings a drawer open or closed, in dp a second: `DrawerVelocityThreshold`.
 const VELOCITY_THRESHOLD: f32 = 400.;
@@ -59,8 +69,9 @@ pub enum DrawerValue {
 	Open,
 }
 
-/// State of the [`ModalNavigationDrawer`](super::ModalNavigationDrawer) and
-/// [`DismissibleNavigationDrawer`](super::DismissibleNavigationDrawer).
+/// State of the [`ModalNavigationDrawer`](super::ModalNavigationDrawer),
+/// [`DismissibleNavigationDrawer`](super::DismissibleNavigationDrawer),
+/// [`ModalSideSheet`](crate::ModalSideSheet) and [`StandardSideSheet`](crate::StandardSideSheet).
 ///
 /// The app keeps the state in an entity, which it gives to the drawer it renders, and moves the
 /// drawer with [`open`](Self::open) and [`close`](Self::close), whose tasks it need not wait for:
@@ -158,7 +169,7 @@ impl DrawerState {
 	}
 
 	/// How far the drawer is open.
-	pub(super) fn value(&self) -> &Entity<DrivenValue> {
+	pub(crate) fn value(&self) -> &Entity<DrivenValue> {
 		&self.value
 	}
 
@@ -167,28 +178,28 @@ impl DrawerState {
 		&self.back
 	}
 
-	/// The width of the drawer's sheet: as the host last laid it out, or the widest it is before
-	/// the host has.
-	pub(super) fn width(&self) -> Pixels {
+	/// The width of the drawer's sheet: as the host last laid it out, or `widest` before the host
+	/// has.
+	pub(super) fn width(&self, widest: f32) -> Pixels {
 		self.size
 			.map(|size| size.width)
 			.filter(|width| *width > Pixels::ZERO)
-			.unwrap_or(px(MAX_WIDTH))
+			.unwrap_or(px(widest))
 	}
 
-	/// The drag that opens and closes the drawer along the width of its sheet.
-	pub(super) fn drag(&self) -> Drag {
+	/// The drag that opens and closes the drawer along the width of its sheet, at `anchor`.
+	pub(crate) fn drag(&self, anchor: Anchor) -> Drag {
 		Drag::new(Axis::Horizontal, &self.value)
-			.travel(self.width())
+			.travel(self.width(anchor.width) * anchor.edge.sign())
 			.snap_points([0., 1.])
 			.settle(Timing::tween(SETTLE_DURATION, FAST_OUT_SLOW_IN))
 			.velocity_threshold(VELOCITY_THRESHOLD)
 	}
 
-	/// How a back gesture scales the drawer's sheet, once the host has laid it out.
-	pub(super) fn back_scale(&self) -> Option<BackScale> {
+	/// How a back gesture scales the drawer's sheet at `edge`, once the host has laid it out.
+	pub(super) fn back_scale(&self, edge: Edge) -> Option<BackScale> {
 		self.size
-			.and_then(|size| BackScale::new(size, BACK_DISTANCES))
+			.and_then(|size| BackScale::new(size, edge, BACK_DISTANCES))
 	}
 
 	/// Records the size that the host laid the drawer's sheet out at.
