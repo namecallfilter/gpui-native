@@ -130,18 +130,15 @@ internal class TextInputView(context: Context, override val node: Int, private v
 
 	/**
 	 * Sets the text to [text] and selects [selection] of it if [forced] or if the user has not edited
-	 * it since the app heard of revision [base], and makes [base] the text's revision. With no
-	 * selection, a text that is the one the input has is left alone, with its selection and what the
-	 * keyboard is composing in it, and the cursor goes to the end of any other.
+	 * it since the app heard of revision [base], and makes [base] the text's revision. A text that is
+	 * the one the input has is left alone, with what the keyboard is composing in it.
 	 */
-	fun set(base: Int, forced: Boolean, text: String, selection: Wire.TextRange?) {
+	fun set(base: Int, forced: Boolean, text: String, selection: Wire.TextRange) {
 		if (!forced && base != revision) return
 		revision = base
-		val changed = !this.text.contentEquals(text)
-		if (!changed && selection == null) return
 		setting {
-			if (changed) setText(text)
-			if (selection == null) setSelection(text.length) else setSelection(selection.start, selection.end)
+			if (!this.text.contentEquals(text)) setText(text)
+			setSelection(selection.start, selection.end)
 		}
 		heard()
 	}

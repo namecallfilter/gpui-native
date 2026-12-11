@@ -2,7 +2,7 @@
 //! children.
 
 use gpui_native_layout::{ApplyError, Insets, LayoutTree};
-use gpui_native_wire::{DefiniteLength, InputType, Length, NodeId, NodeKind, Prop};
+use gpui_native_wire::{DefiniteLength, InputType, Length, NodeId, NodeKind, Prop, TextRange};
 
 use crate::support::{LINE, SCREEN, apply, children, frames, set, text, try_apply};
 
@@ -50,7 +50,10 @@ fn a_text_input_is_measured_again_once_its_text_is_set_or_edited() {
 	tree.compute(SCREEN, text(10.));
 
 	apply(&mut tree, |writer| {
-		writer.set_text(NodeId(1), 0, false, "longer", None);
+		writer.set_text(NodeId(1), 0, false, "longer", TextRange {
+			start: 6,
+			end: 6,
+		});
 	});
 	tree.compute(SCREEN, text(20.));
 	assert_eq!(
@@ -83,7 +86,7 @@ fn a_text_input_is_measured_again_once_its_hint_lines_or_input_type_change() {
 fn only_a_text_input_is_given_a_text_to_edit_and_it_has_no_children() {
 	let mut tree = input();
 	let refused = try_apply(&mut tree, |writer| {
-		writer.set_text(NodeId(0), 0, true, "", None);
+		writer.set_text(NodeId(0), 0, true, "", TextRange { start: 0, end: 0 });
 	});
 	assert_eq!(
 		refused,

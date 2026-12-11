@@ -28,7 +28,7 @@
 //! ListScrollToStart = version:u32
 //! ListWanted  = start:u32 end:u32
 //! ListReveal  = version:u32 row:u32 at:u8      a `RevealAt` code
-//! SetText     = base:u32 forced:bool text:string selection:option   whose value is start:u32 end:u32
+//! SetText     = base:u32 forced:bool text:string start:u32 end:u32   the selection
 //! SetSystemBarIcons = status:option navigation:option   each a `SystemBarIcons` code, or none for a bar the app has not set
 //! CreateValue = number:f32 source
 //! SetValue    = number:f32

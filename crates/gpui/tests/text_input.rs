@@ -126,10 +126,11 @@ fn heard(app: &mut TestApp, chat: &Entity<Chat>) -> Vec<String> {
 	app.update(|cx| chat.update(cx, |chat, _| mem::take(&mut chat.heard)))
 }
 
+/// A `SetText` that puts the cursor at the end of the text.
 fn set(node: NodeId, base: u32, forced: bool, text: &str) -> String {
-	format!(
-		"SetText {{ node: {node:?}, base: {base}, forced: {forced}, text: {text:?}, selection: None }}"
-	)
+	let end =
+		u32::try_from(text.encode_utf16().count()).expect("a test text is shorter than 4 GiB");
+	set_selecting(node, base, forced, text, end..end)
 }
 
 /// A `SetText` that selects `selection`, in UTF-16 code units, after it sets the text.
@@ -139,7 +140,7 @@ fn set_selecting(
 	let Range { start, end } = selection;
 	format!(
 		"SetText {{ node: {node:?}, base: {base}, forced: {forced}, text: {text:?}, selection: \
-		 Some(TextRange {{ start: {start}, end: {end} }}) }}"
+		 TextRange {{ start: {start}, end: {end} }} }}"
 	)
 }
 
@@ -363,17 +364,35 @@ fn a_selection_the_app_sets_reaches_the_host_based_on_the_last_revision_it_heard
 	assert_eq!(
 		batches(&mut app),
 		[[set_selecting(INPUT, 2, false, "abc", 1..2)]],
-		"the text the input has leaves the selection set before it"
+		"the text the state has leaves the selection set before it"
 	);
+}
+
+#[test]
+fn a_text_that_is_the_state_s_already_is_not_set_again_and_drops_no_selection_the_host_reports() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 1, "hello");
+	app.take_batches();
+
+	set_text(&mut app, &chat, "hello");
+	assert_eq!(batches(&mut app), [[""; 0]; 0]);
+	app.select_text(INPUT, 1, 2..2);
+	assert_eq!(selection(&mut app, &chat), 2..2);
+
+	// Replacing it gives the host the state's selection, which a text that the host changes
+	// keeps.
 	app.update(|cx| {
 		let state = chat.read(cx).state.clone();
-		state.update(cx, |state, cx| state.set_text("abc", cx));
+		state.update(cx, |state, cx| state.replace_text("hello", cx));
 	});
-	assert_eq!(
-		batches(&mut app),
-		[[set(INPUT, 2, false, "abc")]],
-		"a selection the host was given is not given again"
-	);
+	assert_eq!(batches(&mut app), [[set_selecting(
+		INPUT,
+		1,
+		true,
+		"hello",
+		2..2
+	)]]);
 }
 
 #[test]

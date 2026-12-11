@@ -1275,7 +1275,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					val base = buffer.getInt()
 					val forced = buffer.get().toInt() != 0
 					val text = Wire.readString(buffer)
-					val selection = if (buffer.get().toInt() != 0) Wire.readTextRange(buffer) else null
+					val selection = Wire.readTextRange(buffer)
 					(nodes[node] as TextInputView).set(base, forced, text, selection)
 				}
 				// The id of a value op is the value's.

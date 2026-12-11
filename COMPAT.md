@@ -381,14 +381,15 @@ features and font fallbacks.
   its text, so that clearing an input after a submit keeps what the user typed meanwhile, and the app
   hears of that instead. `replace_text` gives it its text whatever the user typed, and the app does not
   hear of what the user typed before the input had it, nor of a submit of a text that the app has set
-  since. Setting the text that the input has leaves it alone, with its selection and what the keyboard is
-  composing, and setting another moves the cursor to its end. `selection` is what is selected of the
+  since. `set_text` of the text that the state has already sends nothing, and setting another puts the
+  cursor at its end. A set that the host takes gives the input the state's selection too, and leaves a text
+  that the input has already alone, with what the keyboard is composing in it. `selection` is what is selected of the
   text as a range of its bytes, which the host tells of with each edit and each move of the cursor or the
   selection's handles, and `set_selection` selects a range, or puts the cursor at an empty one, by the rule
   of `set_text`: the host takes it only if the user has not typed since the app last heard of the text, so
   a selection based on an older text neither moves the cursor out of what the keyboard is composing nor
   drops a key typed meanwhile, and the app hears of the user's selection instead. A selection set after a
-  text in the same turn selects in that text, and a text set after it puts the cursor at the text's end. An
+  text in the same turn selects in that text, and another text set after it puts the cursor at that text's end. An
   input is one line unless it is `multi_line`, where Enter starts a line, but for an input of a number or
   a phone number. A multi-line input grows and shrinks with its lines in the frame that shows the edit, up
   to its `max_lines`, past which it stays as high as that many lines and scrolls its text to keep the

@@ -166,7 +166,7 @@ impl BatchWriter {
 	///
 	/// Panics if `text` is 4 GiB or longer.
 	pub fn set_text(
-		&mut self, node: NodeId, base: u32, forced: bool, text: &str, selection: Option<TextRange>,
+		&mut self, node: NodeId, base: u32, forced: bool, text: &str, selection: TextRange,
 	) {
 		self.op(OpCode::SetText, node.0);
 		base.write(&mut self.bytes);

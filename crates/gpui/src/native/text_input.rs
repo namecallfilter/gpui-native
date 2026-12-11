@@ -37,10 +37,6 @@ pub struct TextInputState {
 	revision: u32,
 	/// How many times the app has set the text or the selection.
 	sets: u64,
-	/// What `sets` was once the app last set the selection, or 0 if it has set another text
-	/// since. The host leaves the selection of a text that a set does not change where it is,
-	/// and puts the cursor at the end of one that it changes.
-	selected_at: u64,
 	/// What `sets` was once the app last [replaced](Self::replace_text) the text, or 0.
 	forced_at: u64,
 	focus_handle: FocusHandle,
@@ -69,7 +65,6 @@ impl TextInputState {
 			revision: 0,
 			sets: 0,
 			forced_at: 0,
-			selected_at: 0,
 			focus_handle: cx.focus_handle(),
 		}
 	}
@@ -89,20 +84,16 @@ impl TextInputState {
 
 	/// Sets the text, unless the user has typed in the input since the app last heard of its
 	/// text: the input keeps what the user typed, and the state has it again once the host says
-	/// so. The text is the state's at once, and the input's at the end of the turn.
+	/// so. The text is the state's at once, and the input's at the end of the turn. A text that is
+	/// the state's already is not set again.
 	///
-	/// It moves the cursor to the end of the text, and ends what the keyboard is composing, if
-	/// the text is not what the input has.
+	/// It puts the cursor at the end of the text, and the input ends what the keyboard is
+	/// composing if the text is not what it has.
 	pub fn set_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
 		let text = text.into();
 		if text != self.text {
-			let end = utf16_len(&text);
-			self.selection = TextRange { start: end, end };
-			self.selected_at = 0;
+			self.set(text, cx);
 		}
-		self.text = text;
-		self.sets += 1;
-		cx.notify();
 	}
 
 	/// Selects `selection`, a range of the bytes of the text, or puts the cursor at its start if
@@ -134,15 +125,27 @@ impl TextInputState {
 			end: units(selection.end),
 		};
 		self.sets += 1;
-		self.selected_at = self.sets;
 		cx.notify();
 	}
 
 	/// Sets the text as [`set_text`](Self::set_text) does, but whatever the user has typed in the
-	/// input. The app does not hear of what the user typed before the input has this text.
+	/// input, and even if it is the state's already, whose selection the input then has. The app
+	/// does not hear of what the user typed before the input has this text.
 	pub fn replace_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
-		self.set_text(text, cx);
+		self.set(text.into(), cx);
 		self.forced_at = self.sets;
+	}
+
+	/// Makes `text` the state's, for the input to have at the end of the turn, with the cursor at
+	/// its end if it is not the state's already.
+	fn set(&mut self, text: SharedString, cx: &mut Context<Self>) {
+		if text != self.text {
+			let end = utf16_len(&text);
+			self.selection = TextRange { start: end, end };
+		}
+		self.text = text;
+		self.sets += 1;
+		cx.notify();
 	}
 
 	/// The handle that the input of this state tracks, unless its element is given another.
@@ -413,8 +416,7 @@ pub(crate) struct InputNode {
 impl InputNode {
 	/// Gives `node`, the record of the text input `id` that shows `state`, the text that `writer`
 	/// gives the node. A node that showed no state or another one is given the state's text and
-	/// selection whatever it has, and one that showed this state the text and the selection that
-	/// the app set since.
+	/// selection whatever it has, and one that showed this state them if the app set them since.
 	pub(crate) fn reconcile(
 		node: &mut Option<Self>, id: NodeId, state: &Entity<TextInputState>,
 		writer: &mut BatchWriter, cx: &App,
@@ -424,8 +426,7 @@ impl InputNode {
 			Some(node) if node.state == *state => {
 				if node.given != shown.sets {
 					let forced = shown.forced_at > node.given;
-					let selection = (shown.selected_at > node.given).then_some(shown.selection);
-					node.give(id, shown, forced, selection, writer);
+					node.give(id, shown, forced, writer);
 				}
 			}
 			_ => {
@@ -437,12 +438,8 @@ impl InputNode {
 					forced_in: BatchSeq(0),
 				});
 				new.give(
-					id,
-					shown,
-					// forced=
-					true,
-					Some(shown.selection),
-					writer,
+					id, shown, // forced=
+					true, writer,
 				);
 			}
 		}
@@ -451,23 +448,20 @@ impl InputNode {
 	/// Gives the node `id`, a new node on a host that has none of the tree, the state's text and
 	/// selection.
 	pub(crate) fn snapshot(&mut self, id: NodeId, writer: &mut BatchWriter, cx: &App) {
-		let state = self.state.read(cx);
 		self.give(
 			id,
-			state,
+			self.state.read(cx),
 			// forced=
 			true,
-			Some(state.selection),
 			writer,
 		);
 	}
 
-	fn give(
-		&mut self, id: NodeId, state: &TextInputState, forced: bool, selection: Option<TextRange>,
-		writer: &mut BatchWriter,
-	) {
+	/// Gives the node `id` the state's text and selection, whatever the user has typed if
+	/// `forced`.
+	fn give(&mut self, id: NodeId, state: &TextInputState, forced: bool, writer: &mut BatchWriter) {
 		let seq = writer.header().seq;
-		writer.set_text(id, state.revision, forced, &state.text, selection);
+		writer.set_text(id, state.revision, forced, &state.text, state.selection);
 		self.given = state.sets;
 		self.set_in = seq;
 		self.base = state.revision;
