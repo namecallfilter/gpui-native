@@ -192,10 +192,14 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		if (mask.isEmpty() || BaseInputConnection.getComposingSpanStart(text) != -1) return false
 		val shown = masked(mask, text, selectionEnd)
 		if (text.contentEquals(shown.text)) return false
+		// The key listener filters what goes in the text, and one for numbers takes out the mask's own characters.
+		val filters = text.filters
+		text.filters = emptyArray()
 		setting {
 			text.replace(0, text.length, shown.text)
 			setSelection(shown.cursor)
 		}
+		text.filters = filters
 		restyle()
 		return true
 	}

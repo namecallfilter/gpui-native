@@ -402,17 +402,18 @@ features and font fallbacks.
   input is one line unless it is `multi_line`, where Enter starts a line, but for an input of a number or
   a phone number. A multi-line input grows and shrinks with its lines in the frame that shows the edit, up
   to its `max_lines`, past which it stays as high as that many lines and scrolls its text to keep the
-  cursor in sight. Its text style's line clamp is not used. `highlights` draws ranges of its text in another
-  style, as `StyledText::with_highlights` does. They are ranges of the text that the app renders the input
-  with: the host moves them with what the user types until the app renders it again, and a character typed
-  at the edge of one is not in it. `mask` formats the text as it is typed: each `#` of the mask takes a
-  digit, each `A` a letter and each `*` either, and each other character is the mask's own, which the input
-  shows up to the last place that is filled. A character that fits no place left is dropped, and the cursor
-  stays after the character typed before it. The host formats the text once the keyboard ends its batch of
+  cursor in sight. Its text style's line clamp is not used. `highlights` draws ranges of its text
+  in another style, as `StyledText::with_highlights` does. They are ranges of the text that the app
+  renders the input with: the host moves them with what the user types until the app renders it again,
+  and a character typed at the edge of one is not in it. `mask` formats the text as it is typed: each
+  `#` of the mask takes a digit, each `A` a letter and each `*` either, and each other character is the
+  mask's own, which the input shows up to the last place that is filled, also in an input of a number,
+  whose keyboard types only digits. A character that fits no place left is dropped, and the cursor stays
+  after the character typed before it. The host formats the text once the keyboard ends its batch of
   edits, as a keyboard puts the cursor after its edit once it has made it, and not while the keyboard
-  composes a word. A text that the app sets is formatted too, and the app hears of the formatted text, with
-  the mask's own characters, as of an edit. Compose's `OutputTransformation`, which formats only what is
-  shown, has no counterpart: Android's `EditText` shows the text that it edits. `input_type`
+  composes a word. A text that the app sets is formatted too, and the app hears of the formatted text,
+  with the mask's own characters, as of an edit. Compose's `OutputTransformation`, which formats only
+  what is shown, has no counterpart: Android's `EditText` shows the text that it edits. `input_type`
   makes it an input of a password, an email address, a number, a phone number or a web address, which is
   the type of keyboard that shows for it, and
   `ime_action` names the keyboard's action key: `Next` and `Previous` also move focus, `Done` also hides

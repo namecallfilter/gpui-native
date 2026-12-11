@@ -1,19 +1,20 @@
 //! The screen says what the user has typed in each input and how many edits of the message the app
 //! heard, the send key sends the message and clears it, a mention in the message is drawn in bold,
-//! the phone number is formatted to its mask, inserting puts a smiley in the place of what is
-//! selected of the message, and starting over clears every input whatever the user has typed in
-//! it.
+//! the date is formatted to its mask, inserting puts a smiley in the place of what is selected of
+//! the message, and starting over clears every input whatever the user has typed in it, but for the
+//! date, which it starts at its first date again.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-// The root is node 0 and what scrolls above the buttons is node 1, with the six lines of text in
-// it as nodes 2 to 7, the box that outlines the message as node 8 and the inputs after it. Each
-// button follows, with its label after it.
+// The root is node 0 and what scrolls above the buttons is node 1, with the lines of text in it as
+// nodes 2 to 8, the last two in a row that is node 6, the box that outlines the message as node 9
+// and the inputs after it, the notes and the date in a row that is node 12. Each button follows,
+// with its label after it.
 const MESSAGE: NodeId = NodeId(10);
 const PASSWORD: NodeId = NodeId(11);
 const NOTES: NodeId = NodeId(13);
-const PHONE: NodeId = NodeId(14);
+const DATE: NodeId = NodeId(14);
 const INSERT_SMILEY: NodeId = NodeId(17);
 const START_OVER: NodeId = NodeId(19);
 
@@ -54,13 +55,13 @@ fn the_screen_says_what_is_typed_and_sending_or_clearing_empties_an_input() {
 		"Password: 0 characters",
 		"Notes: 0 lines",
 		"Message edits: 0",
-		"Phone: "
+		"Date: 01012000"
 	]);
 	assert_eq!(given, [
 		(MESSAGE, String::new(), true),
 		(PASSWORD, String::new(), true),
 		(NOTES, String::new(), true),
-		(PHONE, String::new(), true)
+		(DATE, "01012000".to_owned(), true)
 	]);
 
 	app.edit_text(MESSAGE, 1, "hi");
@@ -98,7 +99,7 @@ fn the_screen_says_what_is_typed_and_sending_or_clearing_empties_an_input() {
 				(MESSAGE, String::new(), true),
 				(PASSWORD, String::new(), true),
 				(NOTES, String::new(), true),
-				(PHONE, String::new(), true)
+				(DATE, "01012000".to_owned(), true)
 			]
 		)
 	);
@@ -146,13 +147,13 @@ fn props(app: &mut TestApp, node: NodeId) -> Vec<String> {
 }
 
 #[test]
-fn a_mention_in_the_message_is_bold_and_the_phone_number_is_formatted_to_its_mask() {
+fn a_mention_in_the_message_is_bold_and_the_date_is_formatted_to_its_mask() {
 	let mut app = TestApp::new();
 	app.update(input::open).expect("the app has no window yet");
-	let phone = props(&mut app, PHONE);
+	let date = props(&mut app, DATE);
 	assert!(
-		phone.contains(&"Set(InputMask(\"(###) ###-####\"))".to_owned()),
-		"{phone:?}"
+		date.contains(&"Set(InputMask(\"##/##/####\"))".to_owned()),
+		"{date:?}"
 	);
 
 	app.edit_text(MESSAGE, 1, "hi @ada");

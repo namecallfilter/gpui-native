@@ -104,6 +104,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Whether a batch is being applied, which reports where focus is, and shows or hides the keyboard, once it is done. */
 	private var applying = false
 
+	/** The reports of the edits that the batch being applied made, as formatting a text that it set does. */
+	private val editedInBatch = ArrayList<() -> Unit>()
+
 	/**
 	 * Whether the batch being applied hid the view that had input focus or made the focused input read only, so that its
 	 * end shows or hides the keyboard.
@@ -1291,6 +1294,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		applied = seq
 		Bridge.nativeApplied(seq)
 		if (asksFrame) frameAsked(frameTime)
+		for (report in editedInBatch) report()
+		editedInBatch.clear()
 		reportFocus(always = commandsFocus)
 		backHandlersChanged()
 		drivenValues.wake()
@@ -1927,6 +1932,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * is [revision], with [start] to [end] selected, and lays the nodes out again.
 	 */
 	internal fun textEdited(node: Int, revision: Int, text: String, start: Int, end: Int) {
+		// The app drops a report as of the batch before as one of a text that this batch replaced.
+		if (applying) {
+			editedInBatch.add { textEdited(node, revision, text, start, end) }
+			return
+		}
 		Bridge.nativeTextChanged(applied, node, revision, text, start, end)
 		requestLayout()
 	}

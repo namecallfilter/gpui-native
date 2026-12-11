@@ -1,12 +1,13 @@
 //! A gpui-native app with text inputs: a message that the keyboard's send key sends and clears,
 //! with each mention of someone in it in bold, a password whose action key moves on to the notes,
-//! notes that grow to four lines and scroll past them, and beside them a phone number formatted as
-//! it is typed. At the bottom, above the keyboard while it is up, are a button that focuses the
-//! message, one that puts a smiley in the place of what is selected of the message, and one that
-//! starts over, whatever the user has typed. A line counts the edits of the message that the app
-//! heard. The lines of text and the inputs scroll where they do not fit above the buttons. An input
-//! lightens while it has focus out of touch mode, as after a key. The message's input is outlined
-//! in red while the message is too long.
+//! notes that grow to four lines and scroll past them, and beside them a date in numbers formatted
+//! as it is typed, which the app starts at the digits of 1 January 2000. At the bottom, above the
+//! keyboard while it is up, are a button that focuses the message, one that puts a smiley in the
+//! place of what is selected of the message, and one that starts over, whatever the user has typed.
+//! A line counts the edits of the message that the app heard. The lines of text and the inputs
+//! scroll where they do not fit above the buttons. An input lightens while it has focus out of
+//! touch mode, as after a key. The message's input is outlined in red while the message is too
+//! long.
 
 use std::ops::Range;
 
@@ -34,8 +35,11 @@ const MESSAGE_LIMIT: usize = 20;
 /// What the insert button puts in the place of what is selected of the message.
 const SMILEY: &str = ":)";
 
-/// What the phone number is formatted to as the user types.
-const PHONE_MASK: &str = "(###) ###-####";
+/// What the date is formatted to as the user types.
+const DATE_MASK: &str = "##/##/####";
+
+/// The date that the app starts the date at, in digits, which its input formats to the mask.
+const FIRST_DATE: &str = "01012000";
 
 /// The color of a mention of someone in the message.
 const MENTION: u32 = 0x8a_b4f8;
@@ -45,7 +49,7 @@ pub struct Form {
 	message: Entity<TextInputState>,
 	password: Entity<TextInputState>,
 	notes: Entity<TextInputState>,
-	phone: Entity<TextInputState>,
+	date: Entity<TextInputState>,
 	/// The messages sent, oldest first.
 	sent: Vec<String>,
 	/// How many edits of the message the app heard since it started over.
@@ -54,8 +58,8 @@ pub struct Form {
 }
 
 impl Form {
-	/// The notes, with the phone number beside them.
-	fn notes_and_phone(&self) -> Div {
+	/// The notes, with the date beside them.
+	fn notes_and_date(&self) -> Div {
 		div()
 			.flex()
 			.items_start()
@@ -68,9 +72,9 @@ impl Form {
 					.flex_1(),
 			)
 			.child(
-				field(text_input(&self.phone).hint("Phone"))
-					.input_type(InputType::Phone)
-					.mask(PHONE_MASK)
+				field(text_input(&self.date).hint("Date"))
+					.input_type(InputType::Number)
+					.mask(DATE_MASK)
 					.flex_1(),
 			)
 	}
@@ -81,7 +85,7 @@ impl Render for Form {
 		let message = self.message.read(cx).text();
 		let password = self.password.read(cx).text().chars().count();
 		let notes = self.notes.read(cx).text().lines().count();
-		let phone = self.phone.read(cx).text();
+		let date = self.date.read(cx).text();
 		let focus_message = cx.listener(|form: &mut Self, _: &ClickEvent, window, cx| {
 			form.message.read(cx).focus_handle().focus(window);
 		});
@@ -96,9 +100,11 @@ impl Render for Form {
 			});
 		});
 		let start_over = cx.listener(|form: &mut Self, _: &ClickEvent, window, cx| {
-			for input in [&form.message, &form.password, &form.notes, &form.phone] {
+			for input in [&form.message, &form.password, &form.notes] {
 				input.update(cx, |input, cx| input.replace_text("", cx));
 			}
+			form.date
+				.update(cx, |date, cx| date.replace_text(FIRST_DATE, cx));
 			form.sent.clear();
 			form.edits = 0;
 			window.blur();
@@ -129,7 +135,7 @@ impl Render for Form {
 							.flex()
 							.gap_4()
 							.child(format!("Message edits: {}", self.edits))
-							.child(format!("Phone: {phone}")),
+							.child(format!("Date: {date}")),
 					)
 					.child(
 						div()
@@ -151,7 +157,7 @@ impl Render for Form {
 							.ime_action(ImeAction::Next)
 							.mt_2(),
 					)
-					.child(self.notes_and_phone()),
+					.child(self.notes_and_date()),
 			)
 			.child(
 				button("focus-message", "Focus message")
@@ -231,7 +237,11 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Form>> {
 				message,
 				password: cx.new(TextInputState::new),
 				notes: cx.new(TextInputState::new),
-				phone: cx.new(TextInputState::new),
+				date: cx.new(|cx| {
+					let mut date = TextInputState::new(cx);
+					date.set_text(FIRST_DATE, cx);
+					date
+				}),
 				sent: Vec::new(),
 				edits: 0,
 				_subscription: subscription,

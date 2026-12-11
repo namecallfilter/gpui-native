@@ -149,25 +149,30 @@ class InputTest {
 	}
 
 	@Test
-	fun thePhoneNumberIsFormattedAsItIsTypedOnceTheKeyboardIsDoneComposingAndTheAppHearsOfItSo() {
+	fun theDateIsFormattedAsItIsTypedOnceTheKeyboardIsDoneComposingAndTheAppHearsOfItSo() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
-			focus(scenario, PHONE)
-			type(scenario, PHONE, "555")
-			status(scenario, "Phone: (555") { inputs(it)[PHONE].text.toString() == "(555" }
+			focus(scenario, DATE)
+			scenario.onActivity { inputs(it)[DATE].selectAll() }
+			// An input of numbers takes only digits from the keyboard, and the mask's own characters all the same.
+			type(scenario, DATE, "123")
+			status(scenario, "Date: 12/3") { inputs(it)[DATE].text.toString() == "12/3" }
 
 			// What the keyboard composes is formatted once it is done.
-			scenario.onActivity { inputs(it)[PHONE].onCreateInputConnection(EditorInfo())!!.setComposingText("12", 1) }
-			status(scenario, "Phone: (55512") { inputs(it)[PHONE].text.toString() == "(55512" }
-			scenario.onActivity { inputs(it)[PHONE].onCreateInputConnection(EditorInfo())!!.finishComposingText() }
-			status(scenario, "Phone: (555) 12") { inputs(it)[PHONE].text.toString() == "(555) 12" }
+			scenario.onActivity { inputs(it)[DATE].onCreateInputConnection(EditorInfo())!!.setComposingText("12", 1) }
+			status(scenario, "Date: 12/312") { inputs(it)[DATE].text.toString() == "12/312" }
+			scenario.onActivity { inputs(it)[DATE].onCreateInputConnection(EditorInfo())!!.finishComposingText() }
+			status(scenario, "Date: 12/31/2") { inputs(it)[DATE].text.toString() == "12/31/2" }
 
-			// A letter takes no place of the mask, and the cursor stays after the last digit.
-			type(scenario, PHONE, "x345")
-			status(scenario, "Phone: (555) 123-45") {
-				val phone = inputs(it)[PHONE]
-				phone.text.toString() == "(555) 123-45" && phone.selectionStart == phone.text.length
+			type(scenario, DATE, "024")
+			status(scenario, "Date: 12/31/2024") {
+				val date = inputs(it)[DATE]
+				date.text.toString() == "12/31/2024" && date.selectionStart == date.text.length
 			}
+
+			// The app hears of the format of the digits that it sets.
+			scenario.onActivity { click(it, "Start over") }
+			status(scenario, FIRST_DATE_STATUS, settled = ::cleared)
 		}
 	}
 
@@ -531,8 +536,11 @@ class InputTest {
 	/** Whether the message is in a box that outlines it. */
 	private fun outlined(activity: GpuiActivity): Boolean = Drawn(inputs(activity)[MESSAGE].parent as View).at(0, 0) == OUTLINE
 
-	/** Whether every input of [activity] is empty and none has input focus. */
-	private fun cleared(activity: GpuiActivity): Boolean = inputs(activity).none { it.isFocused || it.text.isNotEmpty() }
+	/** Whether every input of [activity] but the date is empty, the date is the first one, and none has input focus. */
+	private fun cleared(activity: GpuiActivity): Boolean {
+		val inputs = inputs(activity)
+		return inputs.none { it.isFocused } && inputs.take(DATE).all { it.text.isEmpty() } && inputs[DATE].text.toString() == FIRST_DATE
+	}
 
 	/** Taps the input [index] and waits until it has input focus. */
 	private fun focus(scenario: ActivityScenario<GpuiActivity>, index: Int) {
@@ -595,7 +603,7 @@ class InputTest {
 		return "the keyboard app $keyboard reports ${state.joinToString(" ")}"
 	}
 
-	/** The views of the inputs: the message, the password, the notes and the phone number beside them. */
+	/** The views of the inputs: the message, the password, the notes and the date beside them. */
 	private fun inputs(activity: GpuiActivity): List<EditText> {
 		val inputs = ArrayList<EditText>()
 		collectInputs(activity.findViewById(android.R.id.content), inputs)
@@ -617,7 +625,7 @@ class InputTest {
 		const val MESSAGE = 0
 		const val PASSWORD = 1
 		const val NOTES = 2
-		const val PHONE = 3
+		const val DATE = 3
 		const val INPUTS = 4
 
 		const val INPUT = 0xff2b2d31.toInt()
@@ -628,8 +636,12 @@ class InputTest {
 		/** The lines that say what the app has of each input and how many edits of the message it heard. */
 		const val STATUS = 6
 
+		/** The date that the app starts the date at, as its input shows it once it is formatted. */
+		const val FIRST_DATE = "01/01/2000"
+		const val FIRST_DATE_STATUS = "Date: $FIRST_DATE"
+
 		/** The lines of status of an app that is as it starts. */
-		val START = listOf("Message: ", "Sent: ", "Password: 0 characters", "Notes: 0 lines", "Message edits: 0", "Phone: ")
+		val START = listOf("Message: ", "Sent: ", "Password: 0 characters", "Notes: 0 lines", "Message edits: 0", FIRST_DATE_STATUS)
 
 		/** A message wider than the screen, which an input of one line does not wrap. */
 		const val LONG = "A message that is much too long to fit on one line of the narrowest of screens"
