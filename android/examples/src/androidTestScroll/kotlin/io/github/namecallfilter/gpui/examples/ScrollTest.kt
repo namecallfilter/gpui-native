@@ -628,12 +628,12 @@ class ScrollTest {
 	}
 
 	/**
-	 * Flings the chips from the middle of [from] by most of a chip, which is less than a chip after the touch slop, in a
-	 * twentieth of a second, to the right if [direction] is 1 and to the left if it is -1.
+	 * Flings the chips from the middle of [from] by a quarter of a chip, which leaves them nearer the chip they were at
+	 * than the next, in a twentieth of a second, to the right if [direction] is 1 and to the left if it is -1.
 	 */
 	private fun flingChips(scenario: ActivityScenario<GpuiActivity>, from: Rect, direction: Int) {
 		val density = onActivity(scenario) { it.resources.displayMetrics.density }
-		val to = Rect(from).apply { offset((direction * CHIP * 3 / 4 * density).roundToInt(), 0) }
+		val to = Rect(from).apply { offset((direction * CHIP / 4 * density).roundToInt(), 0) }
 		fling(Text("", from), Text("", to))
 	}
 

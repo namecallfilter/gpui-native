@@ -187,6 +187,9 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 
 	private val rtl = host.rtl
 
+	/** Whether the finger that is down stopped a settle. */
+	private var caught = false
+
 	/** How far `HorizontalScrollView` scrolls. */
 	private val endX get() = max(0, content.width - width)
 
@@ -221,15 +224,22 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
 		inSight(super.getChildVisibleRect(child, r, offset), r)
 
-	// A touch that a child takes, which may have stopped a settle, ends here too.
+	// A touch that a child takes ends here too.
 	override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-		if (ev.actionMasked == MotionEvent.ACTION_DOWN) glide.stop()
+		if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+			caught = glide.running && glide.settling
+			glide.stop()
+		}
 		val handled = super.dispatchTouchEvent(ev)
 		val ended = ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL
 		// A fling has started a settle of its own.
 		if (ended && snapOffsets.isNotEmpty() && !glide.running) settle(snapPoint(offsetX, 0f, flung = false), 0f)
 		return handled
 	}
+
+	// A touch that stops a settle is the view's, as one that stops a fling is `HorizontalScrollView`'s, and clicks no child.
+	override fun onInterceptTouchEvent(ev: MotionEvent) =
+		ev.actionMasked == MotionEvent.ACTION_DOWN && caught || super.onInterceptTouchEvent(ev)
 
 	override fun fling(velocityX: Int) {
 		if (snapOffsets.isEmpty()) return super.fling(velocityX)
@@ -331,7 +341,8 @@ internal class Glide<V>(private val view: V) : Choreographer.FrameCallback where
 		private set
 
 	/** Whether the glide settles the view, which moves the values that its scrolls move, as the scroll before it did. */
-	private var settling = false
+	var settling = false
+		private set
 
 	/** Whether the glide is scrolling the view now. */
 	var stepping = false
