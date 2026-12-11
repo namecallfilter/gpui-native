@@ -96,6 +96,7 @@ class NavigationTest {
 
 		tap(tab(scenario, "Inbox"))
 		awaitTop(scenario, "Message $message")
+		awaitKeyboardGone(scenario)
 		back()
 		awaitTop(scenario, "Messages")
 		assertEquals("the inbox kept how far it was scrolled", scrolled, onActivity(scenario) { rows(it).scrollY })
