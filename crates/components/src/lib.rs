@@ -16,7 +16,10 @@
 //!   number of elements, as a card does in a column, takes them as its children through
 //!   [`ParentElement`](gpui::ParentElement), as a div does. A navigation drawer takes the rest of
 //!   the UI as its children, and the content of its sheet in a [`DrawerSheet`], which takes it as
-//!   its own children. A button group, which lays out its
+//!   its own children. A swipe-to-dismiss box takes the content that a swipe moves as its
+//!   children, and what is behind it in [`SwipeToDismissBox::background_content`]. A tab pager
+//!   takes its pages as its children, and its tabs with [`TabPager::tab`] and [`TabPager::tabs`].
+//!   A button group, which lays out its
 //!   buttons itself, takes them with [`ButtonGroup::button`] and [`ButtonGroup::buttons`], as a
 //!   connected button group does with [`ConnectedButtonGroup::button`] and
 //!   [`ConnectedButtonGroup::buttons`], a tab row does with [`TabRow::tab`] and
@@ -126,9 +129,11 @@ mod slider;
 mod snackbar;
 mod split_button;
 mod state;
+mod swipe_to_dismiss_box;
 mod switch;
 mod tab;
 mod tab_navigator;
+mod tab_pager;
 mod tab_row;
 mod text_field;
 mod theme;
@@ -183,9 +188,11 @@ pub use snackbar::{
 	SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
 };
 pub use split_button::SplitButton;
+pub use swipe_to_dismiss_box::{SwipeToDismissBox, SwipeToDismissBoxState, SwipeToDismissBoxValue};
 pub use switch::Switch;
 pub use tab::Tab;
 pub use tab_navigator::TabNavigator;
+pub use tab_pager::{PagerState, TabPager};
 pub use tab_row::TabRow;
 pub use text_field::TextField;
 pub use theme::{Colors, Theme};

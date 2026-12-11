@@ -1502,6 +1502,16 @@ features and font fallbacks.
   - The app keeps the routes of its stacks with `SaveState` as they change, and gives them to `set_stack` once
     `RestoredState` returns them. What a screen's views hold, such as a draft or how far a list is scrolled, is not
     kept across process death unless the app keeps it in the route or with the state.
+- **Swipes that dismiss and pages that tabs go through**, which GPUI lacks, are the `SwipeToDismissBox` and the
+  `TabPager` of `gpui-native-components`. The host moves a box's content, or the pages, with the finger and settles
+  them whether or not the app thread is free, and the app's state hears where they settled.
+  - A swipe-to-dismiss box settles its content back in the box or out of it at either side, by Compose's thresholds,
+    and tells the app the side it was dismissed to. Its background content binds props to the content's offset, to
+    differ on each side.
+  - A tab pager is a tab row over pages that a tab or a swipe goes through, one at a time. All of its pages stay
+    mounted, so each keeps its state, such as how far it is scrolled, while another is shown. A click on a tab scrolls
+    the pages to its page with an animation, and a swipe settles on a page, whose tab the row then selects. It is not a
+    paged `list`: a list moves to a page that the app scrolls it to with no animation.
 - **Passkeys**, which GPUI lacks, are two methods of the host's own through Android's Credential Manager, which shows
   its sheet over the Activity that shows the app. `CreatePasskey` makes one from the JSON of WebAuthn's creation
   options and returns the JSON of its registration, or `None` if the user closed the sheet. `GetPasskey` signs in
