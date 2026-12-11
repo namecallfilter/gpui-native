@@ -21,8 +21,8 @@ use gpui_native_wire::{
 
 use crate::support::{self, frames};
 
-const PRIMARY: Rgba = Rgba(0x6750_a4ff);
-const SECONDARY_CONTAINER: Rgba = Rgba(0xe8de_f8ff);
+pub(crate) const PRIMARY: Rgba = Rgba(0x6750_a4ff);
+pub(crate) const SECONDARY_CONTAINER: Rgba = Rgba(0xe8de_f8ff);
 /// `on_surface` at 38%.
 const DISABLED_ACTIVE: Rgba = Rgba(0x1d1b_2061);
 /// `on_surface` at 12%.
@@ -45,7 +45,7 @@ const AT_ONCE: Timing = Timing {
 /// A quad of a slider's drawing, in dp from the canvas's top left, and its corners from the top
 /// left clockwise.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Shape {
+pub(crate) struct Shape {
 	x: f32,
 	y: f32,
 	width: f32,
@@ -54,9 +54,24 @@ struct Shape {
 	color: Rgba,
 }
 
+impl Shape {
+	/// The shape `moved` of the way from this one to `to`, in this one's color.
+	pub(crate) fn lerp(self, to: Self, moved: f32) -> Self {
+		let lerp = |a: f32, b: f32| a + (b - a) * moved;
+		Self {
+			x: lerp(self.x, to.x),
+			y: lerp(self.y, to.y),
+			width: lerp(self.width, to.width),
+			height: lerp(self.height, to.height),
+			corners: [0, 1, 2, 3].map(|corner| lerp(self.corners[corner], to.corners[corner])),
+			color: self.color,
+		}
+	}
+}
+
 /// The part of the track from `from` to `to` dp from the canvas's left, with `start` and `end`
 /// corners.
-fn bar(from: f32, to: f32, start: f32, end: f32, color: Rgba) -> Shape {
+pub(crate) fn bar(from: f32, to: f32, start: f32, end: f32, color: Rgba) -> Shape {
 	Shape {
 		x: from,
 		y: 14.,
@@ -68,7 +83,7 @@ fn bar(from: f32, to: f32, start: f32, end: f32, color: Rgba) -> Shape {
 }
 
 /// A dot 4 dp across on the middle of the track, `x` dp from the canvas's left.
-fn dot(x: f32, color: Rgba) -> Shape {
+pub(crate) fn dot(x: f32, color: Rgba) -> Shape {
 	Shape {
 		x: x - 2.,
 		y: 20.,
@@ -80,7 +95,7 @@ fn dot(x: f32, color: Rgba) -> Shape {
 }
 
 /// A thumb `width` dp wide whose middle is `x` dp from the canvas's left.
-fn thumb(x: f32, width: f32, color: Rgba) -> Shape {
+pub(crate) fn thumb(x: f32, width: f32, color: Rgba) -> Shape {
 	Shape {
 		x: x - width / 2.,
 		y: 0.,
@@ -105,7 +120,7 @@ fn inactive(x: f32, width: f32, track: Rgba, end: Rgba) -> [Shape; 2] {
 	]
 }
 
-fn shapes(list: &DisplayList<'_>) -> Vec<Shape> {
+pub(crate) fn shapes(list: &DisplayList<'_>) -> Vec<Shape> {
 	let shapes = list.commands().map(|command| {
 		let Command::Quad(quad) = command else {
 			panic!("a slider is drawn of quads: {command:?}");
@@ -134,10 +149,15 @@ fn shapes(list: &DisplayList<'_>) -> Vec<Shape> {
 	shapes.collect()
 }
 
+/// Whether `a` and `b` are as many shapes, each in the color of the other's at its place.
+pub(crate) fn alike(a: &[Shape], b: &[Shape]) -> bool {
+	a.len() == b.len() && iter::zip(a, b).all(|(a, b)| a.color == b.color)
+}
+
 /// What `drawings` show at `number`, as the host moves each number of the drawing straight between
 /// the two ends of the interval that `number` is in, the later of two at the stop between them.
 /// Each interval's ends are the same shapes in the same colors, moved.
-fn at(drawings: &Drawings<'_>, number: f32) -> Vec<Shape> {
+pub(crate) fn at(drawings: &Drawings<'_>, number: f32) -> Vec<Shape> {
 	let mut start = drawings.start();
 	let mut shown = None;
 	let mut last = Vec::new();
@@ -149,22 +169,13 @@ fn at(drawings: &Drawings<'_>, number: f32) -> Vec<Shape> {
 			"the drawing moves straight"
 		);
 		let (from, to) = (shapes(&interval.from), shapes(&interval.to));
-		let same = from.len() == to.len() && iter::zip(&from, &to).all(|(a, b)| a.color == b.color);
 		assert!(
-			same,
+			alike(&from, &to),
 			"the ends of an interval are the same shapes: {from:?} and {to:?}"
 		);
 		if shown.is_none() && number < interval.end {
 			let moved = ((number - start) / (interval.end - start)).max(0.);
-			let lerp = |a: f32, b: f32| a + (b - a) * moved;
-			let shapes = iter::zip(&from, &to).map(|(a, b)| Shape {
-				x: lerp(a.x, b.x),
-				y: lerp(a.y, b.y),
-				width: lerp(a.width, b.width),
-				height: lerp(a.height, b.height),
-				corners: [0, 1, 2, 3].map(|corner| lerp(a.corners[corner], b.corners[corner])),
-				color: a.color,
-			});
+			let shapes = iter::zip(&from, &to).map(|(a, b)| a.lerp(*b, moved));
 			shown = Some(shapes.collect());
 		}
 		start = interval.end;
@@ -203,7 +214,7 @@ fn drawn(slider: impl Fn() -> Slider + 'static, width: f32, number: f32) -> Vec<
 }
 
 /// Asserts that `actual` are `expected`, to within a thousandth of a dp.
-fn assert_shapes(actual: &[Shape], expected: &[Shape]) {
+pub(crate) fn assert_shapes(actual: &[Shape], expected: &[Shape]) {
 	let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
 	let same = actual.len() == expected.len()
 		&& iter::zip(actual, expected).all(|(a, b)| {
@@ -219,14 +230,14 @@ fn assert_shapes(actual: &[Shape], expected: &[Shape]) {
 
 /// The batch that adds what `build` returns, the first that the app sends: the slider observes its
 /// value in the next.
-fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
+pub(crate) fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
 	let mut app = TestApp::new();
 	support::open(&mut app, move || build().into_any_element());
 	added(&mut app)
 }
 
 /// The first batch of those that the app has sent since the last call.
-fn added(app: &mut TestApp) -> Vec<u8> {
+pub(crate) fn added(app: &mut TestApp) -> Vec<u8> {
 	app.take_batches().remove(0)
 }
 
@@ -334,7 +345,7 @@ impl Listening {
 }
 
 /// The values that `bytes` creates, the number each starts at, and what moves each.
-fn created(bytes: &[u8]) -> Vec<(ValueId, f32, ValueSource)> {
+pub(crate) fn created(bytes: &[u8]) -> Vec<(ValueId, f32, ValueSource)> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let created = batch.ops().filter_map(|op| match op {
 		Op::CreateValue {
@@ -348,7 +359,7 @@ fn created(bytes: &[u8]) -> Vec<(ValueId, f32, ValueSource)> {
 }
 
 /// The canvases that `bytes` creates.
-fn canvases(bytes: &[u8]) -> Vec<NodeId> {
+pub(crate) fn canvases(bytes: &[u8]) -> Vec<NodeId> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	batch
 		.ops()

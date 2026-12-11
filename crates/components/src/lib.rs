@@ -171,7 +171,7 @@ pub use route::{LinkParams, Links, Route};
 pub use shape::Shapes;
 pub use short_navigation_bar::{ShortNavigationBar, ShortNavigationBarItem};
 pub use side_sheet::{ModalSideSheet, StandardSideSheet};
-pub use slider::Slider;
+pub use slider::{RangeSlider, Slider};
 pub use snackbar::{
 	SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
 };

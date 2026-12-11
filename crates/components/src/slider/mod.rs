@@ -32,6 +32,10 @@ use gpui::{
 use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::{ColorScheme, Theme};
 
+mod range;
+
+pub use range::RangeSlider;
+
 /// The height of a slider's track, in dp.
 const TRACK_HEIGHT: f32 = 16.;
 
@@ -187,33 +191,6 @@ impl Slider {
 		self.disabled = disabled;
 		self
 	}
-
-	fn colors(&self, scheme: &ColorScheme) -> Colors {
-		if self.disabled {
-			let on_surface = |opacity: f32| Rgba {
-				a: opacity,
-				..scheme.on_surface
-			};
-			Colors {
-				thumb: scheme
-					.surface
-					.blend(on_surface(DISABLED_ACTIVE_OPACITY))
-					.into(),
-				active: on_surface(DISABLED_ACTIVE_OPACITY).into(),
-				inactive: on_surface(DISABLED_INACTIVE_OPACITY).into(),
-				active_stop: on_surface(DISABLED_INACTIVE_OPACITY).into(),
-				inactive_stop: on_surface(DISABLED_ACTIVE_OPACITY).into(),
-			}
-		} else {
-			Colors {
-				thumb: scheme.primary.into(),
-				active: scheme.primary.into(),
-				inactive: scheme.secondary_container.into(),
-				active_stop: scheme.secondary_container.into(),
-				inactive_stop: scheme.primary.into(),
-			}
-		}
-	}
 }
 
 impl Styled for Slider {
@@ -229,7 +206,7 @@ impl RenderOnce for Slider {
 			start: *self.range.start(),
 			end: *self.range.end(),
 			steps: self.steps,
-			colors: self.colors(&scheme),
+			colors: colors(&scheme, self.disabled),
 		};
 		let value = track.snapped(self.value);
 		let state = window.use_keyed_state(self.id.clone(), cx, |window, cx| {
@@ -264,7 +241,7 @@ impl RenderOnce for Slider {
 				.presses(&press)
 				.drag(drag.bounds(track.start..=track.end).presses(&press))
 				.on_range_action(move |action, window, cx| {
-					if let Some(asked) = track.asked(value, *action) {
+					if let Some(asked) = track.asked(value, *action, track.start..=track.end) {
 						state.update(cx, |position, cx| position.tell(asked, window, cx));
 					}
 				});
@@ -416,6 +393,34 @@ impl Position {
 	}
 }
 
+/// The colors of a slider that is `disabled` or not, in `scheme`.
+fn colors(scheme: &ColorScheme, disabled: bool) -> Colors {
+	if disabled {
+		let on_surface = |opacity: f32| Rgba {
+			a: opacity,
+			..scheme.on_surface
+		};
+		Colors {
+			thumb: scheme
+				.surface
+				.blend(on_surface(DISABLED_ACTIVE_OPACITY))
+				.into(),
+			active: on_surface(DISABLED_ACTIVE_OPACITY).into(),
+			inactive: on_surface(DISABLED_INACTIVE_OPACITY).into(),
+			active_stop: on_surface(DISABLED_INACTIVE_OPACITY).into(),
+			inactive_stop: on_surface(DISABLED_ACTIVE_OPACITY).into(),
+		}
+	} else {
+		Colors {
+			thumb: scheme.primary.into(),
+			active: scheme.primary.into(),
+			inactive: scheme.secondary_container.into(),
+			active_stop: scheme.secondary_container.into(),
+			inactive_stop: scheme.primary.into(),
+		}
+	}
+}
+
 /// The colors of a slider's thumb, of its track up to the thumb and after it, and of the stops on
 /// each of the two.
 #[derive(Clone, Copy)]
@@ -556,11 +561,13 @@ impl Track {
 		}
 	}
 
-	/// The value that an accessibility service asks for with `action` of the slider at `value`,
-	/// on the stop nearest to it, or `None` if the slider is there already.
-	fn asked(self, value: f32, action: RangeAction) -> Option<f32> {
+	/// The value that an accessibility service asks for with `action` of a thumb at `value` that
+	/// moves within `bounds`, on the stop nearest to it, or `None` if the thumb is there already.
+	/// A thumb without stops moves a twentieth of its bounds.
+	fn asked(self, value: f32, action: RangeAction, bounds: RangeInclusive<f32>) -> Option<f32> {
+		let (least, most) = bounds.into_inner();
 		let part = if self.steps == 0 {
-			(self.end - self.start) / ACCESSIBILITY_PARTS
+			(most - least) / ACCESSIBILITY_PARTS
 		} else {
 			(self.end - self.start) / (f32::from(self.steps) + 1.)
 		};
@@ -570,12 +577,16 @@ impl Track {
 			RangeAction::Decrement => value - part,
 			_ => return None,
 		};
-		let asked = asked.clamp(self.start, self.end);
+		let asked = asked.clamp(least, most);
 		// Compose's `setProgress` takes the higher of two stops as near as each other.
 		let asked = if self.steps == 0 {
 			asked
 		} else {
-			nearest(self.values().rev(), asked)
+			let within = self
+				.values()
+				.rev()
+				.filter(|stop| (least..=most).contains(stop));
+			nearest(within, asked)
 		};
 		#[expect(
 			clippy::float_cmp,
@@ -612,29 +623,14 @@ impl Track {
 		let layout = Layout::new(bounds.size.width, self.steps);
 		let colors = self.colors;
 		let shown = layout.thumb(middle);
-		let thumb = place.thumb;
-		let bar = |from: f32, to: f32, start: f32, end: f32, color: Hsla| {
-			let corners = Corners {
-				top_left: px(start),
-				top_right: px(end),
-				bottom_right: px(end),
-				bottom_left: px(start),
-			};
-			let top = (THUMB_HEIGHT - TRACK_HEIGHT) / 2.;
-			let width = (to - from).max(0.);
-			fill(
-				Bounds::new(at(bounds, from, top), size(px(width), px(TRACK_HEIGHT))),
-				corners,
-				color,
-			)
-		};
+		let thumb_at = place.thumb;
 		let end = layout.length;
 		if end - (shown + TRACK_GAP) > TRACK_CORNER {
 			let inactive = bar(
-				thumb + TRACK_GAP,
+				bounds,
+				thumb_at + TRACK_GAP,
 				end,
-				TRACK_INSIDE_CORNER,
-				TRACK_CORNER,
+				[TRACK_INSIDE_CORNER, TRACK_CORNER],
 				colors.inactive,
 			);
 			window.paint_quad(inactive);
@@ -642,23 +638,15 @@ impl Track {
 		}
 		if shown - TRACK_GAP > TRACK_CORNER {
 			let active = bar(
+				bounds,
 				0.,
-				thumb - TRACK_GAP,
-				TRACK_CORNER,
-				TRACK_INSIDE_CORNER,
+				thumb_at - TRACK_GAP,
+				[TRACK_CORNER, TRACK_INSIDE_CORNER],
 				colors.active,
 			);
 			window.paint_quad(active);
 		}
-		let bounds = Bounds::new(
-			at(bounds, thumb - thumb_width / 2., 0.),
-			size(px(thumb_width), px(THUMB_HEIGHT)),
-		);
-		window.paint_quad(fill(
-			bounds,
-			Corners::all(px(thumb_width / 2.)),
-			colors.thumb,
-		));
+		window.paint_quad(thumb(bounds, thumb_at, thumb_width, colors.thumb));
 	}
 
 	/// Paints in `bounds` the dot at `fraction` of the range as Compose draws it with the thumb at
@@ -695,6 +683,34 @@ fn fill(bounds: Bounds<Pixels>, corners: Corners<Pixels>, color: Hsla) -> PaintQ
 		transparent_black(),
 		BorderStyle::default(),
 	)
+}
+
+/// A part of a slider's track in `bounds` from `from` to `to` px along it, with the corners at its
+/// start and at its end `corners` dp round.
+fn bar(bounds: Bounds<Pixels>, from: f32, to: f32, corners: [f32; 2], color: Hsla) -> PaintQuad {
+	let [start, end] = corners.map(px);
+	let corners = Corners {
+		top_left: start,
+		top_right: end,
+		bottom_right: end,
+		bottom_left: start,
+	};
+	let top = (THUMB_HEIGHT - TRACK_HEIGHT) / 2.;
+	let width = (to - from).max(0.);
+	fill(
+		Bounds::new(at(bounds, from, top), size(px(width), px(TRACK_HEIGHT))),
+		corners,
+		color,
+	)
+}
+
+/// A slider's thumb in `bounds`, `width` dp wide, with its middle `x` px along its track.
+fn thumb(bounds: Bounds<Pixels>, x: f32, width: f32, color: Hsla) -> PaintQuad {
+	let bounds = Bounds::new(
+		at(bounds, x - width / 2., 0.),
+		size(px(width), px(THUMB_HEIGHT)),
+	);
+	fill(bounds, Corners::all(px(width / 2.)), color)
 }
 
 /// A dot 4 dp across on the middle of a slider's track in `bounds`, `x` px along it.

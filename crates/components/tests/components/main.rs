@@ -23,6 +23,7 @@ mod menu;
 mod navigation_drawer;
 mod navigator;
 mod radio_button;
+mod range_slider;
 mod route;
 mod short_navigation_bar;
 mod side_sheet;

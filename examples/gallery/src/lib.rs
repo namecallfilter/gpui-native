@@ -51,6 +51,7 @@ mod navigator;
 mod outlined_text_fields;
 mod progress;
 mod radio_buttons;
+mod range_sliders;
 mod shapes;
 mod side_sheets;
 mod sliders;
@@ -90,6 +91,7 @@ const SECTIONS: &[Section] = &[
 	radio_buttons::SECTION,
 	switches::SECTION,
 	sliders::SECTION,
+	range_sliders::SECTION,
 	text_fields::SECTION,
 	outlined_text_fields::SECTION,
 	tabs::SECTION,
