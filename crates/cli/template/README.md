@@ -1,7 +1,9 @@
 # {{name}}
 
 A [gpui-native](https://github.com/namecallfilter/gpui-native) app. `src/lib.rs` is its Rust library and `app/` the
-Android app that shows it, which builds the engine and the host from the checkout of gpui-native in `{{gpui}}`.
+Android app that shows it, which builds the engine and the host from the checkout of gpui-native in `{{gpui}}`. The
+`components` and `material-symbols` features of its `gpui` dependency add Material's components and icons, as
+`gpui::components` and `gpui::material_symbols`.
 
 Building it needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
 [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK, which `ANDROID_HOME` or `sdk.dir` in

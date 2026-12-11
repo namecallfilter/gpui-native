@@ -1,17 +1,20 @@
 [package]
 name = "gpui-native-video"
-version = "0.0.0"
+version.workspace = true
 description = "A gpui-native plugin that plays a video with Media3's ExoPlayer and shows it in Android views."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui" }
+gpui.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui = { workspace = true, features = ["test-support"] }
 gpui-native-wire.workspace = true
 
 [lints]

@@ -8,8 +8,8 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gpui = { package = "gpui-native", path = "{{gpui}}/crates/gpui" }
+gpui = { package = "gpui-native", path = "{{gpui}}/crates/gpui-native" }
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "{{gpui}}/crates/gpui", features = ["test-support"] }
+gpui = { package = "gpui-native", path = "{{gpui}}/crates/gpui-native", features = ["test-support"] }
 gpui-native-wire = { path = "{{gpui}}/crates/wire" }

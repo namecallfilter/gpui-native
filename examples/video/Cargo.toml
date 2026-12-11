@@ -10,12 +10,12 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui" }
+gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
 gpui-native-video = { path = "../../plugins/video" }
 serde.workspace = true
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
 gpui-native-layout.workspace = true
 gpui-native-wire.workspace = true
 

@@ -11,13 +11,13 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 anyhow.workspace = true
-gpui = { package = "gpui-native", path = "../../crates/gpui" }
+gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
 gpui-native-components = { path = "../../crates/components" }
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
 gpui-native-wire.workspace = true
 
 [lints]

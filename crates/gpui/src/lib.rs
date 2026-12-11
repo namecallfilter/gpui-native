@@ -3,6 +3,9 @@
 //! The value types (geometry, colors, styles and the [`Styled`] helper methods) and parts of the
 //! entity and element API are adapted from GPUI; `UPSTREAM.md` at the repository root lists each
 //! file and what was changed. What GPUI does not have is in [`native`].
+//!
+//! This is the engine of gpui-native. An app takes it through the `gpui-native` crate, which
+//! re-exports it whole and adds, with features, the crates that are built on it.
 
 extern crate self as gpui;
 

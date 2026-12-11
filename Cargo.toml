@@ -3,9 +3,13 @@ members = ["crates/*", "examples/*", "plugins/*"]
 resolver = "3"
 
 [workspace.package]
+version = "0.0.0"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/namecallfilter/gpui-native"
+readme = "README.md"
+keywords = ["gpui", "android", "ui", "gui", "mobile"]
+categories = ["gui", "os::android-apis"]
 
 [workspace.dependencies]
 android_logger = { version = "0.15.1", default-features = false }
@@ -16,7 +20,10 @@ collections = { package = "gpui_collections", version = "0.2.2" }
 derive_more = "2.1.1"
 futures-channel = "0.3.34"
 futures-core = "0.3.34"
+gpui = { package = "gpui-native-core", path = "crates/gpui", version = "0.0.0" }
+gpui-native-components = { path = "crates/components", version = "0.0.0" }
 gpui-native-layout = { path = "crates/layout", version = "0.0.0" }
+gpui-native-material-symbols = { path = "crates/material-symbols", version = "0.0.0" }
 gpui-native-wire = { path = "crates/wire", version = "0.0.0" }
 gpui_macros = { package = "gpui-macros", version = "0.2.2" }
 http = "1.6.0"

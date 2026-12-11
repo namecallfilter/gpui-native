@@ -1,10 +1,13 @@
 [package]
 name = "gpui-native-layout"
-version = "0.0.0"
+version.workspace = true
 description = "The main-thread layout tree of gpui-native: wire batches in, view frames out."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 gpui-native-wire.workspace = true

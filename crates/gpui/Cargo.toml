@@ -1,10 +1,13 @@
 [package]
-name = "gpui-native"
-version = "0.0.0"
-description = "GPUI's API shape for Android, rendered with real Android views."
+name = "gpui-native-core"
+version.workspace = true
+description = "The engine of gpui-native, which apps take through the gpui-native crate."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [lib]
 name = "gpui"
