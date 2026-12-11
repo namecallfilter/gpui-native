@@ -2207,6 +2207,18 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun aspectRatio(value: Float?) = Unit
 
+		override fun gridColumns(value: Int?) = Unit
+
+		override fun gridRows(value: Int?) = Unit
+
+		override fun gridColumnStart(tag: Int, value: Int) = Unit
+
+		override fun gridColumnEnd(tag: Int, value: Int) = Unit
+
+		override fun gridRowStart(tag: Int, value: Int) = Unit
+
+		override fun gridRowEnd(tag: Int, value: Int) = Unit
+
 		override fun position(value: Int) = Unit
 
 		override fun insetTop(tag: Int, value: Float) = Unit
@@ -3142,6 +3154,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			set(Wire.PropId.DISPLAY, Wire.PropId.PADDING_LEFT + 1)
 			set(Wire.PropId.FLEX_SHRINK)
 			set(Wire.PropId.MARGIN_TOP, Wire.PropId.INSET_LEFT + 1)
+			set(Wire.PropId.GRID_COLUMNS, Wire.PropId.GRID_ROW_END + 1)
 			set(Wire.PropId.AVOID_KEYBOARD)
 			set(Wire.PropId.SAFE_AREA_PADDING)
 			set(Wire.PropId.TRACKED_FRAME)

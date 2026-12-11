@@ -6,13 +6,13 @@ use gpui_native_wire::{
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect,
 	Command, ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf,
 	Drag, DragKind, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf,
-	FrameQuantity, Gradient, GradientKind, Header, ImageLoad, ImageRect, InlineImage, Interval,
-	Length, LineCap, LineJoin, LinearGradient, LiveRegion, Mapping, MappingBuf, NodeId, NodeKind,
-	ObjectFit, Op, OutlineBuf, Paint, Pinch, PointerPhase, Position, Prop, PropChange, PropId,
-	Quad, RadialGradient, Repeat, Rgba, Role, Rows, Segment, Sides, SnapPointsBuf, StopsBuf,
-	Stroke, SystemBarIcons, TextLine, TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform,
-	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
-	WIRE_VERSION,
+	FrameQuantity, Gradient, GradientKind, GridPlacement, Header, ImageLoad, ImageRect,
+	InlineImage, Interval, Length, LineCap, LineJoin, LinearGradient, LiveRegion, Mapping,
+	MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Paint, Pinch, PointerPhase, Position,
+	Prop, PropChange, PropId, Quad, RadialGradient, Repeat, Rgba, Role, Rows, Segment, Sides,
+	SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons, TextLine, TextRun, TextRunsBuf, Timing,
+	TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf,
+	ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -209,6 +209,40 @@ fn the_box_and_flex_props_have_the_pinned_bytes() {
 		57, 0, 1,                           // Position = Absolute
 		59, 0, 1, 0x00, 0x00, 0x00, 0xc0,   // InsetRight = Dp(-2.0)
 		0, 0,
+	]);
+}
+
+#[test]
+fn the_grid_props_have_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(
+		NodeId(3),
+		[
+			Prop::Display(Display::Grid),
+			Prop::GridColumns(Some(0x0102)),
+			Prop::GridRows(None),
+			Prop::GridColumnStart(GridPlacement::Line(-2)),
+			Prop::GridColumnEnd(GridPlacement::Span(3)),
+			Prop::GridRowStart(GridPlacement::Auto),
+		]
+		.map(PropChange::Set),
+	);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		1, 0, 3,                // Display = Grid
+		100, 0, 1, 2, 1,        // GridColumns = Some(0x0102)
+		101, 0, 0,              // GridRows = None
+		102, 0, 1, 0xfe, 0xff,  // GridColumnStart = Line(-2)
+		103, 0, 2, 3, 0,        // GridColumnEnd = Span(3)
+		104, 0, 0,              // GridRowStart = Auto
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(Display(Grid)), Set(GridColumns(Some(258))), \
+		 Set(GridRows(None)), Set(GridColumnStart(Line(-2))), Set(GridColumnEnd(Span(3))), \
+		 Set(GridRowStart(Auto))] }"
 	]);
 }
 

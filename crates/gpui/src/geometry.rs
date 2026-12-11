@@ -17,7 +17,7 @@ use core::fmt::Debug;
 use std::cmp::{self, PartialOrd};
 use std::fmt::{self, Display};
 use std::hash::Hash;
-use std::ops::{Add, Div, Mul, MulAssign, Neg, Sub};
+use std::ops::{Add, Div, Mul, MulAssign, Neg, Range, Sub};
 
 use anyhow::{Context as _, anyhow};
 use derive_more::{Add, AddAssign, Div, DivAssign, Mul, Neg, Sub, SubAssign};
@@ -3737,6 +3737,27 @@ impl From<()> for Length {
 	fn from(_: ()) -> Self {
 		Self::Definite(DefiniteLength::default())
 	}
+}
+
+/// A location in a grid layout.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, Default)]
+pub struct GridLocation {
+	/// The rows this item uses within the grid.
+	pub row: Range<GridPlacement>,
+	/// The columns this item uses within the grid.
+	pub column: Range<GridPlacement>,
+}
+
+/// The placement of an item within a grid layout's column or row.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize, Default)]
+pub enum GridPlacement {
+	/// The grid line index to place this item.
+	Line(i16),
+	/// The number of grid lines to span.
+	Span(u16),
+	/// Automatically determine the placement, equivalent to Span(1)
+	#[default]
+	Auto,
 }
 
 /// Provides a trait for types that can calculate half of their value.

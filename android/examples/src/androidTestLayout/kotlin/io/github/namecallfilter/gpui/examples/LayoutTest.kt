@@ -44,6 +44,11 @@ class LayoutTest {
 	}
 
 	@Test
+	fun aGridSharesItsWidthBetweenItsColumnsAndPlacesEachBoxInItsCells() {
+		assertFrames("I1" to listOf(0, 0, 130, 20), "I2" to listOf(140, 0, 60, 20), "I3" to listOf(0, 30, 60, 20), "I4" to listOf(140, 30, 60, 20))
+	}
+
+	@Test
 	fun aBoxThatOnlyPlacesAnotherHasNoViewAndTheOtherIsInTheViewAroundItAtItsMarginAndPadding() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::laidOut) { it.size == BOXES }
@@ -106,7 +111,7 @@ class LayoutTest {
 	private fun laidOut(activity: GpuiActivity): Boolean = !activity.findViewById<View>(android.R.id.content).isLayoutRequested
 
 	private companion object {
-		const val BOXES = 11
+		const val BOXES = 15
 		const val GRAY = 0xffdddddd.toInt()
 		const val BROWN = 0xffa56e3b.toInt()
 	}

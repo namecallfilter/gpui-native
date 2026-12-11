@@ -41,7 +41,7 @@ class LocaleTest {
 		show { scenario ->
 			onActivity(scenario) { click(it, "Menus") }
 			await("the menus to open") { onActivity(scenario) { placed(it, "Below") && placed(it, "Beside") } }
-			val labels = listOf("First", "Second", "Moved", "Badge", "Item 0", "Item 1", "Narrow", "Jump", "Menus", "Below", "Beside")
+			val labels = listOf("First", "Second", "Moved", "Badge", "Item 0", "Item 1", "Narrow", "Jump", "Menus", "Below", "Beside", "Wide cell", "Cell")
 			val english = onActivity(scenario) { activity -> labels.associateWith { bounds(activity, it) } }
 			val changes = awaitLocale(scenario, "en-US", "left to right")
 

@@ -32,8 +32,8 @@ use crate::timing::{Timing, TimingKind};
 use crate::transition::Transition;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, Display, Edge, FlexDirection, FlexWrap,
-	ImageCachePolicy, ImeAction, InputType, LengthTag, ListAlignment, ObjectFit, Overflow,
-	PointerEvents, Position, TextAlign,
+	GridPlacementTag, ImageCachePolicy, ImeAction, InputType, LengthTag, ListAlignment, ObjectFit,
+	Overflow, PointerEvents, Position, TextAlign,
 };
 use crate::value_source::{Axis, Repeat, ValueSourceKind};
 
@@ -51,6 +51,7 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 	("PropId", PropId::VARIANTS),
 	("LengthTag", LengthTag::VARIANTS),
 	("Display", Display::VARIANTS),
+	("GridPlacementTag", GridPlacementTag::VARIANTS),
 	("FlexDirection", FlexDirection::VARIANTS),
 	("FlexWrap", FlexWrap::VARIANTS),
 	("AlignItems", AlignItems::VARIANTS),
@@ -94,6 +95,8 @@ const TABLES: &[(&str, &[(&str, u16)])] = &[
 enum Shape {
 	/// A `LengthTag` and a number, which is 0 for an automatic length.
 	Length,
+	/// A `GridPlacementTag` and a number, which is 0 for an automatic placement.
+	GridPlacement,
 	One(One),
 }
 
@@ -109,6 +112,8 @@ enum Kind {
 	Bool,
 	/// A one-byte code, passed as an `Int`.
 	Code,
+	/// A `u16`, such as a prop's id, passed as an `Int`.
+	Short,
 	/// A `u32` or an `i32`, passed as an `Int`.
 	Count,
 	Float,
@@ -131,8 +136,6 @@ enum Kind {
 	Timing,
 	/// The `AnimatedValues` class that [`animated_values`] writes.
 	AnimatedValues,
-	/// A prop's id, passed as an `Int`.
-	Prop,
 	/// The `ValueRange` class that [`generate`] writes.
 	ValueRange,
 	/// The `DisplayList` class that [`display_list`] writes.
@@ -155,6 +158,7 @@ impl Shape {
 	fn of(value_type: &str) -> Self {
 		match value_type {
 			"Length" | "DefiniteLength" => Self::Length,
+			"GridPlacement" => Self::GridPlacement,
 			one => Self::One(One::of(one)),
 		}
 	}
@@ -162,6 +166,7 @@ impl Shape {
 	fn parameters(self) -> String {
 		match self {
 			Self::Length => "tag: Int, value: Float".to_owned(),
+			Self::GridPlacement => "tag: Int, value: Int".to_owned(),
 			Self::One(one) => {
 				let name = match one.kind {
 					Kind::Rgba => "rgba",
@@ -176,6 +181,9 @@ impl Shape {
 	fn read(self, method: &str) -> String {
 		match self {
 			Self::Length => format!("readLength(buffer) {{ tag, value -> {method}(tag, value) }}"),
+			Self::GridPlacement => {
+				format!("readGridPlacement(buffer) {{ tag, value -> {method}(tag, value) }}")
+			}
 			Self::One(one) => format!("{method}({})", one.read()),
 		}
 	}
@@ -187,6 +195,10 @@ impl Shape {
 				[tag] => format!("{tag}, 0f"),
 				[tag, number @ ..] => format!("{tag}, {}", float(number)),
 				[] => panic!("a length starts with its tag"),
+			},
+			Self::GridPlacement => match bytes {
+				[tag] => format!("{tag}, 0"),
+				_ => panic!("write the Kotlin for a grid placement that is a default"),
 			},
 			Self::One(one) => one.argument(bytes),
 		}
@@ -218,7 +230,7 @@ impl One {
 			"FrameLengths<'text>" => Kind::FrameLengths,
 			"Timing" => Kind::Timing,
 			"AnimatedValues<'text>" => Kind::AnimatedValues,
-			"PropId" => Kind::Prop,
+			"u16" | "PropId" => Kind::Short,
 			"ValueRange" => Kind::ValueRange,
 			"DisplayList<'text>" => Kind::DisplayList,
 			"Gradient" => Kind::Gradient,
@@ -238,7 +250,7 @@ impl One {
 	fn kotlin_type(self) -> String {
 		let kind = match self.kind {
 			Kind::Bool => "Boolean",
-			Kind::Code | Kind::Count | Kind::Rgba | Kind::Prop => "Int",
+			Kind::Code | Kind::Short | Kind::Count | Kind::Rgba => "Int",
 			Kind::Float => "Float",
 			Kind::Text => "String",
 			Kind::TextRuns => "List<TextRun>",
@@ -278,7 +290,7 @@ impl One {
 			Kind::FrameLengths => "readFrameLengths(buffer)",
 			Kind::Timing => "readTiming(buffer)",
 			Kind::AnimatedValues => "readAnimatedValues(buffer)",
-			Kind::Prop => "buffer.getShort().toInt() and 0xFFFF",
+			Kind::Short => "buffer.getShort().toInt() and 0xFFFF",
 			Kind::ValueRange => "readValueRange(buffer)",
 			Kind::DisplayList => "readDisplayList(buffer)",
 			Kind::Gradient => "readGradient(buffer)",
@@ -303,6 +315,9 @@ impl One {
 		match self.kind {
 			Kind::Bool => (bytes[0] != 0).to_string(),
 			Kind::Code => bytes[0].to_string(),
+			Kind::Short => {
+				u16::from_le_bytes(bytes.try_into().expect("it is two bytes")).to_string()
+			}
 			Kind::Count | Kind::Rgba => {
 				let bits = u32::from_le_bytes(bytes.try_into().expect("it is four bytes"));
 				bits.cast_signed().to_string()
@@ -347,7 +362,6 @@ impl One {
 			Kind::InlineImage => panic!("write the Kotlin for an inline image that is a default"),
 			Kind::ValueRange => panic!("write the Kotlin for a range that is a default"),
 			Kind::Timing => panic!("write the Kotlin for a timing that is a default"),
-			Kind::Prop => panic!("write the Kotlin for a prop id that is a default"),
 			Kind::Drag => panic!("write the Kotlin for a drag that is a default"),
 			Kind::Gradient => panic!("write the Kotlin for a gradient that is a default"),
 			Kind::Outline | Kind::Path => {
@@ -783,6 +797,7 @@ fn prop_reader() -> String {
 		"\n\t/**\n\
 		 \t * Is given the value of each prop. A length is its [LengthTag] and its number, which is 0 \
 		 for an\n\
+		 \t * automatic one, and a grid placement its [GridPlacementTag] and its line or span, which is 0 for an\n\
 		 \t * automatic one. A color is its `0xRRGGBBAA` bits, or null where a prop can have none.\n\
 		 \t */\n\
 		 \tabstract class PropReader {{\n\
@@ -815,6 +830,17 @@ fn prop_reader() -> String {
 		 \tprivate inline fun readLength(buffer: ByteBuffer, take: (Int, Float) -> Unit) {{\n\
 		 \t\tval tag = buffer.get().toInt()\n\
 		 \t\ttake(tag, if (tag == LengthTag.AUTO) 0f else buffer.getFloat())\n\
+		 \t}}\n\n\
+		 \tprivate inline fun readGridPlacement(buffer: ByteBuffer, take: (Int, Int) -> Unit) {{\n\
+		 \t\tval tag = buffer.get().toInt()\n\
+		 \t\ttake(\n\
+		 \t\t\ttag,\n\
+		 \t\t\twhen (tag) {{\n\
+		 \t\t\t\tGridPlacementTag.LINE -> buffer.getShort().toInt()\n\
+		 \t\t\t\tGridPlacementTag.SPAN -> buffer.getShort().toInt() and 0xFFFF\n\
+		 \t\t\t\telse -> 0\n\
+		 \t\t\t}},\n\
+		 \t\t)\n\
 		 \t}}\n",
 		methods = methods.concat(),
 		reads = reads.concat(),

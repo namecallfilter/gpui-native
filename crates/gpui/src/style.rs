@@ -18,8 +18,8 @@ use crate::native::Edge;
 use crate::{
 	AbsoluteLength, Background, BorderStyle, Bounds, Corners, CornersRefinement, CursorStyle,
 	DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font, FontFallbacks, FontFeatures,
-	FontStyle, FontWeight, Hsla, Length, Pixels, Point, PointRefinement, Rgba, SharedString, Size,
-	SizeRefinement, Styled, TextRun, black, phi, point, px, rems, size,
+	FontStyle, FontWeight, GridLocation, Hsla, Length, Pixels, Point, PointRefinement, Rgba,
+	SharedString, Size, SizeRefinement, Styled, TextRun, black, phi, point, px, rems, size,
 };
 
 /// How to fit the image into the bounds of the element.
@@ -256,6 +256,17 @@ pub struct Style {
 	/// The opacity of this element
 	pub opacity: Option<f32>,
 
+	/// The grid columns of this element
+	/// Equivalent to the Tailwind `grid-cols-<number>`
+	pub grid_cols: Option<u16>,
+
+	/// The row span of this element
+	/// Equivalent to the Tailwind `grid-rows-<number>`
+	pub grid_rows: Option<u16>,
+
+	/// The grid location of this element
+	pub grid_location: Option<GridLocation>,
+
 	/// How far from where it is laid out the element is drawn, along each axis. A fraction is of
 	/// the element's own size.
 	#[refineable]
@@ -296,6 +307,13 @@ pub struct Style {
 impl Styled for StyleRefinement {
 	fn style(&mut self) -> &mut StyleRefinement {
 		self
+	}
+}
+
+impl StyleRefinement {
+	/// The grid location of this element
+	pub fn grid_location_mut(&mut self) -> &mut GridLocation {
+		self.grid_location.get_or_insert_default()
 	}
 }
 
@@ -600,6 +618,9 @@ impl Default for Style {
 			text: TextStyleRefinement::default(),
 			mouse_cursor: None,
 			opacity: None,
+			grid_rows: None,
+			grid_cols: None,
+			grid_location: None,
 			translate: Point::default(),
 			scale: size(1., 1.),
 			rotate: 0.,
@@ -848,6 +869,12 @@ pub enum AlignItems {
 	/// Stretch to fill the container
 	Stretch,
 }
+/// Used to control how child nodes are aligned.
+/// Does not apply to Flexbox, and will be ignored if specified on a flex container
+/// For Grid it controls alignment in the inline axis
+///
+/// [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/justify-items)
+pub type JustifyItems = AlignItems;
 /// Used to control how the specified nodes is aligned.
 /// Overrides the parent Node's `AlignItems` property.
 /// For Flexbox it controls alignment in the cross axis
@@ -855,6 +882,13 @@ pub enum AlignItems {
 ///
 /// [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/align-self)
 pub type AlignSelf = AlignItems;
+/// Used to control how the specified nodes is aligned.
+/// Overrides the parent Node's `JustifyItems` property.
+/// Does not apply to Flexbox, and will be ignored if specified on a flex child
+/// For Grid it controls alignment in the inline axis
+///
+/// [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/justify-self)
+pub type JustifySelf = AlignItems;
 
 /// Sets the distribution of space between and around content items
 /// For Flexbox it controls alignment in the cross axis
@@ -911,6 +945,8 @@ pub enum Display {
 	/// The children will follow the flexbox layout algorithm
 	#[default]
 	Flex,
+	/// The children will follow the CSS Grid layout algorithm
+	Grid,
 	/// The children will not be laid out, and will follow absolute positioning
 	None,
 }
