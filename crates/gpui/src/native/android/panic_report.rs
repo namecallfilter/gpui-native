@@ -34,8 +34,8 @@ pub(super) fn report(vm: &JavaVM, bridge: &Global<JClass<'static>>, panic: &Pani
 	}
 }
 
-/// The frames of the stack that called this, innermost first and from the caller of the panic machinery where a debug
-/// build's symbols name it, each on a line of its own: the file name of the library that the frame's code is in, the
+/// The frames of the stack that called this, innermost first and, where a debug build's symbols name the panic
+/// machinery, from where Rust's short backtraces start, each on a line of its own: the file name of the library that the frame's code is in, the
 /// offset of the frame's call in that library in hex, and the function, the file and the line that the symbols of a
 /// debug build's library give, if they do, between tabs.
 fn frames() -> String {

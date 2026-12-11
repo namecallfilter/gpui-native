@@ -192,7 +192,8 @@ object GpuiHost {
  * where in the source and why. Its stack trace is the Rust stack that panicked, down to where the thread started. Each
  * element's class is the file name of the library that the frame's code is in, such as `libapp.so`. Its method is the offset
  * of the frame's call in the library, in hex, or, in a debug build whose library has its symbols, the function they name,
- * with the file and the line. Where they name the panic's own frames, the stack starts at the code that called the panic.
+ * with the file and the line. Where they name the panic's own frames, the stack starts where Rust's short backtraces do, a
+ * frame or two of `core::panicking` above the code that panicked.
  */
 class RustPanic(message: String, frames: String) : Error(message) {
 	init {

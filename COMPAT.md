@@ -1506,7 +1506,8 @@ features and font fallbacks.
   panic's own, and whose stack trace is the Rust stack that panicked, down to where the thread started. Each
   element's class is the library that the frame's code is in, such as `libapp.so`, and its method the offset of
   the frame's call in the library, in hex. In a debug build whose library has its symbols, the method is the
-  function that they name, with its file and line, and the panic machinery's frames are left out. Android's
+  function that they name, with its file and line, and the stack starts where Rust's short backtraces do, a
+  frame or two of `core::panicking` above the code that panicked. Android's
   Gradle plugin strips the symbols of the libraries it packages when it has the NDK of its `ndkVersion`, and the
   NDK's `llvm-symbolizer --obj=<library> <offset>` names an offset with the library that Cargo built, whose
   files and lines a release build has only if its profile sets `debug`. By default `onPanic` makes the panic the
