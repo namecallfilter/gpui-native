@@ -1220,7 +1220,7 @@ features and font fallbacks.
     Activity of the app's own needs to be one too for that. A row that the list keeps while it is out of sight keeps its view, which leaves the window
     and comes back to it. An element given another name gets the view of that name's factory. The view
     belongs to the host from then on, so what the app keeps across views, such as the player of a video, it
-    keeps outside of them, and a view takes it when it is attached to a window, as `examples/video` does.
+    keeps outside of them, and a view takes it when it is attached to a window, as `plugins/video` does.
     What the view shows is for the app's Android code to say, which the app's Rust code reaches as the next
     point says.
   - The element is a leaf of the layout, as large as its style makes it, and the view is shown inside its

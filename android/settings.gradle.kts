@@ -21,5 +21,6 @@ include(":host")
 include(":examples")
 include(":compose")
 // The Android halves of the plugins in `plugins/`.
-include(":webview")
+include(":video", ":webview")
+project(":video").projectDir = file("../plugins/video/android")
 project(":webview").projectDir = file("../plugins/webview/android")

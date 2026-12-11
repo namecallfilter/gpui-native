@@ -8,7 +8,8 @@ two halves that ship together. An app takes them as two dependencies, with no co
 - **An Android library**, which the app's Android build depends on. It makes the views of those elements and answers
   the methods and streams.
 
-`plugins/webview` is a first-party plugin built this way, and its directory is laid out as this file describes.
+`plugins/webview` and `plugins/video` are first-party plugins built this way, and their directories are laid out as
+this file describes.
 
 ## The Rust crate
 
@@ -68,7 +69,12 @@ that implement `GpuiPlugin` from R8.
 
 The host makes a native view's view again for each new Activity, and for a row of a list that comes back after the list
 let go of it, so what has to outlive a view, such as a player or a map's camera, the library keeps outside of it. An
-element's arguments name it, for example by an id that the Rust crate gives each of its elements.
+element's arguments name it, for example by an id that the Rust crate gives each of its elements. `plugins/video` keeps
+each player for as long as the app keeps a stream that opened it, and its views show the player whose id their
+arguments give while they are in a window.
+
+A plugin whose Android half an app sets up, such as the players' decoders, has a setting of its own that the app sets
+before the plugin uses it, such as in `Application.onCreate`, as `examples/video` sets `VideoPlugin.playerBuilder`.
 
 ## Names
 
@@ -122,4 +128,4 @@ dependencies {
 
 The `io.github.namecallfilter.gpui` Gradle plugin builds the app's crate, which has the plugin's Rust half in it, and
 Gradle packages the Android half as it packages any library, so the Gradle plugin needs nothing of its own for a
-plugin. `examples/webview` is an app that uses `plugins/webview`.
+plugin. `examples/webview` is an app that uses `plugins/webview`, and `examples/video` one that uses `plugins/video`.

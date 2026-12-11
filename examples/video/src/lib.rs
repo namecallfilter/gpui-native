@@ -1,4 +1,4 @@
-//! A video that the app's own Android code plays in a view that it makes, [`LARGE`] dp wide at the
+//! A video that the `gpui-native-video` plugin plays in a Media3 view, [`LARGE`] dp wide at the
 //! video's ratio or [`SMALL`] dp wide, with buttons under it: one changes its width, one shows a
 //! poster in its place, as wide as the video and as high as the poster's view measures, and one
 //! frames it with [`FRAME`] dp of padding inside the room it takes. Under them is a caption that the
@@ -10,22 +10,20 @@
 //! of the video, which the user can also play, pause and seek with the controls that Android has for
 //! that, and the screen stays on while it plays.
 //!
-//! The example's Android code registers the factories of the views named "player", "poster" and
-//! "caption", and the methods and the stream of the player.
-
-use std::time::Duration;
+//! The video is a player of the `gpui-native-video` plugin. The example's Android code registers
+//! the factories of the views named "poster" and "caption".
 
 use gpui::native::{
-	AppExt, HostItems, HostMethod, HostStream, MediaAction, MediaSession, PlaybackState,
-	SafeAreaElement, native_view,
+	AppExt, HostCall, HostItems, MediaAction, MediaSession, PlaybackState, SafeAreaElement,
+	native_view,
 };
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, FocusHandle, Result, Task, Window, WindowHandle, WindowOptions,
 	div, px, rgb, white,
 };
+use gpui_native_video::{Media, Playback, Player};
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
 
 fn main() {
 	Application::new().run(|cx| {
@@ -45,48 +43,9 @@ pub const FRAME: f32 = 8.;
 /// How many times as wide as it is high the video is.
 const RATIO: f32 = 16. / 9.;
 
-#[derive(Serialize)]
-struct SetPlaying {
-	playing: bool,
-}
-
-impl HostMethod for SetPlaying {
-	type Output = ();
-
-	const NAME: &'static str = "video.set_playing";
-}
-
-#[derive(Serialize)]
-struct SeekTo {
-	millis: u128,
-}
-
-impl HostMethod for SeekTo {
-	type Output = ();
-
-	const NAME: &'static str = "video.seek_to";
-}
-
-/// Opens a stream of what the player does, now and at each change.
-#[derive(Serialize)]
-struct PlaybackChanges;
-
-#[derive(Clone, Copy, Deserialize)]
-struct Playback {
-	playing: bool,
-	position_millis: u64,
-	/// It is not known until the player has read the video.
-	duration_millis: Option<u64>,
-}
-
-impl HostStream for PlaybackChanges {
-	type Item = Playback;
-
-	const NAME: &'static str = "video.playback";
-}
-
 /// What the app knows of the player and has it do.
-struct Player {
+struct Controls {
+	player: Player,
 	playing: bool,
 	in_picture_in_picture: bool,
 	/// Whether the app goes into picture-in-picture as the user leaves it while the video plays.
@@ -101,12 +60,16 @@ pub struct Video {
 	framed: bool,
 	/// The handle that the caption's element tracks.
 	caption: FocusHandle,
-	player: Player,
+	controls: Controls,
 }
 
 impl Video {
 	fn new(cx: &mut Context<Self>) -> Self {
-		let playback = cx.open_host_stream(&PlaybackChanges);
+		let (player, playback) = Player::open(cx, &Media {
+			uri: "asset:///quadrants.mp4",
+			looping: true,
+			playing: true,
+		});
 		let picture_in_picture = cx.picture_in_picture_changes();
 		let actions = cx.media_actions();
 		Self {
@@ -114,25 +77,27 @@ impl Video {
 			poster: false,
 			framed: false,
 			caption: cx.focus_handle(),
-			player: Player {
+			controls: Controls {
+				player,
 				playing: false,
 				in_picture_in_picture: false,
 				pops_out_on_leaving: false,
 				_followed: [
 					follow(cx, playback, Self::played),
 					follow(cx, picture_in_picture, |video, shown, _| {
-						video.player.in_picture_in_picture = shown;
+						video.controls.in_picture_in_picture = shown;
 					}),
-					follow(cx, actions, |_, action, cx| match action {
-						MediaAction::Play => tell(cx, &SetPlaying { playing: true }),
-						MediaAction::Pause | MediaAction::Stop => {
-							tell(cx, &SetPlaying { playing: false });
+					follow(cx, actions, |video, action, cx| {
+						let player = video.controls.player;
+						match action {
+							MediaAction::Play => tell(cx, player.set_playing(cx, true)),
+							MediaAction::Pause | MediaAction::Stop => {
+								tell(cx, player.set_playing(cx, false));
+							}
+							MediaAction::SeekTo(position) => tell(cx, player.seek_to(cx, position)),
+							// There is one video, and its session offers neither.
+							MediaAction::SkipToNext | MediaAction::SkipToPrevious | _ => {}
 						}
-						MediaAction::SeekTo(position) => tell(cx, &SeekTo {
-							millis: position.as_millis(),
-						}),
-						// There is one video, and its session offers neither.
-						MediaAction::SkipToNext | MediaAction::SkipToPrevious | _ => {}
 					}),
 				],
 			},
@@ -140,17 +105,17 @@ impl Video {
 	}
 
 	fn played(&mut self, playback: Playback, cx: &mut Context<Self>) {
-		self.player.playing = playback.playing;
+		self.controls.playing = playback.playing;
 		cx.set_media_session(Some(&MediaSession {
 			title: "Quadrants".into(),
 			artist: "gpui-native".into(),
-			duration: playback.duration_millis.map(Duration::from_millis),
+			duration: playback.duration,
 			state: if playback.playing {
 				PlaybackState::Playing
 			} else {
 				PlaybackState::Paused
 			},
-			position: Duration::from_millis(playback.position_millis),
+			position: playback.position,
 			..MediaSession::default()
 		}));
 		cx.set_keep_screen_on(playback.playing);
@@ -158,16 +123,16 @@ impl Video {
 	}
 
 	fn pop_out_on_leaving(&self, cx: &App) {
-		let pops_out = self.player.playing && self.player.pops_out_on_leaving;
+		let pops_out = self.controls.playing && self.controls.pops_out_on_leaving;
 		cx.set_picture_in_picture_on_leave(pops_out.then_some(RATIO));
 	}
 
 	fn player_buttons(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-		let Player {
+		let Controls {
 			playing,
 			pops_out_on_leaving,
 			..
-		} = self.player;
+		} = self.controls;
 		div()
 			.flex()
 			.gap_x(px(16.))
@@ -176,9 +141,10 @@ impl Video {
 				"play",
 				if playing { "Pause" } else { "Play" },
 				|video, cx| {
-					tell(cx, &SetPlaying {
-						playing: !video.player.playing,
-					});
+					let Controls {
+						player, playing, ..
+					} = video.controls;
+					tell(cx, player.set_playing(cx, !playing));
 				},
 			))
 			.child(button(cx, "pop-out", "Pop out", |_, cx| {
@@ -195,7 +161,7 @@ impl Video {
 					"Pop out on leaving"
 				},
 				|video, cx| {
-					video.player.pops_out_on_leaving ^= true;
+					video.controls.pops_out_on_leaving ^= true;
 					video.pop_out_on_leaving(cx);
 				},
 			))
@@ -221,20 +187,21 @@ fn follow<T: DeserializeOwned + 'static>(
 	})
 }
 
-/// Has the app's Android code do `method`.
-fn tell(cx: &App, method: &impl HostMethod<Output = ()>) {
-	cx.foreground_executor()
-		.spawn(cx.call_host(method))
-		.detach_and_log_err(cx);
+/// Lets `call` of the player run to its end.
+fn tell(cx: &App, call: HostCall<()>) {
+	cx.foreground_executor().spawn(call).detach_and_log_err(cx);
 }
 
 impl Render for Video {
 	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let mut video = native_view(if self.poster { "poster" } else { "player" });
-		if !self.poster {
+		let video = if self.poster {
+			native_view("poster")
+		} else {
+			let mut video = self.controls.player.view();
 			video.style().aspect_ratio = Some(RATIO);
-		}
-		if self.player.in_picture_in_picture {
+			video
+		};
+		if self.controls.in_picture_in_picture {
 			// The video is where it is in the tree on the whole screen, which keeps its Android view.
 			return div().size_full().child(div().child(video.w_full()));
 		}

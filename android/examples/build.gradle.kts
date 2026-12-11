@@ -79,8 +79,7 @@ dependencies {
 	"backgroundImplementation"("androidx.work:work-runtime:2.11.2")
 	// The Credential Manager before Android 14.
 	"loginImplementation"("androidx.credentials:credentials-play-services-auth:1.6.0")
-	"videoImplementation"("androidx.media3:media3-exoplayer:1.11.1")
-	"videoImplementation"("androidx.media3:media3-ui:1.11.1")
+	"videoImplementation"(project(":video"))
 	"hybridImplementation"(platform("androidx.compose:compose-bom:2026.11.01"))
 	"hybridImplementation"("androidx.compose.foundation:foundation")
 	"webviewImplementation"(project(":webview"))

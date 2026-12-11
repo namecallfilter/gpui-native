@@ -11,6 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 gpui = { package = "gpui-native", path = "../../crates/gpui" }
+gpui-native-video = { path = "../../plugins/video" }
 serde.workspace = true
 
 [dev-dependencies]

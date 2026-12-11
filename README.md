@@ -26,8 +26,8 @@ move it and one that locks the notes out of it, `examples/decoration` is boxes w
 corners, shadows and opacity,
 `examples/accessibility` is settings that tell accessibility services what they are, with a slider that
 a service can set and sample text that scrolls in a box that is a slider of the text's size,
-`examples/video` is a video that the app's own Android code plays in a Media3
-`PlayerView` that it makes for a native view, at a size that the app changes, with a poster that
+`examples/video` is a video that the `plugins/video` plugin plays in a Media3
+`PlayerView` for a native view, at a size that the app changes, with a poster that
 takes its place, a frame that goes around it when the app says, a caption that a keyboard can
 focus, picture-in-picture and a media session, `examples/webview` is a page in the `WebView` of the
 `plugins/webview` plugin, which buttons above it change, `examples/measure` is a box and the rows of a list that say the frames they are laid out in,
@@ -233,7 +233,8 @@ llvm-symbolizer --obj=target/aarch64-linux-android/release/libapp.so 0x1a2b
 ## Plugins
 
 A plugin brings an Android view or service to apps as a Rust crate and an Android library that ship together, as
-`plugins/webview` brings a `WebView`. [PLUGINS.md](PLUGINS.md) describes how one is made and used.
+`plugins/webview` brings a `WebView` and `plugins/video` a Media3 player. [PLUGINS.md](PLUGINS.md) describes how one
+is made and used.
 
 [COMPAT.md](COMPAT.md) has the rest.
 
