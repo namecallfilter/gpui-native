@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Xəbərdarlıq</string>
 	<string name="gpui_dismiss">Rədd edin</string>
 	<string name="gpui_navigation_rail">Naviqasiya relsi</string>
+	<string name="gpui_navigation_menu">Naviqasiya menyusu</string>
+	<string name="gpui_tooltip">Alət izahı</string>
+	<string name="gpui_range_start">Sıranın başlanğıcı</string>
+	<string name="gpui_range_end">Sıranın sonu</string>
 </resources>

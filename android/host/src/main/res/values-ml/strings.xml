@@ -31,4 +31,8 @@
 	<string name="gpui_alert">മുന്നറിയിപ്പ്</string>
 	<string name="gpui_dismiss">ഡിസ്‌മിസ് ചെയ്യുക</string>
 	<string name="gpui_navigation_rail">നാവിഗേഷൻ റെയിൽ</string>
+	<string name="gpui_navigation_menu">നാവിഗേഷൻ മെനു</string>
+	<string name="gpui_tooltip">ടൂൾടിപ്പ്</string>
+	<string name="gpui_range_start">ശ്രേണിയുടെ ആരംഭം</string>
+	<string name="gpui_range_end">ശ്രേണിയുടെ അവസാനം</string>
 </resources>

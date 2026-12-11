@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Alerte</string>
 	<string name="gpui_dismiss">Fermer</string>
 	<string name="gpui_navigation_rail">Rail de navigation</string>
+	<string name="gpui_navigation_menu">Menu de navigation</string>
+	<string name="gpui_tooltip">Info-bulle</string>
+	<string name="gpui_range_start">Début de plage</string>
+	<string name="gpui_range_end">Fin de plage</string>
 </resources>

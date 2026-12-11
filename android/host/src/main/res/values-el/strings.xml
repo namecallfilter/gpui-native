@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Ειδοποίηση</string>
 	<string name="gpui_dismiss">Παράβλεψη</string>
 	<string name="gpui_navigation_rail">Στήλη πλοήγησης</string>
+	<string name="gpui_navigation_menu">Μενού πλοήγησης</string>
+	<string name="gpui_tooltip">Επεξήγηση εργαλείου</string>
+	<string name="gpui_range_start">Αρχή εύρους</string>
+	<string name="gpui_range_end">Τέλος εύρους</string>
 </resources>

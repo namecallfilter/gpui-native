@@ -24,6 +24,10 @@ fn what_the_app_does_not_name_has_the_hosts_name() {
 			alert: "Varning".into(),
 			dismiss: "Stäng".into(),
 			navigation_rail: "Navigeringsskena".into(),
+			navigation_menu: "Navigeringsmeny".into(),
+			tooltip: "Beskrivning".into(),
+			range_start: "Intervallets början".into(),
+			range_end: "Intervallets slut".into(),
 		}),
 		..Environment::default()
 	});

@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Pemberitahuan</string>
 	<string name="gpui_dismiss">Tutup</string>
 	<string name="gpui_navigation_rail">Kolom samping navigasi</string>
+	<string name="gpui_navigation_menu">Menu navigasi</string>
+	<string name="gpui_tooltip">Tooltip</string>
+	<string name="gpui_range_start">Rentang awal</string>
+	<string name="gpui_range_end">Rentang akhir</string>
 </resources>

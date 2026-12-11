@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Opletberig</string>
 	<string name="gpui_dismiss">Maak toe</string>
 	<string name="gpui_navigation_rail">Navigasiespoor</string>
+	<string name="gpui_navigation_menu">Navigasiekieslys</string>
+	<string name="gpui_tooltip">Nutswenk</string>
+	<string name="gpui_range_start">Begingrens</string>
+	<string name="gpui_range_end">Eindgrens</string>
 </resources>

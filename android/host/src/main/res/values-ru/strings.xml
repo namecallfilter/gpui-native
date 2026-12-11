@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Оповещение</string>
 	<string name="gpui_dismiss">Закрыть</string>
 	<string name="gpui_navigation_rail">Боковая панель навигации</string>
+	<string name="gpui_navigation_menu">Меню навигации</string>
+	<string name="gpui_tooltip">Подсказка</string>
+	<string name="gpui_range_start">Начало диапазона</string>
+	<string name="gpui_range_end">Конец диапазона</string>
 </resources>

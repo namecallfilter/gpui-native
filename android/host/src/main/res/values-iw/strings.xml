@@ -31,4 +31,8 @@
 	<string name="gpui_alert">התראה</string>
 	<string name="gpui_dismiss">סגירה</string>
 	<string name="gpui_navigation_rail">פס ניווט</string>
+	<string name="gpui_navigation_menu">תפריט הניווט</string>
+	<string name="gpui_tooltip">הסבר קצר</string>
+	<string name="gpui_range_start">תחילת הטווח</string>
+	<string name="gpui_range_end">סוף הטווח</string>
 </resources>

@@ -31,4 +31,8 @@
 	<string name="gpui_alert">快訊</string>
 	<string name="gpui_dismiss">關閉</string>
 	<string name="gpui_navigation_rail">導覽邊欄</string>
+	<string name="gpui_navigation_menu">導覽選單</string>
+	<string name="gpui_tooltip">工具提示</string>
+	<string name="gpui_range_start">範圍起點</string>
+	<string name="gpui_range_end">範圍終點</string>
 </resources>

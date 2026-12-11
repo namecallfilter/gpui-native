@@ -12,4 +12,8 @@ private val HOST_STRINGS = intArrayOf(
 	R.string.gpui_alert,
 	R.string.gpui_dismiss,
 	R.string.gpui_navigation_rail,
+	R.string.gpui_navigation_menu,
+	R.string.gpui_tooltip,
+	R.string.gpui_range_start,
+	R.string.gpui_range_end,
 )

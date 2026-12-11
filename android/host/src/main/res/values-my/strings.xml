@@ -31,4 +31,8 @@
 	<string name="gpui_alert">သတိပေးချက်</string>
 	<string name="gpui_dismiss">ပယ်ရန်</string>
 	<string name="gpui_navigation_rail">လမ်းကြောင်းပြဘား</string>
+	<string name="gpui_navigation_menu">လမ်းညွှန် မီနူး</string>
+	<string name="gpui_tooltip">အကြံပြုချက်အကွက်</string>
+	<string name="gpui_range_start">အပိုင်းအခြား အစ</string>
+	<string name="gpui_range_end">အပိုင်းအခြား အဆုံး</string>
 </resources>

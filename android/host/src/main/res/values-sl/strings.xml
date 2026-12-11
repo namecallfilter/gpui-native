@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Opozorilo</string>
 	<string name="gpui_dismiss">Opusti</string>
 	<string name="gpui_navigation_rail">Črta za krmarjenje</string>
+	<string name="gpui_navigation_menu">Meni za krmarjenje</string>
+	<string name="gpui_tooltip">Opis orodja</string>
+	<string name="gpui_range_start">Začetek razpona</string>
+	<string name="gpui_range_end">Konec razpona</string>
 </resources>

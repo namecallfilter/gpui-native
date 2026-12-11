@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Uyarı</string>
 	<string name="gpui_dismiss">Kapat</string>
 	<string name="gpui_navigation_rail">Gezinme sütunu</string>
+	<string name="gpui_navigation_menu">Gezinme menüsü</string>
+	<string name="gpui_tooltip">İpucu</string>
+	<string name="gpui_range_start">Aralık başlangıcı</string>
+	<string name="gpui_range_end">Aralık sonu</string>
 </resources>

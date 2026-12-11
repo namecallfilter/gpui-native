@@ -31,4 +31,8 @@
 	<string name="gpui_alert">تنبيه</string>
 	<string name="gpui_dismiss">إغلاق</string>
 	<string name="gpui_navigation_rail">شريط التنقّل</string>
+	<string name="gpui_navigation_menu">قائمة تنقل</string>
+	<string name="gpui_tooltip">تلميح</string>
+	<string name="gpui_range_start">بداية النطاق</string>
+	<string name="gpui_range_end">نهاية النطاق</string>
 </resources>

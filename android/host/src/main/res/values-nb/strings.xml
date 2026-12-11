@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Varsel</string>
 	<string name="gpui_dismiss">Lukk</string>
 	<string name="gpui_navigation_rail">Navigasjonslinje</string>
+	<string name="gpui_navigation_menu">Navigasjonsmeny</string>
+	<string name="gpui_tooltip">Verktøytips</string>
+	<string name="gpui_range_start">Områdestart</string>
+	<string name="gpui_range_end">Områdeslutt</string>
 </resources>

@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Isexwayiso</string>
 	<string name="gpui_dismiss">Chitha</string>
 	<string name="gpui_navigation_rail">Ikhalamu lezikhangiso lokufuna</string>
+	<string name="gpui_navigation_menu">Imenyu yokuzulazula</string>
+	<string name="gpui_tooltip">Ithulithiphu</string>
+	<string name="gpui_range_start">Ukuqala kobubanzi</string>
+	<string name="gpui_range_end">Umkhawulo wobubanzi</string>
 </resources>

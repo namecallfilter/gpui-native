@@ -31,4 +31,8 @@
 	<string name="gpui_alert">الرٹ</string>
 	<string name="gpui_dismiss">برخاست کریں</string>
 	<string name="gpui_navigation_rail">نیوی گیشن ریل</string>
+	<string name="gpui_navigation_menu">نیویگیشن مینیو</string>
+	<string name="gpui_tooltip">ٹول ٹپ</string>
+	<string name="gpui_range_start">رینج کی شروعات</string>
+	<string name="gpui_range_end">رینج کا اختتام</string>
 </resources>

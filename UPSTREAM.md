@@ -149,14 +149,16 @@ copyright The Android Open Source Project and licensed under Apache-2.0. Each fi
 names its upstream paths, followed by upstream's copyright and license notice, and there is one for each of the 86
 folders of them that both have.
 
-Of Compose UI's, only `selected`, `not_selected`, `state_on`, `state_off`, `indeterminate`, `in_progress`, `tab` and
-`default_error_message` are kept, as `gpui_selected`, `gpui_not_selected`, `gpui_on`, `gpui_off`,
-`gpui_partially_checked`, `gpui_in_progress`, `gpui_tab` and `gpui_invalid_input`, without the ids of upstream's
-translations. The host gives each where `AndroidComposeViewAccessibilityDelegateCompat.android.kt` does, and the
-last where Compose Material 3's text fields do. Of Compose Material 3's, only `m3c_bottom_sheet_pane_title`,
-`m3c_bottom_sheet_drag_handle_description`, `m3c_dialog`, `m3c_snackbar_pane_title`, `m3c_snackbar_dismiss` and
-`m3c_wide_navigation_rail_pane_title` are kept, as `gpui_bottom_sheet`, `gpui_drag_handle`, `gpui_dialog`,
-`gpui_alert`, `gpui_dismiss` and `gpui_navigation_rail`, which the app is given as `gpui::native::HostStrings`.
+Of Compose UI's, only `selected`, `not_selected`, `state_on`, `state_off`, `indeterminate`, `in_progress`, `tab`,
+`default_error_message`, `navigation_menu`, `range_start` and `range_end` are kept, as `gpui_selected`,
+`gpui_not_selected`, `gpui_on`, `gpui_off`, `gpui_partially_checked`, `gpui_in_progress`, `gpui_tab`,
+`gpui_invalid_input`, `gpui_navigation_menu`, `gpui_range_start` and `gpui_range_end`, without the ids of upstream's
+translations. The host gives the first seven where `AndroidComposeViewAccessibilityDelegateCompat.android.kt` does, and
+the eighth where Compose Material 3's text fields do. Of Compose Material 3's, only `m3c_bottom_sheet_pane_title`,
+`m3c_bottom_sheet_drag_handle_description`, `m3c_dialog`, `m3c_snackbar_pane_title`, `m3c_snackbar_dismiss`,
+`m3c_wide_navigation_rail_pane_title` and `m3c_tooltip_pane_description` are kept, as `gpui_bottom_sheet`,
+`gpui_drag_handle`, `gpui_dialog`, `gpui_alert`, `gpui_dismiss`, `gpui_navigation_rail` and `gpui_tooltip`. The app is
+given these seven and the last three of Compose UI's as `gpui::native::HostStrings`.
 
 ## graphics-shapes
 
