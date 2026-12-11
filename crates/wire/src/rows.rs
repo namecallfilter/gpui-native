@@ -1,6 +1,15 @@
 use std::mem;
 
 use crate::batch::NodeId;
+use crate::records::{Records, RecordsBuf, records};
+
+/// Rows of a list by their index, in ascending order.
+pub type RowIndices<'text> = Records<'text, u32>;
+
+/// [`RowIndices`] as an engine keeps them, which is as it sends them.
+pub type RowIndicesBuf = RecordsBuf<u32>;
+
+records!(u32);
 
 /// The rows of a list that a host has been given a node for.
 ///

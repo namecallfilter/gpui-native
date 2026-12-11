@@ -3017,6 +3017,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? ListView)?.refresh?.refreshing(value)
 		}
 
+		override fun listStickyHeaders(value: IntArray) {
+			(view as? ListView)?.stick(value)
+		}
+
 		override fun imageSource(value: String) {
 			(view as? ImageNodeView)?.source(value)
 		}

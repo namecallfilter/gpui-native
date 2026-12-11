@@ -10,10 +10,10 @@ use gpui_native_wire::{
 	ImageLoad, ImageRect, InlineImage, Interval, Length, LineCap, LineJoin, LinearGradient,
 	LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Paint, Pinch,
 	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialGradient, Repeat, RevealAt, Rgba,
-	Role, Rows, Segment, Sides, SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons, TextLine,
-	TextRange, TextRangesBuf, TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform,
-	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
-	WIRE_VERSION,
+	Role, RowIndicesBuf, Rows, Segment, Sides, SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons,
+	TextLine, TextRange, TextRangesBuf, TextRun, TextRunsBuf, Timing, TimingKind, Toggled,
+	Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange,
+	ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -275,6 +275,27 @@ fn the_list_axis_lanes_staggered_and_refresh_props_have_the_pinned_bytes() {
 	assert_eq!(debug_ops(&bytes), [
 		"SetProps { node: NodeId(3), props: [Set(ListAxis(Horizontal)), Set(ListLanes(258)), \
 		 Set(ListStaggered(true)), Set(ListRefreshable(true)), Set(ListRefreshing(true))] }"
+	]);
+}
+
+#[test]
+fn the_sticky_headers_prop_is_its_code_the_number_of_rows_and_each_row() {
+	let mut headers = RowIndicesBuf::default();
+	for row in [0, 0x0102] {
+		headers.push(&row);
+	}
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	let headers = Prop::ListStickyHeaders(headers.as_records());
+	writer.set_props(NodeId(3), [PropChange::Set(headers)]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x6e, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 0,  // ListStickyHeaders = [0, 0x0102]
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(ListStickyHeaders([0, 258]))] }"
 	]);
 }
 

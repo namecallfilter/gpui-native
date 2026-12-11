@@ -36,6 +36,7 @@ struct Feed {
 	horizontal: bool,
 	lanes: u16,
 	staggered: bool,
+	sticky: Vec<usize>,
 	handle: UniformListScrollHandle,
 	label: &'static str,
 	render_rows: fn(&Feed, Range<usize>, &mut Context<Feed>) -> Vec<AnyElement>,
@@ -55,6 +56,7 @@ impl Render for Feed {
 			.when(self.horizontal, ListElement::horizontal)
 			.lanes(self.lanes)
 			.when(self.staggered, ListElement::staggered)
+			.sticky_headers(self.sticky.iter().copied())
 			.track_scroll(self.handle.clone());
 		div().children((!self.hidden).then_some(list))
 	}
@@ -95,6 +97,7 @@ fn open(
 			horizontal: false,
 			lanes: 1,
 			staggered: false,
+			sticky: Vec::new(),
 			handle: UniformListScrollHandle::new(),
 			label: "row",
 			render_rows,
@@ -954,4 +957,87 @@ fn of_two_lists_that_track_one_handle_only_the_one_that_reveals_the_row_is_given
 		asked.iter().any(|rows| rows == "second 0..12"),
 		"the other list is given the rows its host asks for: {asked:?}"
 	);
+}
+
+#[test]
+fn a_host_that_asks_for_rows_in_a_section_is_given_its_header_with_them_and_keeps_it() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	app.take_batches();
+
+	change(&mut app, &feed, |feed| feed.sticky = vec![0, 50]);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(ListStickyHeaders([0, 50]))] }",
+	]]);
+
+	app.list_range(LIST, 1, 60..62);
+	assert_eq!(asked_for(&mut app, &feed), ["50..51", "60..62"]);
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(2), kind: Text }",
+		"SetProps { node: NodeId(2), props: [Set(Text(\"row 50\"))] }",
+		"ListRows { node: NodeId(1), start: 50, rows: [NodeId(2)] }",
+		"Create { node: NodeId(3), kind: Text }",
+		"SetProps { node: NodeId(3), props: [Set(Text(\"row 60\"))] }",
+		"Create { node: NodeId(4), kind: Text }",
+		"SetProps { node: NodeId(4), props: [Set(Text(\"row 61\"))] }",
+		"ListRows { node: NodeId(1), start: 60, rows: [NodeId(3), NodeId(4)] }",
+	]]);
+
+	app.list_range(LIST, 1, 50..52);
+	assert_eq!(
+		asked_for(&mut app, &feed),
+		["50..52", "60..62"],
+		"a host that asks for rows from a header on is given no other header"
+	);
+}
+
+#[test]
+fn a_host_that_attaches_later_is_given_the_header_of_the_rows_that_the_last_one_wanted() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	change(&mut app, &feed, |feed| feed.sticky = vec![0, 50]);
+	app.list_range(LIST, 1, 60..61);
+	app.take_batches();
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: List }",
+		"SetProps { node: NodeId(1), props: [Set(ListStickyHeaders([0, 50]))] }",
+		"ListSplice { node: NodeId(1), version: 1, start: 0, removed: 0, inserted: 100 }",
+		"ListWanted { node: NodeId(1), start: 60, end: 61 }",
+		"Create { node: NodeId(2), kind: Text }",
+		"SetProps { node: NodeId(2), props: [Set(Text(\"row 50\"))] }",
+		"Create { node: NodeId(3), kind: Text }",
+		"SetProps { node: NodeId(3), props: [Set(Text(\"row 60\"))] }",
+		"ListRows { node: NodeId(1), start: 50, rows: [NodeId(2)] }",
+		"ListRows { node: NodeId(1), start: 60, rows: [NodeId(3)] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+}
+
+#[test]
+#[should_panic = "the sticky headers of a list are in ascending order"]
+fn sticky_headers_out_of_order_panic() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	change(&mut app, &feed, |feed| feed.sticky = vec![50, 0]);
+}
+
+#[test]
+#[should_panic = "a list with sticky headers is vertical and not staggered"]
+fn a_horizontal_list_with_sticky_headers_panics() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	change(&mut app, &feed, |feed| {
+		feed.horizontal = true;
+		feed.sticky = vec![0];
+	});
 }

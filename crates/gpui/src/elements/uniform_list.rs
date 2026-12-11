@@ -211,6 +211,11 @@ impl ListElement for UniformList {
 		self.layout.refreshing = refreshing;
 		self
 	}
+
+	fn sticky_headers(mut self, items: impl IntoIterator<Item = usize>) -> Self {
+		self.layout.stick(items);
+		self
+	}
 }
 
 impl Element for UniformList {

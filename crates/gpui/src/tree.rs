@@ -1140,6 +1140,11 @@ impl Commit<'_> {
 			layout.axis == Axis::Vertical || !(refreshable || layout.refreshing),
 			"a list that refreshes is vertical"
 		);
+		let sticky = layout.sticky_headers.as_records().iter().len() > 0;
+		assert!(
+			!sticky || (layout.axis == Axis::Vertical && !layout.staggered),
+			"a list with sticky headers is vertical and not staggered"
+		);
 		let aligned = |props: NodeProps, _: &TextStyle| {
 			props
 				.with_list_alignment(alignment)
@@ -1495,7 +1500,8 @@ impl Commit<'_> {
 	}
 
 	/// Gives the list `id` the rows that `rows` says it has, and has `render` render each row
-	/// that the host has a node for or has asked for.
+	/// that the host has a node for or has asked for, and the header of the section that the
+	/// first row it asked for is in.
 	fn reconcile_rows(
 		&mut self, id: NodeId, rows: RowCount, mut render: RenderRows, inherited: Inherited<'_>,
 	) {
@@ -1507,9 +1513,10 @@ impl Commit<'_> {
 		// Nothing reads the rows of the list while they are rendered: what is placed is in them.
 		let before = mem::take(&mut list.rows);
 		let Range { start, end } = list.wanted;
+		let header = list::header_before(self.nodes.get(id).props.sticky_headers(), start..end);
 		let unasked = before.iter().map(|(row, _)| row);
-		let unasked = unasked.filter(|row| !(start..end).contains(row));
-		let mut shown: Vec<u32> = unasked.chain(start..end).collect();
+		let unasked = unasked.filter(|row| !(start..end).contains(row) && Some(*row) != header);
+		let mut shown: Vec<u32> = unasked.chain(header).chain(start..end).collect();
 		shown.sort_unstable();
 
 		let mut rows = Rows::default();
@@ -1668,7 +1675,8 @@ impl Renumber<'_> {
 			scroll_to(self.writer, new_id, scroll.offset, None);
 		}
 		if let Some(list) = &mut node.list {
-			let rows = list.snapshot(new_id, self.writer);
+			let header = list::header_before(node.props.sticky_headers(), list.wanted.clone());
+			let rows = list.snapshot(new_id, header, self.writer);
 			self.rows(new_id, list, &rows, event_target);
 		}
 		if let Some(input) = &mut node.input {

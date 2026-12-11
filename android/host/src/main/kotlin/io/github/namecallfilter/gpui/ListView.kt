@@ -104,6 +104,15 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	/** The pull that refreshes the list, and what the list shows at its top while it refreshes. */
 	val refresh = ListRefresh(this) { host.pulledToRefresh(node) }
 
+	/** The rows that head the list's sections, in ascending order. */
+	private var headers = IntArray(0)
+
+	/**
+	 * The slot that shows the header of the section of the first row in sight at the start of the list, over the rows,
+	 * while the header's own slot is not laid out there or past it. The layout manager lays the rows out without it.
+	 */
+	private var pinned: RowView? = null
+
 	/** Gives a vertical list that the user can pull to refresh the edge effect of [refresh] at its top. */
 	private val edges = object : EdgeEffectFactory() {
 		override fun createEdgeEffect(view: RecyclerView, direction: Int): EdgeEffect =
@@ -116,8 +125,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	/** Lays the rows out in one lane, from either end: `GridLayoutManager` lays them out only from the start. */
 	private val line = object : LinearLayoutManager(context) {
-		override fun onLayoutChildren(recycler: Recycler, state: State) {
-			place()
+		override fun onLayoutChildren(recycler: Recycler, state: State) = layOut(this, recycler) {
 			super.onLayoutChildren(recycler, state)
 		}
 
@@ -125,12 +133,24 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			super.onLayoutCompleted(state)
 			laidOut()
 		}
+
+		override fun scrollVerticallyBy(dy: Int, recycler: Recycler, state: State) = scroll(this, recycler) {
+			super.scrollVerticallyBy(dy, recycler, state)
+		}
+
+		override fun onFocusSearchFailed(focused: View, direction: Int, recycler: Recycler, state: State) =
+			unpinned(this) { super.onFocusSearchFailed(focused, direction, recycler, state) }
+
+		override fun computeVerticalScrollOffset(state: State) = unpinned(this) { super.computeVerticalScrollOffset(state) }
+
+		override fun computeVerticalScrollExtent(state: State) = unpinned(this) { super.computeVerticalScrollExtent(state) }
+
+		override fun computeVerticalScrollRange(state: State) = unpinned(this) { super.computeVerticalScrollRange(state) }
 	}
 
 	/** Lays the rows out in more than one lane, which the app gives only a list that starts at its first row. */
 	private val grid = object : GridLayoutManager(context, 2) {
-		override fun onLayoutChildren(recycler: Recycler, state: State) {
-			place()
+		override fun onLayoutChildren(recycler: Recycler, state: State) = layOut(this, recycler) {
 			super.onLayoutChildren(recycler, state)
 		}
 
@@ -138,6 +158,19 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			super.onLayoutCompleted(state)
 			laidOut()
 		}
+
+		override fun scrollVerticallyBy(dy: Int, recycler: Recycler, state: State) = scroll(this, recycler) {
+			super.scrollVerticallyBy(dy, recycler, state)
+		}
+
+		override fun onFocusSearchFailed(focused: View, direction: Int, recycler: Recycler, state: State) =
+			unpinned(this) { super.onFocusSearchFailed(focused, direction, recycler, state) }
+
+		override fun computeVerticalScrollOffset(state: State) = unpinned(this) { super.computeVerticalScrollOffset(state) }
+
+		override fun computeVerticalScrollExtent(state: State) = unpinned(this) { super.computeVerticalScrollExtent(state) }
+
+		override fun computeVerticalScrollRange(state: State) = unpinned(this) { super.computeVerticalScrollRange(state) }
 	}
 
 	/** Lays the rows out in more than one lane, each in the lane that ends nearest the start of the list. */
@@ -171,7 +204,10 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			val row = rows[position]
 			if (view.getChildAt(0) === row) return
 			view.removeAllViews()
-			if (row != null) view.addView(row)
+			if (row == null) return
+			// A header's node moves between its own slot and [pinned].
+			detach(row)
+			view.addView(row)
 		}
 
 		override fun onViewRecycled(slot: Slot) {
@@ -200,6 +236,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		grid.isItemPrefetchEnabled = false
 		masonry.isItemPrefetchEnabled = false
 		edgeEffectFactory = edges
+		grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+			override fun getSpanSize(position: Int) = if (headers.binarySearch(position) >= 0) grid.spanCount else 1
+		}
 	}
 
 	/**
@@ -236,6 +275,118 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		arrange()
 	}
 
+	/** Has [headers], rows in ascending order, head the list's sections. */
+	fun stick(headers: IntArray) {
+		this.headers = headers
+		releaseUnwanted()
+		requestLayout()
+	}
+
+	/** The last of [headers] up to [row], or -1 if none is. */
+	private fun headerOf(row: Int): Int {
+		val found = headers.binarySearch(row)
+		val index = if (found >= 0) found else -found - 2
+		return if (index >= 0) headers[index] else -1
+	}
+
+	/** Runs [layOut], the layout of the rows by [manager], where [place] says and without [pinned], and then pins. */
+	private inline fun layOut(manager: LayoutManager, recycler: Recycler, layOut: () -> Unit) {
+		unpinned(manager) {
+			place()
+			layOut()
+		}
+		pin(manager, recycler, laidOut = true)
+	}
+
+	/** Runs [scroll], a scroll of the rows by [manager], without [pinned], and then pins. */
+	private inline fun scroll(manager: LayoutManager, recycler: Recycler, scroll: () -> Int): Int {
+		val scrolled = unpinned(manager, scroll)
+		pin(manager, recycler, laidOut = false)
+		return scrolled
+	}
+
+	/** Runs [run] with [pinned] taken out of [manager]'s children, which are then only the slots that it lays out. */
+	private inline fun <T> unpinned(manager: LayoutManager, run: () -> T): T {
+		val slot = pinned ?: return run()
+		manager.detachView(slot)
+		val result = run()
+		manager.attachView(slot)
+		return result
+	}
+
+	/**
+	 * Pins the header of the section of the first row in sight to the start of the list in [pinned], once [manager] has
+	 * laid the rows out or scrolled them, while the header has its node and its own slot is not laid out at the start or
+	 * past it. The header's node shows in [pinned] then, which is measured and laid out again if [laidOut] or if it shows
+	 * another node, and which the next header's slot pushes out as it comes.
+	 */
+	private fun pin(manager: LayoutManager, recycler: Recycler, laidOut: Boolean) {
+		var first: View? = null
+		for (index in 0 until manager.childCount) {
+			val slot = manager.getChildAt(index)!!
+			if (slot !== pinned && endOf(slot) > 0) {
+				first = slot
+				break
+			}
+		}
+		val header = first?.let { headerOf(manager.getPosition(it)) } ?: -1
+		val node = rows[header]
+		val own = slotOf(manager, header)
+		if (node == null || own != null && startOf(own) >= 0) return unpin(manager, recycler)
+		var slot = pinned
+		val shown = slot != null && manager.getPosition(slot) == header && slot.getChildAt(0) === node
+		if (slot == null) {
+			slot = recycler.getViewForPosition(header) as RowView
+			manager.addView(slot)
+			manager.ignoreView(slot)
+			pinned = slot
+		} else if (!shown) {
+			unpinRow(manager, slot)
+			recycler.bindViewToPosition(slot, header)
+		}
+		if (!shown) releaseUnwanted()
+		if (laidOut || !shown) {
+			manager.measureChildWithMargins(slot, 0, 0)
+			manager.layoutDecoratedWithMargins(slot, 0, 0, slot.measuredWidth, slot.measuredHeight)
+		}
+		val next = headers.getOrNull(headers.binarySearch(header) + 1)?.let { slotOf(manager, it) }
+		slot.translationY = if (next == null) 0f else min(startOf(next) - slot.measuredHeight, 0).toFloat()
+	}
+
+	/** Takes [pinned] out of the list, and its node back to the header's own slot if [manager] has laid that out. */
+	private fun unpin(manager: LayoutManager, recycler: Recycler) {
+		val slot = pinned ?: return
+		pinned = null
+		unpinRow(manager, slot)
+		// The slot goes back to the recycler, and a row laid out in it would be drawn where the next header pushed it.
+		slot.translationY = 0f
+		manager.stopIgnoringView(slot)
+		manager.removeAndRecycleView(slot, recycler)
+		releaseUnwanted()
+	}
+
+	/** Takes the node that [slot], the pinned one, shows back to its row's own slot if [manager] has laid that out. */
+	private fun unpinRow(manager: LayoutManager, slot: RowView) {
+		val node = slot.getChildAt(0) ?: return
+		slot.removeView(node)
+		(slotOf(manager, rows.keyAt(rows.indexOfValue(node))) as RowView?)?.addView(node)
+	}
+
+	/** The node that [pinned] shows, if [slot] is the own slot of its header: the slot is as long as the node lays out. */
+	fun pinnedNodeOf(slot: RowView): View? {
+		val node = pinned?.getChildAt(0) ?: return null
+		return node.takeIf { slot !== pinned && rows[getChildLayoutPosition(slot)] === it }
+	}
+
+	/** The slot that [manager] has laid [row] out in, if it has. */
+	private fun slotOf(manager: LayoutManager, row: Int): View? {
+		for (index in 0 until manager.childCount) {
+			val slot = manager.getChildAt(index)!!
+			if (slot !== pinned && manager.getPosition(slot) == row) return slot
+		}
+		return null
+	}
+
 	/** Has the layout manager for the list's lanes lay its rows out along its axis. */
 	private fun arrange() {
 		val orientation = if (horizontal) HORIZONTAL else VERTICAL
@@ -251,6 +402,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			}
 		}
 		if (manager !== rowLayout) {
+			// A new layout manager takes every view out of the list, [pinned] too.
+			pinned?.removeAllViews()
+			pinned = null
 			rowLayout = manager
 			layoutManager = manager
 		}
@@ -500,7 +654,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		var length = 0
 		for (index in 0 until childCount) {
 			val slot = getChildAt(index) as RowView
-			if (slot.childCount > 0) {
+			if (slot !== pinned && slot.childCount > 0) {
 				shown++
 				length += if (horizontal) slot.measuredWidth else slot.measuredHeight
 			}
@@ -559,7 +713,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		var end = 0
 		for (index in 0 until rowLayout.childCount) {
 			val slot = rowLayout.getChildAt(index) as RowView
-			if (endOf(slot) <= 0 || startOf(slot) >= length) continue
+			if (slot === pinned || endOf(slot) <= 0 || startOf(slot) >= length) continue
 			val row = rowLayout.getPosition(slot)
 			first = min(first, row)
 			end = max(end, row + 1)
@@ -626,7 +780,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		Bridge.nativeListScroll(node, version, first, end, offset / resources.displayMetrics.density, atStart)
 	}
 
-	private fun wants(index: Int): Boolean = index >= wantedStart && index < wantedEnd
+	/**
+	 * Whether the list wants the row at [index]: one it asked for, or the header of the section that the first of those
+	 * is in if it comes before them. The app makes the same of what the list wants: `header_before` in the engine's
+	 * `tree/list.rs`.
+	 */
+	private fun wants(index: Int): Boolean =
+		index >= wantedStart && index < wantedEnd || index < wantedStart && wantedStart < wantedEnd && index == headerOf(wantedStart)
 
 	private fun release(row: View) = Bridge.nativeRowReleased(node, (row as NodeView).node)
 
@@ -655,7 +815,7 @@ internal class RowView(context: Context, private val list: ListView, private val
 		val horizontal = list.horizontal
 		val across = MeasureSpec.getSize(if (horizontal) heightMeasureSpec else widthMeasureSpec)
 		val alongSpec = if (horizontal) widthMeasureSpec else heightMeasureSpec
-		val row = getChildAt(0)
+		val row = getChildAt(0) ?: list.pinnedNodeOf(this)
 		val laidOut = if (row == null) list.blankLength() else host.layoutRow((row as NodeView).node, across)
 		// `GridLayoutManager` measures the slots of a line of lanes again, each as long as the longest of them, and the
 		// row stays at the start of its slot.

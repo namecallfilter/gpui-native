@@ -14,6 +14,7 @@ use crate::gradient::Gradient;
 use crate::outline::Outline;
 use crate::pinch::Pinch;
 use crate::reader::Reader;
+use crate::rows::RowIndices;
 use crate::sides::Sides;
 use crate::text_runs::{TextRanges, TextRuns};
 use crate::transition::Transitions;
@@ -548,6 +549,12 @@ props! {
 	/// Whether a list shows at its top that it refreshes, as it does from a pull until the pull
 	/// is answered. Only a vertical list reads it.
 	ListRefreshing = 621 => bool = false,
+	/// The rows of a list that head its sections, which each run up to the next. The header of the
+	/// section that the first row in sight is in stays at the start of the list, over the rows
+	/// that scroll under it, until the next header pushes it out. A host that wants rows from
+	/// the middle of a section wants its header as well, and is given a node for it with them.
+	/// Only a vertical list that is not staggered reads it.
+	ListStickyHeaders = 622 => RowIndices<'text> = RowIndices::NONE,
 }
 
 pub(crate) const END: u16 = 0;

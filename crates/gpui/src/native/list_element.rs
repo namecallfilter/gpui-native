@@ -5,7 +5,8 @@ use crate::{App, Pixels, Window};
 
 /// What this engine adds to [`list`](crate::list) and [`uniform_list`](crate::uniform_list): which
 /// way the list lays its items out, in how many lanes, how long a blank is that the list shows for
-/// an item whose views have yet to come, and whether the user can pull it to refresh it.
+/// an item whose views have yet to come, whether the user can pull it to refresh it, and which
+/// items head its sections.
 pub trait ListElement: Sealed {
 	/// Have the list show a blank `height` tall, or `height` wide if the list is
 	/// [horizontal](Self::horizontal), for each item whose views have yet to come, until it has
@@ -70,6 +71,20 @@ pub trait ListElement: Sealed {
 	/// When the list is rendered, panics if it is refreshing and [horizontal](Self::horizontal).
 	#[must_use]
 	fn refreshing(self, refreshing: bool) -> Self;
+
+	/// Have the items `items`, which are in ascending order, head the sections of the list, which
+	/// each run up to the next. The header of the section that the first item in sight is in
+	/// stays at the top of the list, over the items that scroll under it, until the next header
+	/// pushes it out. The host keeps it there as the list scrolls, whether or not the app's
+	/// thread is busy. In a list in more than one [lane](Self::lanes), a header takes a line of
+	/// the lanes to itself.
+	///
+	/// # Panics
+	///
+	/// Panics if `items` are not in ascending order. When the list is rendered, panics if it has
+	/// sticky headers and is [horizontal](Self::horizontal) or [staggered](Self::staggered).
+	#[must_use]
+	fn sticky_headers(self, items: impl IntoIterator<Item = usize>) -> Self;
 }
 
 /// What an [`on_refresh`](ListElement::on_refresh) listener is told of a pull that refreshes a
@@ -77,9 +92,9 @@ pub trait ListElement: Sealed {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RefreshEvent;
 
-/// How a list lays its items out and whether it shows that it refreshes, as its [`ListElement`]
-/// methods set it.
-#[derive(Debug, Clone, Copy)]
+/// How a list lays its items out, whether it shows that it refreshes and which items head its
+/// sections, as its [`ListElement`] methods set it.
+#[derive(Debug, Clone)]
 pub(crate) struct ListLayout {
 	/// The length along the list of a blank item until the list has laid out an item, if not
 	/// the default.
@@ -88,6 +103,7 @@ pub(crate) struct ListLayout {
 	pub(crate) lanes: u16,
 	pub(crate) staggered: bool,
 	pub(crate) refreshing: bool,
+	pub(crate) sticky_headers: wire::RowIndicesBuf,
 }
 
 impl ListLayout {
@@ -105,6 +121,22 @@ impl ListLayout {
 		assert!(lanes > 0, "a list has at least one lane");
 		self.lanes = lanes;
 	}
+
+	/// See [`ListElement::sticky_headers`].
+	pub(crate) fn stick(&mut self, items: impl IntoIterator<Item = usize>) {
+		let mut headers = wire::RowIndicesBuf::default();
+		let mut last = None;
+		for item in items {
+			let row = u32::try_from(item).expect("a list has fewer than 2^32 rows");
+			assert!(
+				last < Some(row),
+				"the sticky headers of a list are in ascending order"
+			);
+			headers.push(&row);
+			last = Some(row);
+		}
+		self.sticky_headers = headers;
+	}
 }
 
 impl Default for ListLayout {
@@ -115,6 +147,7 @@ impl Default for ListLayout {
 			lanes: 1,
 			staggered: false,
 			refreshing: false,
+			sticky_headers: wire::RowIndicesBuf::default(),
 		}
 	}
 }

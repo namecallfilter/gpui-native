@@ -1050,6 +1050,16 @@ features and font fallbacks.
   without a pull as well. A list that shows it is not pulled again. A horizontal list that refreshes panics
   when it is rendered. Accessibility services are offered no action that refreshes a list.
 
+  Sticky section headers are this engine's own too. `ListElement::sticky_headers(items)` makes the given
+  items, in ascending order, the headers of sections that each run up to the next. The header of the section
+  that the first item in sight is in stays at the top of the list, over the items that scroll under it, until
+  the next header comes up to it and pushes it out. The host pins it as it scrolls the list on Android's UI
+  thread, so a header keeps its place while the app's thread is busy. A host that asks for items from the
+  middle of a section is given its header with them. Revealing or scrolling to an item puts it where it would
+  be without the header, so an item brought to the top is under it. A header takes the list's width across
+  all of its lanes. A horizontal or staggered list with sticky headers panics when it is rendered, and so do
+  headers that are not in ascending order.
+
   `list` takes its items from a `ListState`, and its function renders one item. A `splice` takes the views of
   the items it replaces and leaves those of the items around it. The view that renders the list is rendered
   again at the end of the turn that spliced the state, whether or not it was notified. New items that come
