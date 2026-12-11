@@ -97,14 +97,14 @@ impl RenderOnce for DismissibleNavigationDrawer {
 		} = self;
 		let drawer = state.read(cx);
 		let id = state.entity_id().as_u64();
-		let value = drawer.value().clone();
+		let value = drawer.value();
 		let width = drawer.width();
 		let drag = gestures_enabled.then(|| drawer.drag());
 		let content = div()
 			.flex()
 			.flex_col()
 			.size_full()
-			.bind(&value, Bound::translate_x([(0., px(0.)), (1., width)]))
+			.bind(value, Bound::translate_x([(0., px(0.)), (1., width)]))
 			.children(children);
 		div()
 			.id(("navigation-drawer", id))

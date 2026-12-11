@@ -329,7 +329,7 @@ fn a_drag_that_settles_the_drawer_open_or_closed_leaves_it_there() {
 	assert_eq!(shown.values(), (DrawerValue::Open, DrawerValue::Open));
 	shown
 		.app
-		.drag_ended(shown.value(), DragEnded::Cancelled(0.5));
+		.drag_ended(shown.value(), DragEnded::Cancelled(0.));
 	assert_eq!(
 		shown.values(),
 		(DrawerValue::Open, DrawerValue::Open),
@@ -390,6 +390,11 @@ fn a_back_gesture_scales_the_sheet_and_one_from_its_edge_narrows_it_back_as_it_c
 		Showing::motion(&ops, back)
 			.is_some_and(|motion| motion.contains("target: 0.0, ") && motion.contains(BACK_SETTLE)),
 		"{ops:#?}"
+	);
+	let closing = props_of(&ops, container);
+	assert!(
+		!closing.contains("Scale") && !closing.contains("TranslateX"),
+		"the sheet keeps its scale as it closes: {closing}"
 	);
 }
 

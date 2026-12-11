@@ -76,15 +76,15 @@ impl DrawerSheet {
 		let corner = Theme::global(cx).shapes.large;
 		let drawer = state.read(cx);
 		let id = state.entity_id().as_u64();
-		let back = drawer.back().clone();
+		let back = drawer.back();
 		let scale = drawer.back_scale();
 		let backed = (drawer.target_value() == DrawerValue::Open).then(|| state.clone());
 		let dismissed = drawer.is_open().then(|| state.clone());
 		let laid_out = state.clone();
 		let content = self.content().when_some(scale, |content, scale| {
 			content
-				.bind(&back, scale.content_scale_x())
-				.bind(&back, scale.content_translate_x())
+				.bind(back, scale.content_scale_x())
+				.bind(back, scale.content_translate_x())
 		});
 		let container = div()
 			.id(("navigation-drawer-sheet", id))
@@ -107,13 +107,13 @@ impl DrawerSheet {
 			.when_some(backed, |container, state| {
 				container
 					.on_back(move |_, _, cx| state.update(cx, DrawerState::backed))
-					.back_value(&back)
-					.when_some(scale, |container, scale| {
-						container
-							.bind(&back, scale.scale_x())
-							.bind(&back, scale.translate_x())
-							.bind(&back, scale.scale_y())
-					})
+					.back_value(back)
+			})
+			.when_some(scale, |container, scale| {
+				container
+					.bind(back, scale.scale_x())
+					.bind(back, scale.translate_x())
+					.bind(back, scale.scale_y())
 			})
 			.child(content);
 		div()

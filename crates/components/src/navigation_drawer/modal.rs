@@ -103,7 +103,7 @@ impl RenderOnce for ModalNavigationDrawer {
 		let scheme = Theme::global(cx).colors.scheme(window);
 		let drawer = state.read(cx);
 		let id = state.entity_id().as_u64();
-		let value = drawer.value().clone();
+		let value = drawer.value();
 		let shown = drawer.is_open() || drawer.target_value() == DrawerValue::Open;
 		let drags = gestures_enabled.then(|| (drawer.drag(), drawer.drag()));
 		let (opens, closes) = drags.unzip();
@@ -113,7 +113,7 @@ impl RenderOnce for ModalNavigationDrawer {
 			.absolute()
 			.size_full()
 			.bg(Hsla::from(scheme.scrim).alpha(SCRIM_OPACITY))
-			.bind(&value, Bound::opacity([(0., 0.), (1., 1.)]))
+			.bind(value, Bound::opacity([(0., 0.), (1., 1.)]))
 			.accessibility(Accessibility::hidden)
 			.when_some(dismissed, |scrim, state| {
 				scrim.on_click(move |_, _, cx| {
@@ -123,7 +123,7 @@ impl RenderOnce for ModalNavigationDrawer {
 		let layer = div()
 			.id(("navigation-drawer-layer", id))
 			.size_full()
-			.bind(&value, Bound::hidden_at(0.))
+			.bind(value, Bound::hidden_at(0.))
 			.when_some(closes, DrivenElement::drag)
 			.child(scrim)
 			.child(sheet.sliding(&state, Sliding::Modal, window, cx));
