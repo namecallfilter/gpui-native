@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-be/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-be/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-be/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-be/strings.xml`, and Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-be/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -35,4 +35,8 @@
 	<string name="gpui_tooltip">Падказка</string>
 	<string name="gpui_range_start">Пачатак пераліку</string>
 	<string name="gpui_range_end">Канец пераліку</string>
+	<string name="gpui_side_sheet">Бакавая панэль</string>
+	<string name="gpui_menu_expanded">Разгорнута</string>
+	<string name="gpui_menu_collapsed">Згорнута</string>
+	<string name="gpui_toggle_dropdown_menu">Уключыць (выключыць) выпадное меню</string>
 </resources>

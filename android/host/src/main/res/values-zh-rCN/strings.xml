@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-zh-rCN/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-zh-rCN/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-zh-rCN/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-zh-rCN/strings.xml`, and Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-zh-rCN/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -35,4 +35,8 @@
 	<string name="gpui_tooltip">提示</string>
 	<string name="gpui_range_start">范围起点</string>
 	<string name="gpui_range_end">范围终点</string>
+	<string name="gpui_side_sheet">侧边动作条</string>
+	<string name="gpui_menu_expanded">已展开</string>
+	<string name="gpui_menu_collapsed">已收起</string>
+	<string name="gpui_toggle_dropdown_menu">展开/收起下拉菜单</string>
 </resources>

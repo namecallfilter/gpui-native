@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-zu/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-zu/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-zu/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-zu/strings.xml`, and Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-zu/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -35,4 +35,8 @@
 	<string name="gpui_tooltip">Ithulithiphu</string>
 	<string name="gpui_range_start">Ukuqala kobubanzi</string>
 	<string name="gpui_range_end">Umkhawulo wobubanzi</string>
+	<string name="gpui_side_sheet">Ishidi Eliseceleni</string>
+	<string name="gpui_menu_expanded">Kunwetshiwe</string>
+	<string name="gpui_menu_collapsed">Kugoqiwe</string>
+	<string name="gpui_toggle_dropdown_menu">Guqula imenyu yokwehlayo</string>
 </resources>

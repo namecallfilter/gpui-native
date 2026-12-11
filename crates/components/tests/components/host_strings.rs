@@ -28,6 +28,10 @@ fn what_the_app_does_not_name_has_the_hosts_name() {
 			tooltip: "Beskrivning".into(),
 			range_start: "Intervallets början".into(),
 			range_end: "Intervallets slut".into(),
+			side_sheet: "Ark på sidan av skärmen".into(),
+			menu_expanded: "Utökad".into(),
+			menu_collapsed: "Komprimerad".into(),
+			toggle_dropdown_menu: "Utöka/komprimera rullgardinsmeny".into(),
 		}),
 		..Environment::default()
 	});

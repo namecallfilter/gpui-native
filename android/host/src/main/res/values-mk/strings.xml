@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-mk/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-mk/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-mk/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-mk/strings.xml`, and Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-mk/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -35,4 +35,8 @@
 	<string name="gpui_tooltip">Совет за алатка</string>
 	<string name="gpui_range_start">Почеток на опсегот</string>
 	<string name="gpui_range_end">Крај на опсегот</string>
+	<string name="gpui_side_sheet">Страничен лист</string>
+	<string name="gpui_menu_expanded">Проширено</string>
+	<string name="gpui_menu_collapsed">Собрано</string>
+	<string name="gpui_toggle_dropdown_menu">Вклучување/исклучување паѓачко мени</string>
 </resources>

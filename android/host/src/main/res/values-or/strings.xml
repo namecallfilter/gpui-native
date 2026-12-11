@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-or/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-or/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-or/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-or/strings.xml`, and Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-or/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -35,4 +35,8 @@
 	<string name="gpui_tooltip">ଟୁଲଟିପ</string>
 	<string name="gpui_range_start">ରେଞ୍ଜ ଆରମ୍ଭ</string>
 	<string name="gpui_range_end">ରେଞ୍ଜ ଶେଷ</string>
+	<string name="gpui_side_sheet">Side Sheet</string>
+	<string name="gpui_menu_expanded">ବିସ୍ତାର କରାଯାଇଛି</string>
+	<string name="gpui_menu_collapsed">ସଙ୍କୁଚିତ କରାଯାଇଛି</string>
+	<string name="gpui_toggle_dropdown_menu">ଡ୍ରପଡାଉନ ମେନୁକୁ ଟୋଗଲ କରନ୍ତୁ</string>
 </resources>
