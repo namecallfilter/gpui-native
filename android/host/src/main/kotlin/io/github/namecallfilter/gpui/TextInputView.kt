@@ -8,10 +8,12 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.text.Editable
 import android.text.InputType
+import android.text.Spanned
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
@@ -28,7 +30,8 @@ import kotlin.math.roundToInt
  */
 internal class TextInputView(context: Context, override val node: Int, private val host: GpuiView) :
 	EditText(context),
-	InteractiveView {
+	InteractiveView,
+	TextFont {
 	class InspectionCompanion : NodeInspection<TextInputView>()
 
 	override var pointerEvents = Wire.PointerEvents.NONE
@@ -49,14 +52,26 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	/** Whether the view is made. [TextView]'s constructor selects in its text before this class has its fields. */
 	private var made = false
 
-	private var weight = 400f
-	private var italic = false
-	private var family = ""
+	override var weight = 400f
+		private set
+	override var italic = false
+		private set
+	override var family = ""
+		private set
 	private var lineScale = 0f
 	private var multiLine = false
 
 	/** The most lines that an input of several lines grows to, or none. */
 	private var lineClamp: Int? = null
+
+	/** The pattern that [mask] formats the text to, or none if it is empty. */
+	private var mask = ""
+
+	/** Whether the input method is in a batch of edits, at whose end the text is formatted to the [mask]. */
+	private var batching = false
+
+	/** The runs of the text in another style than its own, of the text that the app last heard of. */
+	private var runs = emptyList<Wire.TextRun>()
 
 	/** The type of input of the input's kind, to which [inputTypeChanged] adds the rest. */
 	private var kindType = InputType.TYPE_CLASS_TEXT
@@ -101,9 +116,10 @@ internal class TextInputView(context: Context, override val node: Int, private v
 
 			override fun afterTextChanged(text: Editable) {
 				if (setting) return
-				revision++
-				heard()
-				host.textEdited(node, revision, text.toString(), heardStart, heardEnd)
+				// An input method puts the cursor where its edit ends once it has made the edit, so the text is formatted once
+				// its batch of edits ends.
+				if (!batching) formatted()
+				edited()
 			}
 		})
 		setOnEditorActionListener { _, action, event ->
@@ -138,11 +154,70 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	fun set(base: Int, forced: Boolean, text: String, selection: Wire.TextRange) {
 		if (!forced && base != revision) return
 		revision = base
+		val changed = !this.text.contentEquals(text)
 		setting {
-			if (!this.text.contentEquals(text)) setText(text)
+			if (changed) setText(text)
 			setSelection(selection.start, selection.end)
 		}
+		if (changed) restyle()
 		heard()
+		if (formatted()) edited()
+	}
+
+	/** Tells the app that the text is edited, as it is now. */
+	private fun edited() {
+		revision++
+		heard()
+		host.textEdited(node, revision, text.toString(), heardStart, heardEnd)
+	}
+
+	/** Formats the text to [value] from now on, and at once unless the keyboard is composing in it. */
+	fun mask(value: String) {
+		mask = value
+		if (formatted()) edited()
+	}
+
+	override fun onBeginBatchEdit() {
+		batching = true
+	}
+
+	override fun onEndBatchEdit() {
+		batching = false
+		if (formatted()) edited()
+	}
+
+	/** Formats the text to the [mask], unless the keyboard is composing in it, and returns whether that changed it. */
+	private fun formatted(): Boolean {
+		val text = text
+		if (mask.isEmpty() || BaseInputConnection.getComposingSpanStart(text) != -1) return false
+		val shown = masked(mask, text, selectionEnd)
+		if (text.contentEquals(shown.text)) return false
+		// The key listener filters what goes in the text, and one for numbers takes out the mask's own characters.
+		val filters = text.filters
+		text.filters = emptyArray()
+		setting {
+			text.replace(0, text.length, shown.text)
+			setSelection(shown.cursor)
+		}
+		text.filters = filters
+		restyle()
+		return true
+	}
+
+	/** Draws [value], the runs of the text that the app last heard of, over as much of the text as there still is. */
+	fun runs(value: List<Wire.TextRun>) {
+		runs = value
+		restyle()
+	}
+
+	/** Gives the text a span for each of its [runs], in the place of the ones it had. */
+	private fun restyle() {
+		val text = text
+		for (span in text.getSpans(0, text.length, RunStyle::class.java)) text.removeSpan(span)
+		for (run in runs) {
+			val end = min(run.end, text.length)
+			if (run.start < end) text.setSpan(runSpan(run, this), run.start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+		}
 	}
 
 	// TextView tells of each change of the selection: the user's own, and those of the user's edits and the app's sets,
@@ -415,11 +490,13 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		gravity = horizontalGravity or if (startsLines) Gravity.TOP else Gravity.CENTER_VERTICAL
 	}
 
-	/** Has the input drawn again in [families], which gained fonts, if it is in one of them, and returns whether it is. */
+	/** Has the input drawn again in [families], which gained fonts, if it or one of its runs is in one of them, and returns whether one is. */
 	fun fontsAdded(families: Set<String>): Boolean {
-		if (family !in families) return false
-		fontChanged()
-		return true
+		val own = family in families
+		val ofRuns = runs.any { it.fontFamily in families }
+		if (own) fontChanged()
+		if (ofRuns) restyle()
+		return own || ofRuns
 	}
 
 	private fun fontChanged() {

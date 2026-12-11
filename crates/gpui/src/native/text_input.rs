@@ -9,8 +9,8 @@ pub use gpui_native_wire::{ImeAction, InputType};
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, index};
 use crate::{
-	AnyElement, App, Context, Element, Entity, EventEmitter, FocusHandle, Hsla, InteractiveElement,
-	Interactivity, IntoElement, SharedString, StyleRefinement, Styled,
+	AnyElement, App, Context, Element, Entity, EventEmitter, FocusHandle, HighlightStyle, Hsla,
+	InteractiveElement, Interactivity, IntoElement, SharedString, StyleRefinement, Styled,
 };
 
 /// The text of a [`text_input`] and what is selected of it, which the user and the app both
@@ -181,6 +181,8 @@ pub struct TextInput {
 	pub(crate) read_only: bool,
 	pub(crate) disabled: bool,
 	pub(crate) autofill_hints: SharedString,
+	pub(crate) highlights: Vec<(Range<usize>, HighlightStyle)>,
+	pub(crate) mask: SharedString,
 }
 
 /// A text input that shows the text of `state`.
@@ -200,6 +202,8 @@ pub fn text_input(state: &Entity<TextInputState>) -> TextInput {
 		read_only: false,
 		disabled: false,
 		autofill_hints: SharedString::default(),
+		highlights: Vec::new(),
+		mask: SharedString::default(),
 	}
 }
 
@@ -303,6 +307,42 @@ impl TextInput {
 			names.push_str(hint.android_name());
 		}
 		self.autofill_hints = names.into();
+		self
+	}
+
+	/// Draws each of `highlights` over the range of bytes of the state's text that it comes with,
+	/// in the input's text style with what the highlight changes of it, as
+	/// [`StyledText::with_highlights`](crate::StyledText::with_highlights) does. The ranges are in
+	/// the order they are in the text, and no two of them overlap.
+	///
+	/// The highlights are of the text the app renders the input with. The host moves them with
+	/// what the user types until the app renders the input again, and a character typed at the
+	/// edge of one is not in it.
+	///
+	/// # Panics
+	///
+	/// The input panics as it is shown if a range starts before the one before it ends, ends past
+	/// the state's text, or starts or ends between the bytes of a character.
+	#[must_use]
+	pub fn highlights(
+		mut self, highlights: impl IntoIterator<Item = (Range<usize>, HighlightStyle)>,
+	) -> Self {
+		self.highlights = highlights.into_iter().collect();
+		self
+	}
+
+	/// Formats the text to `mask` as the user types. Each `#` of the mask is a place for a digit,
+	/// each `A` one for a letter and each `*` one for either, and each other character is the
+	/// mask's own, which the input shows up to the last place that is filled. A character that
+	/// fits no place left is dropped, and the cursor stays after the character that the user typed
+	/// before it. While the on-screen keyboard composes a word, the input waits for it to finish.
+	///
+	/// A text that the app sets is formatted too. The app hears of the formatted text, with the
+	/// mask's own characters in it, as of an edit of the user's. An empty mask, which is the
+	/// default, formats nothing.
+	#[must_use]
+	pub fn mask(mut self, mask: impl Into<SharedString>) -> Self {
+		self.mask = mask.into();
 		self
 	}
 }
