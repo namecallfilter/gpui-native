@@ -1016,7 +1016,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 168] {
+	fn props(&self) -> [Prop<'_>; 169] {
 		self.props_with_style(&self.style)
 	}
 
@@ -1029,7 +1029,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 168] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 169] {
 		let Self {
 			style: _,
 			text,
