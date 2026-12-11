@@ -225,20 +225,15 @@ fn a_node_that_shows_no_row_is_not_laid_out_as_one() {
 fn a_batch_that_would_break_a_list_is_refused() {
 	let node = NodeId;
 	let out_of_range = ApplyError::RowsOutOfRange { node: node(0) };
-	let cases: [(Write, ApplyError); 16] = [
-		(
-			|writer| writer.list_rows(NodeId(1), 0, &[]),
-			ApplyError::NotAList {
-				node: node(1),
-				kind: NodeKind::Container,
-			},
-		),
+	let not_a_list = ApplyError::NotAList {
+		node: node(1),
+		kind: NodeKind::Container,
+	};
+	let cases: [(Write, ApplyError); 18] = [
+		(|writer| writer.list_rows(NodeId(1), 0, &[]), not_a_list),
 		(
 			|writer| writer.list_splice(NodeId(1), 2, 0, 0, 1),
-			ApplyError::NotAList {
-				node: node(1),
-				kind: NodeKind::Container,
-			},
+			not_a_list,
 		),
 		(
 			|writer| children(writer, 0, []),
@@ -268,17 +263,11 @@ fn a_batch_that_would_break_a_list_is_refused() {
 		),
 		(
 			|writer| writer.list_scroll_to(NodeId(1), 1, 0, 0.),
-			ApplyError::NotAList {
-				node: node(1),
-				kind: NodeKind::Container,
-			},
+			not_a_list,
 		),
 		(
 			|writer| writer.list_scroll_to_start(NodeId(1), 1),
-			ApplyError::NotAList {
-				node: node(1),
-				kind: NodeKind::Container,
-			},
+			not_a_list,
 		),
 		(
 			|writer| writer.list_scroll_to(NodeId(0), 1, 11, 0.),
@@ -288,6 +277,8 @@ fn a_batch_that_would_break_a_list_is_refused() {
 			|writer| writer.list_reveal(NodeId(0), 1, 11, RevealAt::End),
 			out_of_range,
 		),
+		(|writer| writer.list_move(NodeId(0), 2, 10, 0), out_of_range),
+		(|writer| writer.list_move(NodeId(1), 2, 0, 1), not_a_list),
 		(
 			|writer| writer.list_rows(NodeId(0), 6, &[NodeId(1)]),
 			ApplyError::ChildHasParent {
@@ -399,6 +390,22 @@ fn a_splice_moves_the_rows_after_it() {
 		}),
 		Err(ApplyError::Detached { node: NodeId(1) }),
 		"node 1 shows the row that is now at 7, and the list now has 13 rows"
+	);
+}
+
+#[test]
+fn a_move_takes_the_node_of_its_row_with_it() {
+	let mut tree = list(10, 4);
+	apply(&mut tree, |writer| writer.list_move(NodeId(0), 2, 4, 8));
+	tree.compute_row(NodeId(1), 300., no_text);
+
+	assert_eq!(
+		try_apply(&mut tree, |writer| {
+			writer.create(NodeId(3), NodeKind::Container);
+			writer.list_rows(NodeId(0), 8, &[NodeId(3)]);
+		}),
+		Err(ApplyError::Detached { node: NodeId(1) }),
+		"node 1 shows the row that moved from 4 to 8"
 	);
 }
 

@@ -1087,6 +1087,18 @@ features and font fallbacks.
   and there is no event of its own for a new page. A pager in more than one lane or with sticky headers
   panics when it is rendered.
 
+  Item animations are this engine's own too. `ListElement::animated` has the host animate the items as
+  Android's `DefaultItemAnimator` does, on Android's UI thread: an item that a `splice` inserts fades in, one
+  that it removes fades out where it was, and the items that it moves slide to their places. An item that a
+  splice removes is drawn until it has faded out, though its elements are gone, and it takes no touch and is
+  not shown to accessibility services meanwhile. An item that comes into sight or leaves it as others come
+  and go before it fades in or out, as Android's list does without predictive animations, and an item whose
+  elements change shows them at once. `gpui::native::ListStateExt::move_item(from, to)` moves an item of a
+  `ListState`, with its views, from `from` to `to`, and the items between one place toward `from`, with
+  theirs, and slides them there in an animated list. It moves where the list is, and an item that the host
+  is to reveal, as a removal of the item and then its insertion at `to` would. `move_item` panics if the
+  state has no such items.
+
   `list` takes its items from a `ListState`, and its function renders one item. A `splice` takes the views of
   the items it replaces and leaves those of the items around it. The view that renders the list is rendered
   again at the end of the turn that spliced the state, whether or not it was notified. New items that come

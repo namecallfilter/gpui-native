@@ -285,6 +285,7 @@ pub(crate) struct ListProps {
 	pub(crate) refreshable: bool,
 	pub(crate) refreshing: bool,
 	pub(crate) paged: bool,
+	pub(crate) animated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -640,6 +641,7 @@ impl NodeProps {
 		self.list.refreshable = refreshable;
 		self.list.refreshing = layout.refreshing;
 		self.list.paged = layout.paged;
+		self.list.animated = layout.animated;
 		self.sticky_headers = layout.sticky_headers;
 		self
 	}
@@ -997,7 +999,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 166] {
+	fn props(&self) -> [Prop<'_>; 167] {
 		self.props_with_style(&self.style)
 	}
 
@@ -1010,7 +1012,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 166] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 167] {
 		let Self {
 			style: _,
 			text,
@@ -1221,6 +1223,7 @@ impl NodeProps {
 			Prop::ListRefreshing(list.refreshing),
 			Prop::ListStickyHeaders(sticky_headers.as_records()),
 			Prop::ListPaged(list.paged),
+			Prop::ListAnimated(list.animated),
 		]
 	}
 }
@@ -1245,6 +1248,7 @@ impl Default for NodeProps {
 				refreshable: false,
 				refreshing: false,
 				paged: false,
+				animated: false,
 			},
 			image: ImageProps {
 				source: ImageLocation::default(),

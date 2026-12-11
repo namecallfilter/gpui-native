@@ -1,0 +1,83 @@
+//! The example tells the host that its list is animated, and its buttons add a task at the top,
+//! move the top task down and remove the top task, each as one change to the list's rows that
+//! keeps each task's node with it.
+
+use gpui::native::{NodeId, TestApp};
+use gpui_native_wire::{Batch, Op, Prop, PropChange};
+use tasks::{MOVED_BY, TASKS};
+
+// The root is node 0. Before the list comes an element of three buttons with a text each.
+const ADD: NodeId = NodeId(2);
+const REMOVE: NodeId = NodeId(4);
+const MOVE: NodeId = NodeId(6);
+const LIST: NodeId = NodeId(8);
+
+/// What the batches submitted since the last call did: the texts they set, whether they made the
+/// list animated, and how they changed its rows.
+fn changes(app: &mut TestApp) -> Vec<String> {
+	let mut changes = Vec::new();
+	for bytes in app.take_batches() {
+		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			match op {
+				Op::SetProps { props, .. } => {
+					for change in props {
+						match change {
+							PropChange::Set(Prop::Text(text)) => changes.push(text.to_owned()),
+							PropChange::Set(prop @ Prop::ListAnimated(_)) => {
+								changes.push(format!("{prop:?}"));
+							}
+							_ => {}
+						}
+					}
+				}
+				Op::ListSplice {
+					start,
+					removed,
+					inserted,
+					..
+				} => changes.push(format!("{removed} rows out and {inserted} in at {start}")),
+				Op::ListMove { from, to, .. } => changes.push(format!("row {from} moved to {to}")),
+				Op::ListRows { start, rows, .. } => {
+					changes.push(format!("{} rows from {start}", rows.len()));
+				}
+				_ => {}
+			}
+		}
+	}
+	changes
+}
+
+#[test]
+fn the_buttons_add_move_and_remove_the_top_task_and_each_task_keeps_its_node() {
+	let mut app = TestApp::new();
+	app.update(tasks::open).expect("the app has no window yet");
+	assert_eq!(changes(&mut app), [
+		"Add".to_owned(),
+		"Remove".to_owned(),
+		"Move".to_owned(),
+		"ListAnimated(true)".to_owned(),
+		format!("0 rows out and {TASKS} in at 0"),
+	]);
+	app.list_range(LIST, 1, 0..3);
+	assert_eq!(changes(&mut app), [
+		"Task 0",
+		"Task 1",
+		"Task 2",
+		"3 rows from 0"
+	]);
+
+	app.click(ADD);
+	assert_eq!(changes(&mut app), [
+		"0 rows out and 1 in at 0".to_owned(),
+		format!("Task {TASKS}"),
+		"1 rows from 0".to_owned(),
+	]);
+
+	// No text is set again: the tasks' nodes move with their rows.
+	app.click(MOVE);
+	assert_eq!(changes(&mut app), [format!("row 0 moved to {MOVED_BY}")]);
+
+	app.click(REMOVE);
+	assert_eq!(changes(&mut app), ["1 rows out and 0 in at 0"]);
+}

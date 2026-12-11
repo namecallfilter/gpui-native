@@ -181,6 +181,41 @@ pub(crate) struct Splice {
 	pub(crate) inserted: u32,
 }
 
+/// A change to which rows a list has, or to their order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RowChange {
+	Splice(Splice),
+	/// The row `from` moves to `to`, and the rows between them one place toward `from`.
+	Move {
+		from: u32,
+		to: u32,
+	},
+}
+
+impl RowChange {
+	/// The splices that leave each row where this change does, by number: a move is the splice
+	/// that removes its row and then the one that inserts a row at `to`.
+	pub(crate) fn splices(self) -> impl Iterator<Item = Splice> {
+		let (first, then) = match self {
+			Self::Splice(splice) => (splice, None),
+			Self::Move { from, to } => {
+				let removed = Splice {
+					start: from,
+					removed: 1,
+					inserted: 0,
+				};
+				let inserted = Splice {
+					start: to,
+					removed: 0,
+					inserted: 1,
+				};
+				(removed, Some(inserted))
+			}
+		};
+		iter::once(first).chain(then)
+	}
+}
+
 /// How many rows a list of `items` items has.
 ///
 /// # Panics

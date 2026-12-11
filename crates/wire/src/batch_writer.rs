@@ -162,6 +162,13 @@ impl BatchWriter {
 		self.op(OpCode::ListRefreshed, node.0);
 	}
 
+	pub fn list_move(&mut self, node: NodeId, version: u32, from: u32, to: u32) {
+		self.op(OpCode::ListMove, node.0);
+		for field in [version, from, to] {
+			self.bytes.extend_from_slice(&field.to_le_bytes());
+		}
+	}
+
 	/// # Panics
 	///
 	/// Panics if `text` is 4 GiB or longer.

@@ -1235,6 +1235,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					(nodes[node] as ListView).reveal(version, row, buffer.get().toInt())
 				}
 				Wire.OpCode.LIST_REFRESHED -> (nodes[node] as ListView).refresh.refreshed()
+				Wire.OpCode.LIST_MOVE -> {
+					val version = buffer.getInt()
+					val from = buffer.getInt()
+					(nodes[node] as ListView).move(version, from, buffer.getInt())
+				}
 				Wire.OpCode.SET_TEXT -> {
 					val base = buffer.getInt()
 					val forced = buffer.get().toInt() != 0
@@ -1572,7 +1577,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/** Runs the exit of [node], which is gone: its view [view] is drawn where it was until its props get to [to]. */
 	private fun exit(node: Int, view: View, to: List<AnimatedValue>) {
-		val id = if (exiting.size() == 0) -1 else exiting.keyAt(0) - 1
+		val id = exitId()
 		exiting.put(id, view)
 		translations[node]?.let { translations.put(id, it) }
 		translations.remove(node)
@@ -1582,6 +1587,25 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		props.node = id
 		props.leave(to)
 		if (!transitions.isMoving(id)) endExit(id)
+	}
+
+	/** An id for a view drawn for an exit that no node and no other such view has. */
+	private fun exitId() = if (exiting.size() == 0) -1 else exiting.keyAt(0) - 1
+
+	/**
+	 * Keeps [row], the view of a row that a splice removes from its list, drawn as it is while the list fades it out, as
+	 * the view of an exit is: the `Delete` ops of its node and those in it, later in the batch, leave its views as they
+	 * are, until [endRemovedRow].
+	 */
+	internal fun keepRemovedRow(row: View) {
+		exiting.put(exitId(), row)
+		still(row)
+	}
+
+	/** Stops drawing [row], which [keepRemovedRow] kept, unless the host has let go of every view since. */
+	internal fun endRemovedRow(row: View) {
+		val index = exiting.indexOfValue(row)
+		if (index >= 0) endExit(exiting.keyAt(index))
 	}
 
 	/** Stops drawing the view whose exit runs under [id]. */
@@ -3032,6 +3056,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun listPaged(value: Boolean) {
 			(view as? ListView)?.page(value)
+		}
+
+		override fun listAnimated(value: Boolean) {
+			(view as? ListView)?.animate(value)
 		}
 
 		override fun imageSource(value: String) {

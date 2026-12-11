@@ -12,7 +12,8 @@ use std::time::Duration;
 
 use batches::batches;
 use gpui::native::{
-	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase, TestApp,
+	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, ListStateExt, NodeId, PointerPhase,
+	TestApp,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -99,6 +100,29 @@ fn a_list_is_at_its_start_until_the_host_says_otherwise() {
 	assert_eq!(bottom.logical_scroll_top(), offset(100, 0.));
 	bottom.splice(100..100, 1);
 	assert_eq!(bottom.logical_scroll_top(), offset(101, 0.));
+}
+
+#[test]
+fn a_move_moves_where_a_state_says_its_list_is_as_a_removal_and_then_an_insertion_would() {
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	open(&mut app, &state);
+	app.list_scroll(LIST, 1, 40..52, 12.5);
+
+	state.move_item(30, 60);
+	assert_eq!(
+		state.logical_scroll_top(),
+		offset(39, 12.5),
+		"an item before the first in sight went past it"
+	);
+	state.move_item(39, 70);
+	assert_eq!(
+		state.logical_scroll_top(),
+		offset(39, 0.),
+		"the first in sight went, and the next took its place"
+	);
+	state.move_item(80, 0);
+	assert_eq!(state.logical_scroll_top(), offset(40, 0.));
 }
 
 #[test]

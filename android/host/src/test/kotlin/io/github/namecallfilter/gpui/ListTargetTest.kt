@@ -27,6 +27,21 @@ class ListTargetTest {
 	}
 
 	@Test
+	fun aRowThatIsAskedForMovesWithTheRowsThatMovePastIt() {
+		val target = ListTarget()
+		target.scrollTo(40, 12)
+
+		target.moveRow(10, 60)
+		assertEquals(ListTarget.Row(39, 12), target.next(100))
+		target.moveRow(70, 0)
+		assertEquals(ListTarget.Row(40, 12), target.next(100))
+		target.moveRow(50, 45)
+		assertEquals("a move after the row leaves it", ListTarget.Row(40, 12), target.next(100))
+		target.moveRow(40, 80)
+		assertEquals("the row that takes the place of a moved one is at its top", ListTarget.Row(40, 0), target.next(100))
+	}
+
+	@Test
 	fun aRowThatIsAskedForAndGoesTakesTheListToTheTopOfTheRowsThatTakeItsPlace() {
 		val target = ListTarget()
 		target.scrollTo(40, 12)
