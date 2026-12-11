@@ -17,8 +17,8 @@ use crate::event_targets::EventTargets;
 use crate::focus::{ActivationObserver, WindowFocus};
 use crate::image_location::ImageLocation;
 use crate::native::{
-	ActivityState, Base, Environment, SetFullscreen, SystemBars, TraceSection, Transform,
-	TransformedDrawing,
+	ActivityState, Base, Environment, NotifySource, SetFullscreen, SystemBars, TraceSection,
+	Transform, TransformedDrawing,
 };
 use crate::node_props::{REM_SIZE, rgba, solid};
 use crate::subscription::SubscriberSet;
@@ -875,7 +875,9 @@ impl Presentation {
 	pub(crate) fn batch(&mut self, cx: &mut App, header: Header, base: Base) -> Option<Rendered> {
 		let Self { window, tree, .. } = self;
 		for view in tree.views_to_render() {
-			cx.notified.insert(view);
+			cx.notified
+				.entry(view)
+				.or_insert(NotifySource::ListOrScroll);
 			cx.render_state = RenderState::Invalidated;
 		}
 		let focus_changed = window.focus.take_changed();
@@ -908,6 +910,7 @@ impl Presentation {
 		if cx.render_state == RenderState::Invalidated {
 			let _section = TraceSection::begin(c"gpui:render");
 			cx.render_state = RenderState::Rendering;
+			cx.renders.clear();
 			// The handle is the element's own, as a view's is that a render puts in its tree.
 			let root = window
 				.root

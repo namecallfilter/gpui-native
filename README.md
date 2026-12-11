@@ -220,6 +220,18 @@ An instrumented test on Android finds the same element by its view's tag, with E
 or `View.findViewWithTag`, or by the resource name of its accessibility node, with UI Automator's `By.res("add-one")`.
 `examples/counter`'s tests do both.
 
+## Why a view rendered
+
+The engine renders a view again only when something it depends on changed. `AppExt::last_renders` says which views
+the window's last render rendered and why: the view was mounted, what it inherits or focus changed, or an entity it
+read was notified, with the line that called `notify` and the observer, subscriber or global that called it. A test
+reads it from a `TestApp`, and an app that calls `cx.log_renders(true)` logs a line for each render, which logcat
+shows under the tag `gpui`:
+
+```text
+chat::Composer (entity 12) rendered: entity 7 notified at src/lib.rs:88:17 by an observer of global chat::Theme
+```
+
 ## Crash reports
 
 A panic of an app's Rust code is, by default, the uncaught exception of the thread that panicked: a `RustPanic`

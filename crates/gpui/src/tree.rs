@@ -30,7 +30,8 @@ use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::native::{
 	Accessibility, DrivenValue, ElementBinding, FrameHandle, InputNode, ListLayout, NamedValues,
-	NodeBinding, Overlay as OverlayElement, TextInputState, Timing,
+	NodeBinding, Notification, Overlay as OverlayElement, RenderCause, TextInputState, Timing,
+	ViewRender,
 };
 use crate::node_props::NodeProps;
 use crate::tab_order::TabOrder;
@@ -784,8 +785,12 @@ impl Commit<'_> {
 						{
 							Ok(shown)
 						}
-						Some(shown) if shown.view == view => Err((view, text, shown.states)),
-						_ => Err((view, text, ElementStates::default())),
+						Some(shown) if shown.view == view => {
+							let cause = self.render_cause(&shown);
+							let cause = cause.unwrap_or(RenderCause::Inherited);
+							Err((view, text, shown.states, cause))
+						}
+						_ => Err((view, text, ElementStates::default(), RenderCause::Mounted)),
 					}
 				}
 				None => {
@@ -801,18 +806,22 @@ impl Commit<'_> {
 					Ok(shown)
 				}
 			};
-			let (view, text, states) = match view {
-				Ok(up_to_date) if self.is_up_to_date(&up_to_date) => {
-					views.push(PlacedView::Kept(up_to_date));
-					content = None;
-					continue;
-				}
-				Ok(out_of_date) => {
-					let text = Cow::Owned(out_of_date.text);
-					(out_of_date.view, text, out_of_date.states)
-				}
+			let (view, text, states, cause) = match view {
+				Ok(shown) => match self.render_cause(&shown) {
+					None => {
+						views.push(PlacedView::Kept(shown));
+						content = None;
+						continue;
+					}
+					Some(cause) => (shown.view, Cow::Owned(shown.text), shown.states, cause),
+				},
 				Err(rendered) => rendered,
 			};
+			self.cx.record_render(ViewRender {
+				view: view.entity_id(),
+				view_type: view.type_name,
+				cause,
+			});
 
 			// The record is of the view's render and of the components in what it rendered,
 			// which are rendered as they are placed. A view in there keeps a record of its own.
@@ -908,8 +917,28 @@ impl Commit<'_> {
 
 	/// Whether `view` would render what it rendered last.
 	fn is_up_to_date(&self, view: &RenderedView) -> bool {
-		self.cx.notified.is_disjoint(&view.accessed_entities)
-			&& !(self.focus_changed && view.reads_focus)
+		self.render_cause(view).is_none()
+	}
+
+	/// Why `view` is out of date, or `None` if it would render what it rendered last.
+	fn render_cause(&self, view: &RenderedView) -> Option<RenderCause> {
+		let notified = &self.cx.notified;
+		let mut notifications: Vec<Notification> = view
+			.accessed_entities
+			.iter()
+			.filter_map(|&entity| {
+				let source = *notified.get(&entity)?;
+				Some(Notification { entity, source })
+			})
+			.collect();
+		if !notifications.is_empty() {
+			notifications.sort_unstable_by_key(|notification| notification.entity);
+			Some(RenderCause::Notified(notifications))
+		} else if self.focus_changed && view.reads_focus {
+			Some(RenderCause::FocusChanged)
+		} else {
+			None
+		}
 	}
 
 	/// Keeps the node and what is in it as they are, apart from the views in it that are to be

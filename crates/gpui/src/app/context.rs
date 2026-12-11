@@ -328,6 +328,7 @@ impl<'app, T: 'static> Context<'app, T> {
 	///
 	/// The views it puts out of date and what a call made while the window is rendering does are
 	/// as for [`App::notify`].
+	#[track_caller]
 	pub fn notify(&mut self) {
 		self.app.notify(self.entity_id);
 	}

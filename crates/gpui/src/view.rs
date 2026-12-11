@@ -1,7 +1,7 @@
 // `AnyView`'s name, conversions and public methods are adapted from gpui 0.2.2, `src/view.rs`. How a
 // view is rendered and kept is written for this engine.
 
-use std::any::TypeId;
+use std::any::{TypeId, type_name};
 
 use crate::element::ElementKind;
 use crate::element::seal::Sealed;
@@ -19,6 +19,8 @@ use crate::{AnyElement, AnyEntity, App, Element, Entity, EntityId, IntoElement, 
 pub struct AnyView {
 	pub(crate) entity: AnyEntity,
 	render: fn(EntityId, &mut Window, &mut App) -> AnyElement,
+	/// The name of the view's type.
+	pub(crate) type_name: &'static str,
 }
 
 impl AnyView {
@@ -29,8 +31,16 @@ impl AnyView {
 	/// If this handle does not contain a view of the specified type, returns itself in an `Err`
 	/// variant.
 	pub fn downcast<T: 'static>(self) -> Result<Entity<T>, Self> {
-		let Self { entity, render } = self;
-		entity.downcast().map_err(|entity| Self { entity, render })
+		let Self {
+			entity,
+			render,
+			type_name,
+		} = self;
+		entity.downcast().map_err(|entity| Self {
+			entity,
+			render,
+			type_name,
+		})
 	}
 
 	/// Gets the [`TypeId`] of the underlying view.
@@ -60,6 +70,7 @@ impl<V: Render> From<Entity<V>> for AnyView {
 		Self {
 			entity: entity.into_any(),
 			render: render_view::<V>,
+			type_name: type_name::<V>(),
 		}
 	}
 }
