@@ -11,6 +11,7 @@ mod circular_progress_indicator;
 mod connected_button_group;
 mod dialog;
 mod divider;
+mod exposed_dropdown_menu;
 mod floating_action_button;
 mod floating_action_button_menu;
 mod frame_lengths;

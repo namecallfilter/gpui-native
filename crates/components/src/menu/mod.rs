@@ -14,11 +14,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Material's dropdown menu and its items.
+//! Material's dropdown menu and its items, and its exposed dropdown menu.
+
+mod exposed;
 
 use std::fmt;
 use std::rc::Rc;
 
+pub use exposed::ExposedDropdownMenu;
 use gpui::native::{
 	AccessibleElement, AnchorAlign, AnchorSide, Animated, BackHandlingElement, Overlay,
 	RippleElement, StyledExt, TransitionElement, WindowExt, overlay,
@@ -209,6 +212,8 @@ pub struct DropdownMenuItem {
 	trailing_icon: Option<Svg>,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
+	/// Whether it stretches across a menu wider than its greatest width.
+	stretches: bool,
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -236,6 +241,7 @@ impl DropdownMenuItem {
 			trailing_icon: None,
 			on_click: None,
 			disabled: false,
+			stretches: false,
 		}
 	}
 
@@ -265,6 +271,13 @@ impl DropdownMenuItem {
 		self.disabled = disabled;
 		self
 	}
+
+	/// The item stretched across a menu wider than its greatest width, as Compose's item fills an
+	/// exposed dropdown menu as wide as its field.
+	fn stretched(mut self) -> Self {
+		self.stretches = true;
+		self
+	}
 }
 
 impl RenderOnce for DropdownMenuItem {
@@ -285,7 +298,7 @@ impl RenderOnce for DropdownMenuItem {
 			.flex()
 			.items_center()
 			.min_w(px(ITEM_MIN_WIDTH))
-			.max_w(px(ITEM_MAX_WIDTH))
+			.when(!self.stretches, |item| item.max_w(px(ITEM_MAX_WIDTH)))
 			.min_h(px(ITEM_MIN_HEIGHT))
 			.px(px(ITEM_PADDING))
 			.type_style(theme.typography.label_large)
