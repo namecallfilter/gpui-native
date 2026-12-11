@@ -1,0 +1,21 @@
+[package]
+name = "news"
+version = "0.1.0"
+description = "An adaptive Material 3 news reader: a feed, a reader with a collapsing hero, and saved stories."
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["components", "material-symbols"] }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["components", "material-symbols", "test-support"] }
+gpui-native-wire.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

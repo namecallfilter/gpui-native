@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A serif H, the masthead's initial, with a full stop. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+	android:width="108dp"
+	android:height="108dp"
+	android:viewportWidth="108"
+	android:viewportHeight="108">
+	<path
+		android:fillColor="#F6EFE3"
+		android:pathData="M31,34h18v3h-5v14h20v-14h-5v-3h18v3h-5v34h5v3h-18v-3h5v-15h-20v15h5v3h-18v-3h5v-34h-5z" />
+	<path
+		android:fillColor="#F28C4B"
+		android:pathData="M80,71.5m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+</vector>
