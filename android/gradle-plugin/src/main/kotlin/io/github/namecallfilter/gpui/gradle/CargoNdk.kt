@@ -1,0 +1,57 @@
+package io.github.namecallfilter.gpui.gradle
+
+import javax.inject.Inject
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
+import org.gradle.process.ExecOperations
+import org.gradle.work.DisableCachingByDefault
+
+/** Builds a package's Rust library for each of `abis` with `cargo ndk`, which finds the NDK itself. */
+@DisableCachingByDefault(because = "Cargo decides what is out of date")
+abstract class CargoNdk : DefaultTask() {
+	@get:Input
+	abstract val cargoPackage: Property<String>
+
+	@get:Input
+	abstract val release: Property<Boolean>
+
+	// The app's minSdk. The engine's library calls Android's `ATrace_*`, which no platform library before 23 has.
+	@get:Input
+	abstract val platform: Property<Int>
+
+	@get:Input
+	abstract val abis: ListProperty<String>
+
+	@get:Internal
+	abstract val workingDir: DirectoryProperty
+
+	@get:OutputDirectory
+	abstract val jniLibs: DirectoryProperty
+
+	@get:Inject
+	abstract val exec: ExecOperations
+
+	init {
+		outputs.upToDateWhen { false }
+	}
+
+	@TaskAction
+	fun build() {
+		val profile = if (release.get()) listOf("--release") else emptyList()
+		// A library left from a build for other ABIs would be packaged as it was.
+		jniLibs.get().asFile.deleteRecursively()
+		exec.exec {
+			workingDir = this@CargoNdk.workingDir.get().asFile
+			commandLine(
+				listOf("cargo", "ndk", "--platform", platform.get().toString()) + abis.get().flatMap { listOf("-t", it) } + listOf("-o", jniLibs.get().asFile.path) +
+					listOf("build", "-p", cargoPackage.get()) + profile,
+			)
+		}
+	}
+}

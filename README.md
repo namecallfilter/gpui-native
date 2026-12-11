@@ -168,6 +168,21 @@ alone, and `-Pabis=arm64-v8a` for a phone alone.
 23 or later, `cargo ndk --platform 23`, as the examples' build links it for their `minSdk`: the engine marks its
 turns in the system trace with Android's `ATrace_*`, which earlier platform libraries do not have.
 
+`android/gradle-plugin` is the Gradle plugin `io.github.namecallfilter.gpui`, which builds an app's library. Applied
+with the Android application plugin, it gives each variant a `cargo<Variant>` task that runs `cargo ndk` in the
+project's directory for the variant's `minSdk` and the ABIs of `-Pabis`, with Cargo's release profile for a variant
+that is not debuggable and its dev profile for one that is, and the variant's APKs and bundles package what it built.
+The app names its Cargo package, which is in the project's directory or a workspace above it:
+
+```kotlin
+gpui {
+	cargoPackage = "app"
+}
+```
+
+A build that applies the plugin gets the Android Gradle plugin that the host is built with, and the Kotlin Gradle
+plugin that compiles the app's Kotlin against the host's dependencies.
+
 ## Testing an app
 
 An element's `test_tag` names it for tests. A headless Rust test runs the app in a `gpui::native::TestApp`, of the

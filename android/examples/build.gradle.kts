@@ -1,8 +1,8 @@
-import javax.inject.Inject
-import org.gradle.process.ExecOperations
+import io.github.namecallfilter.gpui.gradle.CargoNdk
 
 plugins {
 	id("com.android.application")
+	id("io.github.namecallfilter.gpui")
 }
 
 android {
@@ -74,45 +74,6 @@ dependencies {
 	"videoImplementation"("androidx.media3:media3-ui:1.11.1")
 }
 
-/** Builds a package's Rust library for each of `abis` with `cargo ndk`, which finds the NDK itself. */
-abstract class CargoNdk : DefaultTask() {
-	@get:Input
-	abstract val cargoPackage: Property<String>
-
-	@get:Input
-	abstract val release: Property<Boolean>
-
-	// The app's minSdk. The engine's library calls Android's `ATrace_*`, which no platform library before 23 has.
-	@get:Input
-	abstract val platform: Property<Int>
-
-	@get:Input
-	abstract val abis: ListProperty<String>
-
-	@get:Internal
-	abstract val workspace: DirectoryProperty
-
-	@get:OutputDirectory
-	abstract val jniLibs: DirectoryProperty
-
-	@get:Inject
-	abstract val exec: ExecOperations
-
-	@TaskAction
-	fun build() {
-		val profile = if (release.get()) listOf("--release") else emptyList()
-		// A library left from a build for other ABIs would be packaged as it was.
-		jniLibs.get().asFile.deleteRecursively()
-		exec.exec {
-			workingDir = workspace.get().asFile
-			commandLine(
-				listOf("cargo", "ndk", "--platform", platform.get().toString()) + abis.get().flatMap { listOf("-t", it) } + listOf("-o", jniLibs.get().asFile.path) +
-					listOf("build", "-p", cargoPackage.get()) + profile,
-			)
-		}
-	}
-}
-
 // AGP's `lint` runs on one variant, and each example's tests are in its own variant alone.
 val lintDebug = tasks.register("lintDebug") {
 	group = "verification"
@@ -131,15 +92,6 @@ androidComponents {
 			lintDebug.configure { dependsOn("lint$variantName") }
 			compileDebugAndroidTestKotlin.configure { dependsOn("compile${variantName}AndroidTestKotlin") }
 		}
-		val cargo = tasks.register<CargoNdk>("cargo$variantName") {
-			cargoPackage = variant.flavorName
-			release = variant.buildType == "release"
-			platform = variant.minSdk.apiLevel
-			abis = providers.gradleProperty("abis").orElse("arm64-v8a,x86_64").map { it.split(',') }
-			workspace = rootDir.resolve("..")
-			// Cargo decides what is out of date.
-			outputs.upToDateWhen { false }
-		}
-		variant.sources.jniLibs?.addGeneratedSourceDirectory(cargo, CargoNdk::jniLibs)
+		tasks.named<CargoNdk>("cargo$variantName") { cargoPackage = variant.flavorName }
 	}
 }

@@ -32,7 +32,7 @@ bash .github/scripts/rust-checks.sh
 # Android host checks (matches .github/scripts/host-checks.sh)
 bash .github/scripts/host-checks.sh
 # Equivalent individual commands (from android/):
-# ./gradlew :host:testDebugUnitTest
+# ./gradlew :host:testDebugUnitTest :gradle-plugin:test
 # ./gradlew :host:lintDebug :examples:lintDebug :examples:compileDebugAndroidTestKotlin --continue --quiet
 
 # Local emulator tests (when touching android/host, JNI, or UI behavior)
