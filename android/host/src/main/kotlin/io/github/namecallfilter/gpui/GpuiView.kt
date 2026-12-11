@@ -1998,19 +1998,19 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	}
 
 	/**
-	 * Lays out [row], a node that shows a row of a list, in a space [width] pixels wide, and returns the
-	 * height that it and its margins take. A row whose layout has a width show its length from a frame at once is laid
-	 * out once more, as [placeAll] lays out the tree: a list lays out a row that scrolls into view while it is measured,
-	 * and the layout that the width's view asks for then would not reach the row.
+	 * Lays out [row], a node that shows a row of a list, in a space [across] pixels long across the list, and returns
+	 * the length that it and its margins take along the list. A row whose layout has a width show its length from a
+	 * frame at once is laid out once more, as [placeAll] lays out the tree: a list lays out a row that scrolls into view
+	 * while it is measured, and the layout that the width's view asks for then would not reach the row.
 	 */
-	internal fun layoutRow(row: Int, width: Int): Int {
-		val layOut = { Bridge.nativeLayoutRow(row, width.toFloat(), this, frames) }
-		var height = traced("gpui:layout row", layOut)
+	internal fun layoutRow(row: Int, across: Int): Int {
+		val layOut = { Bridge.nativeLayoutRow(row, across.toFloat(), this, frames) }
+		var along = traced("gpui:layout row", layOut)
 		if (showFrameLengths() or moveToAutoSizes(row)) {
-			height = traced("gpui:layout row again", layOut)
+			along = traced("gpui:layout row again", layOut)
 			showFrameLengths()
 		}
-		return height.toInt()
+		return along.toInt()
 	}
 
 	/**
@@ -3005,6 +3005,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun rowHeightEstimate(value: Float) {
 			(view as? ListView)?.estimateRowHeight(value)
+		}
+
+		override fun listAxis(value: Int) {
+			(view as? ListView)?.orient(value)
+		}
+
+		override fun listLanes(value: Int) {
+			(view as? ListView)?.lanes(value)
 		}
 
 		override fun imageSource(value: String) {

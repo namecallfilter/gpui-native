@@ -8,8 +8,8 @@ use crate::color::BackgroundTag;
 use crate::image_location::ImageLocation;
 use crate::listeners::Listeners;
 use crate::native::{
-	Accessibility, Anchor, Animated, DrivenValue, Edge, InlineImage, NamedValues, NodeBinding,
-	NodeDrag, NodePinch, TextInput, Timing,
+	Accessibility, Anchor, Animated, DrivenValue, Edge, InlineImage, ListLayout, NamedValues,
+	NodeBinding, NodeDrag, NodePinch, TextInput, Timing,
 };
 use crate::tab_order::TabPlace;
 use crate::{
@@ -41,8 +41,7 @@ pub(crate) struct NodeProps {
 	ripple: Option<wire::Rgba>,
 	pointer_events: wire::PointerEvents,
 	list_alignment: wire::ListAlignment,
-	/// The height in dp of a blank row of a list, until the list has laid out a row.
-	row_height_estimate: f32,
+	list: ListProps,
 	image: ImageProps,
 	focusable: bool,
 	/// The text of the SVG document that the host renders, which is empty on a node that is not
@@ -268,6 +267,15 @@ struct InputProps {
 	autofill_hints: SharedString,
 }
 
+/// The props that only a list reads, but for its alignment.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ListProps {
+	/// The length in dp along the list of a blank row, until the list has laid out a row.
+	pub(crate) row_height_estimate: f32,
+	pub(crate) axis: wire::Axis,
+	pub(crate) lanes: u16,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 struct ImageProps {
 	/// Where the host loads the image from, which is nowhere on a node that is not an image and on
@@ -427,7 +435,7 @@ impl NodeProps {
 			text: self.text.clone(),
 			pointer_events,
 			list_alignment: self.list_alignment,
-			row_height_estimate: self.row_height_estimate,
+			list: self.list,
 			image: self.image.clone(),
 			focusable: self.focusable,
 			svg: self.svg.clone(),
@@ -599,12 +607,13 @@ impl NodeProps {
 		self
 	}
 
-	/// These props for a list that shows a blank row `estimate` tall until it has laid out a
-	/// row, if the app gives one.
-	pub(crate) fn with_row_height_estimate(mut self, estimate: Option<Pixels>) -> Self {
-		if let Some(estimate) = estimate {
-			self.row_height_estimate = estimate.into();
+	/// These props for a list that lays its rows out as `layout` says.
+	pub(crate) fn with_list_layout(mut self, layout: ListLayout) -> Self {
+		if let Some(estimate) = layout.row_height_estimate {
+			self.list.row_height_estimate = estimate.into();
 		}
+		self.list.axis = layout.axis;
+		self.list.lanes = layout.lanes;
 		self
 	}
 
@@ -752,9 +761,9 @@ impl NodeProps {
 		&self.scroll_link
 	}
 
-	/// The height in dp of a blank row of a list, until the list has laid out a row.
-	pub(crate) fn row_height_estimate(&self) -> f32 {
-		self.row_height_estimate
+	/// The props that only a list reads, but for its alignment.
+	pub(crate) fn list(&self) -> ListProps {
+		self.list
 	}
 
 	/// These props for a node whose scrolls move the values of `link`.
@@ -877,7 +886,7 @@ impl NodeProps {
 			ripple: self.ripple,
 			pointer_events: self.pointer_events,
 			list_alignment: self.list_alignment,
-			row_height_estimate: self.row_height_estimate,
+			list: self.list,
 			image: self.image.clone(),
 			focusable: self.focusable,
 			svg: self.svg.clone(),
@@ -941,7 +950,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 155] {
+	fn props(&self) -> [Prop<'_>; 157] {
 		self.props_with_style(&self.style)
 	}
 
@@ -954,7 +963,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 155] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 157] {
 		let Self {
 			style: _,
 			text,
@@ -964,7 +973,7 @@ impl NodeProps {
 			ripple,
 			pointer_events,
 			list_alignment,
-			row_height_estimate,
+			list,
 			image,
 			focusable,
 			svg,
@@ -1152,7 +1161,9 @@ impl NodeProps {
 			Prop::Dismissable(*dismissable),
 			Prop::TrackedFrame(*tracked_frame),
 			Prop::FrameLengths(frame_lengths.as_records()),
-			Prop::RowHeightEstimate(*row_height_estimate),
+			Prop::RowHeightEstimate(list.row_height_estimate),
+			Prop::ListAxis(list.axis),
+			Prop::ListLanes(list.lanes),
 		]
 	}
 }
@@ -1169,7 +1180,11 @@ impl Default for NodeProps {
 			ripple: None,
 			pointer_events: wire::PointerEvents::None,
 			list_alignment: wire::ListAlignment::Top,
-			row_height_estimate: 48.,
+			list: ListProps {
+				row_height_estimate: 48.,
+				axis: wire::Axis::Vertical,
+				lanes: 1,
+			},
 			image: ImageProps {
 				source: ImageLocation::default(),
 				cache_policy: wire::ImageCachePolicy::MemoryAndDisk,

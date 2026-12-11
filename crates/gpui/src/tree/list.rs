@@ -1,12 +1,13 @@
 use std::mem;
 use std::ops::Range;
 
-use gpui_native_wire::{BatchWriter, ListAlignment, NodeId, Rows};
+use gpui_native_wire::{Axis, BatchWriter, ListAlignment, NodeId, Rows};
 
 use crate::element::{RowCount, Splice, row_count};
 use crate::elements::{ScrollRequest, ScrollTop, Shown};
 use crate::native::NamedValues;
-use crate::{ListScrollEvent, ListState, Pixels};
+use crate::node_props::ListProps;
+use crate::{ListScrollEvent, ListState, Pixels, Size};
 
 /// Where a host has a list, as of `version`: at its start if `at_start`, and otherwise scrolled
 /// until the top of the first of the rows `in_sight` is `offset` above its own.
@@ -305,16 +306,21 @@ impl List {
 	}
 }
 
-/// How many rows `estimate` dp tall it takes to fill a window `height` tall: as many as a list
-/// that fills the window has in sight before any row is laid out.
-pub(super) fn rows_in_sight(height: Pixels, estimate: f32) -> u32 {
+/// How many rows a list with `props` has in sight before any row is laid out if it fills a
+/// `window` that big: in each of its lanes, as many rows of the length it estimates as fill the
+/// window along it.
+pub(super) fn rows_in_sight(window: Size<Pixels>, props: ListProps) -> u32 {
+	let length = match props.axis {
+		Axis::Horizontal => window.width,
+		Axis::Vertical => window.height,
+	};
 	#[expect(
 		clippy::cast_possible_truncation,
 		clippy::cast_sign_loss,
 		reason = "a cast saturates, and a window holds far fewer rows than `u32::MAX`"
 	)]
-	let rows = (f32::from(height) / estimate).ceil() as u32;
-	rows
+	let lines = (f32::from(length) / props.row_height_estimate).ceil() as u32;
+	lines.saturating_mul(u32::from(props.lanes))
 }
 
 /// The rows that a host which wanted the rows `wanted` wants once it has run `splice`: those

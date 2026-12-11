@@ -3,9 +3,11 @@
 
 use std::ops::Range;
 
+use gpui_native_wire as wire;
+
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount};
-use crate::native::ListElement;
+use crate::native::{ListElement, ListLayout};
 use crate::{
 	AnyElement, App, Element, ElementId, InteractiveElement, Interactivity, IntoElement, Pixels,
 	StyleRefinement, Styled, Window,
@@ -25,9 +27,11 @@ use crate::{
 /// estimate, and as many again after them. Their views come with the list, so its first frame
 /// shows them.
 ///
-/// Every item is laid out on its own, as wide as the list unless its style gives it a width, and
-/// as tall as its content, so items of different heights are shown as they are. The list itself
-/// takes the size its style gives it and none from its items.
+/// Every item is laid out on its own, as wide as the list, or as one of its
+/// [lanes](crate::native::ListElement::lanes), unless its style gives it a width, and as tall as
+/// its content, so items of different heights are shown as they are. A
+/// [horizontal](crate::native::ListElement::horizontal) list swaps the width and the height. The
+/// list itself takes the size its style gives it and none from its items.
 ///
 /// `f` is called again for every item the host has views for each time the view that renders the
 /// list is rendered, and that view is rendered whenever the host asks for other items.
@@ -55,7 +59,7 @@ where
 			element_id: Some(id.into()),
 			..Interactivity::default()
 		},
-		row_height_estimate: None,
+		layout: ListLayout::default(),
 	}
 }
 
@@ -65,7 +69,7 @@ pub struct UniformList {
 	item_count: usize,
 	render_items: RenderRows,
 	interactivity: Interactivity,
-	row_height_estimate: Option<Pixels>,
+	layout: ListLayout,
 }
 
 impl Styled for UniformList {
@@ -84,11 +88,17 @@ impl Sealed for UniformList {}
 
 impl ListElement for UniformList {
 	fn row_height_estimate(mut self, height: Pixels) -> Self {
-		assert!(
-			height > Pixels::ZERO,
-			"a row height estimate is more than zero"
-		);
-		self.row_height_estimate = Some(height);
+		self.layout.estimate(height);
+		self
+	}
+
+	fn horizontal(mut self) -> Self {
+		self.layout.axis = wire::Axis::Horizontal;
+		self
+	}
+
+	fn lanes(mut self, lanes: u16) -> Self {
+		self.layout.lanes(lanes);
 		self
 	}
 }
@@ -99,7 +109,7 @@ impl Element for UniformList {
 			interactivity: self.interactivity,
 			rows: RowCount::Fixed(self.item_count),
 			render: self.render_items,
-			row_height_estimate: self.row_height_estimate,
+			layout: self.layout,
 		}))
 	}
 }

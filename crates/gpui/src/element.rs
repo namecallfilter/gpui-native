@@ -11,7 +11,7 @@ use std::ops::Range;
 use gpui_native_wire::NodeKind;
 
 use crate::elements::RenderAnimation;
-use crate::native::{DrivenPaint, Overlay, TextInput};
+use crate::native::{DrivenPaint, ListLayout, Overlay, TextInput};
 use crate::util::FluentBuilder;
 use crate::{
 	AnyView, App, Bounds, Context, ElementId, ImageSource, ImageStyle, Interactivity, ListState,
@@ -129,8 +129,7 @@ pub(crate) enum NodeElement {
 		interactivity: Interactivity,
 		rows: RowCount,
 		render: RenderRows,
-		/// The height of a blank row until the list has laid out a row, if not the default.
-		row_height_estimate: Option<Pixels>,
+		layout: ListLayout,
 	},
 	Img {
 		interactivity: Interactivity,

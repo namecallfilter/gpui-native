@@ -14,7 +14,7 @@ use gpui_native_wire::{self as wire, ValueId};
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, Splice, index, row_count};
-use crate::native::{DrivenValue, ListElement, NamedValues};
+use crate::native::{DrivenValue, ListElement, ListLayout, NamedValues};
 use crate::{
 	AnyElement, App, Element, ElementId, Entity, Interactivity, IntoElement, Pixels,
 	StyleRefinement, Styled, Window,
@@ -53,7 +53,7 @@ pub fn list(
 		state,
 		render_items: RenderRows::new(render_items),
 		interactivity,
-		row_height_estimate: None,
+		layout: ListLayout::default(),
 	}
 }
 
@@ -63,7 +63,7 @@ pub struct List {
 	state: ListState,
 	render_items: RenderRows,
 	interactivity: Interactivity,
-	row_height_estimate: Option<Pixels>,
+	layout: ListLayout,
 }
 
 impl Styled for List {
@@ -76,11 +76,17 @@ impl Sealed for List {}
 
 impl ListElement for List {
 	fn row_height_estimate(mut self, height: Pixels) -> Self {
-		assert!(
-			height > Pixels::ZERO,
-			"a row height estimate is more than zero"
-		);
-		self.row_height_estimate = Some(height);
+		self.layout.estimate(height);
+		self
+	}
+
+	fn horizontal(mut self) -> Self {
+		self.layout.axis = wire::Axis::Horizontal;
+		self
+	}
+
+	fn lanes(mut self, lanes: u16) -> Self {
+		self.layout.lanes(lanes);
 		self
 	}
 }
@@ -91,7 +97,7 @@ impl Element for List {
 			interactivity: self.interactivity,
 			rows: RowCount::Tracked(self.state),
 			render: self.render_items,
-			row_height_estimate: self.row_height_estimate,
+			layout: self.layout,
 		}))
 	}
 }

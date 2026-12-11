@@ -33,6 +33,8 @@ struct Feed {
 	hidden: bool,
 	rows: usize,
 	row_height: Option<Pixels>,
+	horizontal: bool,
+	lanes: u16,
 	label: &'static str,
 	render_rows: fn(&Feed, Range<usize>, &mut Context<Feed>) -> Vec<AnyElement>,
 	asked_for: Vec<String>,
@@ -47,7 +49,9 @@ impl Render for Feed {
 			(feed.render_rows)(feed, rows, cx)
 		});
 		let list = uniform_list("feed", self.rows, render_rows)
-			.when_some(self.row_height, ListElement::row_height_estimate);
+			.when_some(self.row_height, ListElement::row_height_estimate)
+			.when(self.horizontal, ListElement::horizontal)
+			.lanes(self.lanes);
 		div().children((!self.hidden).then_some(list))
 	}
 }
@@ -84,6 +88,8 @@ fn open(
 			hidden: false,
 			rows,
 			row_height: None,
+			horizontal: false,
+			lanes: 1,
 			label: "row",
 			render_rows,
 			asked_for: Vec::new(),
@@ -148,6 +154,35 @@ fn a_list_is_given_as_many_rows_of_the_height_the_app_estimates_as_fill_the_wind
 	assert_eq!(
 		batch[1],
 		"ListWanted { node: NodeId(1), start: 0, end: 10 }"
+	);
+}
+
+#[test]
+fn a_horizontal_list_in_lanes_is_given_as_many_rows_as_fill_the_width_of_the_window_twice_in_each()
+{
+	let mut app = TestApp::new();
+	app.environment_changed(Environment {
+		viewport_size: size(px(400.), px(480.)),
+		..Environment::default()
+	});
+	let feed = open(&mut app, 0, texts);
+	app.take_batches();
+	change(&mut app, &feed, |feed| {
+		feed.row_height = Some(px(100.));
+		feed.horizontal = true;
+		feed.lanes = 3;
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(RowHeightEstimate(100.0)), \
+		 Set(ListAxis(Horizontal)), Set(ListLanes(3))] }",
+	]]);
+
+	change(&mut app, &feed, |feed| feed.rows = 100);
+
+	assert_eq!(
+		asked_for(&mut app, &feed),
+		["0..24"],
+		"four rows of 100 dp fill the window's 400 dp in each of three lanes"
 	);
 }
 

@@ -3,8 +3,8 @@ use std::collections::hash_map::Entry;
 use std::{iter, mem};
 
 use gpui_native_wire::{
-	Batch, FrameId, FrameQuantity, NodeId, NodeIds, NodeKind, Op, Prop, PropChange, PropId, Props,
-	Rows, Sides,
+	Axis, Batch, FrameId, FrameQuantity, NodeId, NodeIds, NodeKind, Op, Prop, PropChange, PropId,
+	Props, Rows, Sides,
 };
 use taffy::{
 	AvailableSpace, Dimension, Display, ExpandedDimension, ExpandedLengthPercentage,
@@ -119,6 +119,8 @@ struct List {
 	/// How many rows the list has.
 	count: u32,
 	rows: Rows,
+	/// Whether the list lays its rows out side by side, as its `ListAxis` prop says.
+	horizontal: bool,
 }
 
 /// What the tree keeps of an image.
@@ -478,28 +480,40 @@ impl LayoutTree {
 	}
 
 	/// Lays out `row`, a node that shows a row of a list, and the nodes inside it, in a space
-	/// `width` pixels wide: the row and its margins are that wide unless its style gives it a
-	/// width, and the row is as tall as its content. `measure` is called as for
+	/// `across` pixels long across the list: as wide as that if the list lays its rows out one
+	/// under another, and as tall as that if it lays them out side by side. The row and its
+	/// margins are that long across the list unless its style gives it a width, or a height, and
+	/// the row is as long along the list as its content. `measure` is called as for
 	/// [`compute`](Self::compute).
 	///
-	/// The row's frame is inside its top and left margins, moved by its insets. Returns the height
-	/// that the row takes in the list, in whole pixels: that of its frame and of its top and
-	/// bottom margins, and none if that is less than none or the row is not displayed.
+	/// The row's frame is inside its top and left margins, moved by its insets. Returns the length
+	/// that the row takes along the list, in whole pixels: that of its frame and of its margins at
+	/// either end of it, and none if that is less than none or the row is not displayed.
 	///
 	/// # Panics
 	///
 	/// Panics if `row` shows no row, and may panic if an earlier [`apply`](Self::apply) failed.
 	pub fn compute_row(
-		&mut self, row: NodeId, width: f32,
+		&mut self, row: NodeId, across: f32,
 		measure: impl FnMut(NodeId, Size<Constraint>) -> Size<f32>,
 	) -> f32 {
-		assert!(
-			matches!(self.nodes.live(row).place, Place::RowOf(_)),
-			"a host lays out on its own only a node that shows a row"
-		);
-		let available = taffy::Size {
-			width: AvailableSpace::Definite(width),
-			height: AvailableSpace::MaxContent,
+		let Place::RowOf(list) = self.nodes.live(row).place else {
+			panic!("a host lays out on its own only a node that shows a row");
+		};
+		let list = self.nodes.live(list).list.as_ref();
+		let horizontal = list
+			.expect("a node that shows a row is in a list")
+			.horizontal;
+		let available = if horizontal {
+			taffy::Size {
+				width: AvailableSpace::MaxContent,
+				height: AvailableSpace::Definite(across),
+			}
+		} else {
+			taffy::Size {
+				width: AvailableSpace::Definite(across),
+				height: AvailableSpace::MaxContent,
+			}
 		};
 		self.laid_out.clear();
 		lay_out(
@@ -519,10 +533,13 @@ impl LayoutTree {
 		if style.display == Display::None {
 			return 0.;
 		}
-		let layout = self.layout(node);
-		(layout.margin.top + layout.size.height + layout.margin.bottom)
-			.round()
-			.max(0.)
+		let &taffy::Layout { margin, size, .. } = self.layout(node);
+		let along = if horizontal {
+			margin.left + size.width + margin.right
+		} else {
+			margin.top + size.height + margin.bottom
+		};
+		along.round().max(0.)
 	}
 
 	/// The frame of every node that was last laid out: by [`compute`](Self::compute), the root
@@ -878,6 +895,11 @@ impl LayoutTree {
 				Effect::BorderOverlay(overlays) => {
 					overlays_border = overlays;
 					style_changed = true;
+				}
+				Effect::ListAxis(axis) => {
+					if let Some(list) = &mut node.list {
+						list.horizontal = axis == Axis::Horizontal;
+					}
 				}
 			}
 		}
