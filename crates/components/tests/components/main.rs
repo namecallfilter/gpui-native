@@ -29,6 +29,7 @@ mod snackbar;
 mod split_button;
 mod support;
 mod switch;
+mod tab_navigator;
 mod tab_row;
 mod text_field;
 mod theme;
