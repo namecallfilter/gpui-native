@@ -278,6 +278,22 @@ impl EventTargets {
 		path
 	}
 
+	/// The targets with focus-within listeners that input focus is inside while `node` has it,
+	/// from the innermost out: `node` and those around it, even from within one that holds its
+	/// events, as for a key.
+	pub(crate) fn focus_within(&self, node: Option<NodeId>) -> Vec<NodeId> {
+		let entry = |node| self.0.get(&node).map(|entry| (node, entry));
+		let outwards = iter::successors(node.and_then(entry), |(_, at)| at.parent.and_then(entry));
+		let within = outwards.filter(|(_, entry)| !entry.target.listeners.focus_within.is_empty());
+		within.map(|(id, _)| id).collect()
+	}
+
+	/// The listeners of `node` for input focus that moves into it or out of it, if it is a target
+	/// that has any.
+	pub(crate) fn focused_within(&self, node: NodeId) -> Option<&Listeners> {
+		self.listeners_with(node, |listeners| !listeners.focus_within.is_empty())
+	}
+
 	pub(crate) fn contains(&self, node: NodeId) -> bool {
 		self.0.contains_key(&node)
 	}

@@ -781,6 +781,30 @@ pub fn outline(
 	}
 }
 
+/// Moves focus from inside the elements of the nodes in `within` to inside those of the nodes in
+/// `now`, each from the innermost out, and runs the focus-within listeners of the elements that
+/// focus left and then of those it entered, as `targets` has them.
+fn move_focus_within(
+	within: &mut Vec<NodeId>, now: Vec<NodeId>, targets: &EventTargets, window: &mut Window,
+	cx: &mut App,
+) {
+	let before = mem::replace(within, now);
+	let left = before.iter().filter(|id| !within.contains(id));
+	let entered = within.iter().rev().filter(|id| !before.contains(id));
+	let moves = left
+		.map(|&id| (id, false))
+		.chain(entered.map(|&id| (id, true)));
+	for (id, inside) in moves {
+		let listeners = targets.focused_within(id);
+		for listener in listeners
+			.into_iter()
+			.flat_map(|listeners| &listeners.focus_within)
+		{
+			listener.call(&inside, window, cx);
+		}
+	}
+}
+
 /// A window together with the tree the host shows for it.
 ///
 /// The tree is beside the window and not in it, because updating the tree renders components,
@@ -792,6 +816,9 @@ pub(crate) struct Presentation {
 	/// The node whose view the host last said has input focus, whether or not its element tracks a
 	/// handle.
 	focused_node: Option<NodeId>,
+	/// The nodes with focus-within listeners that were last told that focus is inside them, from
+	/// the innermost out.
+	focus_within: Vec<NodeId>,
 }
 
 /// What takes a host to the window as it was last rendered.
@@ -812,6 +839,7 @@ impl Presentation {
 			window,
 			tree: Tree::new(),
 			focused_node: None,
+			focus_within: Vec::new(),
 		}
 	}
 
@@ -846,15 +874,47 @@ impl Presentation {
 	}
 
 	/// Records that the host has input focus on the view of `node`, or on none of its views,
-	/// unless the app has moved focus since and has yet to tell the host.
+	/// unless the app has moved focus since and has yet to tell the host, and runs the
+	/// focus-within listeners of the elements that focus left and then of those it entered, as
+	/// `shown` has them, the event targets of what the host shows, or the window's if `None`.
 	///
 	/// The handle that has focus is the one the element of `node` tracks as the window was last
 	/// rendered, even if the host has yet to apply that render: once it does, the view of `node`
 	/// shows that element, or is gone and has no focus.
-	pub(crate) fn focus_moved_on_host(&mut self, node: Option<NodeId>) {
-		self.focused_node = node;
-		let handle = node.and_then(|node| self.tree.event_targets().focus_handle(node));
-		self.window.focus.moved_on_host(handle);
+	pub(crate) fn focus_moved_on_host(
+		&mut self, node: Option<NodeId>, shown: Option<&EventTargets>, cx: &mut App,
+	) {
+		let Self {
+			window,
+			tree,
+			focused_node,
+			focus_within,
+		} = self;
+		*focused_node = node;
+		let handle = node.and_then(|node| tree.event_targets().focus_handle(node));
+		window.focus.moved_on_host(handle);
+		let targets = shown.unwrap_or(tree.event_targets());
+		move_focus_within(
+			focus_within,
+			targets.focus_within(node),
+			targets,
+			window,
+			cx,
+		);
+	}
+
+	/// Records that the host is gone, and with it the focus it had, which no host tells the
+	/// elements it was inside of leaving them, so their focus-within listeners are run here.
+	pub(crate) fn host_detached(&mut self, cx: &mut App) {
+		let Self {
+			window,
+			tree,
+			focused_node,
+			focus_within,
+		} = self;
+		*focused_node = None;
+		tree.values_mut().detached(cx);
+		move_focus_within(focus_within, Vec::new(), tree.event_targets(), window, cx);
 	}
 
 	/// Records in the tree where the host has the list `node`, and tells the scroll handler of

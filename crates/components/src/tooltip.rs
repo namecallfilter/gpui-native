@@ -21,8 +21,8 @@ use std::fmt;
 use std::time::Duration;
 
 use gpui::native::{
-	AccessibleElement, AnchorAlign, AnchorSide, Animated, BackHandlingElement, GestureElement,
-	LiveRegion, StyledExt, TransitionElement, WindowExt, overlay,
+	AccessibleElement, AnchorAlign, AnchorSide, Animated, BackHandlingElement, FocusWithinElement,
+	GestureElement, LiveRegion, StyledExt, TransitionElement, WindowExt, overlay,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -180,7 +180,9 @@ impl TooltipState {
 /// The box is the element it is about, its anchor: its children. A long press of the anchor, or of
 /// a button in it, which then makes no click, and an accessibility service's, shows the tooltip,
 /// and a mouse that hovers over the anchor shows it until the mouse leaves, or for as long as it is
-/// persistent. While its state is visible, the tooltip is in a layer above the window's content,
+/// persistent. A tooltip that is not persistent is also shown while an element in the anchor has
+/// keyboard focus, until focus leaves the anchor, and Escape dismisses a tooltip while focus is in
+/// the anchor or in the tooltip. While its state is visible, the tooltip is in a layer above the window's content,
 /// centered 4 dp above the anchor, or below it where there is no room above. It grows to its size
 /// and fades in as it appears, with the theme's fast spatial and fast effects motions, and shrinks
 /// and fades out as it goes.
@@ -248,6 +250,8 @@ impl RenderOnce for TooltipBox {
 		let (visible, persistent) = (tooltip_state.visible, tooltip_state.persistent);
 		let pressed = state.clone();
 		let hovered = state.clone();
+		let focused = state.clone();
+		let escaped = state.clone();
 		let mut anchor = div()
 			.id(("tooltip-box", state.entity_id().as_u64()))
 			.flex()
@@ -264,9 +268,27 @@ impl RenderOnce for TooltipBox {
 					}
 				});
 			})
+			.when(!persistent, |anchor| {
+				anchor.on_focus_within(move |within, _, cx| {
+					focused.update(cx, |state, cx| {
+						if *within {
+							state.show_hiding(/* hides= */ false, cx);
+						} else {
+							state.dismiss(cx);
+						}
+					});
+				})
+			})
 			.children(children)
 			.when(visible, |anchor| {
-				anchor.child(layer(&state, persistent, tooltip, window, cx))
+				anchor
+					.capture_key_down(move |event, _, cx| {
+						if event.keystroke.key == "escape" {
+							escaped.update(cx, TooltipState::dismiss);
+							cx.stop_propagation();
+						}
+					})
+					.child(layer(&state, persistent, tooltip, window, cx))
 			});
 		anchor.style().refine(&style);
 		anchor

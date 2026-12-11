@@ -1219,10 +1219,18 @@ impl App {
 		}
 	}
 
-	/// Records that the host has input focus on the view of `node`, or on none of its views.
-	pub(crate) fn focus_moved_on_host(&mut self, node: Option<NodeId>) {
-		self.with_presentation(|presentation, _| presentation.focus_moved_on_host(node))
-			.expect("a host has views to focus only once the app has opened its window");
+	/// Records that the host has input focus on the view of `node`, or on none of its views, and
+	/// runs the focus-within listeners of the elements that focus moved into or out of.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	pub(crate) fn focus_moved_on_host(
+		&mut self, node: Option<NodeId>, shown: Option<&EventTargets>,
+	) {
+		self.with_presentation(|presentation, cx| {
+			presentation.focus_moved_on_host(node, shown, cx);
+		})
+		.expect("a host has views to focus only once the app has opened its window");
 	}
 
 	/// Records whether the host's window has input focus, and tells the window's activation
@@ -1309,11 +1317,10 @@ impl App {
 		.expect("a host has values to tell of only once the app has opened its window");
 	}
 
-	/// Records that the host detached, which tells the window's driven values.
+	/// Records that the host detached, which tells the window's driven values and the elements
+	/// that its focus was inside.
 	pub(crate) fn host_detached(&mut self) {
-		self.with_presentation(|presentation, cx| {
-			presentation.tree_mut().values_mut().detached(cx);
-		});
+		self.with_presentation(Presentation::host_detached);
 	}
 
 	/// Renders the views that are out of date if anything invalidated the window, and returns the

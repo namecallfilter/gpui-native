@@ -454,7 +454,9 @@ impl Engine {
 			&& current.id() == attachment
 			&& !current.moved_focus_after(seq)
 		{
-			self.app.borrow_mut().focus_moved_on_host(node);
+			self.app
+				.borrow_mut()
+				.focus_moved_on_host(node, current.shown(seq));
 		}
 	}
 

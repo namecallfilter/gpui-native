@@ -1,7 +1,8 @@
 //! A tooltip is shown in an overlay above its box while its state is visible: a long press of a
 //! button in the box and a mouse's hover show it, and one that is not persistent hides itself after
-//! a while. A persistent one takes all input until a tap outside it or back dismisses it. Only one
-//! tooltip is shown at a time.
+//! a while, or is shown while a button in its box has keyboard focus. A persistent one takes all
+//! input until a tap outside it or back dismisses it. Escape dismisses a tooltip while focus is in
+//! its box. Only one tooltip is shown at a time.
 
 use std::time::Duration;
 
@@ -32,6 +33,8 @@ impl Tooltips {
 	const ADD: NodeId = NodeId(3);
 	/// The box of the plain tooltip.
 	const PLAIN_BOX: NodeId = NodeId(2);
+	/// The button in the box of the rich tooltip.
+	const SEARCH: NodeId = NodeId(5);
 
 	fn open() -> Self {
 		let mut app = TestApp::new();
@@ -204,5 +207,42 @@ fn showing_a_tooltip_hides_the_one_that_was_shown() {
 	assert!(tooltips.visible(&rich));
 	tooltips.update(&plain, TooltipState::show);
 	assert!(tooltips.visible(&plain));
+	assert!(!tooltips.visible(&rich));
+}
+
+#[test]
+fn keyboard_focus_in_a_box_shows_its_tooltip_until_focus_leaves_or_escape_dismisses_it() {
+	let mut tooltips = Tooltips::open();
+	let plain = tooltips.plain.clone();
+	tooltips.app.focus_changed(Some(Tooltips::ADD));
+	assert!(tooltips.visible(&plain));
+	tooltips.wait(PAST_DURATION);
+	assert!(
+		tooltips.visible(&plain),
+		"the tooltip hid itself while focus stayed"
+	);
+	tooltips.app.focus_changed(Some(Tooltips::SEARCH));
+	assert!(!tooltips.visible(&plain));
+
+	tooltips.app.focus_changed(Some(Tooltips::ADD));
+	tooltips.app.run_until_parked();
+	tooltips.app.take_key_answers();
+	let escape = tooltips.app.key_down("escape");
+	assert!(!tooltips.visible(&plain));
+	assert_eq!(tooltips.app.take_key_answers(), [(escape, true)]);
+	tooltips.app.run_until_parked();
+	let escape = tooltips.app.key_down("escape");
+	assert_eq!(
+		tooltips.app.take_key_answers(),
+		[(escape, false)],
+		"Escape goes back to Android while no tooltip is shown"
+	);
+}
+
+#[test]
+fn keyboard_focus_does_not_show_a_persistent_tooltip_whose_overlay_would_take_it() {
+	let mut tooltips = Tooltips::open();
+	let rich = tooltips.rich.clone();
+	tooltips.app.focus_changed(Some(Tooltips::SEARCH));
 	assert!(!tooltips.visible(&rich));
 }
