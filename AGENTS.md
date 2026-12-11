@@ -9,8 +9,8 @@
 - `crates/components` — Material 3 UI components
 - `crates/cli` — `gpui-native new`, which makes an app outside this repo from `crates/cli/template`
 - `android/host` — Kotlin Android view host and runtime
-- `android/examples` & `examples/*` — example apps and instrumented Android tests
-- `android/compose` — the `hello`, `chat`, `feed` and `form` examples written in Jetpack Compose, for the benchmarks
+- `android/fixtures` & `fixtures/*` — test apps (Cargo packages `fixture_<name>`) and their instrumented Android tests
+- `android/compose` — the `hello`, `chat`, `feed` and `form` fixtures written in Jetpack Compose, for the benchmarks
 - `BENCHMARKS.md` & `scripts/bench` — release benchmarks against Compose and device traces, and how to run them
 - `COMPAT.md` — GPUI compatibility surface (update in the same PR that changes behavior)
 - `SPEC.md` — local design spec (gitignored)
@@ -35,10 +35,10 @@ bash .github/scripts/rust-checks.sh
 bash .github/scripts/host-checks.sh
 # Equivalent individual commands (from android/):
 # ./gradlew :host:testDebugUnitTest :gradle-plugin:test
-# ./gradlew :host:lintDebug :examples:lintDebug :examples:compileDebugAndroidTestKotlin --continue --quiet
+# ./gradlew :host:lintDebug :fixtures:lintDebug :fixtures:compileDebugAndroidTestKotlin --continue --quiet
 
 # Local emulator tests (when touching android/host, JNI, or UI behavior)
-cd android && ./gradlew :examples:connectedAndroidTest -Pabis=x86_64
+cd android && ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64
 ```
 
 ## Review Pushback & Scope Control

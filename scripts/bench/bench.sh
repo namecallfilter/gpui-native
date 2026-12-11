@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Release benchmarks of the examples against the same screens written in Jetpack Compose, on the one device that adb
+# Release benchmarks of the fixtures against the same screens written in Jetpack Compose, on the one device that adb
 # sees, or the one that ANDROID_SERIAL names. See BENCHMARKS.md.
 #
 #   bench.sh build [abi]     builds the release APKs for the device's ABI: arm64-v8a, or x86_64 for an emulator
@@ -13,14 +13,14 @@ folder() { (cd "$1" && { pwd -W 2>/dev/null || pwd; }); }
 
 root=$(folder "$(dirname "$0")/../..")
 
-# The screens written both ways, and the examples that only the traces use.
+# The screens written both ways, and the fixtures that only the traces use.
 both=(hello chat feed form)
 traced=(counter fields focus transition values bars)
 
 case ${1:-} in
 build)
 	tasks=(:compose:assembleRelease)
-	for example in "${both[@]}" "${traced[@]}"; do tasks+=(":examples:assemble${example^}Release"); done
+	for example in "${both[@]}" "${traced[@]}"; do tasks+=(":fixtures:assemble${example^}Release"); done
 	cd "$root/android"
 	exec ./gradlew --quiet "-Pabis=${2:-arm64-v8a}" "${tasks[@]}"
 	;;
@@ -41,7 +41,7 @@ echo "capturing into $dir"
 # Sets the APK, package and launcher activity of the screen $2 written with $1, gpui or compose.
 app() {
 	if [[ $1 == gpui ]]; then
-		apk=$root/android/examples/build/outputs/apk/$2/release/examples-$2-release.apk
+		apk=$root/android/fixtures/build/outputs/apk/$2/release/fixtures-$2-release.apk
 		package=io.github.namecallfilter.gpui.$2
 		component=$package/io.github.namecallfilter.gpui.GpuiActivity
 	else

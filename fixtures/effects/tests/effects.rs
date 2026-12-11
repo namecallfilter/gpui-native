@@ -1,0 +1,23 @@
+//! The example builds against the crate the way an app does, and its boxes send the gradients that
+//! fill them, the shapes they are cut to and their blurs.
+
+use gpui::native::TestApp;
+use gpui_native_wire::Batch;
+
+#[test]
+fn the_boxes_send_their_gradients_their_shapes_and_their_blurs() {
+	let mut app = TestApp::new();
+	app.update(fixture_effects::open)
+		.expect("the app has no window yet");
+	let batches = app.take_batches();
+	let [opened] = batches.as_slice() else {
+		panic!("expected one batch, got {}", batches.len());
+	};
+	let batch = Batch::parse(opened).expect("the engine writes well-formed batches");
+	let ops: Vec<String> = batch.ops().map(|op| format!("{op:?}")).collect();
+	let count = |prop: &str| ops.iter().filter(|op| op.contains(prop)).count();
+	assert_eq!(count("kind: Linear"), 5, "{ops:#?}");
+	assert_eq!(count("kind: Radial"), 1, "{ops:#?}");
+	assert_eq!(count("Set(ClipShape"), 3, "{ops:#?}");
+	assert_eq!(count("Set(Blur(6.0))"), 1, "{ops:#?}");
+}

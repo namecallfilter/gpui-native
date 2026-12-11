@@ -135,7 +135,7 @@ jobs:
       # One release app shows that the engine and the host build for release, for the ABI a phone
       # runs. The examples differ in little else, and packaging each one takes half a minute.
       - id: release
-        run: ./gradlew :examples:assembleVideoRelease -Pabis=arm64-v8a
+        run: ./gradlew :fixtures:assembleVideoRelease -Pabis=arm64-v8a
         working-directory: android
       # Lets the emulator use the runner's KVM.
       - run: |
@@ -170,7 +170,7 @@ jobs:
             adb shell wm size
             adb shell wm density
             adb shell "dumpsys window displays | grep -E 'type=(statusBars|navigationBars) frame' | sort -u"
-            ./gradlew :examples:connectedAndroidTest -Pabis=x86_64 --continue
+            ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64 --continue
       # The job's log has each failure's message and no more. Gradle keeps the emulator's log from the
       # start of each test to its end, which says what the host and System UI did in a test that failed.
       # A job that reaches its time limit is cancelled. A run's second attempt cannot upload under the
@@ -179,7 +179,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: device-test-results-${{ matrix.api_level }}-${{ github.run_attempt }}
-          path: android/examples/build/outputs/androidTest-results
+          path: android/fixtures/build/outputs/androidTest-results
           retention-days: 14
       # Saved after failed device tests too: a run on the emulator seldom passes every one of them.
       - if: (success() || failure()) && steps.release.outcome == 'success' && github.ref == 'refs/heads/master' && steps.gradle.outputs.cache-hit != 'true'

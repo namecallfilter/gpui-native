@@ -74,7 +74,7 @@ each player for as long as the app keeps a stream that opened it, and its views 
 arguments give while they are in a window.
 
 A plugin whose Android half an app sets up, such as the players' decoders, has a setting of its own that the app sets
-before the plugin uses it, such as in `Application.onCreate`, as `examples/video` sets `VideoPlugin.playerBuilder`.
+before the plugin uses it, such as in `Application.onCreate`, as `fixtures/video` sets `VideoPlugin.playerBuilder`.
 
 ## Names
 
@@ -128,4 +128,4 @@ dependencies {
 
 The `io.github.namecallfilter.gpui` Gradle plugin builds the app's crate, which has the plugin's Rust half in it, and
 Gradle packages the Android half as it packages any library, so the Gradle plugin needs nothing of its own for a
-plugin. `examples/webview` is an app that uses `plugins/webview`, and `examples/video` one that uses `plugins/video`.
+plugin. `fixtures/webview` is an app that uses `plugins/webview`, and `fixtures/video` one that uses `plugins/video`.

@@ -246,7 +246,7 @@ class ChangedChecksTest(unittest.TestCase):
         self.assertEqual(plan, CheckPlan(False, False, False, False))
 
     def test_rust_only_skips_host(self) -> None:
-        plan = classify_paths(["crates/gpui/src/lib.rs", "Cargo.toml"])
+        plan = classify_paths(["crates/gpui/src/lib.rs", "fixtures/hello/src/lib.rs", "Cargo.toml"])
         self.assertEqual(plan, CheckPlan(True, False, False, False))
 
     def test_android_only_skips_rust(self) -> None:

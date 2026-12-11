@@ -1,0 +1,20 @@
+[package]
+name = "fixture_queue"
+version = "0.0.0"
+description = "A gpui-native app with a list: the people waiting, and the buttons that add one and serve the first."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

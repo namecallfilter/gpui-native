@@ -29,7 +29,7 @@ HOST_SKIP_RE = re.compile(
     r".*\.md"
     r"|LICENSE"
     r"|crates/.*"
-    r"|examples/.*"
+    r"|fixtures/.*"
     r"|Cargo\.toml"
     r"|Cargo\.lock"
     r"|clippy\.toml"

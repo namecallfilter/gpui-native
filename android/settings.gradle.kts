@@ -18,7 +18,7 @@ dependencyResolutionManagement {
 rootProject.name = "gpui-native"
 
 include(":host")
-include(":examples")
+include(":fixtures")
 include(":compose")
 // The Android halves of the plugins in `plugins/`.
 include(":video", ":webview")

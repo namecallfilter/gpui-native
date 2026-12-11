@@ -1,0 +1,18 @@
+[package]
+name = "fixture_scaffold"
+version = "0.0.0"
+description = "A gpui-native mail app in a scaffold that adapts to phones and tablets, with an inbox whose messages a swipe archives or deletes."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+gpui-native-components = { path = "../../crates/components" }
+gpui-native-material-symbols = { path = "../../crates/material-symbols" }
+
+[lints]
+workspace = true

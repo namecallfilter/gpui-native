@@ -1,0 +1,21 @@
+[package]
+name = "fixture_overlay"
+version = "0.0.0"
+description = "A modal dialog over a focused text field, an anchored menu in rows that scroll, a snackbar and an overlay in a hidden box."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
+gpui-native-layout.workspace = true
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

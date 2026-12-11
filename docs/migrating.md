@@ -50,10 +50,10 @@ How the concepts you know map onto gpui-native. [guide.md](guide.md) has the det
 You don't have to convert the whole app at once:
 
 - **Compose inside gpui-native.** Register a factory that returns a `ComposeView`, then show it with
-  `native_view(name)`. `examples/hybrid` does this, and `GpuiActivity` provides the lifecycle that Compose needs.
+  `native_view(name)`. `fixtures/hybrid` does this, and `GpuiActivity` provides the lifecycle that Compose needs.
 - **gpui-native inside your Activity.** A `GpuiView` can live in an Activity of your own. Call `GpuiView.load(context)`
   before showing it, and pass each intent to `GpuiHost.deliverIntent` (in `onCreate` without saved state, and in
-  `onNewIntent`). `examples/hybrid`'s tests move the app between two `GpuiView`s in one Activity.
+  `onNewIntent`). `fixtures/hybrid`'s tests move the app between two `GpuiView`s in one Activity.
 - **Existing Android code** stays where it is. Expose it to Rust as `HostMethod`s and `HostStream`s; services, workers
   and push handlers can call into Rust with `GpuiHost.callApp`.
 

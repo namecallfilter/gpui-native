@@ -1379,7 +1379,7 @@ features and font fallbacks. What `gpui::native::StyledExt` adds to a style is s
   - The host calls the factory with the Activity's `Context` when it makes the element's view: when the
     element is first shown, again in each new Activity, and for a row of a list that comes back after the list
     let go of it. `GpuiActivity` is a `ComponentActivity`, so the view finds the Activity's lifecycle, saved state
-    and view models through its window, and can be a Jetpack Compose `ComposeView`, as `examples/hybrid`'s is. An
+    and view models through its window, and can be a Jetpack Compose `ComposeView`, as `fixtures/hybrid`'s is. An
     Activity of the app's own needs to be one too for that. A row that the list keeps while it is out of sight keeps its view, which leaves the window
     and comes back to it. An element given another name gets the view of that name's factory. The view
     belongs to the host from then on, so what the app keeps across views, such as the player of a video, it
@@ -1488,7 +1488,7 @@ features and font fallbacks. What `gpui::native::StyledExt` adds to a style is s
   - Both take the window's aspect ratio, and the nearest that Android allows is used, from 1:2.39 to 2.39:1. The
     window shows the whole root view at its size, so the app renders what fits there when
     `picture_in_picture_changes` gives `true`. An element that keeps its place in the tree keeps its Android view, as
-    `examples/video` has its player do.
+    `fixtures/video` has its player do.
   - The Activity is paused there but not stopped. The stream gives `false` both as the user goes back to the app and
     as they close the window, which stops the Activity: an app whose media should stop then does that in its Android
     code, in `onActivityStopped`.
