@@ -112,8 +112,8 @@ fn spaced_labels() -> [Div; 3] {
 }
 
 /// A text in each of the styles that all of a text can have.
-fn styles() -> [Div; 16] {
-	[
+fn styles() -> Vec<Div> {
+	vec![
 		as_wide_as_it_is().child(PANGRAM),
 		as_wide_as_it_is()
 			.font_weight(FontWeight::BOLD)

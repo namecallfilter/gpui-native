@@ -147,6 +147,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::ReadOnly(_)
 		| Prop::InputDisabled(_)
 		| Prop::ScrollValues(_)
+		| Prop::ScrollSnapOffsets(_)
 		| Prop::PressValues(_)
 		| Prop::Drag(_)
 		| Prop::BackValue(_)
