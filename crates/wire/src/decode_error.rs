@@ -1,6 +1,8 @@
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 
+use crate::batch::WIRE_VERSION;
+
 /// Why a batch could not be decoded.
 #[must_use]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,7 +42,7 @@ impl Display for DecodeError {
 			DecodeErrorKind::UnsupportedVersion { found } => {
 				write!(
 					f,
-					"batch has wire version {found}, which this library cannot read"
+					"batch has wire version {found} and this library reads version {WIRE_VERSION}"
 				)
 			}
 			DecodeErrorKind::UnknownCode { type_name, code } => {
