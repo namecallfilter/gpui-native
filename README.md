@@ -1,297 +1,237 @@
 # gpui-native
 
-A Rust UI engine for Android with [GPUI](https://www.gpui.rs)'s programming model and API shape, rendered with
-real Android views instead of a GPU scene. App state, rendering and diffing run in Rust on their own thread;
-Android creates, lays out and draws the views.
+A Rust UI engine for Android with [GPUI](https://www.gpui.rs)'s programming model and API, rendered with real Android
+`View`s. Your app's state, rendering and diffing run in Rust on a thread of their own. Android's main thread applies the
+changes to its views, lays them out and draws them.
 
-This is early work and nothing here is usable yet. [COMPAT.md](COMPAT.md) lists what GPUI code can expect
-from it today.
+gpui-native is early work: every crate is version `0.0.0` and unpublished, and there is no semver promise yet
+([docs/stability.md](docs/stability.md)). [COMPAT.md](COMPAT.md) lists what GPUI code can expect from it today.
 
-## Guides
+## How it works
 
-- [Developer guide](docs/guide.md): state, async work, lists, navigation, native views and plugins, the Android bridge
-  and testing.
-- [Coming from Jetpack Compose, Flutter or React Native](docs/migrating.md)
-- [Networking on Android](docs/networking.md): TLS against Android's trust store, and Tokio beside the engine.
-- [Release builds](docs/release.md): library size, symbols, R8 and ABIs.
-- [Stability, versioning and upstream sync](docs/stability.md)
-
-## Running the examples
-
-`examples/hello` is one screen of text, `examples/counter` is a count with the buttons that change it,
-`examples/queue` is a list with the buttons that add to it and take from it, `examples/touch` is a pad
-that says what the finger on it does, `examples/scroll` is rows that scroll and say how far, with scrollbars in colors of its own,
-`examples/list` is a list of ten thousand rows, `examples/chat` is a log of ten thousand messages that
-starts at its last, gets more at either end and goes back to its last from wherever it is scrolled to,
-`examples/feed` is a feed of posts that gets new ones at its top, also when it is pulled down from there,
-and hides the one at the top of those in sight, `examples/sections` is a list in sections whose header
-stays at its top while the section is in sight, in one lane or three, `examples/pager` is pages that a
-swipe goes through one at a time, side by side or one above another, `examples/tasks` is a list of tasks
-that fade in and out and slide as they are added, removed and moved, and that a long press drags to
-another place, `examples/text` is text in each of the styles that it or
-a part of it can be given and with images in the place of parts of it, `examples/images` is images at
-their own sizes and at the sizes and
-fits that their styles give them, an image with other elements in its place until it is loaded, an image
-that the app has in memory, and animated images, `examples/icons` is SVG icons in the colors and at the sizes that their styles give
-them, and one of the Material Symbols that `crates/material-symbols` builds into an app, `examples/layout` is boxes that margins, gaps, alignment, size
-limits and positions place, `examples/focus` is fields that say which of them has focus, the buttons that
-move it and one that locks the notes out of it, `examples/decoration` is boxes with borders, rounded
-corners, shadows and opacity,
-`examples/accessibility` is settings that tell accessibility services what they are, with a slider that
-a service can set and sample text that scrolls in a box that is a slider of the text's size,
-`examples/video` is a video that the `plugins/video` plugin plays in a Media3
-`PlayerView` for a native view, at a size that the app changes, with a poster that
-takes its place, a frame that goes around it when the app says, a caption that a keyboard can
-focus, picture-in-picture, a media session and a button that opens another player of the video in
-place of the first, `examples/webview` is a page in the `WebView` of the
-`plugins/webview` plugin, which buttons above it change, `examples/measure` is a box and the rows of a list that say the frames they are laid out in,
-with buttons that widen and narrow a sidebar beside the box and that stop and start its measuring,
-`examples/visibility` is a box that a button hides and shows again,
-`examples/input` is a message that the keyboard sends, a password whose action key moves on to the
-notes and notes of several lines, above buttons that stay above the keyboard,
-`examples/back` is pages that back closes, the last opened first, and a guard that asks before back
-leaves the app, `examples/canvas` is canvases that draw paths: one of a fixed size, one as wide as a
-box that buttons narrow and widen, one that strokes, clips, turns, scales and trims what it draws
-and fills by both rules, one that paints a quad, and one that draws images and text, `examples/lifecycle` is a column of items, a
-list and a note that a new Activity
-finds where they were, under a line that says when the Activity is resumed and paused and lines that
-say when it is started and stopped and what Android last asked the app to free of its memory, whose
-note also comes back after Android kills the app's process,
-`examples/environment` is what the host tells the app of its view and its screen, which its tests
-also show under the system bars, `examples/fields` is a code in an input that buttons make one of
-an email address, a number, a phone number or a web address, read only or disabled, either also as
-they focus another input, disabled as they focus it again, or without its own colors, and hide at
-once, with a value that the host moves, or as they focus another input,
-`examples/transform` is boxes drawn moved, turned and grown away from where they are laid
-out, `examples/ripple` is boxes that Android's ripple shows pressed: a round one, one with a round
-corner, one that an active style also colors and one in a box that scrolls, `examples/palette` is
-the system's tonal palettes, a row of swatches for each, `examples/transition` is boxes that the
-host moves and recolors over time while the app is blocked, one by a tween and one by a spring,
-with a third that it recolors and grows while it is pressed and a fourth whose background it fades
-out and back in its own color, `examples/values` is a panel that
-slides in and turns blue over a scrim that darkens, all following one value that buttons set with
-no render or slide in over two seconds while the app is blocked, and that back closes, a spinner
-that the host turns on a looping value while the app
-is blocked, and a box that two buttons squeeze while either is held, `examples/bars` is a page with a header that fades and a tool bar that slides out as
-it scrolls, and a list of messages with a bar that slides out as the user scrolls it down and back
-as they scroll it up, while the app is blocked, `examples/reflow` is boxes whose size, padding,
-margin and gap the host moves over time, in a row, in a list's row and in an overlay, with what is
-laid out around them, `examples/gallery` is the components crate's Material theme and
-components, a set at a time chosen in a row of the sets: a swatch of each color role, a line
-in each style of the type scale, each of Material's shapes, three morphs between them, each at five
-steps, each kind of button, with an icon and disabled, and a button whose label wraps, button
-groups whose held button widens into its neighbors, one with a disabled button, split buttons
-of each kind, one with an icon and one disabled, whose arrow turns over while open, toggle
-buttons of each kind, one with an icon and one disabled, connected groups of toggle buttons to
-choose one of and any of, each kind of icon button, and disabled,
-a FAB and an extended FAB of each size, and an extended FAB whose text wraps, circular and
-linear progress indicators, straight and wavy, of each kind from none
-to all of the way, a quarter at a time, and an indeterminate one, loading indicators at none,
-half and all of the way and indeterminate, bare and contained, a divider across a column and
-one down a row, badges with no content, with a number and with a long one over icons and an icon
-button, list items of one, two and three lines, selectable, toggleable and disabled,
-each kind of chip, flat and elevated, selected or not and disabled, filled, elevated and
-outlined cards, clicked or not, disabled and of a size that the app gives them, a multi-browse
-and a centered hero carousel of ten items, which a fling moves on an item and a tap on an item
-opens, with a line that says which was opened last, checkboxes,
-checked or not and disabled, and one that a toggleable list item shows, radio buttons, a group
-that the app selects from, disabled ones, and ones that selectable list items show,
-switches, checked or not and disabled, and one that a toggleable list item shows, sliders, one
-with stops, one that the app does not move and a disabled one, with a line that says what was
-changed last and a button that blocks the app, filled text fields, one with only a label, one
-with a placeholder, one whose supporting text becomes its error, a PIN in error while it is not four
-digits, a password that a button shows and hides, a search with an icon and a button that clears it,
-a disabled one and a read-only one, outlined text fields, one with only a label, a search with a
-label and an icon, one whose supporting text becomes its error and a disabled one, a docked
-search bar whose results are the fruits with what is typed in their names, which a tap on one or
-the search key collapses, with lines that say whether it is expanded and what was searched, an alert
-dialog, one with an icon and a basic dialog of the app's own content, which a tap outside or back
-asks the app to close, with a line that says what closed the last, a modal bottom sheet taller
-than half the window, which shows partially expanded, with a list that scrolls, a button that
-hides it and one that blocks the app, and a short one, which a drag down, a tap outside, back or
-the drag handle asks the app to close, with a line that says what closed the last, a toggleable
-FAB that expands
-and collapses a FAB menu of three items, which back and a click on an item collapse too, with a
-line that says which item was clicked last, dropdown menus below the buttons that open them, one
-with icons, a disabled item and an item too long for one line, one of more items than fit, which
-scrolls, and one in a dialog, which back closes before the dialog, with lines that say which item
-was picked last and what was closed last, a date picker that shows a calendar and one that shows
-the field that a date is typed in, each with a line that says the date it has selected, a time
-picker on the 12-hour clock with a button that swaps it for a time input and back, and one on the
-24-hour clock, each under a line that says the time it picked, and a navigator of numbered screens
-that push, replace
-and pop one another and pop to the first, each with a count of its taps and a note, which a pop
-shows as they were,
-under buttons that give the app
-Material's baseline colors or the system's,
-`examples/presence` is a row of cards that rise and
-fade in from red to blue as the app adds them and fall and fade out as it drops them, while the app is
-blocked, each with a badge that goes at once as its card leaves, and a note that fades out,
-`examples/animation` is a spinner that `with_animation` turns and a box that it fades in, rendered
-for each frame the host draws and stood still while the app is blocked, `examples/shapes` is
-canvases whose drawings the host moves: a bar that it turns from lying and red to standing and
-blue, each cut short at one end, while the app is blocked, and by the transition the bar had in a
-render that takes it away, a star that the bar changes into at once, and a box that buttons widen
-and narrow, whose canvas is drawn again at each width, `examples/morph` is a ring whose stroke
-sweeps around it and a shape that morphs from a circle into a square and on into a triangle, each on
-a looping value while the app is blocked, with a star in place of the triangle that the square
-changes into at once where the easing between them is halfway, and a canvas that follows the shape's
-value and a shade that a button moves, `examples/targets` is boxes
-24 dp square that take touches in boxes 48 dp square around them: one with room for its box, two
-whose boxes overlap, one with a bar over part of its box, and one in a parent that cuts its box,
-`examples/elevation` is white boxes raised above a gray area, which cast shadows under them: one
-with rounded corners beside one that is not raised, one with a single rounded corner, one with a
-blue box after it drawn over it, one that rises while it is pressed, and a button that raises one
-box and moves another that is raised, `examples/form` is a hundred fields in the rows of a list,
-which stays above the keyboard with the field that has the focus in sight, `examples/bridge` is an
-app that reaches Android through its own Kotlin code: a stream of the battery's level, a call that
-waits until the battery is charged, whichever Activity shows the app by then, and a call that asks a
-question in a dialog, `examples/primitives` is buttons that copy and paste text, open a web page in the
-browser and in a Custom Tab, give haptic feedback and show a toast, `examples/intents` is an app that
-asks for a permission, has the user pick photos and a file in the system's pickers, reads the file
-and keeps it across restarts, opens the share sheet and is opened by links, `examples/background` is an app that a `WorkManager` worker and a
-broadcast receiver call with no Activity, and that posts a notification of each message they bring,
-whose tap opens the app with a link, `examples/gestures` is cards in a page that scrolls, one of which
-tells a click, a double tap and a long press apart, a puck that a finger drags both ways at once, and
-a dial and a map that two fingers scale and turn,
-`examples/locale` is an app that greets the user in their language and that Android mirrors where it is
-written from right to left, `examples/desktop` is a mail that Tab and the arrow keys go through in an
-order of its own, past the buttons that are no stop, that shortcuts send and discard and that a mouse
-lightens what it hovers over in, `examples/storage` shows the app's directories and keeps a note in
-its preferences and a secret that the Keystore encrypts, `examples/login` is a sign-in form whose
-inputs a password manager can fill and whose buttons make a passkey and sign in with one,
-`examples/navigation` is three tabs that each keep a stack of screens while another is shown, which links
-open at a message, a reply or a contact with the screens under it, where a reply returns its text to its
-message, and which the app puts back as they were after Android killed its process,
-`examples/paragraphs` is paragraphs whose mentions, links and images a tap clicks, across lines and
-from right to left, and whose words a long press selects to copy or share, `examples/overflow`
-is children drawn past their parents
-and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red
-child cut off as GPUI's content mask cuts it, by parents whose overflow is hidden both ways, across
-and down, and rows scrolled half out of an element that scrolls and of a list, whose raised boxes
-cast their shadows on the next row, `examples/effects` is boxes filled with linear and radial gradients,
-boxes cut to a diamond with a hole in it and boxes that are blurred, `examples/fonts` is text in a family of fonts that the app
-brings in its APK, at four weights, in italic, in runs and in an input, and a line in a family that
-neither the app nor the device has, `examples/scaffold` is a mail app in a scaffold, with a navigation bar on a
-phone and a rail on a tablet, whose inbox is in a tab pager beside or in place of the message opened from it and
-whose messages a swipe archives or deletes, and `examples/hybrid` is a Jetpack Compose view that the app's Android code makes for
-a native view, as high as its content, between two texts of the app's, whose tests also show the app move between two
-`GpuiView`s in one Activity.
-
-Building them needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
-[`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK with an NDK of r28 or later,
-which is the first to link libraries for devices with 16 KB pages.
-
-```sh
-cd android
-./gradlew :examples:installCounterDebug     # builds the Rust library, then the app, and installs it
-./gradlew :examples:connectedAndroidTest    # runs every example's tests on the connected device
+```text
+ gpui-app thread (Rust)                         Android main thread
+┌───────────────────────────────┐    batch    ┌────────────────────────────────────────┐
+│ your entities and views       │ ──────────▶ │ host (Kotlin) applies it to Views      │
+│ render → diff → write a batch │             │ layout (Rust, Taffy) runs in onMeasure │
+│ effects, tasks, timers        │ ◀────────── │ Android draws the Views                │
+└───────────────────────────────┘    events   └────────────────────────────────────────┘
 ```
 
-The Rust libraries are built for `arm64-v8a` and `x86_64`. `-Pabis=x86_64` builds them for an emulator
-alone, and `-Pabis=arm64-v8a` for a phone alone.
+- **Two threads that never wait for each other.** Your code runs on the `gpui-app` thread. A slow render costs that
+  thread time, not frames: lists keep scrolling, and transitions, driven values, sticky headers and the predictive back
+  gesture keep running on the main thread while the app is busy.
+- **A binary wire protocol.** Each render's changes to the view tree cross to the main thread as one batch of ops
+  (`gpui-native-wire`), so the host only ever shows a complete tree. The batch carries a version, and the host refuses
+  a library built for another one.
+- **Real Android views, no renderer of its own.** Elements become `View`s, apart from those that only lay out their
+  children. There is no bundled Skia or Impeller and no JavaScript runtime: accessibility services, autofill, the IME,
+  ripples and Android Studio's Layout Inspector work through Android's own view machinery.
+- **GPUI's API.** Entities, `Render`, `div()` and Tailwind-style styling, `list` and `uniform_list` (each an Android
+  `RecyclerView`), focus, actions and animations follow GPUI 0.2.2. An API that isn't implemented is absent, a compile
+  error rather than a silent no-op.
 
-`android/examples` builds each example as an app of its own. `android/host` is the Kotlin half of the engine. An app is a Rust `cdylib` that names its entry point with
-`gpui::native::android_entry!`, and an activity that extends or is `GpuiActivity`. The library is linked for API level
-23 or later, `cargo ndk --platform 23`, as the examples' build links it for their `minSdk`: the engine marks its
-turns in the system trace with Android's `ATrace_*`, which earlier platform libraries do not have.
+| Supported | |
+| --- | --- |
+| Android | API 29 (Android 10) and later. Nightly CI runs the device tests on API 29 and API 37 |
+| ABIs | `arm64-v8a` and `x86_64` |
+| Rust | stable, edition 2024 |
+| NDK | r28 or later, the first that links for 16 KB pages |
 
-`android/gradle-plugin` is the Gradle plugin `io.github.namecallfilter.gpui`, which builds an app's library. Applied
-with the Android application plugin, it gives each variant a `cargo<Variant>` task that runs `cargo ndk` in the
-project's directory for the variant's `minSdk` and the ABIs of `-Pabis`, with Cargo's release profile for a variant
-that is not debuggable and its dev profile for one that is, and the variant's APKs and bundles package what it built.
-The app names its Cargo package, which is in the project's directory or a workspace above it:
+## Quickstart
+
+You need the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
+[`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), JDK 17 or later, and the Android SDK with an NDK of r28 or later,
+named by `ANDROID_HOME` or by `sdk.dir` in `local.properties`.
+
+```sh
+rustup target add aarch64-linux-android x86_64-linux-android
+cargo install cargo-ndk
+
+git clone https://github.com/namecallfilter/gpui-native
+cd gpui-native
+cargo run -p gpui-native-cli -- new ../my-app   # or `cargo install --path crates/cli`, then `gpui-native new ../my-app`
+cd ../my-app
+cargo test                                      # the app's headless tests
+./gradlew installDebug                          # builds the library and the app, and installs it on the connected device
+./gradlew installDebug -Pabis=x86_64            # the same, building the library for an emulator alone
+./gradlew connectedDebugAndroidTest             # the app's device tests
+```
+
+Then open `my-app` from the launcher: a count and a button that adds one to it. `gpui-native new <path>` names the app
+after the directory and builds the engine and the host from the checkout it was run from, so keep that checkout next to
+your app and move it to a new commit on purpose.
+
+### What the app is made of
+
+`src/lib.rs` is a Rust `cdylib`. It depends on the `gpui-native` crate under the name `gpui`, so GPUI's `use` lines and
+macros work. Turn on Material 3 components and Material Symbols with the crate's features, on the line that
+`gpui-native new` wrote with the checkout's path:
+
+```toml
+[dependencies]
+gpui = { package = "gpui-native", path = "../gpui-native/crates/gpui-native", features = ["components", "material-symbols"] }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../gpui-native/crates/gpui-native", features = ["test-support"] }
+```
+
+`components` adds `gpui::components`, `material-symbols` adds `gpui::material_symbols`, and `test-support` adds
+`gpui::native::TestApp` for headless tests. The library's `main` runs `Application::new().run(...)`, and
+`gpui::native::android_entry!(main)` names it as the entry point.
+
+`app/` is the Android app. The Gradle plugin `io.github.namecallfilter.gpui` builds the library with `cargo ndk` for
+the variant's `minSdk` and the ABIs of `-Pabis` (default `arm64-v8a,x86_64`), with Cargo's release profile for a
+variant that isn't debuggable, and packages it into the APK:
 
 ```kotlin
+// app/build.gradle.kts
+plugins {
+	id("com.android.application")
+	id("io.github.namecallfilter.gpui")
+}
+
 gpui {
-	cargoPackage = "app"
+	cargoPackage = "my-app"
+}
+
+dependencies {
+	implementation("io.github.namecallfilter.gpui:host")
 }
 ```
 
-A build that applies the plugin gets the Android Gradle plugin that the host is built with, and the Kotlin Gradle
-plugin that compiles the app's Kotlin against the host's dependencies.
+`settings.gradle.kts` includes the checkout's `android/gradle-plugin` and `android/` builds, so the host comes from the
+same commit as the library. The manifest's `io.github.namecallfilter.gpui.library` meta-data names the library that
+`GpuiActivity` loads. [docs/guide.md](docs/guide.md) takes it from there.
 
-## Starting an app
+## Trade-offs
 
-`gpui-native new <path>` makes an app in a directory of its own, a count and a button whose Rust library and Android app
-are ready to build, test and run, named after the directory:
+- **Against Jetpack Compose.** Compose is Kotlin on the main thread, and draws its own UI tree inside one Android view.
+  gpui-native is Rust on its own thread, with a real view for each element that needs one. On the benchmark below it
+  holds 120 Hz like Compose, but its APK carries a Rust library of about 2.6 MB and its main thread does more in each
+  frame.
+  Compose is the platform's toolkit, published and stable. gpui-native is neither yet.
+- **Against React Native.** The closest model: native views driven from a thread other than the main one. gpui-native
+  ships no JavaScript engine. The app is one Rust library, and the API is GPUI's. React Native also targets iOS.
+- **Against Flutter.** Flutter brings its own engine and renderer and draws every pixel. gpui-native draws nothing
+  itself: what Android does for its views, such as accessibility, autofill and the IME, it does for gpui-native's.
+  Flutter also targets iOS, the web and desktops.
+- **What it costs.** Android only. GPUI's API is implemented in part ([COMPAT.md](COMPAT.md)). No published releases: an
+  app depends on a checkout ([docs/stability.md](docs/stability.md)).
+
+[docs/migrating.md](docs/migrating.md) maps Compose, Flutter and React Native concepts onto gpui-native's.
+
+## Benchmarks
+
+Release builds of the same four screens in gpui-native and Jetpack Compose, on a Pixel 11 Pro on Android 17 (API 37) at
+120 Hz, built from `b8499e29` on 10 December 2026. Ranges are over the screens measured, and start times are medians
+of 10 starts. [BENCHMARKS.md](BENCHMARKS.md) has the per-screen tables, the engine's own timings, and how to run it.
+
+| | gpui-native | Compose |
+| --- | --- | --- |
+| Cold start, `am start -W` (`hello`, `chat`, `feed`, `form`) | 76–84 ms* | 92–100 ms |
+| Warm start | 30–38 ms | 32–38 ms |
+| First frame with content, from `bindApplication` (`hello`, `chat`) | 62, 56 ms | 54, 52 ms |
+| Frame time while scrolling, p99 (`chat`, `feed`, `form`) | 7–8 ms | 5–6 ms |
+| Janky frames while scrolling | 0.00–0.05% | 0.00–0.08% |
+| `Choreographer#doFrame` on the main thread, mean (`chat`, `feed`) | 2.1, 2.4 ms | 1.3, 1.7 ms |
+| PSS after scrolling | 125.7–139.3 MB | 136.2–141.5 MB |
+| Peak RSS after scrolling | 146.8–174.5 MB | 141.0–152.0 MB |
+| Views in the window | 54–92 | 8 |
+| APK, `arm64-v8a` | 3.58–3.65 MB | 1.31–2.03 MB |
+
+\* In this run gpui-native's cold start ended at an empty frame, and its content came 4 to 8 ms after Compose's.
+Since [#483](https://github.com/namecallfilter/gpui-native/issues/483), its first frame waits for its content, so `am`
+counts the start up to the content. BENCHMARKS.md has no run since that change.
+
+Both keep up with 120 Hz while scrolling. No frame missed the app's deadline while scrolling, animating, tapping or
+sliding the keyboard; in a cold start of `hello`, 5 of 20 frames did. About 2.6 MB of each gpui-native APK is its Rust
+library.
+
+## Documentation
+
+| | |
+| --- | --- |
+| [docs/guide.md](docs/guide.md) | Developer guide: state, async work, lists, navigation, native views and plugins, calling Android code, testing |
+| [docs/migrating.md](docs/migrating.md) | Coming from Jetpack Compose, Flutter or React Native |
+| [docs/networking.md](docs/networking.md) | HTTP from Kotlin or from Rust, TLS against Android's trust store, Tokio beside the engine |
+| [docs/release.md](docs/release.md) | Release builds: library size, Cargo profile, symbolizing crashes, R8, ABIs |
+| [docs/stability.md](docs/stability.md) | Versioning, depending on a checkout, upgrading, upstream GPUI sync |
+| [COMPAT.md](COMPAT.md) | Which GPUI 0.2.2 APIs are the same, which differ, and which are absent |
+| [PLUGINS.md](PLUGINS.md) | Writing and using a plugin: a Rust crate and an Android library that ship together |
+| [BENCHMARKS.md](BENCHMARKS.md) | Release benchmarks against Compose, and how to run them |
+| [UPSTREAM.md](UPSTREAM.md) | The files adapted from GPUI, and what changed in each |
+
+## Crates and directories
+
+| Crate | Path | |
+| --- | --- | --- |
+| `gpui-native` | `crates/gpui-native` | What an app depends on, as `gpui`. Features `components`, `material-symbols`, `test-support` |
+| `gpui-native-core` | `crates/gpui` | The engine: GPUI's API, the app thread, rendering and diffing, the JNI bridge |
+| `gpui-native-components` | `crates/components` | Material 3 Expressive components, theme and navigator |
+| `gpui-native-material-symbols` | `crates/material-symbols` | Material Symbols built into the app's library |
+| `gpui-native-wire` | `crates/wire` | The binary protocol between the engine and the host |
+| `gpui-native-layout` | `crates/layout` | The Taffy layout that the host runs on the main thread |
+| `gpui-native-preview` | `crates/preview` | Draws an app's screen as an SVG on a desktop |
+| `gpui-native-cli` | `crates/cli` | `gpui-native new` and the app template |
+| `gpui-native-webview`, `gpui-native-video` | `plugins/` | First-party plugins: a `WebView` and a Media3 player |
+
+`android/host` is the Kotlin host (`GpuiActivity`, `GpuiView`, `GpuiHost`), `android/gradle-plugin` the Gradle
+plugin, `android/examples` builds each example as an app with its device tests, and `android/compose` has the Compose
+screens the benchmarks compare against.
+
+## Examples
+
+Each directory in `examples/` is an app whose `src/lib.rs` opens with what it shows. `android/examples` builds each as a
+flavor of its own:
 
 ```sh
-cargo run -p gpui-native-cli -- new ../my-app
-cd ../my-app
-cargo test                  # runs the app's headless tests
-./gradlew installDebug      # builds the library with the Gradle plugin, then the app, and installs it
+cd android
+./gradlew :examples:installCounterDebug                # builds the counter's library and app, and installs it
+./gradlew :examples:installCounterDebug -Pabis=x86_64  # the same, for an emulator alone
+./gradlew :examples:connectedAndroidTest               # every example's device tests on the connected device
 ```
 
-The app builds the engine and the host from the checkout that `gpui-native` is built from, and its build needs what the
-examples' does. `cargo install --path crates/cli` installs `gpui-native`.
+| Topic | Examples |
+| --- | --- |
+| Start here | `hello`, `counter`, `queue`, `touch` |
+| Lists and scrolling | `list`, `chat`, `feed`, `sections`, `lanes`, `pager`, `tasks`, `scroll`, `form`, `bars` |
+| Text, images and drawing | `text`, `paragraphs`, `fonts`, `images`, `icons`, `canvas`, `shapes`, `morph`, `effects`, `decoration`, `elevation`, `palette` |
+| Layout | `layout`, `measure`, `visibility`, `overflow`, `transform`, `reflow`, `environment`, `targets` |
+| Input and focus | `input`, `fields`, `focus`, `gestures`, `drag`, `ripple`, `desktop`, `login`, `accessibility` |
+| Animation | `animation`, `transition`, `values`, `presence` |
+| Material components and navigation | `gallery`, `scaffold`, `navigation`, `back`, `overlay` |
+| Android integration | `bridge`, `primitives`, `intents`, `background`, `storage`, `lifecycle`, `locale`, `hybrid` |
+| Plugins | `webview`, `video` |
 
-## Testing an app
+## Testing and debugging
 
-An element's `test_tag` names it for tests. A headless Rust test runs the app in a `gpui::native::TestApp`, of the
-`gpui-native` crate's `test-support` feature, and finds the element's node by its tag:
+- **Headless tests.** `test_tag("add-one")` names an element. With the `test-support` feature, `gpui::native::TestApp`
+  runs the app without Android, finds nodes by tag and sends them clicks, text and scrolls.
+- **Device tests.** The tag is also the view's tag and its accessibility node's resource name, so UI Automator's
+  `By.res("add-one")` and `View.findViewWithTag("add-one")` find the same element.
+- **Desktop preview.** `gpui-native-preview` draws the app's screen as an SVG, laid out by the host's own layout:
+  `cargo run -p gpui-native-preview --example counter > counter.svg`.
+- **Why a view rendered.** `cx.log_renders(true)` logs each render and what caused it to logcat under the tag `gpui`,
+  and a test reads the same from `AppExt::last_renders`.
+- **Layout Inspector.** In a debug build each view has a `gpuiName` attribute, such as `counter::Counter #add-one`, and
+  `gpuiNode`, its node's id.
+- **Crash reports.** A Rust panic reaches `GpuiHost.onPanic` as a `RustPanic`, which by default goes to the thread's
+  uncaught-exception handler, so Crashlytics and Sentry report it as a crash.
+  [docs/release.md](docs/release.md#symbolizing-a-rustpanic) shows how to symbolize a release build's frames.
 
-```rust
-let mut app = TestApp::new();
-app.update(counter::open).expect("the app has no window yet");
-let add_one = app.find_tag("add-one").expect("a node is tagged add-one");
-app.click(add_one);
-```
+[docs/guide.md](docs/guide.md#testing) has the details.
 
-The `gpui-native-preview` crate's `Preview` runs the app in a `TestApp` on a screen of a given size and draws the
-screen as an SVG, without Android: each node's background, border, corners, opacity and text, laid out by the host's
-layout, with the text measured roughly. `cargo run -p gpui-native-preview --example counter > counter.svg` draws the
-counter after a click.
+## Contributing
 
-An instrumented test on Android finds the same element by its view's tag, with Espresso's `withTagValue(is("add-one"))`
-or `View.findViewWithTag`, or by the resource name of its accessibility node, with UI Automator's `By.res("add-one")`.
-`examples/counter`'s tests do both.
-
-## Why a view rendered
-
-The engine renders a view again only when something it depends on changed. `AppExt::last_renders` says which views
-the window's last render rendered and why: the view was mounted, what it inherits or focus changed, or an entity it
-read was notified, with the line that called `notify` and the observer, subscriber or global that called it. A test
-reads it from a `TestApp`, and an app that calls `cx.log_renders(true)` logs a line for each render, which logcat
-shows under the tag `gpui`:
-
-```text
-chat::Composer (entity 12) rendered: entity 7 notified at src/lib.rs:88:17 by an observer of global chat::Theme
-```
-
-## Inspecting the views
-
-Android Studio's Layout Inspector shows an app's Android views: a class for each kind of node, such as `ContainerView` and
-`TextNodeView`, and, in a debug build, a `gpuiName` attribute on each that names the type of the view that rendered it and
-its element's id, such as `counter::Counter #add-one`, beside `gpuiNode`, the node's id.
-
-## Crash reports
-
-A panic of an app's Rust code is, by default, the uncaught exception of the thread that panicked: a `RustPanic`
-whose message is Rust's and whose stack trace is the Rust stack, which Crashlytics, Sentry and other crash reporters
-that wrap Android's handler report as a crash of the app. An app that handles it otherwise sets `GpuiHost.onPanic`.
-Each frame of a release build is an offset in the app's library, which the NDK's `llvm-symbolizer` names with the
-library that Cargo built:
+[AGENTS.md](AGENTS.md) has the repository's layout, branching and review rules. Before a pull request, run the checks CI
+runs:
 
 ```sh
-llvm-symbolizer --obj=target/aarch64-linux-android/release/libapp.so 0x1a2b
+bash .github/scripts/rust-checks.sh   # rustfmt, clippy for the host and for Android, rustdoc, cargo test
+bash .github/scripts/host-checks.sh   # the host's and the Gradle plugin's unit tests, Android lint
+cd android && ./gradlew :examples:connectedAndroidTest -Pabis=x86_64   # device tests, on an emulator
 ```
-
-## Plugins
-
-A plugin brings an Android view or service to apps as a Rust crate and an Android library that ship together, as
-`plugins/webview` brings a `WebView` and `plugins/video` a Media3 player. [PLUGINS.md](PLUGINS.md) describes how one
-is made and used.
-
-[COMPAT.md](COMPAT.md) has the rest.
-
-## Icons
-
-`gpui-native-material-symbols`, in `crates/material-symbols`, builds the Material Symbols that apps use most into the
-app's library, so that the app bundles no SVGs for them. `ARROW_BACK.svg()` is an `svg` element that shows that symbol,
-outlined, and `ARROW_BACK.filled()` one that shows it filled. The app gives `MaterialSymbols` to
-`Application::with_assets`, or serves `MaterialSymbols::get` from its own `AssetSource`, as `examples/icons` does.
-`crates/material-symbols/generate.sh` adds a symbol that `symbols.txt` names.
 
 ## License
 
