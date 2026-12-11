@@ -1,6 +1,7 @@
 //! The example builds against the crate the way an app does, and its icons reach the host.
 
 use gpui::native::TestApp;
+use gpui_native_material_symbols::MaterialSymbols;
 use gpui_native_wire::{Batch, NodeKind, Op, Prop, PropChange};
 
 #[test]
@@ -38,6 +39,7 @@ fn each_icon_with_a_color_and_an_asset_is_sent_its_document() {
 	let half = include_str!("../assets/icons/half.svg");
 	let tall = include_str!("../assets/icons/tall.svg");
 	let not_an_svg = include_str!("../assets/icons/not-an-svg.txt");
+	let add = MaterialSymbols::get("material-symbols/outlined/add.svg");
 	assert_eq!(documents, [
 		Some(half),
 		Some(half),
@@ -48,6 +50,7 @@ fn each_icon_with_a_color_and_an_asset_is_sent_its_document() {
 		Some(half),
 		Some(half),
 		Some(half),
-		Some(tall)
+		Some(tall),
+		add
 	]);
 }

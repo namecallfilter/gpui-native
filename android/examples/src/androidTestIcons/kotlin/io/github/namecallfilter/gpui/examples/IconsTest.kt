@@ -45,6 +45,16 @@ class IconsTest {
 	}
 
 	@Test
+	fun aMaterialSymbolIsDrawnFromItsViewBoxAboveTheOrigin() {
+		val add = read { icons -> Drawn(icons[SYMBOL]) }
+		assertEquals(
+			"the plus fills its middle across 560 of the symbol's 960 units, which start 960 above the origin",
+			listOf(Color.RED, Color.RED, Color.RED, CLEAR, CLEAR),
+			add.at(20 to 20, 20 to 10, 10 to 20, 5 to 5, 12 to 12),
+		)
+	}
+
+	@Test
 	fun anIconWithNoColorOfItsOwnNoAssetOrAnAssetThatIsNotAnSvgShowsNothing() {
 		val drawn = read { icons -> listOf(NO_COLOR, MISSING, NOT_AN_SVG).map { Drawn(icons[it]).at(5 to 20, 30 to 20) } }
 		assertEquals(List(3) { listOf(CLEAR, CLEAR) }, drawn)
@@ -136,7 +146,8 @@ class IconsTest {
 		const val RECOLORED = 7
 		const val CLICKED = 8
 		const val CUT = 9
-		const val ICONS = 10
+		const val SYMBOL = 10
+		const val ICONS = 11
 
 		const val CLEAR = 0
 	}
