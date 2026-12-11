@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Navigasiespoor</string>
 	<string name="gpui_navigation_menu">Navigasiekieslys</string>
 	<string name="gpui_tooltip">Nutswenk</string>
+	<string name="gpui_show_tooltip">Wys nutswenk</string>
 	<string name="gpui_range_start">Begingrens</string>
 	<string name="gpui_range_end">Eindgrens</string>
 	<string name="gpui_side_sheet">Kantblad</string>

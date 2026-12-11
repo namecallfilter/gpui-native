@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Bară de navigare</string>
 	<string name="gpui_navigation_menu">Meniu de navigare</string>
 	<string name="gpui_tooltip">Balon explicativ</string>
+	<string name="gpui_show_tooltip">Afișează balonul explicativ</string>
 	<string name="gpui_range_start">Început de interval</string>
 	<string name="gpui_range_end">Sfârșit de interval</string>
 	<string name="gpui_side_sheet">Foaie laterală</string>

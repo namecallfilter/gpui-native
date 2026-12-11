@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Navigeringsspår</string>
 	<string name="gpui_navigation_menu">Navigeringsmeny</string>
 	<string name="gpui_tooltip">Beskrivning</string>
+	<string name="gpui_show_tooltip">Visa beskrivning</string>
 	<string name="gpui_range_start">Intervallets början</string>
 	<string name="gpui_range_end">Intervallets slut</string>
 	<string name="gpui_side_sheet">Ark på sidan av skärmen</string>

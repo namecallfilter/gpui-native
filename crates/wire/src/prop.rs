@@ -462,6 +462,12 @@ props! {
 	/// it scrolls. None is the color of the Activity's theme, and a transparent one hides the
 	/// scrollbar.
 	ScrollbarColor = 255 => Option<Rgba> = None,
+	/// What accessibility services are told a click on the node does, as the label of the click
+	/// they are offered. An empty one is none.
+	ClickLabel = 260 => &'text str = "",
+	/// What accessibility services are told a long press on the node does, as the label of the
+	/// long click they are offered. An empty one is none.
+	LongPressLabel = 261 => &'text str = "",
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

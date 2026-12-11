@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Kolumna nawigacji</string>
 	<string name="gpui_navigation_menu">Menu nawigacyjne</string>
 	<string name="gpui_tooltip">Etykietka</string>
+	<string name="gpui_show_tooltip">Pokaż etykietkę</string>
 	<string name="gpui_range_start">Początek zakresu</string>
 	<string name="gpui_range_end">Koniec zakresu</string>
 	<string name="gpui_side_sheet">Arkusz boczny</string>

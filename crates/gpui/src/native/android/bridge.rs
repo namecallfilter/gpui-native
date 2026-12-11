@@ -204,6 +204,7 @@ fn read_host_strings<'local>(
 		navigation_rail: next()?,
 		navigation_menu: next()?,
 		tooltip: next()?,
+		show_tooltip: next()?,
 		range_start: next()?,
 		range_end: next()?,
 		side_sheet: next()?,

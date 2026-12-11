@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Siirtymispalkki</string>
 	<string name="gpui_navigation_menu">Navigointivalikko</string>
 	<string name="gpui_tooltip">Vihjeteksti</string>
+	<string name="gpui_show_tooltip">Näytä vihjeteksti</string>
 	<string name="gpui_range_start">Alueen alku</string>
 	<string name="gpui_range_end">Alueen loppu</string>
 	<string name="gpui_side_sheet">Sivupalkki</string>

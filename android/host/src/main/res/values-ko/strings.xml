@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">탐색 레일</string>
 	<string name="gpui_navigation_menu">탐색 메뉴</string>
 	<string name="gpui_tooltip">도움말</string>
+	<string name="gpui_show_tooltip">도움말 표시</string>
 	<string name="gpui_range_start">범위 시작</string>
 	<string name="gpui_range_end">범위 끝</string>
 	<string name="gpui_side_sheet">사이드 시트</string>

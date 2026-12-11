@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Modalità di navigazione laterale</string>
 	<string name="gpui_navigation_menu">Menu di navigazione</string>
 	<string name="gpui_tooltip">Descrizione comando</string>
+	<string name="gpui_show_tooltip">Mostra descrizione comando</string>
 	<string name="gpui_range_start">Inizio intervallo</string>
 	<string name="gpui_range_end">Fine intervallo</string>
 	<string name="gpui_side_sheet">Scheda secondaria</string>

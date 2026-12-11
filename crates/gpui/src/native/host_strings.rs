@@ -24,6 +24,8 @@ pub struct HostStrings {
 	pub navigation_menu: SharedString,
 	/// The title of a tooltip's pane, "Tooltip" in English.
 	pub tooltip: SharedString,
+	/// The label of the long press that shows a tooltip, "Show tooltip" in English.
+	pub show_tooltip: SharedString,
 	/// The label of the thumb at the start of a range slider, "Range start" in English.
 	pub range_start: SharedString,
 	/// The label of the thumb at the end of a range slider, "Range end" in English.
@@ -146,6 +148,7 @@ impl Default for HostStrings {
 			navigation_rail: "Navigation rail".into(),
 			navigation_menu: "Navigation menu".into(),
 			tooltip: "Tooltip".into(),
+			show_tooltip: "Show tooltip".into(),
 			range_start: "Range start".into(),
 			range_end: "Range end".into(),
 			side_sheet: "Side Sheet".into(),

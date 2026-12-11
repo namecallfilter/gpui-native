@@ -124,10 +124,13 @@ class TooltipsTest {
 	}
 
 	@Test
-	fun aServicesLongClickOnTheAddButtonShowsItsTooltip() = show { scenario ->
+	fun aServicesLongClickOnTheAddButtonIsLabelledShowTooltipAndShowsItsTooltip() = show { scenario ->
 		now { activity ->
 			val add = described(activity, "Add")
-			assertTrue("services are offered a long click", add.createAccessibilityNodeInfo().isLongClickable)
+			val info = add.createAccessibilityNodeInfo()
+			assertTrue("services are offered a long click", info.isLongClickable)
+			val longClick = info.actionList.single { it.id == AccessibilityNodeInfo.ACTION_LONG_CLICK }
+			assertEquals("Show tooltip", longClick.label?.toString())
 			assertTrue(add.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
 		}
 		line(scenario, PLAIN_SHOWN)

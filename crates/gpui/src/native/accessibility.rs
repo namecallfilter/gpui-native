@@ -45,6 +45,8 @@ pub struct Accessibility {
 	pub(crate) hidden: bool,
 	pub(crate) selectable_group: bool,
 	pub(crate) test_tag: SharedString,
+	pub(crate) click_label: SharedString,
+	pub(crate) long_press_label: SharedString,
 }
 
 impl Accessibility {
@@ -188,6 +190,26 @@ impl Accessibility {
 		self.selectable_group = true;
 		self
 	}
+
+	/// What a click on the element does, which a service tells the user in place of only that it
+	/// can be clicked, as Compose's `onClickLabel` is: a screen reader says "Double-tap to" and the
+	/// label. An empty label is none. On Android it is the label of the node's `ACTION_CLICK`.
+	pub fn click_label(mut self, label: impl Into<SharedString>) -> Self {
+		self.click_label = label.into();
+		self
+	}
+
+	/// What a long press on the element does, which a service tells the user in place of only that
+	/// it can be long pressed, as Compose's `onLongClickLabel` is. An empty label is none. On
+	/// Android it is the label of the node's `ACTION_LONG_CLICK`.
+	///
+	/// The long presses of a click target inside an element that takes them go to that element's
+	/// [listener](crate::native::GestureElement::on_long_press), so the target's long press has
+	/// that element's label, in place of its own.
+	pub fn long_press_label(mut self, label: impl Into<SharedString>) -> Self {
+		self.long_press_label = label.into();
+		self
+	}
 }
 
 impl Default for Accessibility {
@@ -208,6 +230,8 @@ impl Default for Accessibility {
 			hidden: false,
 			selectable_group: false,
 			test_tag: SharedString::default(),
+			click_label: SharedString::default(),
+			long_press_label: SharedString::default(),
 		}
 	}
 }

@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Barra de navegació</string>
 	<string name="gpui_navigation_menu">Menú de navegació</string>
 	<string name="gpui_tooltip">Descripció emergent</string>
+	<string name="gpui_show_tooltip">Mostra la descripció emergent</string>
 	<string name="gpui_range_start">Inici de l\'interval</string>
 	<string name="gpui_range_end">Fi de l\'interval</string>
 	<string name="gpui_side_sheet">Panell lateral</string>

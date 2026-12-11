@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Navigační sloupec</string>
 	<string name="gpui_navigation_menu">Navigační nabídka</string>
 	<string name="gpui_tooltip">Popisek</string>
+	<string name="gpui_show_tooltip">Zobrazit popisek</string>
 	<string name="gpui_range_start">Začátek rozsahu</string>
 	<string name="gpui_range_end">Konec rozsahu</string>
 	<string name="gpui_side_sheet">Postranní list</string>

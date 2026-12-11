@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">నావిగేషన్ రైలు</string>
 	<string name="gpui_navigation_menu">నావిగేషన్ మెనూ</string>
 	<string name="gpui_tooltip">టూల్‌టిప్</string>
+	<string name="gpui_show_tooltip">టూల్‌టిప్‌ను చూడండి</string>
 	<string name="gpui_range_start">పరిధి ప్రారంభమయింది</string>
 	<string name="gpui_range_end">పరిధి ముగిసింది</string>
 	<string name="gpui_side_sheet">సైడ్ షీట్</string>

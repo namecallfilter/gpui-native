@@ -842,11 +842,18 @@ impl NodeProps {
 	}
 
 	/// These props for a node that the host reports the long presses and the double taps of that
-	/// `listeners` are for, and the long presses of if it is a click target and `long_pressed_around`
-	/// says that an element around it takes them.
-	pub(crate) fn with_taps(mut self, listeners: &Listeners, long_pressed_around: bool) -> Self {
-		self.long_pressable =
-			!listeners.long_press.is_empty() || (long_pressed_around && self.clickable);
+	/// `listeners` are for, and the long presses of if it is a click target that takes none itself
+	/// and `long_pressed_around` gives the label of the long presses of an element around it that
+	/// takes them, which its long press then has.
+	pub(crate) fn with_taps(
+		mut self, listeners: &Listeners, long_pressed_around: Option<&SharedString>,
+	) -> Self {
+		let own = !listeners.long_press.is_empty();
+		let around = long_pressed_around.filter(|_| self.clickable && !own);
+		self.long_pressable = own || around.is_some();
+		if let Some(label) = around {
+			self.accessibility.long_press_label = label.clone();
+		}
 		self.double_tappable = !listeners.double_tap.is_empty();
 		self
 	}
@@ -955,8 +962,10 @@ impl NodeProps {
 		self.clickable
 	}
 
-	pub(crate) fn long_pressable(&self) -> bool {
+	/// The label of the node's long presses, if the host reports them.
+	pub(crate) fn long_pressed_with(&self) -> Option<&SharedString> {
 		self.long_pressable
+			.then_some(&self.accessibility.long_press_label)
 	}
 
 	pub(crate) fn occludes(&self) -> bool {
@@ -1260,6 +1269,8 @@ impl NodeProps {
 			PropId::InlineAt => Prop::InlineAt(*inline_at),
 			PropId::DebugName => Prop::DebugName(debug_name),
 			PropId::ScrollbarColor => Prop::ScrollbarColor(style.scrollbar_color),
+			PropId::ClickLabel => Prop::ClickLabel(&accessibility.click_label),
+			PropId::LongPressLabel => Prop::LongPressLabel(&accessibility.long_press_label),
 			PropId::NativeViewName => Prop::NativeViewName(&native_view.name),
 			PropId::Ripple => Prop::Ripple(*ripple),
 			PropId::OverlayModal => Prop::OverlayModal(overlay.modal),

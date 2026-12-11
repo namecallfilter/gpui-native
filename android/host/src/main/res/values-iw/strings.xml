@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">פס ניווט</string>
 	<string name="gpui_navigation_menu">תפריט הניווט</string>
 	<string name="gpui_tooltip">הסבר קצר</string>
+	<string name="gpui_show_tooltip">הצגת הסבר קצר</string>
 	<string name="gpui_range_start">תחילת הטווח</string>
 	<string name="gpui_range_end">סוף הטווח</string>
 	<string name="gpui_side_sheet">גיליון צדדי</string>

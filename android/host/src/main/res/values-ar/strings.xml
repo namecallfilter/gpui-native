@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">شريط التنقّل</string>
 	<string name="gpui_navigation_menu">قائمة تنقل</string>
 	<string name="gpui_tooltip">تلميح</string>
+	<string name="gpui_show_tooltip">إظهار التلميح</string>
 	<string name="gpui_range_start">بداية النطاق</string>
 	<string name="gpui_range_end">نهاية النطاق</string>
 	<string name="gpui_side_sheet">ورقة جانبية</string>

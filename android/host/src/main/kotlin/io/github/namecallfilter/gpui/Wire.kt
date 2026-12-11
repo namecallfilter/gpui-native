@@ -212,6 +212,8 @@ internal object Wire {
 		const val INLINE_AT = 238
 		const val DEBUG_NAME = 250
 		const val SCROLLBAR_COLOR = 255
+		const val CLICK_LABEL = 260
+		const val LONG_PRESS_LABEL = 261
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val OVERLAY_MODAL = 502
@@ -1358,6 +1360,8 @@ internal object Wire {
 		abstract fun inlineAt(value: Int?)
 		abstract fun debugName(value: String)
 		abstract fun scrollbarColor(rgba: Int?)
+		abstract fun clickLabel(value: String)
+		abstract fun longPressLabel(value: String)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun overlayModal(value: Boolean)
@@ -1535,6 +1539,8 @@ internal object Wire {
 				PropId.INLINE_AT -> inlineAt(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.DEBUG_NAME -> debugName(readString(buffer))
 				PropId.SCROLLBAR_COLOR -> scrollbarColor(if (buffer.get().toInt() != 0) buffer.getInt() else null)
+				PropId.CLICK_LABEL -> clickLabel(readString(buffer))
+				PropId.LONG_PRESS_LABEL -> longPressLabel(readString(buffer))
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.OVERLAY_MODAL -> overlayModal(buffer.get().toInt() != 0)
@@ -1715,6 +1721,8 @@ internal object Wire {
 				PropId.INLINE_AT -> inlineAt(null)
 				PropId.DEBUG_NAME -> debugName("")
 				PropId.SCROLLBAR_COLOR -> scrollbarColor(null)
+				PropId.CLICK_LABEL -> clickLabel("")
+				PropId.LONG_PRESS_LABEL -> longPressLabel("")
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.OVERLAY_MODAL -> overlayModal(false)
@@ -1894,6 +1902,8 @@ internal object Wire {
 			inlineAt(null)
 			debugName("")
 			scrollbarColor(null)
+			clickLabel("")
+			longPressLabel("")
 			nativeViewName("")
 			ripple(null)
 			overlayModal(false)

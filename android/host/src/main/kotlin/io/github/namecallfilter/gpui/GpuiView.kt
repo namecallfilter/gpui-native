@@ -3013,6 +3013,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			described { it.testTag = value }
 		}
 
+		override fun clickLabel(value: String) = described { it.clickLabel = value }
+
+		override fun longPressLabel(value: String) = described { it.longPressLabel = value }
+
 		override fun debugName(value: String) {
 			if (value.isEmpty()) debugNames.remove(node) else debugNames.put(node, value)
 		}

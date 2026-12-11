@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">侧边导航栏</string>
 	<string name="gpui_navigation_menu">导航菜单</string>
 	<string name="gpui_tooltip">提示</string>
+	<string name="gpui_show_tooltip">显示提示</string>
 	<string name="gpui_range_start">范围起点</string>
 	<string name="gpui_range_end">范围终点</string>
 	<string name="gpui_side_sheet">侧边动作条</string>

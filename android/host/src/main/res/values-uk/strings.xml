@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Панель навігації</string>
 	<string name="gpui_navigation_menu">Меню навігації</string>
 	<string name="gpui_tooltip">Спливаюча підказка</string>
+	<string name="gpui_show_tooltip">Показати спливаючу підказку</string>
 	<string name="gpui_range_start">Початок діапазону</string>
 	<string name="gpui_range_end">Кінець діапазону</string>
 	<string name="gpui_side_sheet">Бічна панель</string>

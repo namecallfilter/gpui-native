@@ -123,9 +123,9 @@ struct RenderedView {
 	/// The group of the element that Android focuses in place of the elements of the view, which
 	/// decided whether they show their group's focus.
 	focused_group: Option<SharedString>,
-	/// Whether an element around the view took long presses, which decided whether its click
-	/// targets are long pressable.
-	long_pressed_with: bool,
+	/// The label of the long presses of the element around the view that took them, if one did,
+	/// which decided whether its click targets are long pressable, and with what label.
+	long_pressed_with: Option<SharedString>,
 	/// The entities that rendering the view read or updated, its own among them. The view is
 	/// rendered again when one of them notifies.
 	accessed_entities: FxHashSet<EntityId>,
@@ -191,10 +191,10 @@ struct Around<'update> {
 	/// What Android focuses in the element's place if it does not focus the element, whose state
 	/// the element's view can take.
 	focused_with: Nearest<'update>,
-	/// Whether an element around the element takes long presses, out to the overlay it is in or
-	/// the nearest one that occludes, which a long press on the element goes to if it takes none
-	/// and does not occlude.
-	long_pressed_with: bool,
+	/// The label of the long presses of the nearest element around the element that takes them,
+	/// out to the overlay it is in or the nearest one that occludes, if one does, which a long
+	/// press on the element goes to if it takes none and does not occlude.
+	long_pressed_with: Option<&'update SharedString>,
 }
 
 impl<'update> Around<'update> {
@@ -207,21 +207,25 @@ impl<'update> Around<'update> {
 			return Self {
 				pressed_with: Nearest::Nothing,
 				focused_with: Nearest::Nothing,
-				long_pressed_with: false,
+				long_pressed_with: None,
 				..self
 			};
 		}
 		self
 	}
 
-	/// What is around the elements inside an element whose node has `props` and that names
-	/// `group`, if this is what is around that element.
-	fn inside(self, props: &NodeProps, group: Option<&'update SharedString>) -> Self {
+	/// What is around the elements inside an element whose node has `props`, that names `group`
+	/// and whose long presses have the label `long_pressed`, if it takes them, if this is what is
+	/// around that element.
+	fn inside(
+		self, props: &NodeProps, group: Option<&'update SharedString>,
+		long_pressed: Option<&'update SharedString>,
+	) -> Self {
 		Self {
 			pressed_with: self.pressed_with.inside(props.clickable(), group),
 			focused_with: self.focused_with.inside(props.focus_target(), group),
-			long_pressed_with: props.long_pressable()
-				|| (self.long_pressed_with && !props.occludes()),
+			long_pressed_with: long_pressed
+				.or(self.long_pressed_with.filter(|_| !props.occludes())),
 			..self
 		}
 	}
@@ -792,7 +796,7 @@ impl Commit<'_> {
 								&& shown.text == *text
 								&& shown.pressed_group.as_ref() == around.pressed_with.group()
 								&& shown.focused_group.as_ref() == around.focused_with.group()
-								&& shown.long_pressed_with == around.long_pressed_with =>
+								&& shown.long_pressed_with.as_ref() == around.long_pressed_with =>
 						{
 							Ok(shown)
 						}
@@ -890,7 +894,7 @@ impl Commit<'_> {
 						text,
 						pressed_group: around.pressed_with.group().cloned(),
 						focused_group: around.focused_with.group().cloned(),
-						long_pressed_with: around.long_pressed_with,
+						long_pressed_with: around.long_pressed_with.cloned(),
 						accessed_entities: accessed.entities,
 						read_entities: accessed.read,
 						reads_focus,
@@ -957,8 +961,9 @@ impl Commit<'_> {
 	fn keep(&mut self, id: NodeId, around: Around<'_>) {
 		let node = self.nodes.get(id);
 		let group = node.group.clone();
+		let long_pressed = node.props.long_pressed_with().cloned();
 		let around = around.at(node.kind);
-		let mut around = around.inside(&node.props, group.as_ref());
+		let mut around = around.inside(&node.props, group.as_ref(), long_pressed.as_ref());
 		if self
 			.event_targets
 			.insert_shared(id, self.shown, id, around.event_target)
@@ -1377,7 +1382,7 @@ impl Commit<'_> {
 				adjustable,
 			)
 			.with_dismissable(!listeners.dismiss_action.is_empty())
-			.with_taps(&listeners, around.long_pressed_with && !occludes)
+			.with_taps(&listeners, around.long_pressed_with.filter(|_| !occludes))
 			.with_reports_layout(!listeners.layout.is_empty())
 			.with_safe_area_padding(safe_area_padding)
 			.with_touch_target(touch_target)
@@ -1436,9 +1441,10 @@ impl Commit<'_> {
 			around,
 		} = made;
 		let node = self.nodes.get(id);
+		let long_pressed = node.props.long_pressed_with().cloned();
 		let inherited = Inherited {
 			text: &text,
-			around: around.inside(&node.props, group.as_ref()),
+			around: around.inside(&node.props, group.as_ref(), long_pressed.as_ref()),
 		};
 		self.window.start_element(node.element_id.clone());
 		match held {

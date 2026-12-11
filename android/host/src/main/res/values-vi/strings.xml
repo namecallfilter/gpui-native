@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Dải điều hướng</string>
 	<string name="gpui_navigation_menu">Trình đơn điều hướng</string>
 	<string name="gpui_tooltip">Chú giải công cụ</string>
+	<string name="gpui_show_tooltip">Hiện chú giải công cụ</string>
 	<string name="gpui_range_start">Điểm bắt đầu phạm vi</string>
 	<string name="gpui_range_end">Điểm kết thúc phạm vi</string>
 	<string name="gpui_side_sheet">Trang bên</string>

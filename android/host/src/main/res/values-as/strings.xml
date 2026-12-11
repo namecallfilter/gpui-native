@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">নেভিগেশ্বন ৰে’ল</string>
 	<string name="gpui_navigation_menu">নেভিগেশ্বন মেনু</string>
 	<string name="gpui_tooltip">টুলটিপ</string>
+	<string name="gpui_show_tooltip">টুলটিপ দেখুৱাওক</string>
 	<string name="gpui_range_start">পৰিসৰৰ আৰম্ভণি</string>
 	<string name="gpui_range_end">পৰিসৰৰ সমাপ্তি</string>
 	<string name="gpui_side_sheet">Side Sheet</string>

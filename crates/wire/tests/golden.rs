@@ -1073,6 +1073,28 @@ fn a_scrollbar_color_is_prop_255() {
 }
 
 #[test]
+fn a_click_label_is_prop_260_and_a_long_press_label_is_prop_261() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [
+		PropChange::Set(Prop::ClickLabel("Open")),
+		PropChange::Set(Prop::LongPressLabel("Show tip")),
+	]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		4, 1, 4, 0, 0, 0,
+		b'O', b'p', b'e', b'n',
+		5, 1, 8, 0, 0, 0,
+		b'S', b'h', b'o', b'w', b' ', b't', b'i', b'p',
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(ClickLabel(\"Open\")), Set(LongPressLabel(\"Show tip\"))] }"
+	]);
+}
+
+#[test]
 fn a_ripple_is_prop_501() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::Ripple(Some(Rgba(

@@ -275,6 +275,18 @@ class AccessibilityTest {
 	}
 
 	@Test
+	fun theSectionsClickIsLabelledWithWhatItDoesWhichChangesAsItExpands() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startCollapsed(scenario)
+			assertEquals("Show developer options", onActivity(scenario) { clickLabel(element(it, "Advanced")) })
+
+			scenario.onActivity { click(it, "Advanced") }
+			shown(scenario, "Developer options")
+			assertEquals("Hide developer options", onActivity(scenario) { clickLabel(element(it, "Advanced")) })
+		}
+	}
+
+	@Test
 	fun theHeadingTheDisabledButtonAndTheChosenUnitTellWhatTheyAre() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startMetric(scenario)
@@ -992,6 +1004,10 @@ class AccessibilityTest {
 		assertEquals(100f, range.max)
 		assertEquals(value, range.current)
 	}
+
+	/** The label of the click that services are offered on [view]. */
+	private fun clickLabel(view: View): String? =
+		view.createAccessibilityNodeInfo().actionList.single { it.id == AccessibilityNodeInfo.ACTION_CLICK }.label?.toString()
 
 	/** Whether [info] is checked, as Android tells it from API 36 on, and before. */
 	private fun isChecked(info: AccessibilityNodeInfo): Boolean =
