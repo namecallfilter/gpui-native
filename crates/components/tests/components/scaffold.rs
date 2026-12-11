@@ -80,6 +80,13 @@ impl Shown {
 		self.batches.extend(self.app.take_batches());
 	}
 
+	/// Moves the safe area's left edge `left` dp in, as a display cutout does in landscape.
+	fn cut_out_left(&mut self, left: f32) {
+		self.environment.safe_area.left = px(left);
+		self.app.environment_changed(self.environment.clone());
+		self.batches.extend(self.app.take_batches());
+	}
+
 	/// The frame in the window of `node`.
 	fn frame(&self, node: NodeId) -> [f32; 4] {
 		support::window_frames(&self.batches, 40., &self.environment)[&node]
@@ -168,25 +175,28 @@ fn in_a_compact_window_the_navigation_is_a_bar_under_the_content_with_the_button
 
 #[test]
 fn in_a_wider_window_the_navigation_is_a_rail_beside_the_content() {
-	let shown = Shown::new(1000., 700., 0., |snackbars| {
+	let mut shown = Shown::new(1000., 700., 0., |snackbars| {
 		scaffold(snackbars).navigation(navigation())
 	});
+	let cutout = 48.;
+	shown.cut_out_left(cutout);
 	let items = shown.items();
 	assert_eq!(items.len(), 2, "the rail has both items");
 	let [x, _, width, _] = shown.frame(items[0]);
 	assert!(
-		x + width <= 96.,
-		"the items are in the 96 dp rail at the left"
+		x >= cutout && x + width <= cutout + 96.,
+		"the items are in the 96 dp rail, which the cutout pads at the left"
 	);
 	assert_eq!(
 		shown.tagged("content"),
 		[
-			96.,
+			cutout + 96.,
 			SAFE_TOP + TOP_BAR,
-			904.,
+			1000. - cutout - 96.,
 			700. - SAFE_TOP - TOP_BAR - SAFE_BOTTOM
 		],
-		"the content is beside the rail and reaches the bottom of the safe area"
+		"the content is beside the rail, which takes the cutout, and reaches the bottom of the safe \
+		 area"
 	);
 	assert_eq!(shown.tagged("fab"), [
 		1000. - 16. - 56.,
