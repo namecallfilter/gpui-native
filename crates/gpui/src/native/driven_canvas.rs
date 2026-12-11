@@ -1,16 +1,19 @@
 //! Canvases whose drawing follows a driven value, which GPUI has no need of on a desktop, where
 //! the app thread draws every frame.
 
-use std::iter;
+use std::{array, iter};
 
-use gpui_native_wire::{DisplayListBuf, DrawingsBuf, Interval};
+use gpui_native_wire::{
+	DisplayListBuf, DrawingGridBuf, DrawingsBuf, GridStopsBuf, Interval, MappingBuf,
+};
 
 use super::{CubicBezier, DrivenValue, ElementBinding};
 use crate::element::PaintCanvas;
 use crate::{App, Bounds, Canvas, Entity, Pixels, Size, Window};
 
-/// The stops of a [`driven_canvas`]: numbers of its value, each with what the canvas draws there,
-/// and the easing of each interval between neighboring stops.
+/// The stops of a [`driven_canvas`], or of one value of a [`driven_canvas2`]: numbers of the
+/// value, each with what the canvas draws there, and the easing of each interval between
+/// neighboring stops.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DrawingStops<S> {
 	stops: Vec<(f32, S)>,
@@ -49,15 +52,15 @@ impl<S> DrawingStops<S> {
 		self
 	}
 
-	/// The drawings of these stops, with each end of each interval drawn by `draw`, which is given
-	/// the stop at that end and the one at the interval's other end.
-	fn drawings(&self, mut draw: impl FnMut(&S, &S) -> DisplayListBuf) -> DrawingsBuf {
+	/// The drawings of these stops, with each end of each interval drawn by `draw`.
+	fn drawings(&self, mut draw: impl FnMut(IntervalEnd<'_, S>) -> DisplayListBuf) -> DrawingsBuf {
 		let Self { stops, easings } = self;
-		let ends = iter::zip(stops, &stops[1..]);
 		let mut drawings: Option<DrawingsBuf> = None;
-		for (((_, from), (end, to)), easing) in iter::zip(ends, easings) {
-			let first = draw(from, to);
-			let second = draw(to, from);
+		for (([from, to], easing), (end, _)) in
+			iter::zip(iter::zip(self.ends(), easings), &stops[1..])
+		{
+			let first = draw(from);
+			let second = draw(to);
 			let interval = Interval {
 				easing: easing.to_easing(),
 				from: first.as_list(),
@@ -72,6 +75,31 @@ impl<S> DrawingStops<S> {
 		drawings.expect("drawing stops have at least two stops")
 	}
 
+	/// The two ends of each interval, from the first.
+	fn ends(&self) -> impl Iterator<Item = [IntervalEnd<'_, S>; 2]> {
+		iter::zip(&self.stops, &self.stops[1..]).map(|((_, from), (_, to))| {
+			[
+				IntervalEnd {
+					stop: from,
+					neighbor: to,
+				},
+				IntervalEnd {
+					stop: to,
+					neighbor: from,
+				},
+			]
+		})
+	}
+
+	/// The numbers of these stops and the easings between them, as a grid sends them.
+	fn grid_stops(&self) -> GridStopsBuf {
+		let mut grid_stops = GridStopsBuf::new(self.stops[0].0);
+		for ((number, _), easing) in iter::zip(&self.stops[1..], &self.easings) {
+			grid_stops.push(easing.to_easing(), *number);
+		}
+		grid_stops
+	}
+
 	fn push(&mut self, stop: (f32, S)) {
 		let above = self.stops.last().is_none_or(|&(last, _)| stop.0 > last);
 		assert!(
@@ -82,8 +110,8 @@ impl<S> DrawingStops<S> {
 	}
 }
 
-/// One end of an interval between two neighboring stops of a [`driven_canvas`], which its
-/// closures draw.
+/// One end of an interval between two neighboring stops of a [`driven_canvas`] or a
+/// [`driven_canvas2`], which its closures draw.
 #[derive(Debug)]
 pub struct IntervalEnd<'a, S> {
 	/// What the canvas draws at this end.
@@ -135,48 +163,129 @@ pub fn driven_canvas<S: 'static, T>(
 	prepaint: impl 'static + Fn(Bounds<Pixels>, IntervalEnd<'_, S>, &mut Window, &mut App) -> T,
 	paint: impl 'static + Fn(Bounds<Pixels>, T, &mut Window, &mut App),
 ) -> Canvas<T> {
-	let record = move |size: Size<Pixels>, window: &mut Window, cx: &mut App| {
-		stops(size).drawings(|stop, neighbor| {
-			let end = IntervalEnd { stop, neighbor };
+	let record = move |size: Option<Size<Pixels>>, window: &mut Window, cx: &mut App| {
+		let Some(size) = size else {
+			let blank = DisplayListBuf::default();
+			return MappingBuf::Drawings(DrawingsBuf::new(0., Interval {
+				easing: CubicBezier::LINEAR.to_easing(),
+				from: blank.as_list(),
+				to: blank.as_list(),
+				end: 1.,
+			}));
+		};
+		MappingBuf::Drawings(stops(size).drawings(|end| {
 			let paint_end = |bounds, window: &mut Window, cx: &mut App| {
 				let prepainted = prepaint(bounds, end, window, cx);
 				paint(bounds, prepainted, window, cx);
 			};
 			window.record(size, paint_end, cx)
-		})
+		}))
 	};
 	Canvas::new(PaintCanvas::Driven(DrivenPaint {
 		value: value.clone(),
+		across: None,
 		record: Box::new(record),
 	}))
 }
 
-/// What a canvas bound to a value draws with.
+/// A canvas whose drawing follows two values, `along` and `across`, on the frame either changes,
+/// whether or not the app thread is free, as a [`driven_canvas`]'s follows one.
+///
+/// `stops` builds, from the canvas's size, the stops of each value, as a [`driven_canvas`]'s does
+/// for its one. Their intervals make a grid, with a cell for each interval along and each across,
+/// and the other closures draw each corner of each cell, as a [`driven_canvas`]'s draw each end of
+/// an interval, given the end of the interval along and the end of the interval across that the
+/// corner is at. Within a cell the host moves the canvas between the drawings at its four corners
+/// along the easing of each interval, number by number and color by color, when the four match as
+/// [`Animated::Drawing`](super::Animated::Drawing) says. When they do not, it shows the corner that
+/// each eased interval is nearer. Before a value's first stop the canvas is drawn as at that stop,
+/// and after its last as at the last.
+///
+/// The closures run as a [`driven_canvas`]'s do, but `prepaint` and `paint` four times for each
+/// cell. Until the size is known the canvas draws nothing, but follows both values all the same.
+///
+/// The canvas's drawing has no transition.
+///
+/// # Panics
+///
+/// The render that builds the stops panics where [`DrawingStops`] does, on a number that is not
+/// finite or not above the one before. A debug build panics when it renders a canvas bound to a
+/// value that has a transition of its drawing.
+pub fn driven_canvas2<A: 'static, B: 'static, T>(
+	along: &Entity<DrivenValue>, across: &Entity<DrivenValue>,
+	stops: impl 'static + FnOnce(Size<Pixels>) -> (DrawingStops<A>, DrawingStops<B>),
+	prepaint: impl 'static
+	+ Fn(
+		Bounds<Pixels>,
+		IntervalEnd<'_, A>,
+		IntervalEnd<'_, B>,
+		&mut Window,
+		&mut App,
+	) -> T,
+	paint: impl 'static + Fn(Bounds<Pixels>, T, &mut Window, &mut App),
+) -> Canvas<T> {
+	let second = across.clone();
+	let record = move |size: Option<Size<Pixels>>, window: &mut Window, cx: &mut App| {
+		let across = cx.read_untracked(&second).id();
+		let Some(size) = size else {
+			let mut blank = GridStopsBuf::new(0.);
+			blank.push(CubicBezier::LINEAR.to_easing(), 1.);
+			let cell: [DisplayListBuf; 4] = array::from_fn(|_| DisplayListBuf::default());
+			return MappingBuf::DrawingGrid(DrawingGridBuf::new(across, &blank, &blank, [cell]));
+		};
+		let (along_stops, across_stops) = stops(size);
+		let mut draw = |along: IntervalEnd<'_, A>, across: IntervalEnd<'_, B>| {
+			let paint_corner = |bounds, window: &mut Window, cx: &mut App| {
+				let prepainted = prepaint(bounds, along, across, window, cx);
+				paint(bounds, prepainted, window, cx);
+			};
+			window.record(size, paint_corner, cx)
+		};
+		let mut cells = Vec::new();
+		for [along_start, along_end] in along_stops.ends() {
+			for [across_start, across_end] in across_stops.ends() {
+				let corners = [
+					(along_start, across_start),
+					(along_end, across_start),
+					(along_start, across_end),
+					(along_end, across_end),
+				];
+				cells.push(corners.map(|(along, across)| draw(along, across)));
+			}
+		}
+		MappingBuf::DrawingGrid(DrawingGridBuf::new(
+			across,
+			&along_stops.grid_stops(),
+			&across_stops.grid_stops(),
+			cells,
+		))
+	};
+	Canvas::new(PaintCanvas::Driven(DrivenPaint {
+		value: along.clone(),
+		across: Some(across.clone()),
+		record: Box::new(record),
+	}))
+}
+
+/// What a canvas bound to a value, and to a second one `across` if it has one, draws with.
 pub(crate) struct DrivenPaint {
 	value: Entity<DrivenValue>,
+	across: Option<Entity<DrivenValue>>,
 	record: Box<RecordDrawings>,
 }
 
-type RecordDrawings = dyn FnOnce(Size<Pixels>, &mut Window, &mut App) -> DrawingsBuf;
+/// Records the drawings of a canvas at its size, or drawings of nothing while its size is not
+/// known.
+type RecordDrawings = dyn FnOnce(Option<Size<Pixels>>, &mut Window, &mut App) -> MappingBuf;
 
 impl DrivenPaint {
-	/// The binding of the canvas's drawing to its value, drawn at `size`, or drawing nothing while
+	/// The binding of the canvas's drawing to its values, drawn at `size`, or drawing nothing while
 	/// its size is not known. Binding the canvas before it is drawn has the host run a looping
 	/// value from the first frame that shows the canvas, as it does for any other node bound to it.
 	pub(crate) fn bind(
 		self, size: Option<Size<Pixels>>, window: &mut Window, cx: &mut App,
 	) -> ElementBinding {
-		let drawings = if let Some(size) = size {
-			(self.record)(size, window, cx)
-		} else {
-			let blank = DisplayListBuf::default();
-			DrawingsBuf::new(0., Interval {
-				easing: CubicBezier::LINEAR.to_easing(),
-				from: blank.as_list(),
-				to: blank.as_list(),
-				end: 1.,
-			})
-		};
-		ElementBinding::drawings(self.value, drawings)
+		let drawings = (self.record)(size, window, cx);
+		ElementBinding::drawings(self.value, self.across, drawings)
 	}
 }

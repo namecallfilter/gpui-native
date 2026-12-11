@@ -5,14 +5,14 @@ use gpui_native_wire::{
 	AccessibilityAction, AlignContent, AlignItems, AnimatedProp, AnimatedValuesBuf, AttachmentId,
 	Axis, Batch, BatchSeq, BatchWriter, Binding, BoxShadow, BoxShadowsBuf, ClickSource, ClipRect,
 	Command, ContentScroll, DecodeError, DecodeErrorKind, DefiniteLength, Display, DisplayListBuf,
-	Drag, DragKind, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength, FrameLengthsBuf,
-	FrameQuantity, Gradient, GradientKind, GridPlacement, Header, ImageLoad, ImageRect,
-	InlineImage, Interval, Length, LineCap, LineJoin, LinearGradient, LiveRegion, Mapping,
-	MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Paint, Pinch, PointerPhase, Position,
-	Prop, PropChange, PropId, Quad, RadialGradient, Repeat, Rgba, Role, Rows, Segment, Sides,
-	SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons, TextLine, TextRun, TextRunsBuf, Timing,
-	TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf,
-	ValueRange, ValueSource, WIRE_VERSION,
+	Drag, DragKind, DrawingGridBuf, DrawingsBuf, Easing, FillRule, FlexWrap, FrameId, FrameLength,
+	FrameLengthsBuf, FrameQuantity, Gradient, GradientKind, GridPlacement, GridStopsBuf, Header,
+	ImageLoad, ImageRect, InlineImage, Interval, Length, LineCap, LineJoin, LinearGradient,
+	LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Paint, Pinch,
+	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialGradient, Repeat, Rgba, Role,
+	Rows, Segment, Sides, SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons, TextLine, TextRun,
+	TextRunsBuf, Timing, TimingKind, Toggled, Transform, Transition, TransitionsBuf, TravelUnit,
+	ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -2513,7 +2513,8 @@ fn interval<'list>(
 }
 
 #[test]
-fn drawings_are_their_number_of_stops_the_first_one_and_each_interval_with_its_lists() {
+fn drawings_are_no_second_value_their_number_of_stops_the_first_one_and_each_interval_with_its_lists()
+ {
 	let blank = DisplayListBuf::new(10.0, 20.0);
 	let drawings = MappingBuf::Drawings(DrawingsBuf::new(0.0, interval(&blank, &blank, 1.0)));
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
@@ -2522,7 +2523,8 @@ fn drawings_are_their_number_of_stops_the_first_one_and_each_interval_with_its_l
 	#[rustfmt::skip]
 	assert_eq!(bytes[HEADER_BYTES.len()..], [
 		3, 3, 0, 0, 0,
-		0x62, 0x42, 7, 0, 0, 0, 2, 0, 0, 0,             // DisplayList bound to 7, two stops
+		0x62, 0x42, 7, 0, 0, 0,                         // DisplayList bound to 7
+		0, 2, 0, 0, 0,                                  // and no other value, two stops
 		0x00, 0x00, 0x00, 0x00,                         // the first at 0.0
 		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // its easing
 		0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x80, 0x3f,
@@ -2573,11 +2575,11 @@ fn drawings_read_back_as_they_were_built() {
 #[test]
 fn drawings_that_no_engine_writes_are_rejected() {
 	let malformed = |drawings: &[u8]| {
-		let entry = [&[0x62, 0x42, 7, 0, 0, 0][..], drawings].concat();
+		let entry = [&[0x62, 0x42, 7, 0, 0, 0, 0][..], drawings].concat();
 		parse_error(HEADER_BYTES, &set_props(&entry))
 	};
 	let drawings_malformed = DecodeError {
-		offset: 12 + 5 + 6,
+		offset: 12 + 5 + 7,
 		kind: DecodeErrorKind::Malformed {
 			type_name: "Drawings",
 		},
@@ -2650,7 +2652,7 @@ fn drawings_that_no_engine_writes_are_rejected() {
 		Batch::parse(
 			&[
 				&HEADER_BYTES[..],
-				&set_props(&[&[0x62, 0x42, 7, 0, 0, 0][..], &well_formed].concat())
+				&set_props(&[&[0x62, 0x42, 7, 0, 0, 0, 0][..], &well_formed].concat())
 			]
 			.concat()
 		)
@@ -2706,4 +2708,221 @@ fn drawings_are_built_with_easings_that_are_curves() {
 		easing: Easing { x1: 1.5, ..LINEAR },
 		..interval(&blank, &blank, 1.0)
 	});
+}
+
+/// Stops at `numbers`, each interval between neighbors along `LINEAR`.
+fn grid_stops(numbers: &[f32]) -> GridStopsBuf {
+	let mut stops = GridStopsBuf::new(numbers[0]);
+	for &number in &numbers[1..] {
+		stops.push(LINEAR, number);
+	}
+	stops
+}
+
+#[test]
+fn a_drawing_grid_is_its_second_value_its_stops_along_and_across_and_each_cell_s_corners() {
+	let blank = || DisplayListBuf::new(10.0, 20.0);
+	let grid = MappingBuf::DrawingGrid(DrawingGridBuf::new(
+		ValueId(9),
+		&grid_stops(&[0.0, 1.0]),
+		&grid_stops(&[-1.0, 1.0]),
+		[[blank(), blank(), blank(), blank()]],
+	));
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [bind(7, &grid)]);
+	let bytes = writer.finish();
+	let list = [
+		0x00, 0x00, 0x20, 0x41, 0x00, 0x00, 0xa0, 0x41, 0, 0, 0, 0, 0, 0, 0, 0,
+	];
+	#[rustfmt::skip]
+	let entry = [
+		0x62, 0x42, 7, 0, 0, 0,                         // DisplayList bound to 7
+		1, 9, 0, 0, 0,                                  // and to 9 across it
+		2, 0, 0, 0,                                     // two stops along
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, // at 0.0 and 1.0
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // with an easing between them
+		0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x80, 0x3f,
+		2, 0, 0, 0,                                     // two stops across
+		0x00, 0x00, 0x80, 0xbf, 0x00, 0x00, 0x80, 0x3f, // at -1.0 and 1.0
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // with an easing between them
+		0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x80, 0x3f,
+	];
+	let corners = list.repeat(4);
+	assert_eq!(
+		bytes[HEADER_BYTES.len()..],
+		[&[3, 3, 0, 0, 0][..], &entry, &corners, &[0, 0]].concat()
+	);
+	let blank_list = "DisplayList { width: 10.0, height: 20.0, commands: [] }";
+	let linear = "Easing { x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0 }";
+	assert_eq!(debug_ops(&bytes), [format!(
+		"SetProps {{ node: NodeId(3), props: [Bind(Binding {{ value: ValueId(7), mapping: \
+		 DrawingGrid(DrawingGrid {{ across: ValueId(9), \
+		 along_stops: GridStops {{ numbers: [0.0, 1.0], easings: [{linear}] }}, \
+		 across_stops: GridStops {{ numbers: [-1.0, 1.0], easings: [{linear}] }}, \
+		 cells: [[{blank_list}, {blank_list}, {blank_list}, {blank_list}]] }}) }})] }}"
+	)]);
+}
+
+#[test]
+fn a_drawing_grid_reads_back_as_it_was_built() {
+	let list = |x: f32| {
+		let mut list = DisplayListBuf::new(10.0, 10.0);
+		list.fill(FillRule::NonZero, Paint::Solid(Rgba(0x0000_00ff)), &[
+			Segment::MoveTo { x, y: 5.0 },
+		]);
+		list
+	};
+	let mut along = grid_stops(&[0.0, 1.0]);
+	let eased = Easing {
+		x1: 0.42,
+		y1: -0.5,
+		x2: 0.58,
+		y2: 1.5,
+	};
+	along.push(eased, 3.0);
+	let across = grid_stops(&[2.0, 4.0]);
+	let cells = [[list(1.0), list(2.0), list(3.0), list(4.0)], [
+		list(5.0),
+		list(6.0),
+		list(7.0),
+		list(8.0),
+	]];
+	let grid = DrawingGridBuf::new(ValueId(9), &along, &across, cells.clone());
+	let read = grid.as_grid();
+	assert_eq!(read.across, ValueId(9));
+	assert_eq!(read.along_stops().numbers().collect::<Vec<_>>(), [
+		0.0, 1.0, 3.0
+	]);
+	assert_eq!(read.along_stops().easings().collect::<Vec<_>>(), [
+		LINEAR, eased
+	]);
+	assert_eq!(read.across_stops().numbers().collect::<Vec<_>>(), [
+		2.0, 4.0
+	]);
+	assert_eq!(read.across_stops().easings().collect::<Vec<_>>(), [LINEAR]);
+	assert_eq!(
+		read.cells().collect::<Vec<_>>(),
+		cells
+			.iter()
+			.map(|cell| cell.each_ref().map(DisplayListBuf::as_list))
+			.collect::<Vec<_>>()
+	);
+	assert_eq!(
+		MappingBuf::DrawingGrid(grid.clone()).as_mapping(),
+		Mapping::DrawingGrid(read)
+	);
+}
+
+#[test]
+fn drawing_grids_that_no_engine_writes_are_rejected() {
+	let float = |number: f32| number.to_le_bytes();
+	let stops = |numbers: &[f32], easing: &[u8]| {
+		let count = u32::try_from(numbers.len()).expect("a test's grid has few stops");
+		let easings = easing.repeat(numbers.len().saturating_sub(1));
+		[
+			&count.to_le_bytes()[..],
+			&numbers
+				.iter()
+				.flat_map(|&number| float(number))
+				.collect::<Vec<_>>(),
+			&easings,
+		]
+		.concat()
+	};
+	let list = |width: f32| [float(width), float(10.0), [0; 4], [0; 4]].concat();
+	let linear = [0.0_f32, 0.0, 1.0, 1.0].map(float).concat();
+	let grid = |along: &[u8], across: &[u8], lists: &[Vec<u8>]| {
+		[
+			&[0x62, 0x42, 7, 0, 0, 0, 1, 9, 0, 0, 0][..],
+			along,
+			across,
+			&lists.concat(),
+		]
+		.concat()
+	};
+	let square = list(10.0);
+	let corners = vec![square.clone(); 4];
+	let grid_malformed = DecodeError {
+		offset: 12 + 5 + 11,
+		kind: DecodeErrorKind::Malformed {
+			type_name: "DrawingGrid",
+		},
+	};
+	let two = stops(&[0.0, 1.0], &linear);
+	for (entry, case) in [
+		(grid(&stops(&[0.0], &linear), &two, &[]), "one stop along"),
+		(grid(&two, &stops(&[0.0], &linear), &[]), "one stop across"),
+		(
+			grid(&stops(&[1.0, 0.0], &linear), &two, &corners),
+			"stops along out of order",
+		),
+		(
+			grid(&two, &stops(&[0.0, f32::INFINITY], &linear), &corners),
+			"a stop that is not finite",
+		),
+		(
+			grid(
+				&stops(&[0.0, 1.0], &[1.5_f32, 0.0, 1.0, 1.0].map(float).concat()),
+				&two,
+				&corners,
+			),
+			"an easing that is not a curve",
+		),
+		(
+			grid(&two, &two, &[
+				square.clone(),
+				square.clone(),
+				square,
+				list(20.0),
+			]),
+			"lists of two sizes",
+		),
+	] {
+		assert_eq!(
+			parse_error(HEADER_BYTES, &set_props(&entry)),
+			grid_malformed,
+			"{case}"
+		);
+	}
+	assert_eq!(
+		parse_error(HEADER_BYTES, &set_props(&grid(&two, &two, &corners[..3]))).kind,
+		DecodeErrorKind::Truncated,
+		"a cell with three corners"
+	);
+	assert_eq!(
+		Batch::parse(&[&HEADER_BYTES[..], &set_props(&grid(&two, &two, &corners))].concat())
+			.map(|batch| batch.ops().count()),
+		Ok(1),
+		"the same grid, but well formed"
+	);
+}
+
+#[test]
+#[should_panic = "a grid has a cell between each two neighboring stops along and each two across"]
+fn a_drawing_grid_is_built_with_a_cell_for_each_pair_of_intervals() {
+	let blank = || DisplayListBuf::new(10.0, 10.0);
+	let _ = DrawingGridBuf::new(
+		ValueId(9),
+		&grid_stops(&[0.0, 1.0, 2.0]),
+		&grid_stops(&[0.0, 1.0]),
+		[[blank(), blank(), blank(), blank()]],
+	);
+}
+
+#[test]
+#[should_panic = "every list of a canvas's drawings is recorded for one size"]
+fn a_drawing_grid_is_built_for_one_size() {
+	let list = |width: f32| DisplayListBuf::new(width, 10.0);
+	let _ = DrawingGridBuf::new(
+		ValueId(9),
+		&grid_stops(&[0.0, 1.0]),
+		&grid_stops(&[0.0, 1.0]),
+		[[list(10.0), list(10.0), list(10.0), list(20.0)]],
+	);
+}
+
+#[test]
+#[should_panic = "each stop's number is finite and above the one before"]
+fn grid_stops_are_built_in_order() {
+	let _ = grid_stops(&[0.0, 1.0, 1.0]);
 }

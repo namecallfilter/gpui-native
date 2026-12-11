@@ -1,12 +1,13 @@
 //! A canvas bound to a driven value reaches the host as a binding of its drawing: each end of each
-//! interval between the stops that it builds from its size, drawn by its closures at that size.
+//! interval between the stops that it builds from its size, drawn by its closures at that size. One
+//! bound to two values sends each corner of each cell between the stops of the two.
 
 mod batches;
 
 use batches::batches;
 use gpui::native::{
 	Animated, CubicBezier, DrawingStops, DrivenValue, NodeId, TestApp, Timing, TransitionElement,
-	driven_canvas,
+	driven_canvas, driven_canvas2,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -14,7 +15,8 @@ use gpui::{
 	point, px, rgb,
 };
 use gpui_native_wire::{
-	DisplayListBuf, DrawingsBuf, Easing, FillRule, Interval, Paint, Rgba, Segment,
+	DisplayListBuf, DrawingGridBuf, DrawingsBuf, Easing, FillRule, GridStopsBuf, Interval, Paint,
+	Rgba, Segment, ValueId,
 };
 
 /// Shows what `build` makes of a free value at 0.
@@ -300,4 +302,158 @@ fn stops_not_finite_that_a_canvas_builds_from_its_size_are_refused_where_they_ar
 		};
 		bars(value, stops).w(px(40.)).h(px(30.)).into_any_element()
 	});
+}
+
+/// Shows what `build` makes of two free values at 0.
+struct TwoValues {
+	along: Entity<DrivenValue>,
+	across: Entity<DrivenValue>,
+	build: fn(&Entity<DrivenValue>, &Entity<DrivenValue>) -> AnyElement,
+}
+
+impl Render for TwoValues {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		(self.build)(&self.along, &self.across)
+	}
+}
+
+fn open_two(
+	app: &mut TestApp, build: fn(&Entity<DrivenValue>, &Entity<DrivenValue>) -> AnyElement,
+) {
+	app.update(|cx| {
+		let along = cx.new(|cx| DrivenValue::free(0., cx));
+		let across = cx.new(|cx| DrivenValue::free(0., cx));
+		let screen = cx.new(|_| TwoValues {
+			along,
+			across,
+			build,
+		});
+		cx.open_window(WindowOptions::default(), |_, _| screen)
+			.expect("the app has no window yet");
+	});
+}
+
+/// A canvas that two values move through red shapes, with stops along at -1, 1 and 3 and across
+/// at 0 and 2. Each corner of a cell is drawn with the stop and the neighbor of each of its ends
+/// as corners of its shape.
+fn quads(along: &Entity<DrivenValue>, across: &Entity<DrivenValue>) -> Canvas<Path<Pixels>> {
+	driven_canvas2(
+		along,
+		across,
+		|_| {
+			let along = DrawingStops::new((-1., 10.), (1., 20.), CubicBezier::EASE)
+				.then((3., 30.), CubicBezier::LINEAR);
+			let across = DrawingStops::new((0., 5.), (2., 15.), CubicBezier::LINEAR);
+			(along, across)
+		},
+		|_, along, across, _, _| {
+			let mut builder = PathBuilder::fill();
+			let corners = [
+				point(px(0.), px(0.)),
+				point(px(*along.stop), px(0.)),
+				point(px(*along.neighbor), px(*across.stop)),
+				point(px(0.), px(*across.neighbor)),
+			];
+			builder.add_polygon(&corners, true);
+			builder.build().expect("a shape's corners are finite")
+		},
+		|_, quad, window, _| window.paint_path(quad, rgb(0xff_0000)),
+	)
+}
+
+/// What [`quads`] sends for a canvas 40 by 30, bound to the values 0 and 1.
+fn quads_sent() -> String {
+	let quad = |[along, along_neighbor]: [f32; 2], [across, across_neighbor]: [f32; 2]| {
+		let mut list = DisplayListBuf::new(40., 30.);
+		list.fill(FillRule::EvenOdd, Paint::Solid(Rgba(0xff00_00ff)), &[
+			Segment::MoveTo { x: 0., y: 0. },
+			Segment::LineTo { x: along, y: 0. },
+			Segment::LineTo {
+				x: along_neighbor,
+				y: across,
+			},
+			Segment::LineTo {
+				x: 0.,
+				y: across_neighbor,
+			},
+			Segment::Close,
+		]);
+		list
+	};
+	let cell = |[along_start, along_end]: [[f32; 2]; 2]| {
+		let [across_start, across_end] = [[5., 15.], [15., 5.]];
+		[
+			quad(along_start, across_start),
+			quad(along_end, across_start),
+			quad(along_start, across_end),
+			quad(along_end, across_end),
+		]
+	};
+	let mut along = GridStopsBuf::new(-1.);
+	along.push(EASE, 1.);
+	along.push(LINEAR, 3.);
+	let mut across = GridStopsBuf::new(0.);
+	across.push(LINEAR, 2.);
+	let cells = [
+		cell([[10., 20.], [20., 10.]]),
+		cell([[20., 30.], [30., 20.]]),
+	];
+	bound_to_two(&DrawingGridBuf::new(ValueId(1), &along, &across, cells))
+}
+
+/// The binding of a canvas's drawing to the value 0 and another as `grid`.
+fn bound_to_two(grid: &DrawingGridBuf) -> String {
+	format!("Bind(Binding {{ value: ValueId(0), mapping: DrawingGrid({grid:?}) }})")
+}
+
+#[test]
+fn a_canvas_bound_to_two_values_binds_each_corner_of_each_cell_drawn_beside_its_neighbors() {
+	let mut app = TestApp::new();
+	open_two(&mut app, |along, across| {
+		quads(along, across)
+			.w(px(40.))
+			.h(px(30.))
+			.into_any_element()
+	});
+	assert_eq!(batches(&mut app).concat(), [
+		"CreateValue { value: ValueId(0), number: 0.0, source: Free }",
+		"CreateValue { value: ValueId(1), number: 0.0, source: Free }",
+		"Create { node: NodeId(0), kind: Canvas }",
+		&format!(
+			"SetProps {{ node: NodeId(0), props: [Set(Width(Dp(40.0))), Set(Height(Dp(30.0))), {}] }}",
+			quads_sent()
+		),
+		"SetRoot { node: NodeId(0) }",
+	]);
+}
+
+#[test]
+fn a_canvas_bound_to_two_values_and_sized_by_layout_follows_them_blank_until_the_host_reports_its_size()
+ {
+	let mut app = TestApp::new();
+	open_two(&mut app, |along, across| {
+		let quads = quads(along, across).size_full();
+		div().w(px(40.)).h(px(30.)).child(quads).into_any_element()
+	});
+	let mut blank = GridStopsBuf::new(0.);
+	blank.push(LINEAR, 1.);
+	let corners: [DisplayListBuf; 4] = Default::default();
+	let blank = DrawingGridBuf::new(ValueId(1), &blank, &blank, [corners]);
+	let created = batches(&mut app).concat();
+	for op in [
+		"CreateValue { value: ValueId(0), number: 0.0, source: Free }".to_owned(),
+		"CreateValue { value: ValueId(1), number: 0.0, source: Free }".to_owned(),
+		format!(
+			"SetProps {{ node: NodeId(1), props: [Set(Width(Fraction(1.0))), Set(Height(Fraction(1.0))), {}] }}",
+			bound_to_two(&blank)
+		),
+	] {
+		assert!(created.contains(&op), "{op} is not in {created:?}");
+	}
+
+	app.canvas_size(NodeId(1), 40., 30.);
+	assert_eq!(batches(&mut app).concat(), [format!(
+		"SetProps {{ node: NodeId(1), props: [{}] }}",
+		quads_sent()
+	)]);
 }

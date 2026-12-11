@@ -128,7 +128,8 @@ pub use batch::{
 };
 pub use batch_writer::BatchWriter;
 pub use binding::{
-	Binding, Drawings, DrawingsBuf, Easing, Interval, Mapping, MappingBuf, Stops, StopsBuf,
+	Binding, DrawingGrid, DrawingGridBuf, Drawings, DrawingsBuf, Easing, GridStops, GridStopsBuf,
+	Interval, Mapping, MappingBuf, Stops, StopsBuf,
 };
 pub use box_shadows::{BoxShadow, BoxShadows, BoxShadowsBuf};
 pub use click_source::ClickSource;

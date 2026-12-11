@@ -1,9 +1,10 @@
+use std::array;
 use std::fmt::{self, Debug, Formatter};
 use std::mem::{self, Discriminant};
 
 use crate::batch::ValueId;
 use crate::decode_error::{DecodeError, DecodeErrorKind};
-use crate::display_list::DisplayList;
+use crate::display_list::{DisplayList, DisplayListBuf};
 use crate::prop::{Prop, PropId};
 use crate::reader::Reader;
 use crate::value::{Length, Value, wire_struct};
@@ -25,6 +26,8 @@ pub enum Mapping<'text> {
 	HiddenAt(f32),
 	/// The drawings of `DisplayList`.
 	Drawings(Drawings<'text>),
+	/// The drawings of `DisplayList` at numbers of the bound value and of a second one.
+	DrawingGrid(DrawingGrid<'text>),
 }
 
 /// A [`Mapping`] as an engine keeps it, which is as it sends it.
@@ -33,6 +36,7 @@ pub enum MappingBuf {
 	Stops(StopsBuf),
 	HiddenAt(f32),
 	Drawings(DrawingsBuf),
+	DrawingGrid(DrawingGridBuf),
 }
 
 /// The stops of a binding: numbers of the value, each above the one before, and the value the
@@ -99,6 +103,46 @@ wire_struct! {
 	}
 }
 
+/// The drawings of a canvas bound to two values: stops of the bound value, along the grid, and of
+/// a second value, across it, at least two of each, each above the one before, with the easing of
+/// each interval between neighboring stops, and a display list at each corner of each cell between
+/// two neighboring stops along and two across, every list recorded for one size.
+///
+/// Within a cell the canvas moves between the lists at its corners along each value's easing when
+/// the four match, as [`DisplayList`] says, and shows the list at the corner nearest the eased
+/// numbers when they do not. Before a value's first stop the canvas is at that stop, and after its
+/// last at the last.
+#[derive(Clone, Copy, PartialEq)]
+pub struct DrawingGrid<'text> {
+	/// The second value.
+	pub across: ValueId,
+	/// The stops along, the stops across and each cell's lists, as they are on the wire.
+	encoded: &'text [u8],
+}
+
+/// [`DrawingGrid`] as an engine keeps it, which is as it sends it.
+#[derive(Clone, PartialEq)]
+pub struct DrawingGridBuf {
+	across: ValueId,
+	encoded: Vec<u8>,
+}
+
+/// The stops of one value of a [`DrawingGrid`]: numbers of the value, each above the one before,
+/// and the easing of each interval between neighboring stops.
+#[derive(Clone, Copy, PartialEq)]
+pub struct GridStops<'text> {
+	count: u32,
+	/// The numbers, and then the easings, as they are on the wire.
+	encoded: &'text [u8],
+}
+
+/// [`GridStops`] as an engine builds them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GridStopsBuf {
+	numbers: Vec<f32>,
+	easings: Vec<Easing>,
+}
+
 /// An interval between two neighboring stops of [`Drawings`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Interval<'text> {
@@ -118,7 +162,7 @@ impl Binding<'_> {
 		match self.mapping {
 			Mapping::Stops(stops) => stops.prop,
 			Mapping::HiddenAt(_) => PropId::Hidden,
-			Mapping::Drawings(_) => PropId::DisplayList,
+			Mapping::Drawings(_) | Mapping::DrawingGrid(_) => PropId::DisplayList,
 		}
 	}
 
@@ -131,8 +175,13 @@ impl Binding<'_> {
 			}
 			Mapping::HiddenAt(at) => at.write(out),
 			Mapping::Drawings(drawings) => {
+				None::<u32>.write(out);
 				drawings.count.write(out);
 				out.extend_from_slice(drawings.encoded);
+			}
+			Mapping::DrawingGrid(grid) => {
+				Some(grid.across.0).write(out);
+				out.extend_from_slice(grid.encoded);
 			}
 		}
 	}
@@ -156,7 +205,10 @@ impl<'text> Binding<'text> {
 				}
 				Mapping::HiddenAt(at)
 			}
-			PropId::DisplayList => Mapping::Drawings(Drawings::read(reader)?),
+			PropId::DisplayList => match Option::<u32>::read(reader)? {
+				None => Mapping::Drawings(Drawings::read(reader)?),
+				Some(across) => Mapping::DrawingGrid(DrawingGrid::read(ValueId(across), reader)?),
+			},
 			_ => Mapping::Stops(Stops::read(prop, reader)?),
 		};
 		Ok(Some(Self { value, mapping }))
@@ -171,6 +223,7 @@ impl MappingBuf {
 			Self::Stops(stops) => Mapping::Stops(stops.as_stops()),
 			Self::HiddenAt(at) => Mapping::HiddenAt(*at),
 			Self::Drawings(drawings) => Mapping::Drawings(drawings.as_drawings()),
+			Self::DrawingGrid(grid) => Mapping::DrawingGrid(grid.as_grid()),
 		}
 	}
 }
@@ -422,6 +475,259 @@ impl Debug for DrawingsBuf {
 	}
 }
 
+impl<'text> DrawingGrid<'text> {
+	/// The stops of the bound value.
+	#[must_use]
+	pub fn along_stops(&self) -> GridStops<'text> {
+		self.parts().0
+	}
+
+	/// The stops of [`across`](Self::across).
+	#[must_use]
+	pub fn across_stops(&self) -> GridStops<'text> {
+		self.parts().1
+	}
+
+	/// The lists at the corners of each cell: at its first stop along and its first across, at its
+	/// second along and first across, at its first along and second across, and at its second
+	/// along and second across. The cells of the first interval along come first, each across in
+	/// order.
+	#[expect(
+		clippy::missing_panics_doc,
+		reason = "a grid is checked when it is read or written, so reading it again cannot fail"
+	)]
+	pub fn cells(&self) -> impl ExactSizeIterator<Item = [DisplayList<'text>; 4]> {
+		let (along, across, mut reader) = self.parts();
+		(0..cell_count(along.count, across.count)).map(move |_| {
+			array::from_fn(|_| {
+				DisplayList::read(&mut reader).expect("each list was checked when it was read")
+			})
+		})
+	}
+
+	/// The stops along, the stops across, and a reader at the first cell.
+	fn parts(&self) -> (GridStops<'text>, GridStops<'text>, Reader<'text>) {
+		let mut reader = Reader::new(self.encoded);
+		let mut stops = || {
+			GridStops::read(&mut reader).expect("the grid was checked when it was read or written")
+		};
+		let along = stops();
+		let across = stops();
+		(along, across, reader)
+	}
+
+	fn read(across: ValueId, reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
+		let offset = reader.position();
+		let along = GridStops::read(reader)?;
+		let across_stops = GridStops::read(reader)?;
+		let mut ok = along.is_valid() && across_stops.is_valid();
+		let mut size = None;
+		if ok {
+			for _ in 0..cell_count(along.count, across_stops.count) * 4 {
+				let list = DisplayList::read(reader)?;
+				let (width, height) = *size.get_or_insert((list.width(), list.height()));
+				ok &= is_for(list, width, height);
+			}
+		}
+		if !ok {
+			return Err(malformed(offset, "DrawingGrid"));
+		}
+		Ok(Self {
+			across,
+			encoded: reader.since(offset),
+		})
+	}
+}
+
+impl Debug for DrawingGrid<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("DrawingGrid")
+			.field("across", &self.across)
+			.field("along_stops", &self.along_stops())
+			.field("across_stops", &self.across_stops())
+			.field("cells", &self.cells().collect::<Vec<_>>())
+			.finish()
+	}
+}
+
+impl DrawingGridBuf {
+	/// The grid of `along`, the stops of the bound value, and `across_stops`, the stops of
+	/// `across`, with the lists at each cell's corners from `cells` in the order that
+	/// [`DrawingGrid::cells`] gives them.
+	///
+	/// # Panics
+	///
+	/// Panics if `cells` has another number of cells than the stops make, or a list recorded for
+	/// another size than the first.
+	#[must_use]
+	pub fn new(
+		across: ValueId, along: &GridStopsBuf, across_stops: &GridStopsBuf,
+		cells: impl IntoIterator<Item = [DisplayListBuf; 4]>,
+	) -> Self {
+		let mut encoded = Vec::new();
+		along.write(&mut encoded);
+		across_stops.write(&mut encoded);
+		let mut count = 0;
+		let mut size = None;
+		for cell in cells {
+			for list in &cell {
+				let list = list.as_list();
+				let (width, height) = *size.get_or_insert((list.width(), list.height()));
+				assert!(
+					is_for(list, width, height),
+					"every list of a canvas's drawings is recorded for one size"
+				);
+				list.write(&mut encoded);
+			}
+			count += 1;
+		}
+		assert_eq!(
+			count,
+			cell_count(along.count(), across_stops.count()),
+			"a grid has a cell between each two neighboring stops along and each two across"
+		);
+		Self { across, encoded }
+	}
+
+	/// The grid as a binding takes it.
+	#[must_use]
+	pub fn as_grid(&self) -> DrawingGrid<'_> {
+		DrawingGrid {
+			across: self.across,
+			encoded: &self.encoded,
+		}
+	}
+}
+
+impl Debug for DrawingGridBuf {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		Debug::fmt(&self.as_grid(), f)
+	}
+}
+
+impl<'text> GridStops<'text> {
+	/// The number of each stop, in order.
+	#[expect(
+		clippy::missing_panics_doc,
+		reason = "stops are checked when they are read or written, so reading them again cannot fail"
+	)]
+	pub fn numbers(&self) -> impl ExactSizeIterator<Item = f32> + use<'text> {
+		let mut reader = Reader::new(self.encoded);
+		(0..self.count).map(move |_| {
+			reader
+				.f32()
+				.expect("the stops were checked when they were read or written")
+		})
+	}
+
+	/// The easing of each interval between neighboring stops, in order.
+	#[expect(
+		clippy::missing_panics_doc,
+		reason = "stops are checked when they are read or written, so reading them again cannot fail"
+	)]
+	pub fn easings(&self) -> impl ExactSizeIterator<Item = Easing> + use<'text> {
+		let mut reader = Reader::new(self.encoded);
+		reader
+			.take_items(self.count, 4)
+			.expect("the stops were checked when they were read or written");
+		(1..self.count).map(move |_| {
+			Easing::read(&mut reader)
+				.expect("the stops were checked when they were read or written")
+		})
+	}
+
+	/// Whether there are two stops or more, each finite and above the one before, and each easing
+	/// is a curve.
+	fn is_valid(&self) -> bool {
+		let mut last = f32::NEG_INFINITY;
+		let ascending = self.numbers().all(|number| {
+			let above = number.is_finite() && number > last;
+			last = number;
+			above
+		});
+		self.count >= 2 && ascending && self.easings().all(|easing| easing.is_curve())
+	}
+
+	fn read(reader: &mut Reader<'text>) -> Result<Self, DecodeError> {
+		let count = reader.u32()?;
+		let start = reader.position();
+		reader.take_items(count, 4)?;
+		for _ in 1..count {
+			Easing::read(reader)?;
+		}
+		Ok(Self {
+			count,
+			encoded: reader.since(start),
+		})
+	}
+}
+
+impl Debug for GridStops<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("GridStops")
+			.field("numbers", &self.numbers().collect::<Vec<_>>())
+			.field("easings", &self.easings().collect::<Vec<_>>())
+			.finish()
+	}
+}
+
+impl GridStopsBuf {
+	/// Stops that start at the number `start`.
+	///
+	/// # Panics
+	///
+	/// Panics if `start` is not a finite number.
+	#[must_use]
+	pub fn new(start: f32) -> Self {
+		assert!(start.is_finite(), "a stop's number is finite");
+		Self {
+			numbers: vec![start],
+			easings: Vec::new(),
+		}
+	}
+
+	/// Adds a stop at the number `end` after the last, with `easing` for the interval between them.
+	///
+	/// # Panics
+	///
+	/// Panics if `end` is not a finite number above the last stop's, or if an x of `easing` is not
+	/// from 0 to 1 or a y is not finite.
+	pub fn push(&mut self, easing: Easing, end: f32) {
+		let last = *self.numbers.last().expect("stops start with one");
+		assert!(
+			end.is_finite() && end > last,
+			"each stop's number is finite and above the one before"
+		);
+		assert!(
+			easing.is_curve(),
+			"each x of an easing is from 0 to 1, and each y is finite"
+		);
+		self.numbers.push(end);
+		self.easings.push(easing);
+	}
+
+	fn count(&self) -> u32 {
+		u32::try_from(self.numbers.len()).expect("a canvas has fewer stops than a u32 counts")
+	}
+
+	fn write(&self, out: &mut Vec<u8>) {
+		self.count().write(out);
+		for number in &self.numbers {
+			number.write(out);
+		}
+		for easing in &self.easings {
+			easing.write(out);
+		}
+	}
+}
+
+/// How many cells a grid with `along` stops along and `across` across has.
+fn cell_count(along: u32, across: u32) -> u32 {
+	along
+		.saturating_sub(1)
+		.saturating_mul(across.saturating_sub(1))
+}
+
 impl Easing {
 	/// Whether this is a curve that an easing can be: each x from 0 to 1, and each y finite.
 	fn is_curve(&self) -> bool {
@@ -452,15 +758,18 @@ impl<'text> Value<'text> for Interval<'text> {
 
 impl Interval<'_> {
 	/// Whether both lists are recorded for a canvas `width` by `height` dp.
-	#[expect(
-		clippy::float_cmp,
-		reason = "an engine records every list of a canvas's drawings for the one size it gives them"
-	)]
 	fn is_for(&self, width: f32, height: f32) -> bool {
-		[self.from, self.to]
-			.iter()
-			.all(|list| list.width() == width && list.height() == height)
+		is_for(self.from, width, height) && is_for(self.to, width, height)
 	}
+}
+
+/// Whether `list` is recorded for a canvas `width` by `height` dp.
+#[expect(
+	clippy::float_cmp,
+	reason = "an engine records every list of a canvas's drawings for the one size it gives them"
+)]
+fn is_for(list: DisplayList<'_>, width: f32, height: f32) -> bool {
+	list.width() == width && list.height() == height
 }
 
 /// Whether a value can drive `prop` through stops: what a transition can animate.

@@ -1400,6 +1400,14 @@ features and font fallbacks.
     second for the rest, as CSS animates a property that does not interpolate. Before the first stop it shows the
     first drawing, and after the last the last. The drawing has no transition: a debug build panics on a canvas
     bound to a value that has a transition of `Animated::Drawing`.
+  - `gpui::native::driven_canvas2(&along, &across, stops, prepaint, paint)` makes a canvas whose drawing follows
+    two driven values, as a wavy progress indicator's does its progress and its wave's phase, and is drawn again on
+    the frame either moves. `stops` builds from the size a `DrawingStops` for each value. Their intervals make a
+    grid of cells, and `prepaint` is given the `IntervalEnd` of each value at each corner of each cell, so the
+    closures run four times a cell. Within a cell the host moves the canvas between its four corners' drawings,
+    bilinearly along each interval's easing, when the four match, and otherwise shows the corner that each eased
+    interval is nearer. Before a value's first stop the canvas is drawn as at that stop, and after its last as at
+    the last. Otherwise it is as a `driven_canvas`, whose drawing, as any bound prop, follows one value.
 - **Colors** are rounded to 8 bits a channel, where GPUI's `u32::from(Rgba)` truncates.
 - **Entry point:** `Application::new`, `with_assets` and `run` have GPUI's signatures. `new` takes the host that
   `gpui::native::connect` connected to its thread and panics on a thread with none. `run` returns when the

@@ -279,16 +279,24 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		values[value]!!.observed = observed
 	}
 
-	/** Has [prop] of [node] follow the value that [buffer] names next, as the mapping after it says, from now on. */
+	/**
+	 * Has [prop] of [node] follow the value that [buffer] names next, as the mapping after it says, from now on. A
+	 * canvas's drawing can follow a second value too, which the mapping names first.
+	 */
 	fun bind(node: Int, prop: Int, buffer: ByteBuffer) {
 		unbind(node, prop)
 		val value = values[buffer.getInt()]!!
 		val binding = when (prop) {
 			Wire.PropId.HIDDEN -> HiddenAt(node, value, buffer.getFloat())
-			Wire.PropId.DISPLAY_LIST -> readDrawings(node, value, buffer)
+			Wire.PropId.DISPLAY_LIST -> if (buffer.get() == 0.toByte()) {
+				readDrawings(node, value, buffer)
+			} else {
+				readGrid(node, value, values[buffer.getInt()]!!, buffer)
+			}
 			else -> readStops(node, prop, value, buffer)
 		}
 		value.bindings.add(binding)
+		binding.across?.bindings?.add(binding)
 		val bindings = bound[node] ?: ArrayList<Binding>(1).also { bound.put(node, it) }
 		bindings.add(binding)
 		binding.show(value.number)
@@ -301,6 +309,7 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		if (index < 0) return
 		val binding = bindings.removeAt(index)
 		binding.value.bindings.remove(binding)
+		binding.across?.bindings?.remove(binding)
 		if (bindings.isEmpty()) bound.remove(node)
 	}
 
@@ -345,7 +354,10 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	fun forget(node: Int) {
 		linked.remove(node)
 		val bindings = bound[node] ?: return
-		for (binding in bindings) binding.value.bindings.remove(binding)
+		for (binding in bindings) {
+			binding.value.bindings.remove(binding)
+			binding.across?.bindings?.remove(binding)
+		}
 		bound.remove(node)
 	}
 
@@ -585,6 +597,9 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 	}
 
 	private abstract inner class Binding(val node: Int, val prop: Int, val value: Value) {
+		/** The second value that the prop follows, if it follows two. */
+		open val across: Value? = null
+
 		/** Draws the prop as it is with the value at [number]. */
 		abstract fun show(number: Float)
 
@@ -686,6 +701,73 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		}
 	}
 
+	/**
+	 * The drawings of a canvas at numbers of two values: [along]'s stops of [value] and [acrossStops]' of [across], and
+	 * the drawings at the corners of each cell between two neighboring stops of each in [cells], those of the first
+	 * interval along first. Before a value's first stop the canvas is drawn as at that stop, and after its last as at the
+	 * last.
+	 */
+	private inner class Grid(
+		node: Int,
+		value: Value,
+		override val across: Value,
+		private val along: GridStops,
+		private val acrossStops: GridStops,
+		private val cells: Array<Cell>,
+	) : Binding(node, Wire.PropId.DISPLAY_LIST, value) {
+		// Either value draws the canvas as it moves, so the canvas is drawn at the number of each, not the one given.
+		override fun show(number: Float) {
+			val alongInterval = along.interval(value.number)
+			val acrossInterval = acrossStops.interval(across.number)
+			val cell = cells[alongInterval * acrossStops.intervals + acrossInterval]
+			cell.show(node, along.eased(alongInterval, value.number), acrossStops.eased(acrossInterval, across.number))
+		}
+	}
+
+	/** The stops of one value of a [Grid]: numbers of it, [inputs] in ascending order, and the easing of each interval. */
+	private class GridStops(private val inputs: FloatArray, private val easings: Array<PathInterpolator>) {
+		val intervals get() = easings.size
+
+		/** The interval that [number] is in: the first before the first stop, and the last after the last. */
+		fun interval(number: Float): Int {
+			val after = inputs.indexOfFirst { it > number }
+			return if (after < 0) easings.size - 1 else maxOf(after - 1, 0)
+		}
+
+		/** How far through [interval] [number] is along its easing, from 0 at its start to 1 at its end. */
+		fun eased(interval: Int, number: Float): Float {
+			val fraction = (number - inputs[interval]) / (inputs[interval + 1] - inputs[interval])
+			return easings[interval].getInterpolation(fraction.coerceIn(0f, 1f))
+		}
+	}
+
+	/**
+	 * A cell of a [Grid], which moves the canvas between the drawings at its [corners] when the four match, and otherwise
+	 * draws the corner that each eased interval is nearer. The corners are at its first stop along and first across, its
+	 * second along and first across, its first along and second across, and its second of each.
+	 */
+	private inner class Cell(private val corners: Array<Drawing>) {
+		/** The channels of each corner if the four match, which are read before the first is drawn moved. */
+		private val ends = if (corners.all { corners[0].matches(it) }) corners.map(Drawing::channels) else null
+
+		/** The channels as they are drawn. */
+		private val shown = FloatArray(ends?.first()?.size ?: 0)
+
+		/** Draws the canvas [node] [along] of the way through the cell's interval along and [across] through the other. */
+		fun show(node: Int, along: Float, across: Float) {
+			if (ends == null) {
+				return host.draw(node, corners[(if (along < 0.5f) 0 else 1) + (if (across < 0.5f) 0 else 2)], null)
+			}
+			val (start, alongEnd, acrossEnd, end) = ends
+			for (channel in shown.indices) {
+				val first = start[channel] + (alongEnd[channel] - start[channel]) * along
+				val second = acrossEnd[channel] + (end[channel] - acrossEnd[channel]) * along
+				shown[channel] = first + (second - first) * across
+			}
+			host.draw(node, corners[0], shown)
+		}
+	}
+
 	/** Reads each stop's value of a prop. */
 	private val stop = ChannelReader()
 
@@ -710,6 +792,29 @@ internal class DrivenValues(private val host: Host) : Choreographer.FrameCallbac
 		}
 		host.images(node, images)
 		return Drawings(node, value, inputs, intervals)
+	}
+
+	/** Reads the drawings of the canvas [node] at numbers of [value] and of [across] from [buffer]. */
+	private fun readGrid(node: Int, value: Value, across: Value, buffer: ByteBuffer): Grid {
+		val along = readGridStops(buffer)
+		val acrossStops = readGridStops(buffer)
+		val images = HashSet<CanvasImage>()
+		val cells = Array(along.intervals * acrossStops.intervals) {
+			val corners = Array(4) { Drawing(Wire.readDisplayList(buffer)) }
+			for (corner in corners) images += corner.images
+			Cell(corners)
+		}
+		host.images(node, images)
+		return Grid(node, value, across, along, acrossStops, cells)
+	}
+
+	private fun readGridStops(buffer: ByteBuffer): GridStops {
+		val inputs = FloatArray(buffer.getInt()) { buffer.getFloat() }
+		val easings = Array(inputs.size - 1) {
+			val easing = Wire.readEasing(buffer)
+			PathInterpolator(easing.x1, easing.y1, easing.x2, easing.y2)
+		}
+		return GridStops(inputs, easings)
 	}
 
 	/** Reads the stops of [prop] of [node] from [buffer], where the value at each is in the prop's own encoding. */
