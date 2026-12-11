@@ -1499,7 +1499,20 @@ features and font fallbacks.
   gives to `gpui::native::android_entry!` is run on the app thread, and makes the `Application` there, once the first
   Activity shows the app or its Android code first calls it. The app's manifest names its library in the
   `io.github.namecallfilter.gpui.library` meta-data of its `application`. The
-  engine sends the `log` crate's records to logcat, and a panic on any thread is logged and aborts the process.
+  engine sends the `log` crate's records to logcat.
+- **Panics**, which GPUI leaves to Rust's default hook: on Android a panic on any thread is logged, then given to
+  the Kotlin `GpuiHost.onPanic` on that thread as a `RustPanic`, and the process aborts once that returns. A
+  `RustPanic` is an `Error` whose message is Rust's, `thread 'worker' panicked at src/lib.rs:3:5:` and the
+  panic's own, and whose stack trace is the Rust stack that panicked, down to where the thread started. Each
+  element's class is the library that the frame's code is in, such as `libapp.so`, and its method the offset of
+  the frame's call in the library, in hex. In a debug build whose library has its symbols, the method is the
+  function that they name, with its file and line, and the panic machinery's frames are left out. Android's
+  Gradle plugin strips the symbols of the libraries it packages when it has the NDK of its `ndkVersion`, and the
+  NDK's `llvm-symbolizer --obj=<library> <offset>` names an offset with the library that Cargo built, whose
+  files and lines a release build has only if its profile sets `debug`. By default `onPanic` makes the panic the
+  thread's uncaught exception: crash reporters such as Crashlytics and Sentry, which wrap that handler, report it
+  as a crash of the app, and Android's handler ends the process. An app that would rather a reporter of native
+  crashes report the abort sets `onPanic` to one that returns.
 - **When rendering happens:** only while a host is attached and has applied the last batch it was sent.
   Changes made in between are rendered once, as the window is when the host is ready. A host that attaches
   later is sent the whole window. GPUI renders a window in the frame that draws it. Here a render runs on the

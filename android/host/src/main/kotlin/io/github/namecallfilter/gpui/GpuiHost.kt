@@ -96,6 +96,20 @@ object GpuiHost {
 	val mediaSessionToken: MediaSession.Token? get() = MediaSessions.session?.sessionToken
 
 	/**
+	 * What is done with a panic of the app's Rust code, on the thread that panicked, before the process aborts.
+	 *
+	 * By default the panic is that thread's uncaught exception, as one that Kotlin code threw would be: the handlers that
+	 * crash reporters such as Crashlytics and Sentry put in front of Android's report it, and Android's ends the process as
+	 * a crash of the app. An app that reports it otherwise sets this in `Application.onCreate`. Once it returns the process
+	 * aborts, which crash reporters of native code see as a crash with the addresses of the stack.
+	 */
+	@Volatile
+	var onPanic: (RustPanic) -> Unit = { panic ->
+		val thread = Thread.currentThread()
+		thread.uncaughtExceptionHandler.uncaughtException(thread, panic)
+	}
+
+	/**
 	 * Gives [intent], which opened the app, to each `Intents` stream that the app has open, or to the first that it opens if
 	 * it has none open.
 	 *
@@ -170,6 +184,22 @@ object GpuiHost {
 	/** Cancels the work in [activity], and lets go of it. */
 	internal fun destroyed(activity: Activity) {
 		activities.remove(activity)?.cancel()
+	}
+}
+
+/**
+ * A panic of the app's Rust code, which [GpuiHost.onPanic] is given. Its message is Rust's own: the thread that panicked,
+ * where in the source and why. Its stack trace is the Rust stack that panicked, down to where the thread started. Each
+ * element's class is the file name of the library that the frame's code is in, such as `libapp.so`. Its method is the offset
+ * of the frame's call in the library, in hex, or, in a debug build whose library has its symbols, the function they name,
+ * with the file and the line. Where they name the panic's own frames, the stack starts at the code that called the panic.
+ */
+class RustPanic(message: String, frames: String) : Error(message) {
+	init {
+		stackTrace = frames.lineSequence().filter(String::isNotEmpty).map { frame ->
+			val (library, offset, function, file, line) = frame.split('\t')
+			StackTraceElement(library, function.ifEmpty { offset }, file.ifEmpty { null }, line.toIntOrNull() ?: -1)
+		}.toList().toTypedArray()
 	}
 }
 

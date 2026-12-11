@@ -11,6 +11,7 @@ repository = "https://github.com/namecallfilter/gpui-native"
 android_logger = { version = "0.15.1", default-features = false }
 anyhow = "1.0.105"
 async-task = "4.8.0"
+backtrace = "0.3.77"
 collections = { package = "gpui_collections", version = "0.2.2" }
 derive_more = "2.1.1"
 futures-channel = "0.3.34"
@@ -22,6 +23,7 @@ http = "1.6.0"
 image = { version = "0.25.10", default-features = false }
 inventory = "0.3.25"
 jni = "0.22.4"
+libc = "0.2.191"
 log = "0.4.35"
 parking_lot = "0.13.0"
 percent-encoding = "2.3.2"

@@ -167,8 +167,10 @@ schemars = { workspace = true, features = ["derive"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger.workspace = true
+backtrace.workspace = true
 gpui-native-layout.workspace = true
 jni.workspace = true
+libc.workspace = true
 resvg.workspace = true
 
 [lints]

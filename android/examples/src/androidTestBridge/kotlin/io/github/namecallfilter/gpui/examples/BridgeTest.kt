@@ -6,9 +6,13 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
+import io.github.namecallfilter.gpui.RustPanic
 import java.lang.ref.WeakReference
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -103,6 +107,33 @@ class BridgeTest {
 			tap(scenario, "Stop waiting")
 			awaitText(scenario, "Charge: not awaited")
 			await("the call to let go of the battery") { receivers() == 0 }
+		}
+	}
+
+	@Test
+	fun aPanicIsTheUncaughtExceptionOfTheThreadThatPanickedWithRustsMessageAndTheStackDownToTheThreadsStart() {
+		val crashes = LinkedBlockingQueue<Throwable>()
+		val reporter = Thread.getDefaultUncaughtExceptionHandler()
+		// The process aborts once the handler returns, so it keeps the thread that panicked.
+		Thread.setDefaultUncaughtExceptionHandler { _, crash ->
+			crashes.put(crash)
+			Thread.sleep(Long.MAX_VALUE)
+		}
+		try {
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				tap(scenario, "Panic")
+				val crash = checkNotNull(crashes.poll(10, TimeUnit.SECONDS)) { "the panic was not the thread's uncaught exception" }
+				val panic = crash as RustPanic
+				val message = checkNotNull(panic.message)
+				// The file's path has the separators of the host that built the library.
+				val expected = Regex("""thread 'worker' panicked at examples[/\\]bridge[/\\]src[/\\]lib\.rs:\d+:\d+:\nthe worker gave up""")
+				assertTrue(message, expected.matches(message))
+				val stack = panic.stackTraceToString()
+				assertEquals(stack, "libbridge.so", panic.stackTrace.first().className)
+				assertEquals(stack, "libc.so", panic.stackTrace.last().className)
+			}
+		} finally {
+			Thread.setDefaultUncaughtExceptionHandler(reporter)
 		}
 	}
 

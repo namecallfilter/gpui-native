@@ -184,6 +184,20 @@ An instrumented test on Android finds the same element by its view's tag, with E
 or `View.findViewWithTag`, or by the resource name of its accessibility node, with UI Automator's `By.res("add-one")`.
 `examples/counter`'s tests do both.
 
+## Crash reports
+
+A panic of an app's Rust code is, by default, the uncaught exception of the thread that panicked: a `RustPanic`
+whose message is Rust's and whose stack trace is the Rust stack, which Crashlytics, Sentry and other crash reporters
+that wrap Android's handler report as a crash of the app. An app that handles it otherwise sets `GpuiHost.onPanic`.
+Each frame of a release build is an offset in the app's library, which the NDK's `llvm-symbolizer` names with the
+library that Cargo built:
+
+```sh
+llvm-symbolizer --obj=target/aarch64-linux-android/release/libapp.so 0x1a2b
+```
+
+[COMPAT.md](COMPAT.md) has the rest.
+
 ## License
 
 Apache-2.0. Parts of the API surface are adapted from GPUI, which is also Apache-2.0. The components crate
