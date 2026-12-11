@@ -560,6 +560,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hybrid"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-layout",
+ "gpui-native-wire",
+]
+
+[[package]]
 name = "icons"
 version = "0.0.0"
 dependencies = [

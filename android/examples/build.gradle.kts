@@ -3,11 +3,16 @@ import io.github.namecallfilter.gpui.gradle.CargoNdk
 plugins {
 	id("com.android.application")
 	id("io.github.namecallfilter.gpui")
+	// The hybrid example's native view is a Jetpack Compose view.
+	id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
 	namespace = "io.github.namecallfilter.gpui.examples"
-	compileSdk = 37
+	// Compose 1.13 compiles against 37.1.
+	compileSdk {
+		version = release(37) { minorApiLevel = 1 }
+	}
 
 	defaultConfig {
 		minSdk = 29
@@ -26,10 +31,10 @@ android {
 	// The window is drawn under the system bars. So an example whose root is white takes a light
 	// theme with dark icons on the status bar, and `environment` and `gallery`, whose roots are light
 	// in light mode, one that is light, with dark icons, in light mode.
-	val white = setOf("animation", "back", "background", "bars", "bridge", "canvas", "decoration", "drag", "effects", "elevation", "form", "fonts", "gestures", "icons", "images", "intents", "layout", "lifecycle", "locale", "measure", "morph", "navigation", "overflow", "overlay", "palette", "paragraphs", "presence", "primitives", "reflow", "ripple", "login", "shapes", "storage", "targets", "text", "transform", "values", "visibility")
+	val white = setOf("animation", "back", "background", "bars", "bridge", "canvas", "decoration", "drag", "effects", "elevation", "form", "fonts", "gestures", "icons", "images", "intents", "layout", "lifecycle", "locale", "measure", "morph", "navigation", "overflow", "overlay", "palette", "paragraphs", "presence", "primitives", "reflow", "ripple", "login", "shapes", "storage", "targets", "text", "transform", "values", "visibility", "hybrid")
 	flavorDimensions += "example"
 	productFlavors {
-		for (example in listOf("hello", "counter", "queue", "touch", "scroll", "list", "lanes", "chat", "feed", "text", "images", "icons", "layout", "focus", "decoration", "accessibility", "video", "measure", "visibility", "input", "back", "canvas", "lifecycle", "environment", "transform", "fields", "ripple", "palette", "transition", "values", "overlay", "bars", "reflow", "gallery", "presence", "animation", "shapes", "morph", "drag", "targets", "elevation", "overflow", "form", "fonts", "bridge", "primitives", "intents", "background", "locale", "gestures", "effects", "desktop", "storage", "login", "navigation", "paragraphs")) {
+		for (example in listOf("hello", "counter", "queue", "touch", "scroll", "list", "lanes", "chat", "feed", "text", "images", "icons", "layout", "focus", "decoration", "accessibility", "video", "measure", "visibility", "input", "back", "canvas", "lifecycle", "environment", "transform", "fields", "ripple", "palette", "transition", "values", "overlay", "bars", "reflow", "gallery", "presence", "animation", "shapes", "morph", "drag", "targets", "elevation", "overflow", "form", "fonts", "bridge", "primitives", "intents", "background", "locale", "gestures", "effects", "desktop", "storage", "login", "navigation", "paragraphs", "hybrid")) {
 			create(example) {
 				applicationId = "io.github.namecallfilter.gpui.$example"
 				manifestPlaceholders["library"] = example
@@ -41,6 +46,10 @@ android {
 				}
 			}
 		}
+	}
+
+	buildFeatures {
+		compose = true
 	}
 
 	buildTypes {
@@ -72,6 +81,15 @@ dependencies {
 	"loginImplementation"("androidx.credentials:credentials-play-services-auth:1.6.0")
 	"videoImplementation"("androidx.media3:media3-exoplayer:1.11.1")
 	"videoImplementation"("androidx.media3:media3-ui:1.11.1")
+	"hybridImplementation"(platform("androidx.compose:compose-bom:2026.11.01"))
+	"hybridImplementation"("androidx.compose.foundation:foundation")
+}
+
+// Only the hybrid example has the Compose runtime, which the Compose compiler otherwise requires of every variant.
+kotlin {
+	compilerOptions {
+		freeCompilerArgs.addAll("-P", "plugin:androidx.compose.compiler.plugins.kotlin:skipIrLoweringIfRuntimeNotFound=true")
+	}
 }
 
 // AGP's `lint` runs on one variant, and each example's tests are in its own variant alone.

@@ -221,8 +221,9 @@ class IntentsTest {
 		await("the Activity to be made again") { shown.isDestroyed }
 	}
 
+	/** Leaves out the fragment that `ComponentActivity` reports its lifecycle with. */
 	@Suppress("DEPRECATION")
-	private fun fragments(activity: Activity): Int = activity.fragmentManager.fragments.size
+	private fun fragments(activity: Activity): Int = activity.fragmentManager.fragments.count { it.javaClass.simpleName == "ResultFragment" }
 
 	private fun awaitPicker() = await("the picker") {
 		instrumentation.uiAutomation.rootInActiveWindow?.packageName.let { it != null && it != instrumentation.targetContext.packageName }

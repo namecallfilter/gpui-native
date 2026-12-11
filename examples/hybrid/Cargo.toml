@@ -1,0 +1,21 @@
+[package]
+name = "hybrid"
+version = "0.0.0"
+description = "A gpui-native app whose screen holds a Jetpack Compose view that its Android code makes, measured by the app's layout."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui-native-layout.workspace = true
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

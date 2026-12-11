@@ -19,8 +19,8 @@ android {
 dependencies {
 	// An app's methods and streams are suspending functions and flows.
 	api("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-	// The contracts of the system's pickers.
-	implementation("androidx.activity:activity:1.10.1")
+	// The contracts of the system's pickers, and the class that GpuiActivity extends.
+	api("androidx.activity:activity:1.10.1")
 	implementation("androidx.core:core:1.16.0")
 	// Passkeys. Before Android 14 it needs `credentials-play-services-auth`, which an app that wants passkeys there adds.
 	implementation("androidx.credentials:credentials:1.6.0")

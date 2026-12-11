@@ -1,7 +1,6 @@
 package io.github.namecallfilter.gpui
 
 import android.app.Activity
-import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
@@ -18,7 +17,8 @@ import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
-import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.os.Trace
 import android.util.SparseArray
@@ -48,8 +48,9 @@ import kotlin.math.max
  * Shows the app of the library that [load] loads, with an Android view for every node the app
  * renders.
  *
- * The app has one host at a time. A view takes it at its first layout in a window, from the view
- * that had it, and gives it up when it is detached.
+ * The app has one host at a time, of all the views in the process. A view takes it at its first
+ * layout in a window, from the view that had it, and gives it up when it is detached, to the view
+ * in a started Activity that had it last.
  *
  * A window that is new when the view joins it is first drawn once the view shows the app, or
  * without the app if that takes longer than a second.
@@ -281,15 +282,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Takes back from Android while a back handler is shown, given whether one is, from Android 13 on. */
 	private val takeBack = takeBackFor(this)
 
-	/**
-	 * Whether the Activity this view is in is resumed. The view hears of the resumes and pauses of
-	 * the Activity it is made in from when it is made, so one made while the Activity is resumed
-	 * takes it to be paused until it is next resumed.
-	 */
-	private var resumed = false
+	/** Whether the Activity this view is in is resumed, as [GpuiHost.resumed] says. */
+	private val resumed: Boolean get() = activity()?.let(GpuiHost::resumed) ?: false
 
-	/** Whether the Activity this view is in is started. */
-	private var started = true
+	/** Whether the Activity this view is in is started, as [GpuiHost.started] says. */
+	private val started: Boolean get() = activity()?.let(GpuiHost::started) ?: true
 
 	/** Whether a batch asked for a frame while the Activity was stopped, which the first frame once it starts answers. */
 	private var frameWaits = false
@@ -308,58 +305,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The overlay that [performanceOverlay] shows, while the view is in a window. */
 	private var performance: PerformanceOverlay? = null
 
-	private val lifecycle = object : Application.ActivityLifecycleCallbacks {
-		override fun onActivityResumed(activity: Activity) = resume(activity, true)
-
-		override fun onActivityPaused(activity: Activity) = resume(activity, false)
-
-		override fun onActivityDestroyed(activity: Activity) {
-			if (activity !== activity()) return
-			activity.application.unregisterActivityLifecycleCallbacks(this)
-			GpuiHost.destroyed(activity)
-		}
-
-		override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
-
-		override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
-			if (activity === activity()) SavedState.app.restore(savedInstanceState?.getString(SavedState.KEY))
-		}
-
-		override fun onActivityStarted(activity: Activity) {
-			if (activity !== activity()) return
-			drivenValues.started = true
-			started = true
-			if (attachment != null) Bridge.nativeActivityStarted(true)
-			if (frameWaits) {
-				frameWaits = false
-				tellNextFrame()
-			}
-			reattach()
-		}
-
-		override fun onActivityStopped(activity: Activity) {
-			if (activity !== activity()) {
-				// The view of the Activity that stops may hear of it after this one, and until then counts as started.
-				if (attachment == null && started) post(::reattach)
-				return
-			}
-			drivenValues.started = false
-			started = false
-			if (attachment != null) Bridge.nativeActivityStarted(false)
-		}
-
-		override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {
-			if (activity === activity()) SavedState.app.kept?.let { outState.putString(SavedState.KEY, it) }
-		}
-	}
-
 	init {
 		clipChildren = false
 		GpuiHost.start(context)
-		activity()?.let {
-			it.application.registerActivityLifecycleCallbacks(lifecycle)
-			GpuiHost.shows(it)
-		}
+		activity()?.let(GpuiHost::shows)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setWindowInsetsAnimationCallback(KeyboardMoves())
 		addOnUnhandledKeyEventListener { _, event -> attachment != null && keys.offerUnhandled(event) }
 	}
@@ -578,6 +527,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 		timeoutsWatch = watchTimeouts()
 		touchExplorationWatch = watchTouchExploration()
+		inWindows.add(0, this)
+		drivenValues.started = started
 		attachesAtLayout = true
 		viewTreeObserver.addOnGlobalFocusChangeListener(focusMoves)
 		viewTreeObserver.addOnTouchModeChangeListener(touchModeChanges)
@@ -602,8 +553,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/**
 	 * Has this view, which another took the app from, take it back if its Activity is started and no view in a started
-	 * Activity has it: as its Activity starts again, or as the Activity of the view that has it stops. Of two Activities
-	 * started at once, the one whose view took the app last keeps it.
+	 * Activity has it: as its Activity starts again, as the Activity of the view that has it stops, or as that view leaves
+	 * its window. Of two views in started Activities, the one that took the app last keeps it, as [handOff] says.
 	 */
 	private fun reattach() {
 		if (attachment != null || !started || !isLaidOut || Bridge.host?.started == true) return
@@ -614,6 +565,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun attach() {
 		Bridge.host?.detach()
 		Bridge.host = this
+		inWindows.remove(this)
+		inWindows.add(this)
 		activity()?.let {
 			GpuiHost.shows(it)
 			PictureInPicture.shown.value = it.isInPictureInPictureMode
@@ -651,7 +604,12 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		touchExplorationWatch.close()
 		// A view out of its window hears of no end to the keyboard's moves.
 		keyboardMoving = null
-		detach()
+		inWindows.remove(this)
+		if (attachment != null) {
+			detach()
+			// Once what leaves the window with this view has left it too.
+			mainThread.post(::handOff)
+		}
 		super.onDetachedFromWindow()
 	}
 
@@ -1453,11 +1411,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (attachment != null) activity()?.let(PictureInPicture::onUserLeaveHint)
 	}
 
-	/** Records that [activity] was resumed, or paused if not [resumed], if it is the one this view is in. */
-	private fun resume(activity: Activity, resumed: Boolean) {
-		if (activity !== activity()) return
-		this.resumed = resumed
-		if (attachment != null) Bridge.nativeActivityResumed(resumed)
+	/** Follows its Activity, which [started] or stopped. */
+	private fun activityStarted(started: Boolean) {
+		drivenValues.started = started
+		if (attachment != null) Bridge.nativeActivityStarted(started)
+		if (started && frameWaits) {
+			frameWaits = false
+			tellNextFrame()
+		}
 	}
 
 	/** The Activity this view is in, if it is in one. */
@@ -3231,6 +3192,30 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		 */
 		private fun laysOut(prop: Int, view: View?): Boolean =
 			LayoutLengths.has(prop) || prop in BORDER_WIDTHS && (view?.background as? Box)?.borderOverlay != true
+
+		private val mainThread = Handler(Looper.getMainLooper())
+
+		/** The views in windows, the one that took the app last at the end. They belong to the main thread. */
+		private val inWindows = ArrayList<GpuiView>()
+
+		/** Tells the views in [activity] that it [started] or stopped, and has a view take the app if it needs one. */
+		internal fun activityStarted(activity: Activity, started: Boolean) {
+			for (view in inWindows) if (view.activity() === activity) view.activityStarted(started)
+			handOff()
+		}
+
+		/** Tells the app that [activity] was [resumed] or paused, if a view in it has the app. */
+		internal fun activityResumed(activity: Activity, resumed: Boolean) {
+			if (Bridge.host?.activity() === activity) Bridge.nativeActivityResumed(resumed)
+		}
+
+		/**
+		 * Has the view that took the app last, of those in windows that can take it back as [reattach] says, take it if the
+		 * view that has it is not in a started Activity.
+		 */
+		private fun handOff() {
+			for (view in inWindows.reversed()) view.reattach()
+		}
 
 		/** The factories of native views, by the name each is registered as. They belong to the main thread. */
 		private val nativeViews = HashMap<String, (Context) -> View>()
