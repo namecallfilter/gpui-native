@@ -14,7 +14,9 @@
 //!   Material fills with any content takes an `impl IntoElement`, as a text field's
 //!   `leading_icon` and `trailing_icon` do, whose element the app sizes and colors. A component that lays out any
 //!   number of elements, as a card does in a column, takes them as its children through
-//!   [`ParentElement`](gpui::ParentElement), as a div does. A button group, which lays out its
+//!   [`ParentElement`](gpui::ParentElement), as a div does. A navigation drawer takes the rest of
+//!   the UI as its children, and the content of its sheet in a [`DrawerSheet`], which takes it as
+//!   its own children. A button group, which lays out its
 //!   buttons itself, takes them with [`ButtonGroup::button`] and [`ButtonGroup::buttons`], as a
 //!   connected button group does with [`ConnectedButtonGroup::button`] and
 //!   [`ConnectedButtonGroup::buttons`], a tab row does with [`TabRow::tab`] and
@@ -106,6 +108,7 @@ mod list_item;
 mod loading_indicator;
 mod menu;
 mod motion;
+mod navigation_drawer;
 mod navigation_item;
 mod navigator;
 mod polygon;
@@ -114,6 +117,7 @@ mod radio_button;
 mod route;
 mod shape;
 mod short_navigation_bar;
+mod side_back;
 mod slider;
 mod snackbar;
 mod split_button;
@@ -154,6 +158,10 @@ pub use list_item::ListItem;
 pub use loading_indicator::LoadingIndicator;
 pub use menu::{DropdownMenu, DropdownMenuItem};
 pub use motion::MotionScheme;
+pub use navigation_drawer::{
+	DismissibleNavigationDrawer, DrawerSheet, DrawerState, DrawerValue, ModalNavigationDrawer,
+	NavigationDrawerItem, PermanentNavigationDrawer,
+};
 pub use navigator::Navigator;
 pub use polygon::{CornerRounding, MaterialShape, Morph, RoundedPolygon, Rounding};
 pub use radio_button::RadioButton;

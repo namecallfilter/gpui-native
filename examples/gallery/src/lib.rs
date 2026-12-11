@@ -45,6 +45,7 @@ mod loading;
 mod menus;
 mod morphs;
 mod navigation_bars;
+mod navigation_drawers;
 mod navigation_rails;
 mod navigator;
 mod outlined_text_fields;
@@ -92,6 +93,7 @@ const SECTIONS: &[Section] = &[
 	tabs::SECTION,
 	navigation_bars::SECTION,
 	navigation_rails::SECTION,
+	navigation_drawers::SECTION,
 	toolbars::SECTION,
 	top_app_bars::SECTION,
 	dialogs::SECTION,

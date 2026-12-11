@@ -16,8 +16,11 @@
 
 //! Material's motion schemes.
 
-use gpui::native::Timing;
+use gpui::native::{CubicBezier, Timing};
 use gpui::{Pixels, px};
+
+/// The easing of Compose's `tween`, `FastOutSlowInEasing`.
+pub(crate) const FAST_OUT_SLOW_IN: CubicBezier = CubicBezier::new(0.4, 0., 0.2, 1.);
 
 /// Stops that move a length from `from` dp to `to` dp as a value that a spring moves goes from 0 to
 /// 1, and on past either as far as the spring carries the value, less than a whole step, as

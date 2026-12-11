@@ -5,8 +5,8 @@ use gpui::native::{Environment, HostStrings, TestApp};
 use gpui::prelude::*;
 use gpui::{div, px, size, svg};
 use gpui_native_components::{
-	AlertDialog, ModalBottomSheet, ModalWideNavigationRail, SheetState, SnackbarHost,
-	SnackbarHostState, SnackbarVisuals,
+	AlertDialog, DrawerSheet, ModalBottomSheet, ModalWideNavigationRail, PermanentNavigationDrawer,
+	SheetState, SnackbarHost, SnackbarHostState, SnackbarVisuals,
 };
 use gpui_native_wire::Prop;
 
@@ -49,6 +49,7 @@ fn what_the_app_does_not_name_has_the_hosts_name() {
 				svg().path("add.svg"),
 			))
 			.child(ModalWideNavigationRail::new("rail", |_, _, _| {}).expanded(true))
+			.child(PermanentNavigationDrawer::new(DrawerSheet::new()))
 			.into_any_element()
 	});
 	let batches = app.take_batches();
@@ -65,6 +66,7 @@ fn what_the_app_does_not_name_has_the_hosts_name() {
 		"Bottensida",
 		"Dialogruta",
 		"Handtag",
+		"Navigeringsmeny",
 		"Navigeringsskena",
 		"Stäng",
 		"Varning",
