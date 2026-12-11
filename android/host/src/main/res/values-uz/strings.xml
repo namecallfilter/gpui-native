@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Sana kutilgan yillar oraligʻida emas: %1$s – %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Taqvim kiritish rejimiga oʻtish</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Matn kiritish rejimiga oʻtish</string>
+	<string name="gpui_am">TO</string>
+	<string name="gpui_pm">TK</string>
+	<string name="gpui_select_am_or_pm">Tushdan oldin yoki keyinligini tanlang</string>
+	<string name="gpui_select_hour">Soatni tanlang</string>
+	<string name="gpui_select_minutes">Daqiqani tanlang</string>
+	<string name="gpui_hour_suffix">%1$d soat</string>
+	<string name="gpui_hour_24h_suffix">%1$d soat</string>
+	<string name="gpui_minute_suffix">%1$d daqiqa</string>
+	<string name="gpui_hour">Soat</string>
+	<string name="gpui_minute">Daqiqa</string>
+	<string name="gpui_hour_text_field">bir soat</string>
+	<string name="gpui_minute_text_field">bir daqiqa</string>
+	<string name="gpui_hour_error">Soat 1–12 boʻlsin</string>
+	<string name="gpui_hour_error_24h">Soat 0–23 boʻlsin</string>
+	<string name="gpui_minute_error">Daqiqa 0–59 boʻlsin</string>
 </resources>

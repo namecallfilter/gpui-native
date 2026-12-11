@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Datum buiten het verwachte jaarbereik %1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Overschakelen naar agenda-invoermodus</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Overschakelen naar tekstinvoermodus</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">AM of PM selecteren</string>
+	<string name="gpui_select_hour">Uur selecteren</string>
+	<string name="gpui_select_minutes">Minuten selecteren</string>
+	<string name="gpui_hour_suffix">%1$d uur</string>
+	<string name="gpui_hour_24h_suffix">%1$d uur</string>
+	<string name="gpui_minute_suffix">%1$d minuten</string>
+	<string name="gpui_hour">Uur</string>
+	<string name="gpui_minute">Minuut</string>
+	<string name="gpui_hour_text_field">voor uur</string>
+	<string name="gpui_minute_text_field">voor minuten</string>
+	<string name="gpui_hour_error">Uur moet 1 - 12 zijn</string>
+	<string name="gpui_hour_error_24h">Uur moet 0 - 23 zijn</string>
+	<string name="gpui_minute_error">Minuut moet 0 - 59 zijn</string>
 </resources>

@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Ngày không thuộc phạm vi năm dự kiến %1$s – %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Chuyển sang chế độ nhập lịch</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Chuyển sang chế độ nhập văn bản</string>
+	<string name="gpui_am">SA</string>
+	<string name="gpui_pm">CH</string>
+	<string name="gpui_select_am_or_pm">Chọn SA hoặc CH</string>
+	<string name="gpui_select_hour">Chọn giờ</string>
+	<string name="gpui_select_minutes">Chọn phút</string>
+	<string name="gpui_hour_suffix">%1$d giờ</string>
+	<string name="gpui_hour_24h_suffix">%1$d giờ</string>
+	<string name="gpui_minute_suffix">%1$d phút</string>
+	<string name="gpui_hour">Giờ</string>
+	<string name="gpui_minute">Phút</string>
+	<string name="gpui_hour_text_field">nhập giờ</string>
+	<string name="gpui_minute_text_field">nhập phút</string>
+	<string name="gpui_hour_error">Số giờ phải từ 1 đến 12</string>
+	<string name="gpui_hour_error_24h">Số giờ phải từ 0 đến 23</string>
+	<string name="gpui_minute_error">Số phút phải từ 0 đến 59</string>
 </resources>

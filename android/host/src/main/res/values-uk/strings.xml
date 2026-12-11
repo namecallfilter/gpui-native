@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Дата за межами очікуваного діапазону років %1$s – %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Перейти в режим введення в календарі</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Перейти в режим введення тексту</string>
+	<string name="gpui_am">ДП</string>
+	<string name="gpui_pm">ПП</string>
+	<string name="gpui_select_am_or_pm">Виберіть ДП чи ПП</string>
+	<string name="gpui_select_hour">Вибрати годину</string>
+	<string name="gpui_select_minutes">Вибрати хвилини</string>
+	<string name="gpui_hour_suffix">%1$d год</string>
+	<string name="gpui_hour_24h_suffix">%1$d год</string>
+	<string name="gpui_minute_suffix">%1$d хв</string>
+	<string name="gpui_hour">Година</string>
+	<string name="gpui_minute">Хвилина</string>
+	<string name="gpui_hour_text_field">для годин</string>
+	<string name="gpui_minute_text_field">для хвилин</string>
+	<string name="gpui_hour_error">Укажіть від 1 до 12 год</string>
+	<string name="gpui_hour_error_24h">Укажіть від 0 до 23 год</string>
+	<string name="gpui_minute_error">Укажіть від 0 до 59 хв</string>
 </resources>

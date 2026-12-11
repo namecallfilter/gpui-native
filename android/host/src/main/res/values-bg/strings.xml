@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Датата е извън очаквания годишен диапазон: %1$s – %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Превключване към режим за въвеждане в календар</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Превключване към режим за въвеждане на текст</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">Изберете AM или PM</string>
+	<string name="gpui_select_hour">Изберете час</string>
+	<string name="gpui_select_minutes">Изберете минути</string>
+	<string name="gpui_hour_suffix">%1$d часа</string>
+	<string name="gpui_hour_24h_suffix">%1$d часа</string>
+	<string name="gpui_minute_suffix">%1$d минути</string>
+	<string name="gpui_hour">Час</string>
+	<string name="gpui_minute">Минута</string>
+	<string name="gpui_hour_text_field">за часа</string>
+	<string name="gpui_minute_text_field">за минутите</string>
+	<string name="gpui_hour_error">Час: От 1 до 12</string>
+	<string name="gpui_hour_error_24h">Час: От 0 до 23</string>
+	<string name="gpui_minute_error">Минута: От 0 до 59</string>
 </resources>

@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">‏التاريخ خارج نطاق السنوات المتوقَّع: ‎%1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">التبديل إلى وضع \"الإدخال في التقويم\"</string>
 	<string name="gpui_date_picker_switch_to_input_mode">التبديل إلى \"وضع إدخال النص\"</string>
+	<string name="gpui_am">ص</string>
+	<string name="gpui_pm">م</string>
+	<string name="gpui_select_am_or_pm">يُرجى اختيار \"ص\" أو \"م\".</string>
+	<string name="gpui_select_hour">اختيار الساعة</string>
+	<string name="gpui_select_minutes">اختيار الدقائق</string>
+	<string name="gpui_hour_suffix">‏الساعة %1$d</string>
+	<string name="gpui_hour_24h_suffix">‏%1$d ساعة</string>
+	<string name="gpui_minute_suffix">‏%1$d دقيقة</string>
+	<string name="gpui_hour">ساعة</string>
+	<string name="gpui_minute">دقيقة</string>
+	<string name="gpui_hour_text_field">الساعات</string>
+	<string name="gpui_minute_text_field">الدقائق</string>
+	<string name="gpui_hour_error">الساعة: بين 1 و12</string>
+	<string name="gpui_hour_error_24h">الساعة: بين 0 و23</string>
+	<string name="gpui_minute_error">الدقيقة: بين 0 و59</string>
 </resources>

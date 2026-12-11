@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Espero den urte tartetik (%1$s-%2$s) kanpo dago data</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Aldatu egutegiaren idazketa-metodora</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Aldatu testua idazteko modura</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">Hautatu AM edo PM</string>
+	<string name="gpui_select_hour">Hautatu ordua</string>
+	<string name="gpui_select_minutes">Hautatu minutuak</string>
+	<string name="gpui_hour_suffix">%1$d</string>
+	<string name="gpui_hour_24h_suffix">%1$d</string>
+	<string name="gpui_minute_suffix">%1$d minutu</string>
+	<string name="gpui_hour">Ordua</string>
+	<string name="gpui_minute">Minutua</string>
+	<string name="gpui_hour_text_field">ordurako</string>
+	<string name="gpui_minute_text_field">minutuetarako</string>
+	<string name="gpui_hour_error">1-12 izan behar du</string>
+	<string name="gpui_hour_error_24h">0-23 izan behar du</string>
+	<string name="gpui_minute_error">0-59 izan behar du</string>
 </resources>

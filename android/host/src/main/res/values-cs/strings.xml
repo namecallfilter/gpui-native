@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Datum není v očekávaném rozsahu roků %1$s–%2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Přepnout na režim zadávání pomocí kalendáře</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Přepnout na režim zadávání textu</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">Vyberte AM nebo PM</string>
+	<string name="gpui_select_hour">Vybrat hodinu</string>
+	<string name="gpui_select_minutes">Vyberte minuty</string>
+	<string name="gpui_hour_suffix">%1$d hodin</string>
+	<string name="gpui_hour_24h_suffix">%1$d hodin</string>
+	<string name="gpui_minute_suffix">%1$d minut</string>
+	<string name="gpui_hour">Hodina</string>
+	<string name="gpui_minute">Minuta</string>
+	<string name="gpui_hour_text_field">pro hodinu</string>
+	<string name="gpui_minute_text_field">pro minuty</string>
+	<string name="gpui_hour_error">Hodina musí být 1–12</string>
+	<string name="gpui_hour_error_24h">Hodina musí být 0–23</string>
+	<string name="gpui_minute_error">Minuta musí být 0–59</string>
 </resources>

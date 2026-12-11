@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Tanggal di luar rentang tahun yang diharapkan %1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Beralih ke mode input kalender</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Beralih ke mode input teks</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">Pilih AM atau PM</string>
+	<string name="gpui_select_hour">Pilih jam</string>
+	<string name="gpui_select_minutes">Pilih menit</string>
+	<string name="gpui_hour_suffix">Pukul %1$d</string>
+	<string name="gpui_hour_24h_suffix">%1$d jam</string>
+	<string name="gpui_minute_suffix">%1$d menit</string>
+	<string name="gpui_hour">Jam</string>
+	<string name="gpui_minute">Menit</string>
+	<string name="gpui_hour_text_field">untuk jam</string>
+	<string name="gpui_minute_text_field">untuk menit</string>
+	<string name="gpui_hour_error">Jam harus antara 1—12</string>
+	<string name="gpui_hour_error_24h">Jam harus antara 0—23</string>
+	<string name="gpui_minute_error">Menit harus antara 0—59</string>
 </resources>

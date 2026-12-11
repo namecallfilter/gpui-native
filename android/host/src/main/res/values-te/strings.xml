@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">ఉండాల్సిన సంవత్సరాల పరిధి %1$s - %2$s‌లో తేదీ లేదు</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">క్యాలెండర్ ఇన్‌పుట్ మోడ్‌కు మారండి</string>
 	<string name="gpui_date_picker_switch_to_input_mode">టెక్స్ట్ ఇన్‌పుట్ మోడ్‌కు మారండి</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">AM లేదా PMను ఎంచుకోండి</string>
+	<string name="gpui_select_hour">గంటలను ఎంచుకోవడానికి వీలు కల్పిస్తుంది</string>
+	<string name="gpui_select_minutes">నిమిషాలను ఎంచుకోండి</string>
+	<string name="gpui_hour_suffix">%1$d గం</string>
+	<string name="gpui_hour_24h_suffix">%1$d గంటలు</string>
+	<string name="gpui_minute_suffix">%1$d నిమిషాలు</string>
+	<string name="gpui_hour">గంట</string>
+	<string name="gpui_minute">నిమిషం</string>
+	<string name="gpui_hour_text_field">గంటలను ఎంచుకోవడం కోసం</string>
+	<string name="gpui_minute_text_field">నిమిషాలను ఎంచుకోవడం కోసం</string>
+	<string name="gpui_hour_error">గంటలు 1–12 మధ్య ఉండాలి</string>
+	<string name="gpui_hour_error_24h">గంటలు 0–23 మధ్య ఉండాలి</string>
+	<string name="gpui_minute_error">నిమి. 0–59 మధ్య ఉండాలి</string>
 </resources>

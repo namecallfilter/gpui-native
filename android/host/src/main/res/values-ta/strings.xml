@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">இந்தத் தேதி %1$s - %2$s ஆண்டு வரம்பிற்குள் இல்லை</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">கேலெண்டர் உள்ளீட்டு முறைக்கு மாற்று</string>
 	<string name="gpui_date_picker_switch_to_input_mode">எழுத்து உள்ளீட்டு முறைக்கு மாற்று</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">AM/PM என்பதைத் தேர்ந்தெடுக்கலாம்</string>
+	<string name="gpui_select_hour">மணிநேரத்தைத் தேர்ந்தெடுக்கலாம்</string>
+	<string name="gpui_select_minutes">நிமிடங்களைத் தேர்ந்தெடுக்கலாம்</string>
+	<string name="gpui_hour_suffix">%1$d மணி</string>
+	<string name="gpui_hour_24h_suffix">%1$d மணி</string>
+	<string name="gpui_minute_suffix">%1$d நிமிடங்கள்</string>
+	<string name="gpui_hour">மணிநேரம்</string>
+	<string name="gpui_minute">நிமிடம்</string>
+	<string name="gpui_hour_text_field">மணிநேரத்திற்கு</string>
+	<string name="gpui_minute_text_field">நிமிடங்களுக்கு</string>
+	<string name="gpui_hour_error">1–12 மணிநேரம்</string>
+	<string name="gpui_hour_error_24h">0–23 மணிநேரம்</string>
+	<string name="gpui_minute_error">0–59 நிமிடங்கள்</string>
 </resources>

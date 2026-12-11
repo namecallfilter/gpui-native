@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Тооцоолсон оны %1$s - %2$s мужаас гарсан огноо</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Календарийн орох горим руу сэлгэх</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Текст оруулах горим руу сэлгэх</string>
+	<string name="gpui_am">ҮӨ</string>
+	<string name="gpui_pm">ҮХ</string>
+	<string name="gpui_select_am_or_pm">ҮӨ эсвэл ҮХ эсэхийг сонгоно уу</string>
+	<string name="gpui_select_hour">Цаг сонгох</string>
+	<string name="gpui_select_minutes">Минут сонгох</string>
+	<string name="gpui_hour_suffix">%1$d цаг</string>
+	<string name="gpui_hour_24h_suffix">%1$d цаг</string>
+	<string name="gpui_minute_suffix">%1$d минут</string>
+	<string name="gpui_hour">Цаг</string>
+	<string name="gpui_minute">Минут</string>
+	<string name="gpui_hour_text_field">цагийн турш</string>
+	<string name="gpui_minute_text_field">минутын турш</string>
+	<string name="gpui_hour_error">Цаг нь 1–12 байх ёстой</string>
+	<string name="gpui_hour_error_24h">Цаг нь 0–23 байх ёстой</string>
+	<string name="gpui_minute_error">Минут нь 0–59 байх ёстой</string>
 </resources>

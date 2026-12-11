@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">અપેક્ષિત વર્ષની શ્રેણી %1$s - %2$sની બહારની તારીખ</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">કૅલેન્ડર ઇનપુટ મોડ પર સ્વિચ કરો</string>
 	<string name="gpui_date_picker_switch_to_input_mode">ટેક્સ્ટ ઇનપુટ મોડ પર સ્વિચ કરો</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">AM કે PM પસંદ કરો</string>
+	<string name="gpui_select_hour">કલાક પસંદ કરો</string>
+	<string name="gpui_select_minutes">મિનિટ પસંદ કરો</string>
+	<string name="gpui_hour_suffix">%1$d વાગ્યે</string>
+	<string name="gpui_hour_24h_suffix">%1$d કલાક</string>
+	<string name="gpui_minute_suffix">%1$d મિનિટ</string>
+	<string name="gpui_hour">કલાક</string>
+	<string name="gpui_minute">મિનિટ</string>
+	<string name="gpui_hour_text_field">કલાક માટે</string>
+	<string name="gpui_minute_text_field">મિનિટ માટે</string>
+	<string name="gpui_hour_error">1–12 કલાક હોવા જરૂરી છે</string>
+	<string name="gpui_hour_error_24h">0–23 કલાક હોવા જરૂરી છે</string>
+	<string name="gpui_minute_error">0–59 મિનિટ હોવી જરૂરી છે</string>
 </resources>

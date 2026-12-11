@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">তাৰিখটো প্ৰত্যাশিত বছৰৰ পৰিসৰ %1$s - %2$sৰ বাহিৰৰ</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">কেলেণ্ডাৰ ইনপুট ম’ডলৈ সলনি কৰক</string>
 	<string name="gpui_date_picker_switch_to_input_mode">পাঠ ইনপুট ম’ডলৈ সলনি কৰক</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">AM অথবা PM বাছনি কৰক</string>
+	<string name="gpui_select_hour">ঘণ্টা বাছনি কৰক</string>
+	<string name="gpui_select_minutes">মিনিট বাছনি কৰক</string>
+	<string name="gpui_hour_suffix">%1$d বাজিছে</string>
+	<string name="gpui_hour_24h_suffix">%1$d ঘণ্টা</string>
+	<string name="gpui_minute_suffix">%1$d মিনিট</string>
+	<string name="gpui_hour">ঘণ্টা</string>
+	<string name="gpui_minute">মিনিট</string>
+	<string name="gpui_hour_text_field">ঘণ্টাৰ বাবে</string>
+	<string name="gpui_minute_text_field">মিনিটৰ বাবে</string>
+	<string name="gpui_hour_error">ঘণ্টা ১–১২ৰ ভিতৰত হ’বই লাগিব</string>
+	<string name="gpui_hour_error_24h">ঘণ্টা ০–২৩ হ’বই লাগিব</string>
+	<string name="gpui_minute_error">মিনিট ০–৫৯ হ’বই লাগিব</string>
 </resources>

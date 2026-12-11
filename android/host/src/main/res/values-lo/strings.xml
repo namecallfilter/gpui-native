@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">ວັນທີຢູ່ນອກໄລຍະປີທີ່ຄາດໄວ້ %1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">ສະຫຼັບໄປໃຊ້ໂໝດປ້ອນຂໍ້ມູນປະຕິທິນ</string>
 	<string name="gpui_date_picker_switch_to_input_mode">ສະຫຼັບໄປໃຊ້ໂໝດປ້ອນຂໍ້ຄວາມ</string>
+	<string name="gpui_am">ກ່ອນທ່ຽງ</string>
+	<string name="gpui_pm">ຫຼັງທ່ຽງ</string>
+	<string name="gpui_select_am_or_pm">ເລືອກກ່ອນທ່ຽງ ຫຼື ຫຼັງທ່ຽງ</string>
+	<string name="gpui_select_hour">ເລືອກຊົ່ວໂມງ</string>
+	<string name="gpui_select_minutes">ເລືອກນາທີ</string>
+	<string name="gpui_hour_suffix">%1$d ໂມງ</string>
+	<string name="gpui_hour_24h_suffix">%1$d ຊົ່ວໂມງ</string>
+	<string name="gpui_minute_suffix">%1$d ນາທີ</string>
+	<string name="gpui_hour">ຊົ່ວໂມງ</string>
+	<string name="gpui_minute">ນາທີ</string>
+	<string name="gpui_hour_text_field">ສຳລັບຊົ່ວໂມງ</string>
+	<string name="gpui_minute_text_field">ສຳລັບນາທີ</string>
+	<string name="gpui_hour_error">ຊົ່ວໂມງຕ້ອງເປັນ 1–12</string>
+	<string name="gpui_hour_error_24h">ຊົ່ວໂມງຕ້ອງເປັນ 0–23</string>
+	<string name="gpui_minute_error">ນາທີຕ້ອງເປັນ 0–59</string>
 </resources>

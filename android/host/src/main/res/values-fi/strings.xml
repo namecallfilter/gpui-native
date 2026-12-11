@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Päivämäärä ei sisälly odotettuun vuosiaikaväliin: %1$s–%2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Vaihda syöttötavaksi kalenteri</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Vaihda tekstinsyöttötilaan</string>
+	<string name="gpui_am">AP</string>
+	<string name="gpui_pm">IP</string>
+	<string name="gpui_select_am_or_pm">Valitse AP tai IP</string>
+	<string name="gpui_select_hour">Valitse tunti</string>
+	<string name="gpui_select_minutes">Valitse minuutit</string>
+	<string name="gpui_hour_suffix">Kello %1$d</string>
+	<string name="gpui_hour_24h_suffix">%1$d h</string>
+	<string name="gpui_minute_suffix">%1$d minuuttia</string>
+	<string name="gpui_hour">Tunti</string>
+	<string name="gpui_minute">Minuutti</string>
+	<string name="gpui_hour_text_field">tuntien osalta</string>
+	<string name="gpui_minute_text_field">minuuttien osalta</string>
+	<string name="gpui_hour_error">Tunnin on oltava 1–12</string>
+	<string name="gpui_hour_error_24h">Tunnin on oltava 0–23</string>
+	<string name="gpui_minute_error">Minuutin on oltava 0–59</string>
 </resources>

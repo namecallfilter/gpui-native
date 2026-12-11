@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Data nepatenka į numatytų metų diapazoną: %1$s–%2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Perjungti į kalendoriaus įvesties režimą</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Perjungti į teksto įvesties režimą</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">popiet</string>
+	<string name="gpui_select_am_or_pm">Pasirinkite „priešpiet“ arba „popiet“</string>
+	<string name="gpui_select_hour">Pasirinkite valandą</string>
+	<string name="gpui_select_minutes">Pasirinkite minutes</string>
+	<string name="gpui_hour_suffix">%1$d val.</string>
+	<string name="gpui_hour_24h_suffix">%1$d val.</string>
+	<string name="gpui_minute_suffix">%d min.</string>
+	<string name="gpui_hour">Valanda</string>
+	<string name="gpui_minute">Minutė</string>
+	<string name="gpui_hour_text_field">valandos</string>
+	<string name="gpui_minute_text_field">minutės</string>
+	<string name="gpui_hour_error">Valanda turi būti 1–12</string>
+	<string name="gpui_hour_error_24h">Valanda turi būti 0–23</string>
+	<string name="gpui_minute_error">Minutė turi būti 0–59</string>
 </resources>

@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Datum je izvan očekivanog raspona %1$s – %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Prebacivanje na način rada unosa kalendara</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Prebacivanje na način rada unosa teksta</string>
+	<string name="gpui_am">prijepodne</string>
+	<string name="gpui_pm">poslijepodne</string>
+	<string name="gpui_select_am_or_pm">Odaberite prijepodne ili poslijepodne</string>
+	<string name="gpui_select_hour">Odaberite sate</string>
+	<string name="gpui_select_minutes">Odaberite minute</string>
+	<string name="gpui_hour_suffix">%1$d h</string>
+	<string name="gpui_hour_24h_suffix">%1$d h</string>
+	<string name="gpui_minute_suffix">%1$d min</string>
+	<string name="gpui_hour">Sat</string>
+	<string name="gpui_minute">Minuta</string>
+	<string name="gpui_hour_text_field">za sat</string>
+	<string name="gpui_minute_text_field">za minute</string>
+	<string name="gpui_hour_error">Sat mora biti 1–12</string>
+	<string name="gpui_hour_error_24h">Sat mora biti 0–23</string>
+	<string name="gpui_minute_error">Minuta mora biti 0–59</string>
 </resources>

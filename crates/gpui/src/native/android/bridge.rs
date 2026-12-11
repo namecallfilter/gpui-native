@@ -233,6 +233,21 @@ fn read_host_strings<'local>(
 		date_input_invalid_year_range: next()?,
 		date_picker_switch_to_calendar_mode: next()?,
 		date_picker_switch_to_input_mode: next()?,
+		am: next()?,
+		pm: next()?,
+		select_am_or_pm: next()?,
+		select_hour: next()?,
+		select_minutes: next()?,
+		hour_suffix: next()?,
+		hour_24h_suffix: next()?,
+		minute_suffix: next()?,
+		hour: next()?,
+		minute: next()?,
+		hour_text_field: next()?,
+		minute_text_field: next()?,
+		hour_error: next()?,
+		hour_error_24h: next()?,
+		minute_error: next()?,
 	}))
 }
 

@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">तारीख ही %1$s - %2$s या अपेक्षित रेंजच्या बाहेरची आहे</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">कॅलेंडर इनपुट मोडवर स्विच करा</string>
 	<string name="gpui_date_picker_switch_to_input_mode">टेक्स्ट इनपुट मोडवर स्विच करा</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">AM किंवा PM निवडा</string>
+	<string name="gpui_select_hour">तास निवडा</string>
+	<string name="gpui_select_minutes">मिनिटे निवडा</string>
+	<string name="gpui_hour_suffix">%1$d वाजता</string>
+	<string name="gpui_hour_24h_suffix">%1$d तास</string>
+	<string name="gpui_minute_suffix">%1$d मिनिटे</string>
+	<string name="gpui_hour">तास</string>
+	<string name="gpui_minute">मिनिट</string>
+	<string name="gpui_hour_text_field">तासासाठी</string>
+	<string name="gpui_minute_text_field">मिनिटांसाठी</string>
+	<string name="gpui_hour_error">तास १ ते १२ मधील असावा</string>
+	<string name="gpui_hour_error_24h">तास ० ते २३ मधील असावा</string>
+	<string name="gpui_minute_error">मिनिट ० ते ५९ मधील असावे</string>
 </resources>

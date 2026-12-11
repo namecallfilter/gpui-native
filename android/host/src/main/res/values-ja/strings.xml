@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">想定される年の範囲（%1$s～%2$s）から日付が外れています</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">カレンダー入力モードに切り替え</string>
 	<string name="gpui_date_picker_switch_to_input_mode">テキスト入力モードに切り替え</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">午前または午後を選択</string>
+	<string name="gpui_select_hour">時刻を選択</string>
+	<string name="gpui_select_minutes">分を選択</string>
+	<string name="gpui_hour_suffix">%1$d 時</string>
+	<string name="gpui_hour_24h_suffix">%1$d 時間</string>
+	<string name="gpui_minute_suffix">%1$d 分</string>
+	<string name="gpui_hour">時間</string>
+	<string name="gpui_minute">分</string>
+	<string name="gpui_hour_text_field">（時間単位）</string>
+	<string name="gpui_minute_text_field">（分単位）</string>
+	<string name="gpui_hour_error">時間は 1～12 の範囲で指定してください</string>
+	<string name="gpui_hour_error_24h">時間は 0～23 の範囲で指定してください</string>
+	<string name="gpui_minute_error">分は 0～59 の範囲で指定してください</string>
 </resources>

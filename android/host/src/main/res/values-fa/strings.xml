@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">‏تاریخ خارج از محدوده سال %1$s تا %2$s است</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">تعویض به حالت ورودی تقویم</string>
 	<string name="gpui_date_picker_switch_to_input_mode">رفتن به حالت ورودی نوشتاری</string>
+	<string name="gpui_am">ق.ظ.</string>
+	<string name="gpui_pm">ب.ظ.</string>
+	<string name="gpui_select_am_or_pm">انتخاب ق.ظ. یا ب.ظ.</string>
+	<string name="gpui_select_hour">انتخاب ساعت</string>
+	<string name="gpui_select_minutes">انتخاب دقیقه</string>
+	<string name="gpui_hour_suffix">‏ساعت %1$d</string>
+	<string name="gpui_hour_24h_suffix">‏%1$d ساعت</string>
+	<string name="gpui_minute_suffix">‏%1$d دقیقه</string>
+	<string name="gpui_hour">ساعت</string>
+	<string name="gpui_minute">دقیقه</string>
+	<string name="gpui_hour_text_field">برای ساعت</string>
+	<string name="gpui_minute_text_field">برای دقیقه</string>
+	<string name="gpui_hour_error">‏مقدار مجاز ساعت: ۱‎–۱۲</string>
+	<string name="gpui_hour_error_24h">‏مقدار مجاز ساعت: ۰‎–۲۳</string>
+	<string name="gpui_minute_error">‏مقدار مجاز دقیقه: ۰‎–۵۹</string>
 </resources>

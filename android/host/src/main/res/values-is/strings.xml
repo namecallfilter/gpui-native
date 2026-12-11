@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Dagsetning er utan áætlaðra ára: %1$s–%2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Skipta yfir í innfærsluaðferð fyrir dagatal</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Skipta yfir í textainnslátt</string>
+	<string name="gpui_am">fh</string>
+	<string name="gpui_pm">eh</string>
+	<string name="gpui_select_am_or_pm">Velja f.h. eða e.h.</string>
+	<string name="gpui_select_hour">Velja klst.</string>
+	<string name="gpui_select_minutes">Velja mínútur</string>
+	<string name="gpui_hour_suffix">Kl. %1$d</string>
+	<string name="gpui_hour_24h_suffix">%1$d klst.</string>
+	<string name="gpui_minute_suffix">%1$d mínútur</string>
+	<string name="gpui_hour">Klukkustund</string>
+	<string name="gpui_minute">Mínúta</string>
+	<string name="gpui_hour_text_field">fyrir klukkustund</string>
+	<string name="gpui_minute_text_field">fyrir mínútur</string>
+	<string name="gpui_hour_error">Klst. þarf að vera 1–12</string>
+	<string name="gpui_hour_error_24h">Klst. þarf að vera 0–23</string>
+	<string name="gpui_minute_error">Mínúta þarf að vera 0–59</string>
 </resources>

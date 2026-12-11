@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">പ്രതീക്ഷിക്കുന്ന കാലയളവിലെ വർഷമല്ല നൽകിയ തീയതിയുടേത് %1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">കലണ്ടർ ഇൻപുട്ട് മോഡിലേക്ക് മാറുക</string>
 	<string name="gpui_date_picker_switch_to_input_mode">ടെക്‌സ്‌റ്റ് ഇൻപുട്ട് മോഡിലേക്ക് മാറുക</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">AM അല്ലെങ്കിൽ PM തിരഞ്ഞെടുക്കുക</string>
+	<string name="gpui_select_hour">മണിക്കൂർ തിരഞ്ഞെടുക്കുക</string>
+	<string name="gpui_select_minutes">മിനിറ്റ് തിരഞ്ഞെടുക്കുക</string>
+	<string name="gpui_hour_suffix">%1$d മണി</string>
+	<string name="gpui_hour_24h_suffix">%1$d മ.</string>
+	<string name="gpui_minute_suffix">%1$d മിനിറ്റ്</string>
+	<string name="gpui_hour">മണിക്കൂർ</string>
+	<string name="gpui_minute">മിനിറ്റ്</string>
+	<string name="gpui_hour_text_field">മണിക്കൂർ നേരത്തേക്ക്</string>
+	<string name="gpui_minute_text_field">മിനിറ്റ് നേരത്തേക്ക്</string>
+	<string name="gpui_hour_error">മണിക്കൂർ 1–12 ആയിരിക്കണം</string>
+	<string name="gpui_hour_error_24h">മണിക്കൂർ 0–23 ആയിരിക്കണം</string>
+	<string name="gpui_minute_error">മിനിറ്റ് 0–59 ആയിരിക്കണം</string>
 </resources>

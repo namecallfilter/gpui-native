@@ -527,7 +527,7 @@ features and font fallbacks.
   `WindowExt::host_strings` gives the app more of them, Compose's and Material Components for Android's names for a
   sheet, a side sheet, a dialog, a snackbar, a rail, a drawer, a tooltip, a range slider's thumbs, an exposed dropdown
   menu's toggle, a search bar's field, a date picker's titles, buttons and errors, and their parts, which the components
-  take where the app gives no name.
+  take where the app gives no name, and the words of a time picker, whose numbers the components put in place of `%1$d`.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list

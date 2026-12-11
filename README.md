@@ -107,8 +107,10 @@ line that says which item was clicked last, dropdown menus below the buttons tha
 with icons, a disabled item and an item too long for one line, one of more items than fit, which
 scrolls, and one in a dialog, which back closes before the dialog, with lines that say which item
 was picked last and what was closed last, a date picker that shows a calendar and one that shows
-the field that a date is typed in, each with a line that says the date it has selected, and a
-navigator of numbered screens that push, replace
+the field that a date is typed in, each with a line that says the date it has selected, a time
+picker on the 12-hour clock with a button that swaps it for a time input and back, and one on the
+24-hour clock, each under a line that says the time it picked, and a navigator of numbered screens
+that push, replace
 and pop one another and pop to the first, each with a count of its taps and a note, which a pop
 shows as they were,
 under buttons that give the app

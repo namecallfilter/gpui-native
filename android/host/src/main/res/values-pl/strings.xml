@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Data jest poza oczekiwanym zakresem lat %1$s–%2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Włącz tryb wprowadzania danych kalendarzowych</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Przełącz na tryb wprowadzania tekstu</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">Wybierz AM lub PM</string>
+	<string name="gpui_select_hour">Wybierz godzinę</string>
+	<string name="gpui_select_minutes">Wybierz minuty</string>
+	<string name="gpui_hour_suffix">%1$d</string>
+	<string name="gpui_hour_24h_suffix">%1$d</string>
+	<string name="gpui_minute_suffix">Minuty: %1$d</string>
+	<string name="gpui_hour">Godzina</string>
+	<string name="gpui_minute">Minuta</string>
+	<string name="gpui_hour_text_field">aby wpisać godzinę</string>
+	<string name="gpui_minute_text_field">aby wpisać minuty</string>
+	<string name="gpui_hour_error">Zakres godzin to 1–12</string>
+	<string name="gpui_hour_error_24h">Zakres godzin to 0–23</string>
+	<string name="gpui_minute_error">Zakres minut to 0–59</string>
 </resources>

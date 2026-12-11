@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Күтілетін жыл аралығы: %1$s–%2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Күнтізбенің енгізу режиміне ауысу</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Мәтін енгізу режиміне ауысу</string>
+	<string name="gpui_am">түске дейін</string>
+	<string name="gpui_pm">түстен кейін</string>
+	<string name="gpui_select_am_or_pm">\"AM\" немесе \"PM\" форматын таңдау</string>
+	<string name="gpui_select_hour">Сағатты таңдау</string>
+	<string name="gpui_select_minutes">Минут таңдау</string>
+	<string name="gpui_hour_suffix">%1$d сағат</string>
+	<string name="gpui_hour_24h_suffix">%1$d сағат</string>
+	<string name="gpui_minute_suffix">%1$d минут</string>
+	<string name="gpui_hour">Сағат</string>
+	<string name="gpui_minute">Mинут</string>
+	<string name="gpui_hour_text_field">сағат</string>
+	<string name="gpui_minute_text_field">минут</string>
+	<string name="gpui_hour_error">Сағат 1–12 болуы керек.</string>
+	<string name="gpui_hour_error_24h">Сағат 0–23 болуы керек.</string>
+	<string name="gpui_minute_error">Минут 0–59 болуы керек.</string>
 </resources>

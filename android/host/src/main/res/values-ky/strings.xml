@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Күн %1$s — %2$s деп белгиленген жылдар диапазонуна кирбей калды</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Жылнаамага киргизүү режимине которулуу</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Текст киргизүү режимине которулуу</string>
+	<string name="gpui_am">түшкө чейин</string>
+	<string name="gpui_pm">түштөн кийин</string>
+	<string name="gpui_select_am_or_pm">Түшкө чейинки же түштөн кийинки убакытты тандоо</string>
+	<string name="gpui_select_hour">Саат тандоо</string>
+	<string name="gpui_select_minutes">Мүнөттөрдү тандаңыз</string>
+	<string name="gpui_hour_suffix">%1$d саат</string>
+	<string name="gpui_hour_24h_suffix">%1$d саат</string>
+	<string name="gpui_minute_suffix">%1$d мүнөт</string>
+	<string name="gpui_hour">Саат</string>
+	<string name="gpui_minute">Мүнөт</string>
+	<string name="gpui_hour_text_field">саатка</string>
+	<string name="gpui_minute_text_field">мүнөткө</string>
+	<string name="gpui_hour_error">Саат 1–12 болушу керек</string>
+	<string name="gpui_hour_error_24h">Саат 0–23 болушу керек</string>
+	<string name="gpui_minute_error">Мүнөт 0–59 болушу керек</string>
 </resources>

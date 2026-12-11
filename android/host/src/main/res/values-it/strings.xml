@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">La data non rientra nell\'intervallo di anni previsto (%1$s-%2$s)</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Passa alla modalità di immissione calendario</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Passa alla modalità di immissione testo</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">Seleziona AM o PM</string>
+	<string name="gpui_select_hour">Seleziona l\'ora</string>
+	<string name="gpui_select_minutes">Seleziona i minuti</string>
+	<string name="gpui_hour_suffix">%1$d in punto</string>
+	<string name="gpui_hour_24h_suffix">%1$d ore</string>
+	<string name="gpui_minute_suffix">%1$d minuti</string>
+	<string name="gpui_hour">Ora</string>
+	<string name="gpui_minute">Minuto</string>
+	<string name="gpui_hour_text_field">per l\'ora</string>
+	<string name="gpui_minute_text_field">per i minuti</string>
+	<string name="gpui_hour_error">L\'ora deve essere 1-12</string>
+	<string name="gpui_hour_error_24h">L\'ora deve essere 0-23</string>
+	<string name="gpui_minute_error">Il minuto deve essere 0-59</string>
 </resources>
