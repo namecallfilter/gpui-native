@@ -12,7 +12,7 @@ The `v0.1: Docs, Stabilization & Release` milestone tracks the first release.
 ## Depending on it today
 
 Treat a commit as the version. `gpui-native new` sets an app up this way: the app's `Cargo.toml` depends on
-`crates/gpui` by path, and its Gradle settings `includeBuild` the same checkout's `android/` (for the host) and
+`crates/gpui-native` by path, and its Gradle settings `includeBuild` the same checkout's `android/` (for the host) and
 `android/gradle-plugin`. Keep that checkout next to your app and move it to a known commit on purpose.
 
 The library and the host must come from the same commit. The Rust side and the host each write and read a binary batch

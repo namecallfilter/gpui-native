@@ -57,7 +57,12 @@ fn add(cart: &Entity<Cart>, item: String, cx: &mut gpui::App) {
 ```
 
 To find out why a view rendered, call `cx.log_renders(true)` (it logs to logcat under the tag `gpui`) or read
-`AppExt::last_renders` in a test. [README.md](../README.md#why-a-view-rendered) has an example line.
+`AppExt::last_renders` in a test. Each line names the view, the entity that was notified, the line that called `notify`,
+and the observer, subscriber or global that called it:
+
+```text
+chat::Composer (entity 12) rendered: entity 7 notified at src/lib.rs:88:17 by an observer of global chat::Theme
+```
 
 ### Observers and events
 
