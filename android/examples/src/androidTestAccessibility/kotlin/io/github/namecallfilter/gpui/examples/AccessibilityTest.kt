@@ -17,9 +17,11 @@ import android.widget.EditText
 import android.widget.ScrollView
 import android.widget.SeekBar
 import androidx.core.view.accessibility.AccessibilityEventCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
@@ -83,6 +85,7 @@ class AccessibilityTest {
 			} else {
 				assertFalse(isChecked(some))
 			}
+			assertEquals("Partially checked", stateDescription(some))
 
 			scenario.onActivity { click(it, "Notifications") }
 			shown(scenario, "Status: Notifications on")
@@ -97,6 +100,7 @@ class AccessibilityTest {
 			} else {
 				assertFalse(isChecked(none))
 			}
+			assertEquals(null, stateDescription(none))
 			assertFalse(isChecked(onActivity(scenario) { element(it, "Email").createAccessibilityNodeInfo() }))
 		}
 	}
@@ -293,6 +297,42 @@ class AccessibilityTest {
 			// A unit that is no longer chosen can still be, so it is still checkable and describes itself.
 			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, onActivity(scenario) { element(it, "Metric").importantForAccessibility })
 			assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, onActivity(scenario) { element(it, "Imperial").importantForAccessibility })
+		}
+	}
+
+	@Test
+	fun aUnitThatBecomesChosenTellsServicesItsNewState() {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startMetric(scenario)
+			servicesOn(scenario)
+			automation.waitForIdle(500, 5_000)
+
+			automation.executeAndWaitForEvent(
+				{ scenario.onActivity { click(it, "Imperial") } },
+				{ event ->
+					val source = event.source
+					event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+						event.contentChangeTypes == AccessibilityEventCompat.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION &&
+						source != null && shows(source, "Imperial")
+				},
+				5_000,
+			)
+		}
+	}
+
+	@Test
+	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+	fun whatTheHostSaysOfItsOwnIsInTheLocaleThatTheAppIsShownIn() {
+		setAppLocale("ar")
+		try {
+			ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+				startMetric(scenario)
+				assertEquals("محدّد", onActivity(scenario) { stateDescription(element(it, "Metric")) })
+				assertEquals("غير محدّد", onActivity(scenario) { stateDescription(element(it, "Imperial")) })
+			}
+		} finally {
+			setAppLocale("")
 		}
 	}
 
@@ -574,12 +614,20 @@ class AccessibilityTest {
 	}
 
 	@Test
-	fun aNameTooLongIsNotValidAndHasNoErrorText() {
+	fun aNameTooLongIsNotValidAndTellsTheHostsOwnErrorAsTheAppGivesNone() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startName(scenario, required = false, name = "Ada Augusta King, Countess of Lovelace")
 			val input = onActivity(scenario) { nameInput(it).createAccessibilityNodeInfo() }
 			assertTrue(input.isContentInvalid)
-			assertEquals(null, input.error)
+			assertEquals("Invalid input", input.error?.toString())
+		}
+	}
+
+	@Test
+	fun theSyncLineTellsItsOwnStateInPlaceOfTheHosts() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			shown(scenario, "Sync")
+			assertEquals("Syncing photos", onActivity(scenario) { stateDescription(element(it, "Sync")) })
 		}
 	}
 
@@ -911,14 +959,16 @@ class AccessibilityTest {
 
 	/**
 	 * Whether each of the metric and the imperial units is told as the one chosen: checked, as Compose tells an element
-	 * that can be selected and is not a tab, and so checkable and never selected.
+	 * that can be selected and is not a tab, and so checkable and never selected, with the state that Compose gives it.
 	 */
 	private fun units(activity: GpuiActivity): List<Boolean> =
 		listOf("Metric", "Imperial").map { unit ->
 			val info = element(activity, unit).createAccessibilityNodeInfo()
 			assertTrue("$unit is checkable", info.isCheckable)
 			assertFalse("$unit is told as checked and not as selected", info.isSelected)
-			isChecked(info)
+			val chosen = isChecked(info)
+			assertEquals("$unit's state", if (chosen) "Selected" else "Not selected", stateDescription(info))
+			chosen
 		}
 
 	/** Checks that the tab [chosen] is told as selected and offers no click, and the tab [other] as not and offers one. */
@@ -931,6 +981,7 @@ class AccessibilityTest {
 				listOf(info.isSelected, info.isClickable, AccessibilityAction.ACTION_CLICK in info.actionList),
 			)
 			assertFalse("$tab is told as selected and not as checked", info.isCheckable)
+			assertEquals("$tab's role and state", "Tab" to null, AccessibilityNodeInfoCompat.wrap(info).roleDescription?.toString() to stateDescription(info))
 		}
 	}
 

@@ -8,8 +8,8 @@
 //! input of a name that services know by its label unless a checkbox takes it away, and that a
 //! checkbox focuses, which is in error while a name is required and there is none, not valid while
 //! it is too long and can be hidden as a password is, a backup line that is red and tells services
-//! why, a preview of a card that services do not see, and a status line that services read out when
-//! it changes.
+//! why, a sync line that is in progress and tells services how far it is in its own words, a preview
+//! of a card that services do not see, and a status line that services read out when it changes.
 
 use std::ops::RangeInclusive;
 
@@ -158,7 +158,14 @@ impl Render for Settings {
 					.child(self.label_name(cx)),
 			)
 			.child(self.name(cx))
-			.child(div().flex().gap_2().child(backup()).child(card_preview()))
+			.child(
+				div()
+					.flex()
+					.gap_2()
+					.child(backup())
+					.child(sync())
+					.child(card_preview()),
+			)
 			.child(
 				div()
 					.pt_4()
@@ -483,6 +490,17 @@ fn backup() -> Div {
 		.bg(rgb(0x5c_2b2b))
 		.accessibility(|a| a.error("Last backup failed"))
 		.child("Backup")
+}
+
+/// The sync line, which is in progress and tells services in its own words how far it is.
+fn sync() -> Div {
+	div()
+		.p_4()
+		.accessibility(|a| {
+			a.role(Role::ProgressIndicator)
+				.state_description("Syncing photos")
+		})
+		.child("Sync")
 }
 
 /// A preview of a card with a button in it, which services do not see.

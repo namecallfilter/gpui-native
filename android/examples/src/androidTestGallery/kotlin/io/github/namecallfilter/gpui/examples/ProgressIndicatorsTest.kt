@@ -69,6 +69,18 @@ class ProgressIndicatorsTest {
 		}
 	}
 
+	@Test
+	fun accessibilityServicesAreToldThatTheIndeterminateIndicatorIsInProgress() {
+		ActivityScenario.launch(GpuiActivity::class.java).use {
+			choose("Circular progress")
+			awaitIndicators()
+			val states = now { activity ->
+				listOf("Determinate", "Indeterminate").map { stateDescription(described(activity, it).createAccessibilityNodeInfo()) }
+			}
+			assertEquals(listOf(null, "In progress"), states)
+		}
+	}
+
 	/** What the canvas of each indicator draws, once each draws the top of its circle. */
 	private fun awaitIndicators(): List<Drawn> =
 		awaitDrawn(PROGRESSES.size + 1, CENTER.toInt(), (CENTER - RADIUS).toInt())

@@ -47,7 +47,7 @@ class TextFieldsTest {
 				val node = node(scenario, "PIN")
 				node.tooltipText == "PIN" && node.isContentInvalid
 			}
-			assertNull("PIN, with no supporting text, tells no error", node(scenario, "PIN").error)
+			assertEquals("PIN, with no supporting text, tells the host's own error", "Invalid input", node(scenario, "PIN").error?.toString())
 
 			onActivity(scenario) { activity ->
 				for (text in LABELS + SUPPORTING) {
