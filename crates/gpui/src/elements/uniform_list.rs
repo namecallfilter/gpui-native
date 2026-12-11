@@ -1,12 +1,16 @@
-// `uniform_list` and `UniformList` take their names, their signatures and parts of their doc
-// comments from gpui 0.2.2, `src/elements/uniform_list.rs`. The rest is written for this engine.
+// `uniform_list`, `UniformList`, `UniformListScrollHandle` and `ScrollStrategy` take their names,
+// their signatures and parts of their doc comments from gpui 0.2.2, `src/elements/uniform_list.rs`.
+// The rest is written for this engine.
 
+use std::cell::RefCell;
 use std::ops::Range;
+use std::rc::Rc;
 
 use gpui_native_wire as wire;
 
 use crate::element::seal::Sealed;
-use crate::element::{ElementKind, NodeElement, RenderRows, RowCount};
+use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index, row_count};
+use crate::elements::ScrollRequest;
 use crate::native::{ListElement, ListLayout};
 use crate::{
 	AnyElement, App, Element, ElementId, InteractiveElement, Interactivity, IntoElement, Pixels,
@@ -60,6 +64,7 @@ where
 			..Interactivity::default()
 		},
 		layout: ListLayout::default(),
+		scroll_handle: None,
 	}
 }
 
@@ -70,6 +75,93 @@ pub struct UniformList {
 	render_items: RenderRows,
 	interactivity: Interactivity,
 	layout: ListLayout,
+	scroll_handle: Option<UniformListScrollHandle>,
+}
+
+/// A handle for controlling the scroll position of a uniform list.
+/// This should be stored in your view and passed to the `uniform_list` on each frame.
+#[derive(Clone, Debug, Default)]
+pub struct UniformListScrollHandle(Rc<RefCell<Option<ItemRequest>>>);
+
+/// Where to place the element scrolled to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScrollStrategy {
+	/// Place the element at the top of the list's viewport.
+	Top,
+	/// Attempt to place the element in the middle of the list's viewport.
+	/// May not be possible if there's not enough list items above the item scrolled to:
+	/// in this case, the element will be placed at the closest possible position.
+	Center,
+	/// Attempt to place the element at the bottom of the list's viewport.
+	/// May not be possible if there's not enough list items above the item scrolled to:
+	/// in this case, the element will be placed at the closest possible position.
+	Bottom,
+}
+
+/// The item that a list was last asked to scroll to, and where to place it.
+#[derive(Clone, Copy, Debug)]
+struct ItemRequest {
+	ix: usize,
+	strategy: ScrollStrategy,
+}
+
+impl UniformListScrollHandle {
+	/// Create a new scroll handle to bind to a uniform list.
+	#[must_use]
+	pub fn new() -> Self {
+		Self::default()
+	}
+
+	/// Scroll the list so that the given item index is visible.
+	///
+	/// This uses non-strict scrolling: if the item is already fully visible, no scrolling occurs.
+	/// If the item is out of view, it scrolls the minimum amount to bring it into view according
+	/// to the strategy.
+	///
+	/// The host scrolls the list that tracks this handle with the next update of the screen, once
+	/// it has the views of the item, and places the item at the start, the middle or the end of a
+	/// [horizontal](crate::native::ListElement::horizontal) list for `Top`, `Center` and `Bottom`.
+	/// An index past the last item scrolls to the last. A request that no list has taken yet is
+	/// taken by the first that is rendered tracking the handle.
+	pub fn scroll_to_item(&self, ix: usize, strategy: ScrollStrategy) {
+		*self.0.borrow_mut() = Some(ItemRequest { ix, strategy });
+	}
+
+	/// What the list, of `rows` rows, was last asked to scroll to and has yet to be sent.
+	pub(crate) fn request(&self, rows: u32) -> Option<ScrollRequest> {
+		let request = *self.0.borrow();
+		request.map(|request| request.reveal(rows))
+	}
+
+	/// Takes what the list, of `rows` rows, was last asked to scroll to.
+	pub(crate) fn take_request(&self, rows: u32) -> Option<ScrollRequest> {
+		let request = self.0.borrow_mut().take();
+		request.map(|request| request.reveal(rows))
+	}
+}
+
+impl ItemRequest {
+	/// Asks a list of `rows` rows to reveal the item, the last row if it has no such item.
+	fn reveal(self, rows: u32) -> ScrollRequest {
+		let at = match self.strategy {
+			ScrollStrategy::Top => wire::RevealAt::Start,
+			ScrollStrategy::Center => wire::RevealAt::Center,
+			ScrollStrategy::Bottom => wire::RevealAt::End,
+		};
+		ScrollRequest::Reveal {
+			row: row_count(self.ix.min(index(rows))),
+			at,
+		}
+	}
+}
+
+impl UniformList {
+	/// Track and render scroll state of this list with reference to the given scroll handle.
+	#[must_use]
+	pub fn track_scroll(mut self, handle: UniformListScrollHandle) -> Self {
+		self.scroll_handle = Some(handle);
+		self
+	}
 }
 
 impl Styled for UniformList {
@@ -112,7 +204,10 @@ impl Element for UniformList {
 	fn into_any(self) -> AnyElement {
 		AnyElement(ElementKind::Node(NodeElement::List {
 			interactivity: self.interactivity,
-			rows: RowCount::Fixed(self.item_count),
+			rows: RowCount::Fixed {
+				count: self.item_count,
+				handle: self.scroll_handle,
+			},
 			render: self.render_items,
 			layout: self.layout,
 		}))

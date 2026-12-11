@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.view.Choreographer
+import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -10,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 
 @RunWith(AndroidJUnit4::class)
 class ListTest {
@@ -110,7 +112,7 @@ class ListTest {
 
 			scenario.recreate()
 
-			val after = texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested }) { it.size > 2 }.rows
+			val after = texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested }) { it.size > 3 }.rows
 			assertEquals(before, after)
 		}
 	}
@@ -138,6 +140,24 @@ class ListTest {
 		}
 	}
 
+	@Test
+	fun theMiddleRowFarDownTheListComesToTheMiddleOfTheList() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+
+			tap(start[2])
+
+			shown(scenario) { rows -> rows.any { it.text == "Row 5000" } }
+			val (twiceItsMiddle, length) = onActivity(scenario) { activity ->
+				val list = list(activity)
+				var slot = textView(activity, "Row 5000")
+				while (slot.parent !== list) slot = slot.parent as View
+				(slot.top + slot.bottom) to list.height
+			}
+			assertTrue("the row is in the middle of the list: $twiceItsMiddle / 2 of $length", abs(twiceItsMiddle - length) <= 1)
+		}
+	}
+
 	/**
 	 * Runs [act] on the activity that takes the place of [old], at the start of the frame after the
 	 * one that first lays its list out. The list asks for the rows it shows as it is laid out, and the
@@ -157,8 +177,8 @@ class ListTest {
 		})
 	}
 
-	/** The rows among the texts of the screen, which come after what was clicked and the button's label. */
-	private val List<Text>.rows: List<Text> get() = drop(2)
+	/** The rows among the texts of the screen, which come after what was clicked and the buttons' labels. */
+	private val List<Text>.rows: List<Text> get() = drop(3)
 
 	/**
 	 * The texts in sight with the list long and at its first row. The app keeps its state from one
@@ -166,7 +186,7 @@ class ListTest {
 	 * scrolled it to.
 	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
-		val start = texts(scenario) { it.size >= 2 }
+		val start = texts(scenario) { it.size >= 3 }
 		if (start[1].text != "Show 5 rows") tap(start[1])
 		scenario.onActivity { list(it).scrollBy(0, -3_000_000) }
 		return shown(scenario) { it[1].text == "Show 5 rows" && it.rows.first().text == "Row 0" }
@@ -177,5 +197,5 @@ class ListTest {
 	 * shown and none a blank.
 	 */
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> =
-		texts(scenario, ::rowsShown) { it.size > 2 && ready(it) }
+		texts(scenario, ::rowsShown) { it.size > 3 && ready(it) }
 }

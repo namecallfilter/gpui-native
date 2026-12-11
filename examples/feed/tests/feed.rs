@@ -1,15 +1,16 @@
-//! The example's buttons bring a post before the ones the feed has, and hide the one at the top
-//! of those in sight. The other posts stay the posts they were.
+//! The example's buttons bring a post before the ones the feed has, hide the one at the top of
+//! those in sight, and bring a post into full sight. The other posts stay the posts they were.
 
-use feed::START;
+use feed::{REVEALED, START};
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-// The root is node 0. Before the list come a text in an element, and two buttons with a text
+// The root is node 0. Before the list come a text in an element, and three buttons with a text
 // each in an element.
 const NEW_BUTTON: NodeId = NodeId(4);
 const HIDE_BUTTON: NodeId = NodeId(6);
-const LIST: NodeId = NodeId(8);
+const REVEAL_BUTTON: NodeId = NodeId(8);
+const LIST: NodeId = NodeId(10);
 
 /// What the batches submitted since the last call did: the texts they set, the splices of the
 /// list and how many rows they gave the host.
@@ -35,6 +36,9 @@ fn changes(app: &mut TestApp) -> Vec<String> {
 				Op::ListRows { start, rows, .. } => {
 					changes.push(format!("{} rows from {start}", rows.len()));
 				}
+				Op::ListReveal { row, at, .. } => {
+					changes.push(format!("row {row} revealed at {at:?}"));
+				}
 				_ => {}
 			}
 		}
@@ -50,6 +54,7 @@ fn a_new_post_comes_before_the_ones_the_feed_has() {
 		format!("{START} posts"),
 		"New".to_owned(),
 		"Hide".to_owned(),
+		"Reveal".to_owned(),
 		format!("0 rows out and {START} in at 0"),
 	]);
 	app.list_range(LIST, 1, 0..2);
@@ -101,4 +106,26 @@ fn the_post_at_the_top_of_those_in_sight_is_hidden() {
 		format!("Post {}", START - 40),
 		"1 rows from 39".to_owned(),
 	]);
+}
+
+#[test]
+fn the_third_button_reveals_the_post_wherever_it_is() {
+	let mut app = TestApp::new();
+	app.update(feed::open).expect("the app has no window yet");
+	app.take_batches();
+
+	app.click(REVEAL_BUTTON);
+	let item = START - 1 - REVEALED;
+	assert_eq!(changes(&mut app), [format!(
+		"row {item} revealed at Nearest"
+	)]);
+
+	app.click(NEW_BUTTON);
+	app.take_batches();
+	app.click(REVEAL_BUTTON);
+	assert_eq!(
+		changes(&mut app),
+		[format!("row {} revealed at Nearest", item + 1)],
+		"a new post comes before it"
+	);
 }

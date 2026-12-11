@@ -15,8 +15,8 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, Application, Entity, MouseButton, Pixels, Window, WindowOptions, div, px, size,
-	uniform_list,
+	AnyElement, Application, Entity, MouseButton, Pixels, ScrollStrategy, UniformListScrollHandle,
+	Window, WindowOptions, div, px, size, uniform_list,
 };
 
 /// The list of every [`Feed`].
@@ -36,6 +36,7 @@ struct Feed {
 	horizontal: bool,
 	lanes: u16,
 	staggered: bool,
+	handle: UniformListScrollHandle,
 	label: &'static str,
 	render_rows: fn(&Feed, Range<usize>, &mut Context<Feed>) -> Vec<AnyElement>,
 	asked_for: Vec<String>,
@@ -53,7 +54,8 @@ impl Render for Feed {
 			.when_some(self.row_height, ListElement::row_height_estimate)
 			.when(self.horizontal, ListElement::horizontal)
 			.lanes(self.lanes)
-			.when(self.staggered, ListElement::staggered);
+			.when(self.staggered, ListElement::staggered)
+			.track_scroll(self.handle.clone());
 		div().children((!self.hidden).then_some(list))
 	}
 }
@@ -93,6 +95,7 @@ fn open(
 			horizontal: false,
 			lanes: 1,
 			staggered: false,
+			handle: UniformListScrollHandle::new(),
 			label: "row",
 			render_rows,
 			asked_for: Vec::new(),
@@ -820,4 +823,135 @@ fn an_app_that_is_behind_is_told_of_the_last_rows_that_the_host_asked_for() {
 
 	drop(event_sender);
 	app_thread.join().expect("the app does not panic");
+}
+
+#[test]
+fn a_list_reveals_the_row_that_its_handle_is_asked_to_scroll_to_where_the_strategy_says() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	let handle = app.update(|cx| feed.read(cx).handle.clone());
+	app.take_batches();
+
+	let strategies = [
+		(ScrollStrategy::Top, "Start"),
+		(ScrollStrategy::Center, "Center"),
+		(ScrollStrategy::Bottom, "End"),
+	];
+	for (version, (strategy, at)) in (2..).zip(strategies) {
+		app.update(|_| handle.scroll_to_item(40, strategy));
+		assert_eq!(batches(&mut app), [[format!(
+			"ListReveal {{ node: NodeId(1), version: {version}, row: 40, at: {at} }}"
+		)]]);
+	}
+
+	app.update(|_| handle.scroll_to_item(usize::MAX, ScrollStrategy::Top));
+	assert_eq!(
+		batches(&mut app),
+		[["ListReveal { node: NodeId(1), version: 5, row: 100, at: Start }"]],
+		"an item past the last is the end of the list"
+	);
+	change(&mut app, &feed, |_| {});
+	assert_eq!(
+		batches(&mut app),
+		NO_BATCHES,
+		"the list takes what it is asked once"
+	);
+}
+
+#[test]
+fn a_list_rendered_with_a_handle_that_was_asked_to_scroll_is_given_the_rows_it_will_show() {
+	let mut app = TestApp::new();
+	app.environment_changed(Environment {
+		viewport_size: size(px(400.), px(480.)),
+		..Environment::default()
+	});
+	let feed = open(&mut app, 0, texts);
+	app.take_batches();
+
+	change(&mut app, &feed, |feed| {
+		feed.row_height = Some(px(96.));
+		feed.rows = 100;
+		feed.handle.scroll_to_item(60, ScrollStrategy::Bottom);
+	});
+
+	assert_eq!(
+		asked_for(&mut app, &feed),
+		["51..61"],
+		"the rows that fill the window twice end at the row"
+	);
+	let batch = batches(&mut app).concat();
+	assert_eq!(
+		batch.last().map(String::as_str),
+		Some("ListReveal { node: NodeId(1), version: 2, row: 60, at: End }")
+	);
+}
+
+/// Shows two lists of 100 rows, nodes 1 and 12, that track one handle, and keeps the rows that
+/// each was asked to render.
+struct Twins {
+	handle: UniformListScrollHandle,
+	asked_for: Vec<String>,
+}
+
+impl Render for Twins {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let list = |id: &'static str| {
+			let render_rows = cx.processor(move |twins: &mut Self, rows: Range<usize>, _, _| {
+				twins.asked_for.push(format!("{id} {rows:?}"));
+				let text = |row| format!("{id} {row}").into_any_element();
+				rows.map(text).collect::<Vec<_>>()
+			});
+			uniform_list(id, 100, render_rows)
+				.row_height_estimate(px(96.))
+				.track_scroll(self.handle.clone())
+		};
+		div().child(list("first")).child(list("second"))
+	}
+}
+
+#[test]
+fn of_two_lists_that_track_one_handle_only_the_one_that_reveals_the_row_is_given_rows_for_it() {
+	let mut app = TestApp::new();
+	app.environment_changed(Environment {
+		viewport_size: size(px(400.), px(480.)),
+		..Environment::default()
+	});
+	let twins = app.update(|cx| {
+		let twins = cx.new(|_| Twins {
+			handle: UniformListScrollHandle::new(),
+			asked_for: Vec::new(),
+		});
+		let root = twins.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		twins
+	});
+	app.take_batches();
+	let asked_for = |app: &mut TestApp| {
+		app.update(|cx| twins.update(cx, |twins, _| mem::take(&mut twins.asked_for)))
+	};
+
+	app.update(|cx| {
+		twins.update(cx, |twins, cx| {
+			twins.handle.scroll_to_item(60, ScrollStrategy::Bottom);
+			cx.notify();
+		});
+	});
+
+	let batch = batches(&mut app).concat();
+	let wanted = batch.iter().filter(|op| op.starts_with("ListWanted"));
+	assert_eq!(wanted.collect::<Vec<_>>(), [
+		"ListWanted { node: NodeId(1), start: 51, end: 61 }"
+	]);
+	assert_eq!(
+		batch.last().map(String::as_str),
+		Some("ListReveal { node: NodeId(1), version: 2, row: 60, at: End }")
+	);
+	asked_for(&mut app);
+	app.list_range(NodeId(12), 1, 0..12);
+	let asked = asked_for(&mut app);
+	assert!(
+		asked.iter().any(|rows| rows == "second 0..12"),
+		"the other list is given the rows its host asks for: {asked:?}"
+	);
 }

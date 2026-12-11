@@ -276,6 +276,18 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	/**
+	 * Runs a `ListReveal` op, which gives the list [version]: the list is laid out from here on with [row], or its last
+	 * row if [row] is past it, in full sight, where it is if it is in full sight and otherwise at the place [at], a
+	 * `Wire.RevealAt`, along the list or as near there as its rows go, until it has been laid out with the node of that
+	 * row or is scrolled.
+	 */
+	fun reveal(version: Int, row: Int, at: Int) {
+		this.version = version
+		stopScroll()
+		target.reveal(row, at)
+	}
+
+	/**
 	 * Runs a `ListScrollToStart` op, which gives the list [version]: the list is laid out at its
 	 * start from here on, until it is scrolled or asked to scroll elsewhere.
 	 */
@@ -316,10 +328,48 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		if (losesFocusedRow(next)) return
 		when (next) {
 			is ListTarget.Row -> scrollRowTo(next.row, -next.offset)
+			is ListTarget.Reveal -> reveal(next)
 			ListTarget.End -> if (count > 0) rowLayout.scrollToPosition(count - 1)
 			ListTarget.Start -> if (count > 0) rowLayout.scrollToPosition(if (fromEnd) count - 1 else 0)
 			null -> keepRowInSight()
 		}
+	}
+
+	/**
+	 * Has the list laid out next with [reveal]'s row in full sight: where it is if it is in full sight and the list is
+	 * not yet [moving][ListTarget.Reveal.moving] it, and otherwise at its place along the list. A row is in full sight
+	 * as long as it lays its node out, or as a blank is until it has one. Of a row that is not, `NEAREST` is the start
+	 * if the row comes before the first in sight, starts before the list or is longer than the list, and the end
+	 * otherwise.
+	 */
+	private fun reveal(reveal: ListTarget.Reveal) {
+		val row = reveal.row
+		val rowLength = lengthOf(row)
+		var at = reveal.at
+		if (!reveal.moving) {
+			val start = rowLayout.findViewByPosition(row)?.let(::startOf)
+			if (start != null && start >= 0 && start + rowLength <= length) return keepRowInSight()
+			if (at == Wire.RevealAt.NEAREST) {
+				val first = rowLayout.getChildAt(0)?.let(rowLayout::getPosition) ?: 0
+				val before = if (start == null) row < first else start < 0
+				at = if (before || rowLength > length) Wire.RevealAt.START else Wire.RevealAt.END
+			}
+			target.move(at)
+		}
+		scrollRowTo(
+			row,
+			when (at) {
+				Wire.RevealAt.START -> 0
+				Wire.RevealAt.CENTER -> (length - rowLength) / 2
+				else -> length - rowLength
+			},
+		)
+	}
+
+	/** How long [row] is along the list: as long as its node lays out, or a blank is until it has one. */
+	private fun lengthOf(row: Int): Int {
+		val node = rows[row] as NodeView? ?: return blankLength()
+		return host.layoutRow(node.node, (if (horizontal) height else width) / lanes)
 	}
 
 	/** Has the list laid out next with the start of [row] [offset] pixels from its start. */

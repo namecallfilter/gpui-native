@@ -1,13 +1,13 @@
 use std::mem;
 use std::ops::Range;
 
-use gpui_native_wire::{Axis, BatchWriter, ListAlignment, NodeId, Rows};
+use gpui_native_wire::{Axis, BatchWriter, ListAlignment, NodeId, RevealAt, Rows};
 
 use crate::element::{RowCount, Splice, row_count};
 use crate::elements::{ScrollRequest, ScrollTop, Shown};
 use crate::native::NamedValues;
 use crate::node_props::ListProps;
-use crate::{ListScrollEvent, ListState, Pixels, Size};
+use crate::{ListScrollEvent, ListState, Pixels, Size, UniformListScrollHandle};
 
 /// Where a host has a list, as of `version`: at its start if `at_start`, and otherwise scrolled
 /// until the top of the first of the rows `in_sight` is `offset` above its own.
@@ -54,6 +54,12 @@ pub(super) struct List {
 	scroll_top: Option<ScrollTop>,
 	/// The state that the list shows, if it shows one.
 	shown: Option<Shown>,
+	/// The handle that the list tracks, if it is a uniform list that tracks one.
+	handle: Option<UniformListScrollHandle>,
+	/// What the handle asked for when the list was rendered, until the host is sent it. The list
+	/// takes it from the handle then, so that another list that tracks the handle is not given
+	/// rows ahead for it.
+	handle_request: Option<ScrollRequest>,
 }
 
 impl List {
@@ -156,7 +162,7 @@ impl List {
 		let wanted = self.wanted.len();
 		let version = self.version;
 		let spliced = self.make_splices(id, rows, removed, writer);
-		let request = self.shown.as_ref().and_then(Shown::scroll_request);
+		let request = self.scroll_request();
 		// A host that wanted no rows asks for those in sight and as many again past them.
 		let many = match wanted {
 			0 => in_sight.saturating_mul(2),
@@ -174,8 +180,13 @@ impl List {
 	) -> bool {
 		let replaces_rows = |splice: &Splice| splice.removed != 0 || splice.inserted != 0;
 		let splices = match rows {
-			RowCount::Fixed(count) => {
+			RowCount::Fixed { count, handle } => {
 				let count = row_count(count);
+				let asked = handle
+					.as_ref()
+					.and_then(|handle| handle.take_request(count));
+				self.handle_request = asked.or(self.handle_request);
+				self.handle = handle;
 				let kept = count.min(self.count);
 				let last_rows = Splice {
 					start: kept,
@@ -227,22 +238,33 @@ impl List {
 	/// that changed the rows it wants.
 	///
 	/// Those are the rows from the first in sight on, or at the end of the list if it is at its
-	/// start and aligned to its bottom, and at the end if they would pass it. The host has yet to
-	/// lay the list out there, so how many it shows is a guess. A host that shows others asks
-	/// for them as it would have without these.
+	/// start and aligned to its bottom, and at the end if they would pass it. Of a row that the
+	/// list is asked to reveal and that the host does not want, they are those that reach as far
+	/// before it as the host will put it from the start of the list. The host has yet to lay the
+	/// list out there, so how many it shows is a guess. A host that shows others asks for them as
+	/// it would have without these.
 	fn give_ahead(
 		&mut self, id: NodeId, request: Option<ScrollRequest>, rows: u32, writer: &mut BatchWriter,
 	) -> bool {
-		let top = match request {
-			Some(ScrollRequest::Start) => None,
-			Some(ScrollRequest::To(top)) => Some(top),
-			None => self.scroll_top,
-		};
 		let alignment = self.shown.as_ref().map(|shown| shown.state().alignment());
-		let first = match top {
-			Some(top) => top.row,
-			None if alignment == Some(ListAlignment::Bottom) => self.count,
-			None => 0,
+		let start = || match alignment {
+			Some(ListAlignment::Bottom) => self.count,
+			_ => 0,
+		};
+		let first = match request {
+			Some(ScrollRequest::Start) => start(),
+			Some(ScrollRequest::To(top)) => top.row,
+			Some(ScrollRequest::Reveal { row, .. }) if self.wanted.contains(&row) => return false,
+			Some(ScrollRequest::Reveal { row, at }) => {
+				let before_end = (row + 1).saturating_sub(rows);
+				match at {
+					RevealAt::Start => row,
+					RevealAt::Center => row.saturating_sub(rows / 2),
+					RevealAt::Nearest if row < self.wanted.start => row,
+					RevealAt::End | RevealAt::Nearest => before_end,
+				}
+			}
+			None => self.scroll_top.map_or_else(start, |top| top.row),
 		};
 		let first = first.min(self.count.saturating_sub(rows));
 		let ahead = first..first.saturating_add(rows).min(self.count);
@@ -254,20 +276,32 @@ impl List {
 		true
 	}
 
-	/// Whether the state that the list shows was asked to scroll to somewhere that the host has
-	/// not been sent.
-	pub(super) fn has_scroll_request(&self) -> bool {
-		let request = self.shown.as_ref().and_then(Shown::scroll_request);
-		request.is_some()
+	/// Where the list was asked to scroll to and the host has not been sent: by the state that
+	/// it shows or the handle that it tracks.
+	fn scroll_request(&self) -> Option<ScrollRequest> {
+		let shown = self.shown.as_ref().and_then(Shown::scroll_request);
+		let handle = || self.handle.as_ref()?.request(self.count);
+		shown.or(self.handle_request).or_else(handle)
 	}
 
-	/// Writes the op that scrolls the list `id` to where the state it shows was asked to scroll
-	/// to, if it was.
+	/// Whether the list was asked to scroll to somewhere that the host has not been sent.
+	pub(super) fn has_scroll_request(&self) -> bool {
+		self.scroll_request().is_some()
+	}
+
+	/// Writes the op that scrolls the list `id` to where it was asked to scroll to, if it was.
 	pub(super) fn take_scroll_request(&mut self, id: NodeId, writer: &mut BatchWriter) {
-		let request = self.shown.as_ref().and_then(Shown::take_scroll_request);
+		let shown = self.shown.as_ref().and_then(Shown::take_scroll_request);
+		let handle = || self.handle.as_ref()?.take_request(self.count);
+		let request = shown.or_else(|| self.handle_request.take()).or_else(handle);
 		self.scroll_top = match request {
 			Some(ScrollRequest::Start) => None,
 			Some(ScrollRequest::To(top)) => Some(top),
+			Some(ScrollRequest::Reveal { row, at }) => {
+				let version = self.ask();
+				writer.list_reveal(id, version, row, at);
+				return;
+			}
 			None => return,
 		};
 		self.ask_to_scroll(id, writer);
@@ -275,12 +309,18 @@ impl List {
 
 	/// Writes the op that scrolls the list `id` to where it is taken to be.
 	fn ask_to_scroll(&mut self, id: NodeId, writer: &mut BatchWriter) {
+		let version = self.ask();
+		match self.scroll_top {
+			Some(top) => writer.list_scroll_to(id, version, top.row, top.offset.into()),
+			None => writer.list_scroll_to_start(id, version),
+		}
+	}
+
+	/// Gives the list the version of an ask to scroll it, and returns it.
+	fn ask(&mut self) -> u32 {
 		self.version = self.version.wrapping_add(1);
 		self.asked = Some(self.version);
-		match self.scroll_top {
-			Some(top) => writer.list_scroll_to(id, self.version, top.row, top.offset.into()),
-			None => writer.list_scroll_to_start(id, self.version),
-		}
+		self.version
 	}
 
 	/// Writes the ops that give a host which has none of the list its rows, under the list's new

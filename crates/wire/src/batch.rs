@@ -6,7 +6,7 @@ use crate::prop::Props;
 use crate::reader::Reader;
 use crate::system_bar_icons::SystemBarIcons;
 use crate::timing::Timing;
-use crate::value::wire_enum;
+use crate::value::{RevealAt, wire_enum};
 use crate::value_source::ValueSource;
 
 /// Version of the batch format and of the codes the host sends with its events. A host and a
@@ -116,6 +116,7 @@ wire_enum! {
 		AnimateScrollTo = 23,
 		ListScrollToStart = 50,
 		ListWanted = 51,
+		ListReveal = 52,
 		CreateValue = 70,
 		DeleteValue = 71,
 		SetValue = 72,
@@ -236,6 +237,19 @@ pub enum Op<'batch> {
 		node: NodeId,
 		version: u32,
 	},
+	/// Brings the row `row` of the list into full sight, unless it is in full sight already, at
+	/// the place `at` along the list or as near there as the rows go, and makes `version` the
+	/// list's version. A `row` past the last row stands for the last. A command, which the host
+	/// runs as it lays the batch out, and again as it lays the list out until it has laid it out
+	/// with the node of that row, unless the list is scrolled or asked to scroll elsewhere
+	/// first. Each `ListSplice` until then moves the row as it moves one that
+	/// [`ListScrollTo`](Self::ListScrollTo) asks for.
+	ListReveal {
+		node: NodeId,
+		version: u32,
+		row: u32,
+		at: RevealAt,
+	},
 	/// Makes the rows of the list from `start` up to `end` the ones that the host wants, as if it
 	/// had asked for them: the batch gives it their nodes, and it asks for rows again only once it
 	/// wants others. The engine sends it where it gives a list rows ahead of the host's asking:
@@ -296,6 +310,7 @@ pub enum Op<'batch> {
 }
 
 impl<'batch> Op<'batch> {
+	#[expect(clippy::too_many_lines, reason = "one short arm for each op")]
 	fn read(reader: &mut Reader<'batch>) -> Result<Self, DecodeError> {
 		use crate::value::Value;
 
@@ -363,6 +378,12 @@ impl<'batch> Op<'batch> {
 				node,
 				start: reader.u32()?,
 				end: reader.u32()?,
+			},
+			OpCode::ListReveal => Self::ListReveal {
+				node,
+				version: reader.u32()?,
+				row: reader.u32()?,
+				at: RevealAt::read(reader)?,
 			},
 			OpCode::SetText => Self::SetText {
 				node,

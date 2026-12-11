@@ -9,11 +9,12 @@ import kotlin.math.min
  */
 internal class ListTarget {
 	/**
-	 * Where the last `ListScrollTo` op asked for, as each splice since moved it, until the list is
-	 * laid out there with the node of that row, is scrolled or is asked for its start: a blank is not
-	 * as high as the row, so the list is not where it was asked to be until the node has come.
+	 * Where the last `ListScrollTo` or `ListReveal` op asked for, as each splice since moved it, until
+	 * the list is laid out there with the node of that row, is scrolled or is asked for its start: a
+	 * blank is not as long as the row, so the list is not where it was asked to be until the node has
+	 * come.
 	 */
-	private var asked: Row? = null
+	private var asked: Asked? = null
 
 	/**
 	 * Whether the list was last laid out at its start, or is to be laid out there as a
@@ -26,18 +27,19 @@ internal class ListTarget {
 	val asking: Boolean get() = asked != null
 
 	/**
-	 * Moves where a `ListScrollTo` op asked the list to be as that op says, for a splice of [removed]
-	 * rows from [start] on and [inserted] rows in their place: to the top of [start] if the splice
-	 * removes the row, and with the row otherwise, as `ScrollTop::after` in the engine's
-	 * `elements/list.rs` does.
+	 * Moves where a `ListScrollTo` or `ListReveal` op asked the list to be as that op says, for a
+	 * splice of [removed] rows from [start] on and [inserted] rows in their place: to the top of
+	 * [start] if the splice removes the row, and with the row otherwise, as `ScrollTop::after` in the
+	 * engine's `elements/list.rs` does.
 	 */
 	fun splice(start: Int, removed: Int, inserted: Int) {
-		asked = asked?.let {
-			when {
-				it.row < start -> it
-				it.row - start < removed -> Row(start, 0)
-				else -> Row(it.row - removed + inserted, it.offset)
-			}
+		val asked = asked ?: return
+		if (asked.row < start) return
+		val gone = asked.row - start < removed
+		val row = if (gone) start else asked.row - removed + inserted
+		this.asked = when (asked) {
+			is Row -> Row(row, if (gone) 0 else asked.offset)
+			is Reveal -> asked.copy(row = row)
 		}
 	}
 
@@ -47,6 +49,20 @@ internal class ListTarget {
 	 */
 	fun scrollTo(row: Int, offset: Int) {
 		asked = Row(row, offset)
+	}
+
+	/**
+	 * Runs a `ListReveal` op: the list is to be laid out with [row], or its last row if [row] is past
+	 * it, in full sight, where it is if it is in full sight already and otherwise at the place [at], a
+	 * `Wire.RevealAt`, along the list.
+	 */
+	fun reveal(row: Int, at: Int) {
+		asked = Reveal(row, at, moving = false)
+	}
+
+	/** Has the row that the list is to reveal laid out at [at], a `Wire.RevealAt` other than `NEAREST`, from here on. */
+	fun move(at: Int) {
+		asked = (asked as? Reveal)?.copy(at = at, moving = true)
 	}
 
 	/** Runs a `ListScrollToStart` op: the list is to be laid out at its start. */
@@ -70,12 +86,27 @@ internal class ListTarget {
 	}
 
 	/** Where a list of [count] rows is laid out next, or `null` to keep it where it is. */
-	fun next(count: Int): Place? = asked?.let { if (it.row < count) it else End } ?: Start.takeIf { atStart }
+	fun next(count: Int): Place? = when (val asked = asked) {
+		is Row -> if (asked.row < count) asked else End
+		is Reveal -> asked.copy(row = min(asked.row, count - 1)).takeIf { count > 0 }
+		null -> null
+	} ?: Start.takeIf { atStart }
 
 	sealed interface Place
 
+	/** Where the app asked for a list to be, at a row of it, which a splice moves. */
+	sealed interface Asked : Place {
+		val row: Int
+	}
+
 	/** With the top of [row] [offset] pixels above the top of the list. */
-	data class Row(val row: Int, val offset: Int) : Place
+	data class Row(override val row: Int, val offset: Int) : Asked
+
+	/**
+	 * With [row] in full sight: at [at], a `Wire.RevealAt`, along the list if it is [moving], and
+	 * otherwise where it is if it is in full sight there.
+	 */
+	data class Reveal(override val row: Int, val at: Int, val moving: Boolean) : Asked
 
 	/** With its last row at its bottom. */
 	data object End : Place

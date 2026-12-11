@@ -750,3 +750,74 @@ fn an_app_that_is_behind_is_told_only_of_where_the_host_last_had_the_list() {
 	drop(event_sender);
 	app_thread.join().expect("the app does not panic");
 }
+
+#[test]
+fn a_list_reveals_the_item_that_its_state_is_asked_to_reveal_and_the_state_says_where_once_the_host_does()
+ {
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	open(&mut app, &state);
+	app.list_scroll(LIST, 1, 10..22, 0.);
+	app.take_batches();
+
+	app.update(|_| state.scroll_to_reveal_item(40));
+	assert_eq!(batches(&mut app), [[
+		"ListReveal { node: NodeId(1), version: 2, row: 40, at: Nearest }"
+	]]);
+	assert_eq!(
+		state.logical_scroll_top(),
+		offset(10, 0.),
+		"the host has yet to say where that took the list"
+	);
+
+	app.list_scroll(LIST, 1, 12..24, 0.);
+	assert_eq!(
+		state.logical_scroll_top(),
+		offset(10, 0.),
+		"the host scrolled the list before it revealed the item"
+	);
+	app.list_scroll(LIST, 2, 29..41, 5.);
+	assert_eq!(state.logical_scroll_top(), offset(29, 5.));
+
+	app.update(|_| state.scroll_to_reveal_item(usize::MAX));
+	assert_eq!(
+		batches(&mut app),
+		[["ListReveal { node: NodeId(1), version: 3, row: 100, at: Nearest }"]],
+		"an item past the last is the end of the list"
+	);
+}
+
+#[test]
+fn a_list_reveals_the_item_its_state_was_asked_to_reveal_where_the_splices_since_moved_it() {
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	state.scroll_to_reveal_item(40);
+	state.splice(0..0, 10);
+	let log = open(&mut app, &state);
+	let ops = batches(&mut app).concat();
+	assert_eq!(
+		ops.last().map(String::as_str),
+		Some("ListReveal { node: NodeId(1), version: 2, row: 50, at: Nearest }"),
+		"a list that starts to show the state reveals the item"
+	);
+
+	app.update(|_| {
+		state.scroll_to_reveal_item(40);
+		state.splice(0..0, 10);
+	});
+	assert_eq!(batches(&mut app), [[
+		"ListSplice { node: NodeId(1), version: 3, start: 0, removed: 0, inserted: 10 }",
+		"ListReveal { node: NodeId(1), version: 4, row: 50, at: Nearest }",
+	]]);
+
+	app.list_scroll(LIST, 4, 39..51, 2.);
+	hide(&mut app, &log, true);
+	app.take_batches();
+	hide(&mut app, &log, false);
+	let ops = batches(&mut app).concat();
+	assert_eq!(
+		ops.last().map(String::as_str),
+		Some("ListScrollTo { node: NodeId(1), version: 2, row: 39, offset: 2.0 }"),
+		"once the host says where the list is, a list that starts to show the state starts there"
+	);
+}
