@@ -6,7 +6,8 @@ use crate::{App, InteractiveElement, Window};
 pub trait FocusWithinElement: InteractiveElement {
 	/// Bind the given callback to input focus that moves into this element or out of it: it is
 	/// called with `true` when the host gives focus to the view of this element or of one inside
-	/// it while none of them had it, and with `false` when focus then leaves them all.
+	/// it while none of them had it, and with `false` when focus then leaves them all, or the host
+	/// that gave it detaches.
 	///
 	/// The element that has focus need not track a [`FocusHandle`](crate::FocusHandle), as a
 	/// button that a key moved focus to tracks none, so this tells an element what

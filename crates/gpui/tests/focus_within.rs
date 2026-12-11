@@ -3,7 +3,10 @@
 
 use std::mem;
 
-use gpui::native::{AccessibleElement, FocusWithinElement, NodeId, TestApp};
+use gpui::native::{
+	AccessibleElement, AttachmentId, Environment, FocusWithinElement, HostEvent, NodeId, TestApp,
+	overlay,
+};
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, Window, WindowOptions, div};
 
@@ -49,6 +52,11 @@ fn show(app: &mut TestApp, screen: &Entity<Screen>, build: fn(&mut Context<Scree
 fn focus(app: &mut TestApp, screen: &Entity<Screen>, tag: Option<&str>) -> Vec<String> {
 	let node: Option<NodeId> = tag.map(|tag| app.find_tag(tag).expect("the element is shown"));
 	app.focus_changed(node);
+	logged(app, screen)
+}
+
+/// What the listeners logged since this was last asked.
+fn logged(app: &mut TestApp, screen: &Entity<Screen>) -> Vec<String> {
 	app.update(|cx| screen.update(cx, |screen, _| mem::take(&mut screen.log)))
 }
 
@@ -144,4 +152,52 @@ fn an_element_is_told_focus_left_it_when_the_element_that_had_focus_in_it_is_gon
 
 	show(&mut app, &screen, without_button);
 	assert_eq!(focus(&mut app, &screen, None), ["card false"]);
+}
+
+#[test]
+fn an_element_in_an_overlay_is_inside_the_element_that_the_overlay_is_in() {
+	fn screen(cx: &mut Context<Screen>) -> AnyElement {
+		div()
+			.child(
+				div()
+					.on_focus_within(log_focus("anchor", cx))
+					.child(overlay().child(button("in overlay"))),
+			)
+			.child(button("outside"))
+			.into_any_element()
+	}
+
+	let mut app = TestApp::new();
+	let screen = open(&mut app, screen);
+
+	assert_eq!(focus(&mut app, &screen, Some("in overlay")), [
+		"anchor true"
+	]);
+	assert_eq!(focus(&mut app, &screen, Some("outside")), ["anchor false"]);
+}
+
+#[test]
+fn an_element_is_told_focus_left_it_when_the_host_that_had_focus_detaches() {
+	fn screen(cx: &mut Context<Screen>) -> AnyElement {
+		div()
+			.on_focus_within(log_focus("card", cx))
+			.child(button("a"))
+			.into_any_element()
+	}
+
+	let mut app = TestApp::new();
+	let screen = open(&mut app, screen);
+	assert_eq!(focus(&mut app, &screen, Some("a")), ["card true"]);
+
+	app.send(HostEvent::Detached {
+		attachment: AttachmentId(1),
+	});
+	assert_eq!(logged(&mut app, &screen), ["card false"]);
+
+	app.send(HostEvent::Attached {
+		attachment: AttachmentId(2),
+		environment: Environment::default(),
+	});
+	assert_eq!(focus(&mut app, &screen, None), Vec::<String>::new());
+	assert_eq!(focus(&mut app, &screen, Some("a")), ["card true"]);
 }
