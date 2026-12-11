@@ -1,11 +1,15 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Activity
+import android.content.ClipboardManager
 import android.os.SystemClock
 import android.text.Spanned
 import android.text.style.ClickableSpan
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
@@ -14,6 +18,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,8 +26,10 @@ import org.junit.runner.RunWith
 /**
  * A tap on a part of a paragraph that the app made clickable clicks that part wherever it is drawn: on any line it is
  * broken over, as an image, or from right to left. A tap on the rest of the paragraph goes to what is around it, and a
- * finger that scrolls the page from a part clicks nothing. The app outlives the activities of earlier tests, so each
- * test clears the line and scrolls the page back before it starts.
+ * finger that scrolls the page from a part clicks nothing. A long press on a word of a paragraph that the app made
+ * selectable selects the word, with handles that move its ends and a floating menu that copies it, and a finger that
+ * scrolls the page from it selects nothing. The app outlives the activities of earlier tests, so each test clears the
+ * line and scrolls the page back before it starts.
  */
 @RunWith(AndroidJUnit4::class)
 class ParagraphsTest {
@@ -75,21 +82,7 @@ class ParagraphsTest {
 	fun aFingerThatScrollsThePageFromALinkClicksNothing() {
 		show { scenario, texts ->
 			val terms = texts.of(TERMS)
-			val x = terms.bounds.left + 4 * DP
-			val y = terms.bounds.bottom - 4 * DP
-			val down = SystemClock.uptimeMillis()
-			send(MotionEvent.ACTION_DOWN, down, x, y)
-			for (step in 1..10) send(MotionEvent.ACTION_MOVE, down, x, y - step * 20 * DP)
-			// The finger rests before it lifts, so that the page does not fling on past where the test scrolls it back to.
-			SystemClock.sleep(150)
-			send(MotionEvent.ACTION_MOVE, down, x, y - 200 * DP)
-			send(MotionEvent.ACTION_UP, down, x, y - 200 * DP)
-			// A tap on a page that still moves stops it and clicks nothing.
-			await("the page to scroll and stop") {
-				val scrolled = onActivity(scenario) { page(it).scrollY }
-				SystemClock.sleep(100)
-				scrolled > 0 && onActivity(scenario) { page(it).scrollY } == scrolled
-			}
+			scrollFrom(scenario, terms.bounds.left + 4 * DP, terms.bounds.bottom - 4 * DP)
 			onActivity(scenario) { page(it).scrollTo(0, 0) }
 			val mention = texts(scenario) { it.any { text -> text.text == MENTION } }.of(MENTION)
 			tapAt(mention.bounds.left + 4 * DP, mention.bounds.exactCenterY())
@@ -104,7 +97,7 @@ class ParagraphsTest {
 			servicesOn(scenario)
 			var node: AccessibilityNodeInfo? = null
 			await("a service to see $MENTION") {
-				node = find(automation.rootInActiveWindow)
+				node = find(automation.rootInActiveWindow, MENTION)
 				node != null
 			}
 			val text = checkNotNull(node).text as Spanned
@@ -115,11 +108,135 @@ class ParagraphsTest {
 		}
 	}
 
-	/** The accessibility node in [node] that reads [MENTION]. */
-	private fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+	@Test
+	fun aLongPressSelectsTheWordUnderTheFingerAndATapOnTheTextEndsTheSelection() {
+		show { scenario, texts ->
+			menusOn(scenario)
+			val quote = texts.of(QUOTE)
+			longPress(quote.bounds.right - 4 * DP, quote.bounds.bottom - 4 * DP)
+			awaitMenu(android.R.string.copy)
+			// The menu is over the line above the selection.
+			tapAt(quote.bounds.left + 4 * DP, quote.bounds.bottom - 4 * DP)
+			await("the menu to go") { menuItem(android.R.string.copy) == null }
+			longPress(quote.bounds.right - 4 * DP, quote.bounds.bottom - 4 * DP)
+			clickMenu(android.R.string.copy)
+			copied(scenario, "it")
+			await("the menu to go once it copies") { menuItem(android.R.string.copy) == null }
+		}
+	}
+
+	@Test
+	fun theStartHandleOfASelectionMovesItsStartToTheLineAbove() {
+		show { scenario, texts ->
+			menusOn(scenario)
+			val quote = texts.of(QUOTE)
+			longPress(quote.bounds.left + 4 * DP, quote.bounds.bottom - 4 * DP)
+			awaitMenu(android.R.string.copy)
+			// The start handle hangs from the bottom of the line under where the selection starts, and points left.
+			val x = quote.bounds.left - 4 * DP
+			val y = quote.bounds.bottom + 10 * DP
+			val line = quote.bounds.height() / 2f
+			val down = SystemClock.uptimeMillis()
+			send(MotionEvent.ACTION_DOWN, down, x, y)
+			for (step in 1..5) send(MotionEvent.ACTION_MOVE, down, x, y - step * line / 5)
+			send(MotionEvent.ACTION_UP, down, x, y - line)
+			clickMenu(android.R.string.copy)
+			copied(scenario, "Hold a word\nto")
+		}
+	}
+
+	@Test
+	fun selectAllCopiesAnImageAsTheTextOfItsRange() {
+		show { scenario, texts ->
+			menusOn(scenario)
+			val wave = texts.of(WAVE)
+			longPress(wave.bounds.right - 4 * DP, wave.bounds.exactCenterY())
+			clickMenu(android.R.string.selectAll)
+			clickMenu(android.R.string.copy)
+			copied(scenario, WAVE)
+		}
+	}
+
+	@Test
+	fun aFingerThatScrollsThePageFromASelectableTextSelectsNothing() {
+		show { scenario, texts ->
+			menusOn(scenario)
+			val quote = texts.of(QUOTE)
+			scrollFrom(scenario, quote.bounds.exactCenterX(), quote.bounds.exactCenterY())
+			SystemClock.sleep(ViewConfiguration.getLongPressTimeout() + 200L)
+			assertNull("a menu over a selection", menuItem(android.R.string.copy))
+		}
+	}
+
+	/** The accessibility node in [node] that reads [text]. */
+	private fun find(node: AccessibilityNodeInfo?, text: String): AccessibilityNodeInfo? {
 		if (node == null) return null
-		if (node.text?.toString() == MENTION) return node
-		return (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it)) }
+		if (node.text?.toString() == text) return node
+		return (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it), text) }
+	}
+
+	/**
+	 * Has the tests' own accessibility service see the windows of floating menus, which it then does in the tests after
+	 * too, and empties the clipboard, which keeps what an earlier run copied.
+	 */
+	private fun menusOn(scenario: ActivityScenario<GpuiActivity>) {
+		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+		val info = automation.serviceInfo
+		info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+		automation.serviceInfo = info
+		servicesOn(scenario)
+		onActivity(scenario) { clipboard(it).clearPrimaryClip() }
+	}
+
+	/** The item of a floating menu that reads [label], if the tests' own service sees one. */
+	private fun menuItem(label: Int): AccessibilityNodeInfo? {
+		val text = InstrumentationRegistry.getInstrumentation().targetContext.getString(label)
+		return InstrumentationRegistry.getInstrumentation().uiAutomation.windows.firstNotNullOfOrNull { find(it.root, text) }
+	}
+
+	private fun awaitMenu(label: Int): AccessibilityNodeInfo {
+		var item: AccessibilityNodeInfo? = null
+		await("a floating menu to show ${InstrumentationRegistry.getInstrumentation().targetContext.getString(label)}") {
+			item = menuItem(label)
+			item != null
+		}
+		return checkNotNull(item)
+	}
+
+	/** Clicks the item of a floating menu that reads [label], once it shows: its text is in a view in the button. */
+	private fun clickMenu(label: Int) {
+		generateSequence(awaitMenu(label)) { it.parent }.first { it.isClickable }.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+	}
+
+	private fun clipboard(activity: Activity) = activity.getSystemService(ClipboardManager::class.java)
+
+	/** Waits until the clipboard holds [text]. */
+	private fun copied(scenario: ActivityScenario<GpuiActivity>, text: String) = await("$text on the clipboard") {
+		onActivity(scenario) { clipboard(it).primaryClip?.getItemAt(0)?.text?.toString() } == text
+	}
+
+	private fun longPress(x: Float, y: Float) {
+		val down = SystemClock.uptimeMillis()
+		send(MotionEvent.ACTION_DOWN, down, x, y)
+		SystemClock.sleep(ViewConfiguration.getLongPressTimeout() + 200L)
+		send(MotionEvent.ACTION_UP, down, x, y)
+	}
+
+	/** Scrolls the page with a finger that comes down at ([x], [y]) and moves up, and waits until the page stops. */
+	private fun scrollFrom(scenario: ActivityScenario<GpuiActivity>, x: Float, y: Float) {
+		val down = SystemClock.uptimeMillis()
+		send(MotionEvent.ACTION_DOWN, down, x, y)
+		for (step in 1..10) send(MotionEvent.ACTION_MOVE, down, x, y - step * 20 * DP)
+		// The finger rests before it lifts, so that the page does not fling on past where the test scrolls it back to.
+		SystemClock.sleep(150)
+		send(MotionEvent.ACTION_MOVE, down, x, y - 200 * DP)
+		send(MotionEvent.ACTION_UP, down, x, y - 200 * DP)
+		// A tap on a page that still moves stops it and clicks nothing.
+		await("the page to scroll and stop") {
+			val scrolled = onActivity(scenario) { page(it).scrollY }
+			SystemClock.sleep(100)
+			scrolled > 0 && onActivity(scenario) { page(it).scrollY } == scrolled
+		}
 	}
 
 	/** Runs [test] with the texts on screen, once nothing is clicked and the page is scrolled to its top. */
@@ -130,7 +247,7 @@ class ParagraphsTest {
 				click(it, line)
 				page(it).scrollTo(0, 0)
 			}
-			val texts = texts(scenario) { it.size == 5 && it[0].text == NOTHING }
+			val texts = texts(scenario) { it.size == 6 && it[0].text == NOTHING }
 			test(scenario, texts)
 		}
 	}
@@ -169,6 +286,7 @@ class ParagraphsTest {
 		const val TERMS = "Read the terms\nof service that apply here"
 		const val WAVE = ":wave: wave back"
 		const val HEBREW = "קישור ועוד מילים"
+		const val QUOTE = "Hold a word\nto copy it"
 		val DP = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
 	}
 }

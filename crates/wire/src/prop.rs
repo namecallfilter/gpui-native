@@ -435,6 +435,9 @@ props! {
 	/// The parts of a text node's text that a host reports taps on, each by its place in this
 	/// list. A touch that comes down on none of them is left to the views around the node.
 	ClickableRanges = 234 => TextRanges<'text> = TextRanges::NONE,
+	/// Whether a long press on a text node's text selects the word under the finger, with a handle
+	/// at each end of the selection that moves it and a menu that copies or shares it.
+	Selectable = 235 => bool = false,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

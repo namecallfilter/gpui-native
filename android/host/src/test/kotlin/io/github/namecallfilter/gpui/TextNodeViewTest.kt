@@ -23,6 +23,11 @@ class TextNodeViewTest {
 		assertEquals(6, shownOffset(runs, 13, atStart = false))
 	}
 
+	@Test
+	fun anOffsetInWhatIsDrawnIsAfterAllOfEachImageBeforeItInTheText() {
+		assertEquals(listOf(0, 1, 2, 8, 9, 10, 16), (0..6).map { textOffset(runs, it) })
+	}
+
 	private fun image(start: Int, end: Int) =
 		Wire.TextRun(start, end, null, null, null, null, null, null, null, Wire.InlineImage("wave.png", 20f, 20f))
 

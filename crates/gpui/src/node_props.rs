@@ -251,6 +251,7 @@ struct TextProps {
 	runs: wire::TextRunsBuf,
 	/// The parts of the text that a host reports taps on.
 	clickable: wire::TextRangesBuf,
+	selectable: bool,
 	/// Where the host loads the images in `runs` from.
 	images: Vec<ImageLocation>,
 }
@@ -956,7 +957,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 159] {
+	fn props(&self) -> [Prop<'_>; 160] {
 		self.props_with_style(&self.style)
 	}
 
@@ -969,7 +970,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 159] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 160] {
 		let Self {
 			style: _,
 			text,
@@ -1144,6 +1145,7 @@ impl NodeProps {
 			Prop::Blur(style.blur),
 			Prop::AutofillHints(&input.autofill_hints),
 			Prop::ClickableRanges(text.clickable.as_records()),
+			Prop::Selectable(text.selectable),
 			Prop::NativeViewName(native_view),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -1346,6 +1348,7 @@ impl StyleProps {
 
 impl TextProps {
 	fn lower(text: StyledText, clickable: &[Range<usize>], style: &TextStyle) -> Self {
+		let selectable = text.selectable;
 		let (text, runs, images) = text.into_runs(style);
 		// A host counts a text in UTF-16 code units.
 		let units = |byte: usize| {
@@ -1388,6 +1391,7 @@ impl TextProps {
 			background: text_background(style.background_color),
 			runs: wire::TextRunsBuf::default(),
 			clickable: clickable_units,
+			selectable,
 			images: images
 				.iter()
 				.map(|(_, image)| image.source.location())

@@ -1,5 +1,6 @@
 //! The text style a text resolves to reaches the host as the props of its node, the runs of a
-//! styled text as what each has of another style, and its inline images as runs that have them.
+//! styled text as what each has of another style, its inline images as runs that have them, and
+//! whether it is selectable.
 
 mod batches;
 mod support;
@@ -665,4 +666,23 @@ fn an_inline_image_that_ends_past_its_text_is_refused() {
 #[should_panic(expected = "invalid inline image 0..1")]
 fn an_inline_image_that_ends_inside_a_character_is_refused() {
 	let _ = StyledText::new("\u{e9}").with_inline_images([(0..1, wave())]);
+}
+
+#[test]
+fn a_selectable_text_is_sent_as_one_until_a_render_makes_it_not() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		StyledText::new("Copy me").selectable().into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Text }",
+		"SetProps { node: NodeId(0), props: [Set(Text(\"Copy me\")), Set(Selectable(true))] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+	support::show(&mut app, &screen, || {
+		StyledText::new("Copy me").into_any_element()
+	});
+	assert_eq!(batches::batches(&mut app), [[
+		"SetProps { node: NodeId(0), props: [Reset(Selectable)] }"
+	]]);
 }

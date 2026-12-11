@@ -2844,6 +2844,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? TextNodeView)?.clickableRanges(value)
 		}
 
+		override fun selectable(value: Boolean) {
+			(view as? TextNodeView)?.selectable(value)
+		}
+
 		override fun clickable(value: Boolean) {
 			if (value) {
 				val node = node
