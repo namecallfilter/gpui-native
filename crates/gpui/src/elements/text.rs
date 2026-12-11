@@ -1,6 +1,7 @@
 // `StyledText` is adapted from gpui 0.2.2, `src/elements/text.rs`. The rest is written for this
 // engine.
 
+use std::mem;
 use std::ops::Range;
 
 use crate::element::seal::Sealed;
@@ -8,8 +9,8 @@ use crate::element::{ElementKind, NodeElement};
 use crate::listeners::ElementListener;
 use crate::native::InlineImage;
 use crate::{
-	AnyElement, App, Element, ElementId, HighlightStyle, IntoElement, SharedString, TextRun,
-	TextStyle, Window,
+	AnyElement, App, Element, ElementId, HighlightStyle, IntoElement, Pixels, SharedString, Size,
+	TextRun, TextStyle, Window,
 };
 
 type InlineImages = Vec<(Range<usize>, InlineImage)>;
@@ -153,6 +154,29 @@ impl StyledText {
 		}
 		self.inline_images = images;
 		self
+	}
+
+	/// This text with an image that draws nothing in the place of each range of `sizes`, as large
+	/// as the size it comes with, among its inline images.
+	///
+	/// # Panics
+	///
+	/// Panics as [`with_images`](Self::with_images) does for the ranges and the images'.
+	pub(crate) fn with_placeholders(
+		mut self, sizes: impl IntoIterator<Item = (Range<usize>, Size<Pixels>)>,
+	) -> Self {
+		let mut images = mem::take(&mut self.inline_images);
+		images.extend(
+			sizes
+				.into_iter()
+				.map(|(range, size)| (range, InlineImage::placeholder(size))),
+		);
+		images.sort_by_key(|(range, _)| range.start);
+		self.with_images(images)
+	}
+
+	pub(crate) fn text(&self) -> &str {
+		&self.text
 	}
 
 	fn compute_runs(

@@ -18,6 +18,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,8 +29,10 @@ import org.junit.runner.RunWith
  * broken over, as an image, or from right to left. A tap on the rest of the paragraph goes to what is around it, and a
  * finger that scrolls the page from a part clicks nothing. A long press on a word of a paragraph that the app made
  * selectable selects the word, with handles that move its ends and a floating menu that copies it, and a finger that
- * scrolls the page from it selects nothing. The app outlives the activities of earlier tests, so each test clears the
- * line and scrolls the page back before it starts.
+ * scrolls the page from it selects nothing. An element that the app shows in the place of a part of a paragraph is
+ * drawn there, between the words of its line, and a tap on it clicks it, while one on a line that a clamp cuts is not
+ * shown. The app outlives the activities of earlier tests, so each test clears the line and scrolls the page back
+ * before it starts.
  */
 @RunWith(AndroidJUnit4::class)
 class ParagraphsTest {
@@ -168,6 +171,26 @@ class ParagraphsTest {
 		}
 	}
 
+	@Test
+	fun aButtonInAParagraphIsDrawnOnTheLineOfItsPlaceAfterTheWordsBeforeItAndATapClicksIt() {
+		show { scenario, texts ->
+			val like = texts.of(LIKE)
+			val button = texts.of(LIKE_BUTTON)
+			val where = "the button at ${button.bounds} in the paragraph at ${like.bounds}"
+			assertTrue(where, button.bounds.exactCenterY() > like.bounds.exactCenterY() && button.bounds.bottom <= like.bounds.bottom)
+			assertTrue(where, button.bounds.left > like.bounds.left + 20 * DP)
+			tap(button)
+			clicked(scenario, "Liked")
+		}
+	}
+
+	@Test
+	fun aBadgeOnALineThatAClampCutsIsNotShown() {
+		show { scenario, _ ->
+			assertFalse("the badge shows", onActivity(scenario) { textView(it, CUT_BADGE).isShown })
+		}
+	}
+
 	/** The accessibility node in [node] that reads [text]. */
 	private fun find(node: AccessibilityNodeInfo?, text: String): AccessibilityNodeInfo? {
 		if (node == null) return null
@@ -247,7 +270,7 @@ class ParagraphsTest {
 				click(it, line)
 				page(it).scrollTo(0, 0)
 			}
-			val texts = texts(scenario) { it.size == 6 && it[0].text == NOTHING }
+			val texts = texts(scenario) { it.size == 9 && it[0].text == NOTHING }
 			test(scenario, texts)
 		}
 	}
@@ -287,6 +310,9 @@ class ParagraphsTest {
 		const val WAVE = ":wave: wave back"
 		const val HEBREW = "קישור ועוד מילים"
 		const val QUOTE = "Hold a word\nto copy it"
+		const val LIKE = "Tap the button\nto :like: this"
+		const val LIKE_BUTTON = "Like"
+		const val CUT_BADGE = "New"
 		val DP = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
 	}
 }

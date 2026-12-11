@@ -237,6 +237,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The value that a back gesture moves while back goes to each node that names one, which has a back handler. */
 	private val backValues = SparseIntArray()
 
+	/** Where in the text of its parent's first child each node that is drawn in the place of an inline image of it is. */
+	private val inlineAt = SparseIntArray()
+
 	/** The node that back went to as the back gesture under way started, until the gesture moves a value or ends. */
 	private var backStart: Int? = null
 
@@ -1583,6 +1586,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		taps.forget(node)
 		hover.forget(node)
 		backHandlers.delete(node)
+		inlineAt.delete(node)
 		backValues.delete(node)
 		rowLists.delete(node)
 		tabOrder.forget(node)
@@ -2129,13 +2133,29 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	 * in the view that they are in.
 	 */
 	private fun placeIn(node: Int, left: Int, top: Int, within: Int) {
-		for (child in children[node] ?: return) {
+		val listed = children[node] ?: return
+		for (child in listed) {
+			if (inlineAt.indexOfKey(child) >= 0) placeInline(child, listed[0])
 			when (val view = nodes[child]) {
 				null -> placeIn(child, left + leftOf(child, within), top + frames[4 * child + 1].toInt(), frames[4 * child + 2].toInt())
 				is OverlayView -> Unit
 				else -> place(view, left, top, within)
 			}
 		}
+	}
+
+	/**
+	 * Moves the frame of [node] to where [text], a node placed before it, draws the inline image that the node is drawn
+	 * in the place of, and hides the node's view while the text does not show the image.
+	 */
+	private fun placeInline(node: Int, text: Int) {
+		val textView = nodes[text] as? TextNodeView ?: return
+		val image = textView.imageBounds(inlineAt[node])
+		nodes[node]?.visibility = if (image == null) INVISIBLE else VISIBLE
+		if (image == null) return
+		val at = 4 * node
+		frames[at] = frames[4 * text] + if (rtl) textView.width - image.right else image.left
+		frames[at + 1] = frames[4 * text + 1] + image.centerY() - frames[at + 3] / 2
 	}
 
 	/** How far the frame of [node] is from the left of the space [within] pixels wide that it was laid out in. */
@@ -3196,6 +3216,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun autofillHints(value: String) {
 			(view as? TextInputView)?.autofillHints(value)
+		}
+
+		override fun inlineAt(value: Int?) {
+			if (value == null) inlineAt.delete(node) else inlineAt.put(node, value)
 		}
 
 		override fun inputMask(value: String) {

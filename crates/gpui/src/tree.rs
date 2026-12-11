@@ -1003,9 +1003,10 @@ impl Commit<'_> {
 			NodeElement::Div {
 				interactivity,
 				children,
+				inline_at,
 			} => {
-				let unchanged = |props, _: &TextStyle| props;
-				let made = self.interactive(existing, kind, interactivity, unchanged, text, around);
+				let placed = |props: NodeProps, _: &TextStyle| props.with_inline_at(inline_at);
+				let made = self.interactive(existing, kind, interactivity, placed, text, around);
 				Made {
 					held: Held::Children(children),
 					..made

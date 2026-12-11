@@ -1,7 +1,8 @@
 use std::ops::Range;
 
+use super::{InlineElement, TextWithElements};
 use crate::element::seal::Sealed;
-use crate::{ImageSource, Pixels, Size, StyledText};
+use crate::{ImageSource, Pixels, SharedUri, Size, StyledText};
 
 /// An image that a text shows in the place of a part of it, as a chat app shows an emote.
 #[derive(Debug, Clone, PartialEq)]
@@ -26,6 +27,14 @@ impl InlineImage {
 		);
 		Self {
 			source: source.into(),
+			size,
+		}
+	}
+
+	/// An image that draws nothing and takes `size` on its line.
+	pub(crate) fn placeholder(size: Size<Pixels>) -> Self {
+		Self {
+			source: SharedUri::default().into(),
 			size,
 		}
 	}
@@ -70,6 +79,37 @@ pub trait StyledTextExt: Sealed {
 		self, images: impl IntoIterator<Item = (Range<usize>, InlineImage)>,
 	) -> Self;
 
+	/// Shows each of `elements` in the place of the range of bytes of the text that it comes
+	/// with, as Compose's `InlineTextContent` does. No two of the ranges, nor one of them and an
+	/// inline image of the text, overlap.
+	///
+	/// An element takes the place of its range as an inline image of its size does, and is laid
+	/// out in a box of that size. The returned element is a div that holds the text and the
+	/// boxes, and the host moves each box to where the text draws its range once the div is laid
+	/// out: the layout itself, and so a frame that follows a box's, puts the box under the text.
+	/// A box is not drawn while a line clamp or an ellipsis cuts the text before its range. The
+	/// text of the range is what an accessibility service reads in the element's place, and the
+	/// element is read on its own.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// use gpui::native::{InlineElement, StyledTextExt};
+	/// use gpui::{ParentElement, StyledText, div, px, size};
+	///
+	/// let badge = InlineElement::new(div().child("new"), size(px(40.), px(20.)));
+	/// let line = StyledText::new("A [new] feature").with_inline_elements([(2..7, badge)]);
+	/// ```
+	///
+	/// # Panics
+	///
+	/// Panics if a range is empty, overlaps another or one of the text's inline images, ends
+	/// past the text, or starts or ends between the bytes of a character.
+	#[must_use]
+	fn with_inline_elements(
+		self, elements: impl IntoIterator<Item = (Range<usize>, InlineElement)>,
+	) -> TextWithElements;
+
 	/// Lets a long press on the text select the word under the finger, as Android's selectable
 	/// text does. A handle at each end of the selection moves that end, and Android's floating
 	/// menu over it copies the selection to the clipboard, shares it or selects all of the text.
@@ -87,6 +127,12 @@ impl StyledTextExt for StyledText {
 		self, images: impl IntoIterator<Item = (Range<usize>, InlineImage)>,
 	) -> Self {
 		self.with_images(images.into_iter().collect())
+	}
+
+	fn with_inline_elements(
+		self, elements: impl IntoIterator<Item = (Range<usize>, InlineElement)>,
+	) -> TextWithElements {
+		TextWithElements::new(self, elements.into_iter().collect())
 	}
 
 	fn selectable(mut self) -> Self {

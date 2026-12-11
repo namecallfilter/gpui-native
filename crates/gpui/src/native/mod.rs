@@ -41,6 +41,7 @@ mod host_event;
 mod host_request;
 mod host_strings;
 mod image_element;
+mod inline_element;
 mod inline_image;
 mod intents;
 mod keyboard;
@@ -116,6 +117,7 @@ pub use host_request::{
 };
 pub use host_strings::HostStrings;
 pub use image_element::ImageElement;
+pub use inline_element::{InlineElement, TextWithElements};
 pub use inline_image::{InlineImage, StyledTextExt};
 pub use intents::{
 	CheckPermissions, Intent, Intents, MediaKind, PermissionStatus, PickFiles, PickMedia,

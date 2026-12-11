@@ -37,3 +37,23 @@ fn each_part_clicked_is_named_after_those_before_it() {
 	app.click_text(terms, 0);
 	assert!(shows(&mut app, "Mention, Terms"));
 }
+
+/// The node that `bytes` lists `child` among the children of.
+fn parent(bytes: &[u8], child: NodeId) -> Option<NodeId> {
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	batch.ops().find_map(|op| match op {
+		Op::SetChildren { node, mut children } => children.any(|id| id == child).then_some(node),
+		_ => None,
+	})
+}
+
+#[test]
+fn a_button_in_a_paragraph_is_clicked_as_one_outside_it_is() {
+	let mut app = TestApp::new();
+	app.update(paragraphs::open)
+		.expect("the app has no window yet");
+	let opened = app.take_batches();
+	let label = node(&opened[0], |prop| *prop == Prop::Text("Like")).expect("the page shows it");
+	app.click(parent(&opened[0], label).expect("the label is in the button"));
+	assert!(shows(&mut app, "Liked"));
+}

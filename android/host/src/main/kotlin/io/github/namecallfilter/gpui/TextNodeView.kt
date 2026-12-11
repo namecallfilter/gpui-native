@@ -363,6 +363,21 @@ internal class TextNodeView(
 	/** How far right of this view's left edge [layout] is drawn: text wider than the view goes past the edge it ends at. */
 	private fun drawnFrom(layout: Layout): Float = if (rtl) (width - layout.width).toFloat() else 0f
 
+	/**
+	 * Where this view draws the inline image whose run starts at [offset] of the text, with the top and bottom of its line,
+	 * or null if it does not draw it, as where its ellipsis or line clamp cuts the text before the image.
+	 */
+	fun imageBounds(offset: Int): RectF? {
+		val layout = layoutFor(width)
+		val shown = shownOffset(runs, offset, atStart = true)
+		if (shown >= shownEnd(layout)) return null
+		val image = content().getSpans(shown, shown + 1, InlineImage::class.java).firstOrNull() ?: return null
+		val line = layout.getLineForOffset(shown)
+		val edge = drawnFrom(layout) + layout.getPrimaryHorizontal(shown)
+		val left = if (layout.isRtlCharAt(shown)) edge - image.width else edge
+		return RectF(left, layout.getLineTop(line).toFloat(), left + image.width, layout.getLineBottom(line).toFloat())
+	}
+
 	/** Where the text that [layout] draws ends in [content]: where its ellipsis or line clamp cuts it, if it has one. */
 	private fun shownEnd(layout: Layout): Int {
 		val last = min(layout.lineCount, maxLines) - 1
@@ -689,7 +704,7 @@ internal class TextNodeView(
 	 * fits in its size, keeping its ratio, with its middle at the middle of its line.
 	 */
 	private inner class InlineImage(val image: Wire.InlineImage) : ReplacementSpan() {
-		private val width = pixels(image.width)
+		val width = pixels(image.width)
 		val height = pixels(image.height)
 
 		/** The image, unless it has nothing to load. Coil cannot load an image to a size with no area. */

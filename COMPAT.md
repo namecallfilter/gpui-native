@@ -1229,6 +1229,16 @@ features and font fallbacks.
   one as it plays an `img`'s, while some of the text is in sight. An image that a changed text still has is
   kept, and plays on. Nothing is drawn in an image's place until it is loaded, and the text is laid out before,
   so loading it changes nothing else.
+- **Inline elements**, which GPUI lacks, are given to a `StyledText` with
+  `gpui::native::StyledTextExt::with_inline_elements`, as Compose's `InlineTextContent` puts a button or a chip
+  in a paragraph. Each element comes with a size in `px`, and takes the place of its range of the text as an
+  inline image of that size does, in a box of that size. What `with_inline_elements` returns is an element that
+  holds the text and the boxes, and the host moves each box to where the text draws its range after the layout:
+  a length that follows the frame of an element in a box, with `track_frame`, follows the box under the text,
+  where the layout puts it. A box is hidden while the text's ellipsis or line clamp cuts its range off. An
+  element in a box takes touches and focus as one anywhere else does. An accessibility service reads the text
+  of the range in its place and the element on its own, and a selection copies the text of the range. What
+  `with_inline_elements` returns is not a `StyledText`, so an `InteractiveText` has no inline elements.
 - **Clickable text:** the host finds which ranges of an `InteractiveText` a tap is on, where GPUI compares the
   indexes of the characters under a mouse down and a mouse up. A finger that comes down on a range and lifts
   within Android's touch slop clicks it, and `on_click`'s listener is called once for each range drawn where the

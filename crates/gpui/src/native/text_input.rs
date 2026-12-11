@@ -552,7 +552,7 @@ impl InputNode {
 }
 
 /// How long `text` is in UTF-16 code units, as a host counts a text.
-fn utf16_len(text: &str) -> u32 {
+pub(super) fn utf16_len(text: &str) -> u32 {
 	u32::try_from(text.encode_utf16().count()).expect("a text on the wire is shorter than 4 GiB")
 }
 
