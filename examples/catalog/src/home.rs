@@ -102,6 +102,7 @@ impl Home {
 		let chip = |id: usize, label: &'static str, category: Option<Category>| {
 			let selected = self.category == category;
 			FilterChip::new(("category", id), label, selected)
+				.flex_none()
 				.when(selected, |chip| chip.leading_icon(symbols::CHECK.svg()))
 				.on_click(cx.listener(move |home, _, _, cx| {
 					home.category = if home.category == category {
@@ -176,7 +177,7 @@ impl Home {
 			.min_w_0()
 			.on_click(move |_, _, cx| shell.open(component, cx))
 			.child(
-				div().p(px(8.)).child(
+				div().w_full().p(px(8.)).child(
 					div()
 						.flex()
 						.items_center()

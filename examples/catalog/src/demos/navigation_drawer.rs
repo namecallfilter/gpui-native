@@ -144,7 +144,7 @@ impl Render for NavigationDrawer {
 			.child(ui.sample(
 				"Modal navigation drawer",
 				"Destinations in a sheet that slides over the screen, with a scrim behind it. Back and a tap on the scrim close it.",
-				div().flex().flex_col().mx(px(-20.)).child(launcher),
+				Ui::full_width().child(launcher),
 			))
 			.when(self.open, |column| column.child(self.screen(&ui, cx)))
 	}

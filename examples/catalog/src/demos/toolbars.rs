@@ -215,15 +215,7 @@ impl Render for Toolbars {
 						.flex()
 						.items_center()
 						.gap_x(px(16.))
-						.child(
-							div()
-								.flex_1()
-								.min_w_0()
-								.flex()
-								.flex_col()
-								.mx(px(-20.))
-								.children(ui.rows(3)),
-						)
+						.child(Ui::full_width().flex_1().min_w_0().children(ui.rows(3)))
 						.child(vertical),
 				),
 			)

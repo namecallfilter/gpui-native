@@ -26,7 +26,7 @@ struct Dividers;
 impl Render for Dividers {
 	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let ui = Ui::of(window, cx);
-		let mut list = div().flex().flex_col().mx(px(-20.));
+		let mut list = Ui::full_width();
 		for (index, (title, line, icon)) in ITEMS.into_iter().enumerate() {
 			if index > 0 {
 				list = list.child(div().px(px(16.)).child(Divider::horizontal()));

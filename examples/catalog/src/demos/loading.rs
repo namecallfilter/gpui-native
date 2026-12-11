@@ -59,11 +59,7 @@ impl Render for Loading {
 				.child(LoadingIndicator::indeterminate("refreshing", "Refreshing").contained())
 		} else {
 			let first = self.refreshes % FEED_STARTS;
-			div()
-				.flex()
-				.flex_col()
-				.mx(px(-20.))
-				.children(ui.rows(first + 3).into_iter().skip(first))
+			Ui::full_width().children(ui.rows(first + 3).into_iter().skip(first))
 		};
 		div()
 			.flex()

@@ -86,8 +86,7 @@ impl Render for Tabs {
 						.flex_col()
 						.gap_y(px(16.))
 						.child(
-							div()
-								.mx(px(-20.))
+							ui.flush_top()
 								.child(TabRow::secondary("sections", self.section).tabs(sections)),
 						)
 						.child(ui.caption(format!("Showing {}", SECTIONS[self.section]))),
@@ -102,7 +101,7 @@ impl Render for Tabs {
 						.flex_col()
 						.gap_y(px(16.))
 						.child(
-							div().mx(px(-20.)).child(
+							ui.flush_top().child(
 								TabRow::primary_scrollable("genres", self.genre).tabs(genres),
 							),
 						)

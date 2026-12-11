@@ -84,7 +84,7 @@ impl Render for RadioButtons {
 			.child(ui.sample(
 				"In list items",
 				"The whole item selects its option.",
-				div().flex().flex_col().mx(px(-20.)).children(delivery),
+				Ui::full_width().children(delivery),
 			))
 			.child(
 				ui.sample(

@@ -307,7 +307,11 @@ impl ThemeSheet {
 			LayoutDirection::LeftToRight => "Left to right",
 			LayoutDirection::RightToLeft => "Right to left",
 		};
-		group(ui, "Layout")
+		let items = div()
+			.flex()
+			.flex_col()
+			.rounded(ui.shapes.large)
+			.overflow_hidden()
 			.child(
 				ListItem::new("direction", "Layout direction")
 					.leading(ui.icon(symbols::LANGUAGE))
@@ -322,7 +326,8 @@ impl ThemeSheet {
 						window.font_scale()
 					))
 					.trailing(ui.caption("System")),
-			)
+			);
+		group(ui, "Layout").child(items)
 	}
 }
 

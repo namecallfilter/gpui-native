@@ -58,6 +58,7 @@ impl Render for Detail {
 			.child(
 				div()
 					.flex_1()
+					.min_w_0()
 					.type_style(ui.type_scale.body_large)
 					.text_color(ui.scheme.on_surface_variant)
 					.child(component.summary()),

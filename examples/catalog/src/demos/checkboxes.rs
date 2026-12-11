@@ -88,7 +88,7 @@ impl Render for Checkboxes {
 			.child(ui.sample(
 				"In list items",
 				"A tap anywhere on the item toggles its checkbox, and screen readers read the item as one checkbox.",
-				div().flex().flex_col().mx(px(-20.)).children(settings),
+				Ui::full_width().children(settings),
 			))
 			.child(ui.sample(
 				"Disabled",

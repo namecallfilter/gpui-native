@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use gpui::components::{ColorScheme, MaterialShape, Shapes, Theme, TypeStyleExt, Typography};
 use gpui::material_symbols::Symbol;
-use gpui::native::{Overlay, overlay};
+use gpui::native::{Overlay, StyledExt, overlay};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Canvas, Div, PathBuilder, Pixels, ReadGlobal, Rgba, SharedString, Svg, Window,
@@ -21,6 +21,9 @@ pub(crate) struct Ui {
 	pub(crate) type_scale: Typography,
 	pub(crate) shapes: Shapes,
 }
+
+/// The space between a sample panel's edge and the samples in it.
+const PANEL_PADDING: Pixels = px(20.);
 
 /// The colors of a category's tiles: a container, the shape on it and the icon on the shape.
 #[derive(Debug, Clone, Copy)]
@@ -61,12 +64,15 @@ impl Ui {
 			.child(
 				div()
 					.mt(px(4.))
-					.p(px(20.))
+					.p(PANEL_PADDING)
 					.flex()
 					.flex_col()
 					.gap_y(px(16.))
 					.rounded(self.shapes.extra_large)
-					.bg(self.scheme.surface_container_low)
+					.bg(self.scheme.surface)
+					.border(px(1.))
+					.border_overlay()
+					.border_color(self.scheme.outline_variant)
 					.text_color(self.scheme.on_surface)
 					.type_style(self.type_scale.body_medium)
 					.child(samples),
@@ -74,6 +80,21 @@ impl Ui {
 	}
 
 	/// A line of supporting text.
+	/// A column as wide as the sample panel it is in, for rows that reach the panel's edges as list
+	/// items do.
+	pub(crate) fn full_width() -> Div {
+		div().flex().flex_col().mx(-PANEL_PADDING)
+	}
+
+	/// A full-width column that also reaches the panel's top edge, cut to its corners, for samples
+	/// with a surface of their own.
+	pub(crate) fn flush_top(&self) -> Div {
+		Self::full_width()
+			.mt(-PANEL_PADDING)
+			.rounded_t(self.shapes.extra_large)
+			.overflow_hidden()
+	}
+
 	pub(crate) fn caption(&self, text: impl Into<SharedString>) -> Div {
 		div()
 			.text_color(self.scheme.on_surface_variant)

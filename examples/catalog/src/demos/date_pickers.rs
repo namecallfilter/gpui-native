@@ -40,8 +40,7 @@ impl Render for DatePickers {
 				.flex_col()
 				.gap_y(px(12.))
 				.child(
-					div()
-						.mx(px(-20.))
+					ui.flush_top()
 						.child(DatePicker::new("date", &self.state, icons)),
 				)
 				.child(ui.status(picked)),

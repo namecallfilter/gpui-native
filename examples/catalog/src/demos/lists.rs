@@ -51,10 +51,7 @@ struct Lists {
 
 impl Lists {
 	fn kinds(ui: &Ui) -> Div {
-		div()
-			.flex()
-			.flex_col()
-			.mx(px(-20.))
+		Ui::full_width()
 			.child(
 				ListItem::new("one", "One line")
 					.leading(ui.icon(symbols::PERSON))
@@ -106,11 +103,9 @@ impl Lists {
 					cx.notify();
 				}))
 				.child(
-					div().bg(ui.scheme.surface_container_low).child(
-						ListItem::new(("message item", index), name)
-							.leading(ui.icon(symbols::ACCOUNT_CIRCLE))
-							.supporting(line),
-					),
+					ListItem::new(("message item", index), name)
+						.leading(ui.icon(symbols::ACCOUNT_CIRCLE))
+						.supporting(line),
 				)
 		});
 		let archived = MESSAGES.len() - self.messages.len();
@@ -118,7 +113,7 @@ impl Lists {
 			.flex()
 			.flex_col()
 			.gap_y(px(12.))
-			.child(div().flex().flex_col().mx(px(-20.)).children(rows))
+			.child(Ui::full_width().children(rows))
 			.when(archived > 0, |column| {
 				column.child(
 					div()
@@ -174,18 +169,11 @@ impl Render for Lists {
 				"One, two or three lines, with leading and trailing content.",
 				Self::kinds(&ui),
 			))
-			.child(
-				ui.sample(
-					"Selection",
-					"Selectable items choose one; a toggleable item switches a setting.",
-					div()
-						.flex()
-						.flex_col()
-						.mx(px(-20.))
-						.children(sizes)
-						.child(wifi),
-				),
-			)
+			.child(ui.sample(
+				"Selection",
+				"Selectable items choose one; a toggleable item switches a setting.",
+				Ui::full_width().children(sizes).child(wifi),
+			))
 			.child(ui.sample(
 				"Swipe to dismiss",
 				"Swipe a message either way to archive it.",

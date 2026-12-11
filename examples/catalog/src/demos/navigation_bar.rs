@@ -119,7 +119,7 @@ impl Render for NavigationBar {
 			.child(ui.sample(
 				"Navigation bar",
 				"Moves between three to five top destinations from the bottom of the screen. Open one and switch between them.",
-				div().flex().flex_col().mx(px(-20.)).children(launchers),
+				Ui::full_width().children(launchers),
 			))
 			.children(self.open.map(|layout| self.screen(layout, &ui, cx)))
 	}

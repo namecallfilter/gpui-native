@@ -192,7 +192,7 @@ impl Render for NavigationRail {
 			.child(ui.sample(
 				"Navigation rail",
 				"Destinations along the side of a wider window. Open one and expand it with its menu button.",
-				div().flex().flex_col().mx(px(-20.)).children(launchers),
+				Ui::full_width().children(launchers),
 			))
 			.children(self.open.map(|rail| self.screen(rail, &ui, cx)))
 	}

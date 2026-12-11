@@ -147,7 +147,7 @@ impl Render for TopAppBars {
 			.child(ui.sample(
 				"Top app bars",
 				"Open each on a screen of its own and scroll. This screen's own bar is a medium flexible one.",
-				div().flex().flex_col().mx(px(-20.)).children(bars),
+				Ui::full_width().children(bars),
 			))
 			.children(screen)
 	}

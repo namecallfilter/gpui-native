@@ -100,7 +100,15 @@ impl Dialogs {
 									.text_color(ui.scheme.on_surface)
 									.child("Phone ringtone"),
 							)
-							.children(options)
+							.child(
+								div()
+									.flex()
+									.flex_col()
+									.mx(px(12.))
+									.rounded(ui.shapes.large)
+									.overflow_hidden()
+									.children(options),
+							)
 							.child(
 								div()
 									.flex()
