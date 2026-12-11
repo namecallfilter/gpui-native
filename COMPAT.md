@@ -2,7 +2,9 @@
 
 What code written for [GPUI](https://crates.io/crates/gpui) 0.2.2 can expect from this crate today. An app
 depends on the `gpui-native` crate under the name `gpui`, as `gpui = { package = "gpui-native", ... }`, so the same
-`use` lines work. This file is updated in the pull request that changes what it describes.
+`use` lines work. Its `components` feature adds `gpui-native-components` as `gpui::components`, and its
+`material-symbols` feature adds `gpui-native-material-symbols` as `gpui::material_symbols`. This file is updated in the
+pull request that changes what it describes.
 
 ## The same
 
@@ -17,10 +19,11 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
 - **Elements:** `div()`, `ParentElement::child` and `children`, text from `&'static str`, `String` and
   `SharedString`, `StyledText` with `new`, `with_runs`, `with_highlights` and `with_default_highlights`,
   `InteractiveText` with `new` and `on_click`, whose taps are under [Different](#different), `Empty`,
-  `FluentBuilder` (`when`, `when_some`, `map`), `InteractiveElement::id` with `Stateful`, `group`, `hover`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
+  `FluentBuilder` (`when`, `when_else`, `when_some`, `when_none`, `map`) and `InteractiveElement::id` with `Stateful`.
+  `InteractiveElement`'s `group`, `hover`, `on_mouse_down`, `on_mouse_up`, `on_mouse_up_out` and `on_mouse_move`, and
   `StatefulInteractiveElement::on_click`, `on_hover`, `active`, `group_active`, `overflow_scroll`, `overflow_x_scroll`,
-  `overflow_y_scroll` and `track_scroll`. `img` with `ImageSource`, `Resource`, `SharedUri`, `Image`,
-  `ImageFormat`, `RenderImage`, `ObjectFit` and `StyledImage`'s `grayscale`, `object_fit`, `with_loading` and
+  `overflow_y_scroll` and `track_scroll` have GPUI's signatures, and what they do is under [Different](#different).
+  `img` with `ImageSource`, `Resource`, `SharedUri`, `Image`, `ImageFormat`, `RenderImage`, `ObjectFit` and `StyledImage`'s `grayscale`, `object_fit`, `with_loading` and
   `with_fallback` has GPUI's signatures, and what it shows is under [Different](#different), as is what `svg`
   with `path` shows. `uniform_list` with `UniformList::track_scroll`, `UniformListScrollHandle` with
   `new` and `scroll_to_item`, `ScrollStrategy`, `list`, `ListAlignment`, `ListOffset`,
@@ -59,7 +62,7 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `Context::observe_global`, and `BorrowAppContext` with `set_global`, `update_global` and
   `update_default_global`. Changing a global tells its observers and does not render the window: a view that
   shows a global observes it and notifies. A global that is being updated is out of the app until the
-  update returns, and reading it there panics.
+  update returns: there `global` and `global_mut` panic, and `try_global` and `has_global` find none.
 - **Events:** `App::stop_propagation` and `propagate`.
 - **Platform services:** `App::write_to_clipboard`, `read_from_clipboard` and `open_url`, `ClipboardItem`,
   `ClipboardEntry` and `ClipboardString` have GPUI's signatures, and what they do is under
@@ -84,7 +87,8 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
 
 ## Accepted, with no effect yet
 
-Every `Styled` method compiles and is stored in the element's style. The host is sent only these:
+Every `Styled` method compiles and is stored in the element's style. Of what GPUI has in a style, the host is sent
+only these:
 
 | Style | Limits |
 | --- | --- |
@@ -130,8 +134,9 @@ the elevation, the blur, the corner radii, the width and the height, the padding
 a solid color is shown, over the element's own gradient if it has one. With a gradient there, the element
 keeps the background it has.
 
-Everything else in `Style` and `TextStyle` is ignored for now, including the width of a scrollbar, font
-features and font fallbacks.
+Everything else that GPUI has in `Style` and `TextStyle` is ignored for now, including the width of a scrollbar, font
+features and font fallbacks. What `gpui::native::StyledExt` adds to a style is sent too, as its entries under
+[Different](#different) say.
 
 ## Different
 
@@ -158,8 +163,8 @@ features and font fallbacks.
   `recommended_timeout`, which does what Android's `AccessibilityManager.getRecommendedTimeoutMillis` does with
   the timeouts that the user or an accessibility service asked for, for UI with controls and for UI with text
   or icons. The host reads them again each time they change from Android 13 on. Before that Android tells an
-  app of no change of them, so the host reads them again each time its window gains focus, as when the user
-  comes back from the system's settings. Compose reads them as it shows the UI. `WindowExt` adds
+  app of no change of the timeouts, so the host reads them again each time its window gains focus, as when the user
+  comes back from the system's settings, and it reads the scale as **Android's animator duration scale** says. Compose reads them as it shows the UI. `WindowExt` adds
   `is_touch_exploration_enabled` too, whether a touch exploration service such as TalkBack is on, as
   `AccessibilityManager.isTouchExplorationEnabled` says, which the host reads again each time Android tells
   it turned on or off. It adds
@@ -238,7 +243,8 @@ features and font fallbacks.
   mode changes: an app that follows dark mode gives them from `Window::appearance` and again in
   `observe_window_appearance`, as the gallery does.
 - **Fullscreen, the screen's orientation and keeping it on:** `Window::toggle_fullscreen` hides the system bars and
-  shows them again, and `is_fullscreen` says which the app last asked for. While they are hidden the user swipes
+  shows them again, and `is_fullscreen` says which the app last asked for. `toggle_fullscreen` takes `&mut self`,
+  where GPUI's takes `&self`. While they are hidden the user swipes
   from an edge to see them over the app for a while. The safe area is then what the display cutout covers, and the
   bars that the user swipes in do not change it. The first time an app hides them, Android explains it in a window
   that takes input focus. `gpui::native::AppExt` adds `set_keep_screen_on` and `set_screen_orientation`, which
@@ -268,8 +274,10 @@ features and font fallbacks.
   with the id `id`, as in GPUI: the states that `f` uses are kept apart from those with the same keys outside
   it, and the elements it returns keep theirs where they are placed.
 - **Views:** a view that keeps its place in the tree is rendered again only when its own entity notifies, when
-  another entity that its last render read or updated notifies, when the text style it inherits changes, or
-  when focus or the window's activation changes and its last render asked about them.
+  another entity that its last render read or updated notifies, when what it takes from the elements around it
+  changes, which is the text style it inherits, the group that Android presses or focuses its elements with, and
+  whether an element around it takes long presses, or when focus or the window's activation changes and its last
+  render asked about them.
   What its components read counts as its render, and what a view inside it reads does not. Until then it keeps
   what it shows: `render` is not called, and its Android views, their properties and its listeners stay as
   they are, also while the views around it and inside it are rendered again. This goes for the root view too.
@@ -283,8 +291,8 @@ features and font fallbacks.
 - **Why a view rendered:** `AppExt::last_renders` gives the views that the window's last render rendered, in
   order, each with its type name and a `RenderCause`: mounted, an inherited change, a focus change, or the
   entities that notified it, each with a `NotifySource` that names where `notify` was called and the entity,
-  event emitter or global whose observer called it, or an animation frame, a refresh, the host or a list
-  change. `AppExt::log_renders(true)` logs each as it renders, at the info level with the target
+  event emitter or global whose observer called it, or an animation frame, a refresh, the host or a change of a
+  list or a scroll handle. `AppExt::log_renders(true)` logs each as it renders, at the info level with the target
   `gpui::render`. GPUI has neither. `App::notify` and `Context::notify` are `#[track_caller]` for it.
 - **Elements with no view:** an element that only lays out what is in it has no Android view, and what is in it
   is in the view of the nearest element around it that has one. It gets a view once it is first given anything
@@ -293,8 +301,9 @@ features and font fallbacks.
   from then on. What is in it moves into the view and keeps its focus and its scroll, but a touch on it then is
   cancelled. As in GPUI, a touch goes to an element that is drawn past one with no view, and to what is under
   one where nothing in it is.
-- **Clicks:** Android decides what a click is and which view it is on: a tap on the innermost element under
-  the finger that has a click listener, or an activation of the element that a keyboard has focused or an
+- **Clicks:** Android decides what a click is and which view it is on: a tap on the innermost click target under
+  the finger, which is an element with a click, long press or double tap listener, or with a press of its own that an
+  active style, a ripple or a pressed value shows, or an activation of the element that a keyboard has focused or an
   accessibility service names. The engine then runs the listeners from that element out, until one stops the
   propagation. `ClickEvent` is a struct, with no position, modifiers or click count. It has `is_keyboard`, and
   `source`, which GPUI lacks and which tells a touch, a keyboard and an accessibility service apart. A click
@@ -322,8 +331,9 @@ features and font fallbacks.
   element starts to scroll or drag with makes neither.
 - **Focus:** an element that tracks a handle has a view that Android can focus, and Android decides where
   focus is. A handle that the app focuses is focused at once, and the host focuses the element's view at the
-  end of the turn. In touch mode Android focuses only a view that a touch can focus, which no element's is
-  yet, so there it refuses, and the app then has nothing focused. With a keyboard in use it moves focus among
+  end of the turn. In touch mode Android focuses only a view that a touch can focus, which of the elements' views
+  only those of a text input and of an overlay that tracks a handle are, so there it refuses the others, and the app
+  then has nothing focused. With a keyboard in use it moves focus among
   the views of the elements that track a handle, are clickable or scroll, and the app is told which handle
   has focus: none while the element that has it tracks none. Focusing a handle that no element tracks at the
   end of the turn, or that one tracks in an element with `display: none`, takes focus from every view, as
@@ -367,8 +377,10 @@ features and font fallbacks.
   with a `tab_index` that tracks no handle has one of its own, as in GPUI, though it has no id. Where GPUI passes
   over the `tab_index` and `tab_stop` of an element that tracks a handle, here they count for what the handle was
   not given. The index and the stop of a `FocusHandle` are set by its methods and are not fields.
-- **Keys and actions:** `actions!`, the `Action` derive, `App::bind_keys`, key contexts and their predicates, and
-  the order in which an action and a key reach their listeners are GPUI's. What differs is that Android has the
+- **Keys and actions:** `actions!`, `register_action!`, the `Action` derive, `NoAction`, `App::bind_keys`,
+  `clear_key_bindings`, `on_action` and `build_action`, `KeyBinding`, `Keystroke`, `KeyDownEvent`, `KeyUpEvent`, key
+  contexts and their predicates, `InteractiveElement::key_context` and the listeners of actions and keys, and the
+  order in which an action and a key reach their listeners are GPUI's. What differs is that Android has the
   keys too, and wants each back if the app does not use it:
   - The app is given the keys of a hardware keyboard, after the keyboard app has passed on them, and none that an
     on-screen keyboard sends. A key is named as GPUI names it on Linux: `ctrl`, `alt`, `shift`, `super` for the
@@ -448,7 +460,7 @@ features and font fallbacks.
   password manager can fill it. An input is as
   wide as its text or its hint unless its style gives it a width, and its lines are as high as its line
   height, unless that is less than its font needs, with its text inside its padding and border. Of its text
-  style, its color, size, weight, style, family, line height and alignment are used. It draws no background of
+  style, its color, size, weight, style, family, line height, letter spacing and alignment are used. It draws no background of
   its own. It tracks its state's focus handle unless it is given another. The keyboard shows when the app
   focuses an input, and hides when the app moves focus to an element that is not one or blurs. A new Activity
   shows each input with its state's text and selection, and focuses the one that had focus. A labelled input that is not a
@@ -698,25 +710,29 @@ features and font fallbacks.
   `f32::MAX` while only later items are, as an observer of it is told too, so it is for props bound through
   stops that end within the first item's height and not for arithmetic. A first item that the list shows a
   blank for is measured with the blank. The host moves it to where the list is as the list is first laid out,
-  before the list is drawn and before the views of any item come, so a list aligned to its bottom has it at
-  `f32::MAX` from its first frame if its blanks put its first item out of sight, and at 0 until the views come
-  if they do not.
+  before the list is drawn, and the list is given the views of the items it shows first with it, so it is
+  measured with them from the list's first frame. A list whose first item is under its top, as a list aligned to
+  its bottom has it while its items do not fill it, has it at 0.
   `DrivenValue::pressed(press, release, cx)` makes one that the host moves to 1 with the `Timing` `press`
   while an element that `gpui::native::DrivenElement::presses` it is pressed, or a drag that `Drag::presses` it
   holds a finger, and back to 0 with `release` once none does. `animate_to(target, timing, cx)` has the host move a free value to `target` with a transition's `Timing`,
   on every frame until it gets there, and returns a `Task<gpui::native::Settled>`. `set` and `animate_to`
-  panic on a value that is not free. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
+  panic on a value that is neither free nor made by `DrivenValue::back`. `gpui::native::DrivenElement::bind` binds a prop of an interactive element to a value with a
   `gpui::native::Bound`: the opacity, a translation, a scale, the rotation, the background, border or text
-  color, the width of its border along an edge, a corner's radius, or the start or length of the gap in its
-  border, through stops that give the prop at numbers of the value, linear between them and
+  color, the width of its border along an edge, a corner's radius, the start or length of the gap in its
+  border, its width or height, its padding or margin along an edge, or its gap along an axis, through stops that
+  give the prop at numbers of the value, linear between them and
   clamped outside them, or whether the element is hidden, with `Bound::hidden_at`, which hides it while the
   value is at that number. A color between stops is mixed as a transition moves one, through its alpha and
-  its red, green and blue each times its alpha. A binding without stops, or with a stop's number not above
-  the one before, panics where it is made. One value can drive props of several elements, and a later
+  its red, green and blue each times its alpha. A size, a padding, a margin or a gap that a value moves is laid
+  out again on each frame it moves, with what is laid out around the element. A binding without stops, with a
+  stop's number not above the one before, or with lengths in two units, a length and a fraction, of which 0 is
+  either, panics where it is made. One value can drive props of several elements, and a later
   binding of the same prop of an element replaces the earlier one.
   - A bound prop gets its value from the binding alone: no value of the element's own, none while it is
-    pressed, and no transition, entrance or exit. A debug build panics when it renders an element that
-    gives a bound prop a value in its style, its active style, its entrance or its exit, or a transition.
+    pressed, hovered or focused, no transition, entrance or exit, and no length from a frame. A debug build
+    panics when it renders an element that gives a bound prop a value in its style, its active, hover or
+    focus style, its entrance or its exit, a transition, or a length from a frame.
   - An element hidden through a binding is hidden as `invisible` hides one, and the host decides the rest on
     the frame the value changes, as it does for `invisible`: the element and what is in it take no touch, hold
     no focus, are not shown to accessibility services, and no back handler in them counts. The keyboard of a
@@ -738,7 +754,7 @@ features and font fallbacks.
     container and not for a touch that scrolls, so an element that presses a value takes clicks. An element
     that presses a value that `DrivenValue::pressed` did not make panics when it renders.
   - The host has a value from the batch that first binds a prop to it, or that shows an element whose
-    scrolls move it or that presses it, until a batch after its last handle is dropped, and a host that
+    scrolls move it, that presses, drags or pinches it, or whose back gesture moves it, until a batch after its last handle is dropped, and a host that
     attaches later is given every value that is not dropped at the app's number. A looping or press-linked
     value starts at 0 on each host instead,
     and an offset value at how far its element is scrolled there. A movement value starts at the app's
@@ -776,13 +792,20 @@ features and font fallbacks.
   free value with a finger on the element, as a `gpui::native::Drag` says, whether or not the app thread is
   free, and settle it on a snap point when the finger lifts, after which the value emits `DragEnded`.
   `Drag::new` moves the value as far as the finger moves, `Drag::position` puts it where the finger is
-  along the element, and `Drag::steps` puts it on the step nearest to there. `Drag::scrolls_content_at` has a list or a vertical scroll container in the element
-  scroll while the value is at one of its bounds, and move the value otherwise, as a sheet that holds a list
+  along the element, and `Drag::steps` puts it on the step nearest to there. A tap on the element sets the value of a
+  position or steps drag too, and the value emits `DragEnded` for it, but the tap still clicks what is under the
+  finger. `Drag::bounds` keeps the value in a range, 0 to 1 unless the drag is given another, and `Drag::travel` is
+  how far the finger moves to take it from one end to the other, the element's own size unless the drag is given
+  another, and a travel below 0 has the value rise as the finger moves left or up. A drag of a value that is not
+  free, one in steps with no steps, and one with a snap point outside its bounds panic when an element shows it.
+  `Drag::scrolls_content_at` has a list or a vertical scroll container in the element
+  scroll while the value is at the `DragBound` it names, and move the value otherwise, as a sheet that holds a list
   does; the element is one around that content, and one that is itself a list or scrolls panics when it
   renders, as a horizontal drag given it does: content that scrolls sideways moves no value. `Drag::presses` has the drag press a press-linked value from when the finger takes the touch, before
   the elements under the finger are no longer pressed, until it lets its value go, so a value that the element
   presses too stays at 1 through the drag, as a slider's thumb that narrows under a finger needs.
-  A released value settles on a snap point as Compose's anchored drags choose one: the nearest if the finger
+  A released value settles, with the `Timing` of `Drag::settle`, a spring unless the drag is given another, on one of
+  the snap points that `Drag::snap_points` gives, as Compose's anchored drags choose one: the nearest if the finger
   lifts at rest, the next if it flings the value at `Drag::velocity_threshold` or faster, and otherwise the next
   once the finger has moved the value `Drag::positional_threshold` past the one before, as Compose's sheet does
   at 125 dp a second and 56 dp. By default a fling is as fast as Android's minimum fling velocity, and the
@@ -800,10 +823,11 @@ features and font fallbacks.
     once: a touch that moves past touch slop either way starts both, and takes the touch from an element around
     it that scrolls either way. Each drag moves and settles a value of its own, which emits its own `DragEnded`,
     and something else that takes one value over leaves the other with the finger. Neither of the two has
-    content scroll.
-  - Only content that scrolls up and down moves a value this way. Android's `HorizontalScrollView` tells
-    the views around it nothing of its scrolls, so inside a horizontal drag a scroll container that scrolls
-    sideways is left to the drag, which takes the touch first, whether or not the drag has content scroll.
+    content scroll: either given it panics when an element shows it.
+  - Only content that scrolls up and down moves a value this way, as Android's `HorizontalScrollView` tells
+    the views around it nothing of its scrolls, and a horizontal drag given content scroll panics when an element
+    shows it. Inside a horizontal drag a scroll container that scrolls sideways is left to the drag, which takes
+    the touch first.
   - The content stretches at an end only with the movement that the value does not take. Android stretches
     content at an end from Android 12 on, and before that draws a glow there instead. So before Android 12, a
     finger that moves back from a pull at the content's end moves the value at once, where from Android 12 on
@@ -816,7 +840,9 @@ features and font fallbacks.
   `Pinch::pan` how far it is moved. The element that declares the pinch, or one centered in it, is drawn so by
   binding its props to the values. With a pan, what is between the fingers stays between them, and under each
   finger if the pinch scales and rotates too; without one, the element is scaled and turned about its middle.
-  When the last finger lifts, each value stays where it is and emits `DragEnded`.
+  When the last finger lifts, each value stays where it is and emits `DragEnded`. `Pinch::new()` moves nothing until it
+  is given what it moves, and a pinch that moves no value, one value twice or a value that is not free panics when an
+  element shows it. While more than two fingers are down, the pinch follows the two that came down first.
   - The pinch takes the touch once the fingers have moved past touch slop toward, away from or around each other,
     which is before anything around or in the element scrolls with them. Two fingers that move side by side
     start a pinch that pans, and otherwise scroll what is around the element. An element that a first finger
@@ -839,9 +865,10 @@ features and font fallbacks.
   a `with_animation` stands at its end and asks for no frames: one that runs once, or a chain, at the end of
   its last animation, and one that repeats at the end of its run, which starts its next run at the next frame
   once the scale is above 0. `Window::request_animation_frame` on its own is not scaled: an app that draws
-  from its own clock reads `animator_duration_scale` itself. Below Android 13 the host hears only of changes
-  of the scale's setting, so battery saver, which turns animations off without changing it, reaches
-  `with_animation` only with the host's next report of its view, which the next layout in its window makes. A
+  from its own clock reads `animator_duration_scale` itself. Below Android 13, where Android tells an app of no
+  change of the scale, the host hears of each change of the scale's setting and of battery saver, which turns
+  animations off without changing the setting, and after each looks on each frame, for up to 2 s, for animations
+  to turn on or off, which it then tells the app of. A
   setting of NaN, which Android lets through to its own animators and at which they take no time, counts as 0.
 - **Animation frames:** `with_animation` renders the view it is in again for each frame that the host
   draws, on the app's thread, and its delta is the time of that frame, as Android's `Choreographer` gives it,
@@ -866,8 +893,12 @@ features and font fallbacks.
   until one stops the propagation, with a `BackEvent` whose `gesture` says whether back came at the end of a
   predictive back gesture or at once, as from a key or a button. Before Android 14, which shows an app no
   gesture's progress, it is always at once. A handler can name a `DrivenValue::back` value with
-  `back_value`, which the gesture then moves on the host, and the event's `settled` says whether the gesture
-  moved it and the host settled it at 1 or -1 before the listeners run. As with a click, the listeners are those of the views the host
+  `back_value`, which the gesture then moves on the host, from Android 14 on and only from 0: toward 1 as it comes from
+  the left edge of the screen and toward -1 from the right. The event's `settled` says whether the gesture
+  moved it and the host settled it at 1 or -1 before the listeners run. A gesture that is cancelled settles the value
+  at 0 again and runs no listener, and the value stays where a completed one settles it, so the app removes the
+  element or sets the value to 0 again. The app sets and animates a back value as it does a free one. An element that
+  names a back value with no back listener, or a value that `DrivenValue::back` did not make, panics when it renders. As with a click, the listeners are those of the views the host
   had. While no handler is shown, Android handles back as it would without the app, which leaves the
   Activity. From Android 13 on the host takes back from its window only while a handler is shown, which needs
   `android:enableOnBackInvokedCallback="true"` in the manifest. Before that the Activity hears of back in
@@ -920,7 +951,7 @@ features and font fallbacks.
   large as the window whatever its style says, and its style lays its children out there, with
   `safe_area_padding` and `avoid_keyboard` as on the root. A click inside it does not bubble out of it,
   though for focus it is inside the element it is declared in, as GPUI's `deferred` is.
-  - `anchor(side, align)` places what the overlay shows against that side of the element it is declared in,
+  - `anchor(side, align)`, of a `gpui::native::AnchorSide` and an `AnchorAlign`, places what the overlay shows against that side of the element it is declared in,
     where the element is drawn through scrolls and transforms, and again in any frame in which that moves.
     The overlay's own transforms apply after that. As Compose's `DropdownMenu` places a menu, what it shows
     is kept inside the window's safe area, above the keyboard, and `edge_margin(x, y)` inside that: along
@@ -941,15 +972,14 @@ features and font fallbacks.
   - A `modal` overlay takes every touch, and runs its `on_click_outside` listeners for one that starts and
     ends on none of its children. Accessibility services, the keys that move focus, a mouse and
     explore-by-touch see only it and what is above it. It takes focus when it is shown, unless an element in
-    it is focused in the same turn, and when it is hidden or goes gives focus back to what had it, if focus
-    is still in it or in an overlay in it. Modal overlays shown at once stack in the order they were
+    it is focused in the same turn, and when it is hidden, goes or stops being modal gives focus back to what had
+    it, if focus is still in it or in an overlay in it. Modal overlays shown at once stack in the order they were
     mounted, and only the topmost takes focus. Focus that goes back from one goes to the one beneath it,
     passing over any that went while beneath it. One in a row of a list takes focus with the row, whether a
     view shows the row or not.
-  - Back: "When several handlers are mounted, back goes to the one mounted last. While a modal overlay is
-    shown, only the handlers that are not beneath the topmost one count: those inside it and those in
-    overlays above it. So a menu opened from a dialog gets back before the dialog does. A handler inside a
-    hidden subtree does not count."
+  - Back: while a modal overlay is shown, only the back handlers that are not beneath the topmost one count:
+    those inside it and those in overlays above it. Of those, back goes to the one that was given its first back
+    listener last, as **Back** says, so a menu opened from a dialog gets back before the dialog does.
 - **The Activity's lifecycle**, which GPUI lacks: `gpui::native::WindowExt::is_activity_resumed` says whether an
   Activity shows the window and is resumed, from its `onResume` to its `onPause`, and
   `gpui::native::ContextExt::observe_activity_resumption` registers a callback for when that changes. The
@@ -1067,6 +1097,8 @@ features and font fallbacks.
   its scrolls move follow the settle, as they follow a fling. An accessibility service's scrolls move it to the
   next offset right or left, and a view brought into sight in it, as one that takes the focus is, takes it to
   the nearest offset that shows the view. Any other scroll that a key or a wheel makes rests where it ends.
+  `snap_offsets` panics on an offset that is not a finite number above the one before, and an element given offsets
+  that does not scroll sideways alone panics when it renders.
 - **Lists:** `uniform_list` and `list` are each an Android `RecyclerView`, which scrolls and flings it
   without the app. What follows is said of `uniform_list` and holds for `list` too, apart from what is said
   of `list` after it. The
@@ -1078,7 +1110,8 @@ features and font fallbacks.
   the list's start, or its end for `ListAlignment::Bottom`, or where its state is scrolled to. Their views
   come with the list, so its first frame shows them. Until the views of an item come, the list shows a blank
   in its place, as tall as the items it shows are on average, and before it has shown any as tall as the
-  estimate, 48 dp unless `gpui::native::ListElement::row_height_estimate` sets it. When the views
+  estimate, 48 dp unless `gpui::native::ListElement::row_height_estimate` sets it, which panics on a height that is
+  not above 0. When the views
   come, the first item in sight that had its views stays where it is. Every item is laid
   out on its own, as wide as the list less its margins unless its style gives it a width, and as tall as what
   it shows, so the items need not be one height, where GPUI gives every item the height of the first. The
@@ -1098,6 +1131,7 @@ features and font fallbacks.
   estimate and the blanks are widths. `ListElement::lanes(n)` lays the items out in `n` columns, or rows of a
   horizontal list, that share the list's width, or height, evenly: the items fill a line of the lanes at a
   time, in order, each at the start of its lane, and each line is as tall, or as wide, as its tallest item.
+  `lanes(0)` panics.
   `ListElement::staggered` instead puts each item in the lane that ends nearest the start, right after the
   last item in it, as a masonry grid does, so the lanes are not lined up. Android's `StaggeredGridLayoutManager`
   lays such a list out, and may move items to other lanes when one before them changes its length, or when
@@ -1122,12 +1156,13 @@ features and font fallbacks.
   thread, so a header keeps its place while the app's thread is busy. A host that asks for items from the
   middle of a section is given its header with them. Revealing or scrolling to an item puts it where it would
   be without the header, so an item brought to the top is under it. A header takes the list's width across
-  all of its lanes. A horizontal or staggered list with sticky headers panics when it is rendered, and so do
-  headers that are not in ascending order.
+  all of its lanes. A horizontal or staggered list with sticky headers panics when it is rendered, and
+  `sticky_headers` panics on items that are not in strictly ascending order.
 
   Pagers are this engine's own as well. `ListElement::paged` makes a list, vertical or `horizontal`, a pager:
   each item is laid out in the list's size, which its style can take with `size_full`, and has the list's
-  length to itself, at its start, however long it is. A swipe or a fling that the user lets go of settles
+  length to itself, at its start, however long it is. A pager is first given the item that fills it and the one
+  after it. A swipe or a fling that the user lets go of settles
   the list with one item filling it, as Android's `PagerSnapHelper` settles it: a
   fling goes on to the next item or back to the one before, and a slow swipe settles on the item that fills
   more of the list. The host settles it on Android's UI thread, so a swipe settles while the app's thread is
@@ -1137,8 +1172,9 @@ features and font fallbacks.
   panics when it is rendered.
 
   Item animations are this engine's own too. `ListElement::animated` has the host animate the items as
-  Android's `DefaultItemAnimator` does, on Android's UI thread: an item that a `splice` inserts fades in, one
-  that it removes fades out where it was, and the items that it moves slide to their places. An item that a
+  Android's `DefaultItemAnimator` does, on Android's UI thread: an item that a `splice` inserts, or that a
+  `uniform_list` gains as it is rendered with more items, fades in, one that goes fades out where it was, and the
+  items that a splice moves slide to their places, as do the items after one whose length changes. An item that a
   splice removes is drawn until it has faded out, though its elements are gone, and it takes no touch and is
   not shown to accessibility services meanwhile. An item that comes into sight or leaves it as others come
   and go before it fades in or out, as Android's list does without predictive animations, and an item whose
@@ -1325,9 +1361,12 @@ features and font fallbacks.
     not shown.
   - `gpui-native-material-symbols`, which GPUI lacks, serves Material Symbols as assets: `MaterialSymbols` is an
     `AssetSource` of them, and each symbol's constant, such as `ARROW_BACK`, makes the `svg` that loads it, outlined
-    or filled.
+    or filled. They are built into the app's library, and are those that the crate's `symbols.txt` names. An app with
+    assets of its own serves them from its source's `load` with `MaterialSymbols::get`.
 - **Native views**, which GPUI lacks, are made by the app's own Android code: `gpui::native::native_view(name)`
-  shows the view that the factory registered as `name` makes, as a video player is shown.
+  shows the view that the factory registered as `name` makes, as a video player is shown. The plugins
+  `gpui-native-webview`, whose `web_view` shows a page in Android's `WebView`, and `gpui-native-video`, whose `Player`
+  plays a video with Media3, show their views so.
   - The app registers a factory with `GpuiView.registerNativeView(name) { context -> view }` on the main
     thread before a view shows the app, as in `Application.onCreate` or a plugin's `GpuiPlugin`, as
     [PLUGINS.md](PLUGINS.md) says. A factory registered as a name that has one replaces it for the views made
@@ -1413,6 +1452,7 @@ features and font fallbacks.
     `onNewToken`, and waits there with `runBlocking`, as Firebase calls them off the main thread. The host does not depend
     on Firebase or `WorkManager`.
   - `TestApp::send` calls a method with a `HostEvent::MethodCalled`, and `take_host_requests` has the answer.
+    `HostEvent::CallCancelled` gives the call up, as cancelling the coroutine does.
 - **The clipboard** is Android's, which `write_to_clipboard` and `read_from_clipboard` reach before they return.
   - Only text is written and read: `ClipboardEntry` has no `Image`. What another app copied as an image, a file or a
     URI is no text, and the clipboard then reads as `None`.
@@ -1477,14 +1517,16 @@ features and font fallbacks.
   - `AppExt::open_content` opens the file at such a URI for reading, as a `std::fs::File` whose descriptor
     `ContentResolver.openFileDescriptor` gave, so its bytes do not pass through the bridge. It opens the file on a thread
     of the background executor, as the app that has the file may fetch it first, and fails with an `io::Error` of
-    `NotFound` where there is no such file and of `PermissionDenied` where the app may not read it. `QueryContent`
+    `NotFound` where there is no such file and of `PermissionDenied` where the app may not read it, and in a `TestApp`,
+    or any `Host` that gives no `ContentFiles` of its own, with one of `Unsupported`. `QueryContent`
     returns its `ContentInfo`: its name, its size and its MIME type, each of which the app that has the file can leave
     out.
   - `KeepContentAccess` keeps the app's access to a URI that a picker returned across Activities and restarts, which
     `ContentResolver.takePersistableUriPermission` does, and `ReleaseContentAccess` lets go of it. The app stores the URI
     itself, and `KeptContent` returns those it keeps. Android keeps up to 512 for an app, 128 before Android 11.
-  - A request for permissions or of a picker goes on while Android makes the Activity again, and fails with
-    `HostError::NoActivity` if the Activity finishes first. Dropping it leaves open what it opened.
+  - `CheckPermissions`, `RequestPermissions`, the pickers and `Share` need an Activity, and fail with
+    `HostError::NoActivity` while none shows the app. A request for permissions or of a picker goes on while Android
+    makes the Activity again, and fails with `HostError::NoActivity` if the Activity finishes first. Dropping it leaves open what it opened.
   - `Share` opens the share sheet with a text, or with the `content` URIs of files, which the app that the user picks
     can then read. It returns once the sheet is asked for, as Android does not say what the user does there.
   - `Intents` is a stream of the intents that the app is opened with, each an `Intent` with its action and the URI of
@@ -1508,10 +1550,10 @@ features and font fallbacks.
     An app that posts links gives that Activity `android:launchMode="singleTask"`. Without it, once a link has started the
     Activity, the launcher's icon or a notification with no link opens another over it.
   - The app's manifest names the icon of its notifications in the `io.github.namecallfilter.gpui.notification_icon`
-    meta-data of its `application`.
+    meta-data of its `application`, without which `PostNotification` fails.
   - Notifications with more to them, such as buttons or progress, are for the app's own Android code.
-- **Storage**, which GPUI lacks, is methods of the host's own too, which need no Activity. The host runs them on a thread
-  of its own, one at a time in the order the app calls them, so a read returns what a write before it wrote.
+- **Storage**, which GPUI lacks, is methods of the host's own too, which need no Activity. The host runs them off the
+  main thread, one at a time in the order the app calls them, so a read returns what a write before it wrote.
   - `AppDirs` returns the app's `Dirs`: the paths of `Context`'s files, cache and no-backup directories, and of its
     external files and cache directories, which are `None` while shared storage is not mounted. The app reads and
     writes there with `std::fs`.
@@ -1537,7 +1579,9 @@ features and font fallbacks.
   a stack in place at once, with no motion, keeping the screens of the routes that both stacks start with as they
   are.
   - A deep link opens a stack: `Links` matches a URL against patterns such as `app://inbox/{id}`, by scheme, host and
-    path segments, and makes a route of the first that it matches, and `Route::stack` puts the route's parents, which
+    path segments, and makes a route of the first that it matches whose function makes one. The function reads the
+    segments that the pattern's `{name}`s matched, and the parameters of the query, percent-decoded, with
+    `LinkParams::get`. `Route::stack` puts the route's parents, which
     `Route::parent` names, under it, so that back goes through them. The app finds the route of each link that
     `Intents` gives it.
   - `TabNavigator` holds a `Navigator` for each tab of a navigation bar or rail, which the app shows itself, with items
@@ -1546,7 +1590,8 @@ features and font fallbacks.
     no focus and no back. Back goes first to the selected tab's navigator, while its stack has more than one screen,
     and to its screens; while a tab other than the first is selected, back that nothing in it takes selects the first,
     as Android's Navigation goes back to the start destination of a navigation bar. `open` opens a deep link in the
-    tab whose stack starts with the bottom of the link's stack. Navigators nest: tabs or a navigator can be a screen of
+    tab whose stack starts with the bottom of the link's stack, and returns `false` and changes nothing if no tab's
+    does. Navigators nest: tabs or a navigator can be a screen of
     another navigator, and while a screen covers them they are hidden and take no back.
   - `push_for_result` pushes a screen and returns a task that finishes with what `pop_with_result` pops it with, or
     `None` once anything else, such as back or a replace, takes it off the stack. A screen that the navigator made
@@ -1567,7 +1612,8 @@ features and font fallbacks.
 - **Screens that lay out their bars and adapt to the window**, which GPUI lacks, are the `Scaffold`, the
   `NavigationSuite`, the `ListDetailPaneScaffold` and the `WindowSizeClass` of `gpui-native-components`.
   - A scaffold lays out a screen's top app bar over its content, its navigation bar or bottom bar under it or its rail
-    beside it, its floating action button over the bottom corner of the content and its snackbars above that, and pads
+    beside it, its floating action button over the bottom of the content, at its end unless a `FabPosition` puts it
+    at its start or its middle, and its snackbars above that, and pads
     each by the safe area only at the edges of the window that it reaches. While the keyboard is up it leaves out the
     bar at the bottom, which the keyboard covers, and keeps the content, the button and the snackbars above the
     keyboard. A top app bar beside a rail is still padded by the safe area at its left.
@@ -1757,7 +1803,7 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
 - Views: `AnyView::cached`, because every view is kept as GPUI keeps a cached one, `AnyView::downgrade` with
   `AnyWeakView`, and `EmptyView`.
 - Observation: `observe_new`, `Context::on_drop`, the quit and restart callbacks, and the variants that
-  are given the window (`observe_global_in`, `defer_in` and the like).
+  are given the window but `observe_in` and `subscribe_in` (`observe_global_in`, `defer_in` and the like).
 - Globals: `AppContext::read_global` and `App::clear_globals`.
 - Async: `AsyncWindowContext`, `spawn_in` and whatever else is given the window, `AsyncApp::open_window`,
   and `BackgroundExecutor`'s `block`, `block_with_timeout`, `scoped`, `now`, `num_cpus`, `is_main_thread`,
