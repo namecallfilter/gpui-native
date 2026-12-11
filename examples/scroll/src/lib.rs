@@ -5,13 +5,15 @@
 //! scrolls, and at its top an inner box that scrolls what is in it, a row that fits, which a click
 //! names and a drag on scrolls the box around it. The rows lighten while a keyboard focuses them,
 //! where Alt and the arrows scroll them. Under the rows, "Light the chips" has each chip lighten
-//! from then on while a keyboard focuses the chips.
+//! from then on while a keyboard focuses the chips. The chips' scrollbar is pink and the rows'
+//! blue.
 
 use std::iter;
 use std::time::Duration;
 
 use gpui::native::{
-	CubicBezier, GroupFocusElement, SafeAreaElement, ScrollHandleExt, ScrollSnapElement, Timing,
+	CubicBezier, GroupFocusElement, SafeAreaElement, ScrollHandleExt, ScrollSnapElement, StyledExt,
+	Timing,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -25,6 +27,10 @@ pub const CHIPS: usize = 8;
 const CHIP: f32 = 120.;
 /// How many rows the app shows.
 pub const ROWS: usize = 30;
+/// The color of the chips' scrollbar.
+const CHIPS_SCROLLBAR: u32 = 0xf2_b8_b5;
+/// The color of the rows' scrollbar.
+const ROWS_SCROLLBAR: u32 = 0x8a_b4_f8;
 /// How long the chips and the rows take to glide to their ends.
 const GLIDE: Duration = Duration::from_millis(500);
 
@@ -104,6 +110,7 @@ impl Render for Scroll {
 					.group("chips")
 					.flex()
 					.overflow_x_scroll()
+					.scrollbar_color(rgb(CHIPS_SCROLLBAR))
 					.track_scroll(&self.chips)
 					.snap_offsets(
 						iter::successors(Some(0.), |offset| Some(offset + CHIP)).take(CHIPS),
@@ -116,6 +123,7 @@ impl Render for Scroll {
 					.group("rows")
 					.flex_grow()
 					.overflow_y_scroll()
+					.scrollbar_color(rgb(ROWS_SCROLLBAR))
 					.track_scroll(&self.rows)
 					.on_mouse_up_out(MouseButton::Left, up_out)
 					.children((1..=ROWS).map(row))

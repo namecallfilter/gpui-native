@@ -285,6 +285,10 @@ pub struct Style {
 	/// The standard deviation of the blur that the element is drawn with.
 	pub blur: Pixels,
 
+	/// The color of the thumb of the element's scrollbar, if it scrolls, in place of the color of
+	/// the Activity's theme.
+	pub scrollbar_color: Option<Hsla>,
+
 	/// Whether the element's border is an overlay, which is drawn as a border is but takes no room
 	/// in layout.
 	pub border_overlay: bool,
@@ -626,6 +630,7 @@ impl Default for Style {
 			rotate: 0.,
 			elevation: Pixels::ZERO,
 			blur: Pixels::ZERO,
+			scrollbar_color: None,
 			border_overlay: false,
 			border_gap_edge: Edge::default(),
 			border_gap_start: AbsoluteLength::default(),

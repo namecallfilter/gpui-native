@@ -1055,6 +1055,24 @@ fn a_debug_name_is_prop_250() {
 }
 
 #[test]
+fn a_scrollbar_color_is_prop_255() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::ScrollbarColor(Some(
+		Rgba(0x1122_33ff),
+	)))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		255, 0, 1, 0xff, 0x33, 0x22, 0x11,
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(ScrollbarColor(Some(Rgba(0x112233ff))))] }",
+	]);
+}
+
+#[test]
 fn a_ripple_is_prop_501() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::Ripple(Some(Rgba(

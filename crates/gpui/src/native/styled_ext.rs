@@ -1,5 +1,5 @@
 use super::Edge;
-use crate::{AbsoluteLength, DefiniteLength, Pixels, Styled};
+use crate::{AbsoluteLength, DefiniteLength, Hsla, Pixels, Styled};
 
 /// What this engine adds to [`Styled`]: transforms, which move, scale and turn where an element is
 /// drawn without changing its layout, elevation, which casts a shadow under it, a border that
@@ -75,6 +75,15 @@ pub trait StyledExt: Styled {
 	#[must_use]
 	fn blur(mut self, radius: Pixels) -> Self {
 		self.style().blur = Some(radius);
+		self
+	}
+
+	/// Draw the thumb of the scrollbar of an element that scrolls in `color`, in place of the color
+	/// of the Activity's theme. A transparent color hides the scrollbar. Android shows the scrollbar
+	/// while the element is scrolled and fades it out after, and a list shows none.
+	#[must_use]
+	fn scrollbar_color(mut self, color: impl Into<Hsla>) -> Self {
+		self.style().scrollbar_color = Some(color.into());
 		self
 	}
 
