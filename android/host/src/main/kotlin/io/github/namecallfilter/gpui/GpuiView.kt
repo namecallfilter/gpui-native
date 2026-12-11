@@ -1776,7 +1776,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun createView(node: Int, kind: Int) {
 		val view = when (kind) {
 			Wire.NodeKind.CONTAINER -> ContainerView(context, node, drags)
-			Wire.NodeKind.TEXT -> TextNodeView(context, node, animatedImages)
+			Wire.NodeKind.TEXT -> TextNodeView(context, node, animatedImages) { range -> Bridge.nativeTextClick(applied, node, range) }
 			Wire.NodeKind.SCROLL_X -> ScrollXView(context, node, this)
 			Wire.NodeKind.SCROLL_Y -> ScrollYView(context, node, this)
 			Wire.NodeKind.LIST -> ListView(context, node, this)
@@ -2838,6 +2838,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun textRuns(value: List<Wire.TextRun>) {
 			(view as? TextNodeView)?.runs(value)
+		}
+
+		override fun clickableRanges(value: List<Wire.TextRange>) {
+			(view as? TextNodeView)?.clickableRanges(value)
 		}
 
 		override fun clickable(value: Boolean) {

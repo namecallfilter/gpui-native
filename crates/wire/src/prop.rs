@@ -15,7 +15,7 @@ use crate::outline::Outline;
 use crate::pinch::Pinch;
 use crate::reader::Reader;
 use crate::sides::Sides;
-use crate::text_runs::TextRuns;
+use crate::text_runs::{TextRanges, TextRuns};
 use crate::transition::Transitions;
 use crate::value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
@@ -432,6 +432,9 @@ props! {
 	/// by, such as `username` and `password`, each after a space but the first. With none, the
 	/// services make out what the input is for themselves.
 	AutofillHints = 233 => &'text str = "",
+	/// The parts of a text node's text that a host reports taps on, each by its place in this
+	/// list. A touch that comes down on none of them is left to the views around the node.
+	ClickableRanges = 234 => TextRanges<'text> = TextRanges::NONE,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

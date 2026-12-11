@@ -5,7 +5,7 @@ use collections::{FxHashMap, IndexMap};
 use gpui_native_wire::{NodeId, PointerEvents};
 
 use crate::focus::Focusable;
-use crate::listeners::{KeyListeners, Listeners};
+use crate::listeners::{ElementListener, KeyListeners, Listeners};
 use crate::{KeyContext, WeakFocusHandle};
 
 /// The nodes of one tree that the host reports events on: those with listeners; those that are
@@ -112,6 +112,19 @@ impl EventTargets {
 	pub(crate) fn double_tapped(&self, node: NodeId) -> &Listeners {
 		self.listeners_with(node, |listeners| !listeners.double_tap.is_empty())
 			.expect("the host reported a double tap on a node that had no listener for it then")
+	}
+
+	/// The listener of the text `node`, which the host reported a tap on a range of.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no listener for one. A host reports a tap on a range only of the texts
+	/// it was given ranges of, so that is a bug in the host.
+	pub(crate) fn text_clicked(&self, node: NodeId) -> &ElementListener<usize> {
+		self.0
+			.get(&node)
+			.and_then(|entry| entry.target.listeners.text_click.as_ref())
+			.expect("the host reported a tap on a range of a text that had no listener for it then")
 	}
 
 	/// The listeners of `node`, which the host reported that a mouse hovers over, or no longer does.

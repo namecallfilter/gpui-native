@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use async_task::Runnable;
 
+use crate::element::index;
 use crate::event_targets::EventTargets;
 use crate::key_dispatch::OfferedKey;
 use crate::native::attachment::Attachment;
@@ -157,6 +158,14 @@ impl Engine {
 					app.double_tap(node, event, shown);
 				});
 			}
+			HostEvent::TextClick {
+				attachment,
+				seq,
+				node,
+				range,
+			} => self.on_views(attachment, seq, |app, shown| {
+				app.text_click(node, index(range), shown);
+			}),
 			HostEvent::Hover {
 				attachment,
 				seq,

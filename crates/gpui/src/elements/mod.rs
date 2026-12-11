@@ -14,5 +14,6 @@ pub use div::*;
 pub use img::*;
 pub use list::*;
 pub use svg::*;
+pub(crate) use text::TextClicks;
 pub use text::*;
 pub use uniform_list::*;

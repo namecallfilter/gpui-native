@@ -73,6 +73,8 @@ pub(crate) struct Listeners {
 	pub(crate) click: Vec<ElementListener<ClickEvent>>,
 	pub(crate) long_press: Vec<ElementListener<LongPressEvent>>,
 	pub(crate) double_tap: Vec<ElementListener<DoubleTapEvent>>,
+	/// The one of an `InteractiveText` for a tap on one of its ranges, told the index of the range.
+	pub(crate) text_click: Option<ElementListener<usize>>,
 	pub(crate) mouse_down: Vec<ElementListener<MouseDownEvent>>,
 	pub(crate) mouse_move: Vec<ElementListener<MouseMoveEvent>>,
 	pub(crate) mouse_up: Vec<ElementListener<MouseUpEvent>>,
@@ -97,6 +99,7 @@ impl Listeners {
 			click,
 			long_press,
 			double_tap,
+			text_click,
 			mouse_down,
 			mouse_move,
 			mouse_up,
@@ -112,6 +115,7 @@ impl Listeners {
 		click.is_empty()
 			&& long_press.is_empty()
 			&& double_tap.is_empty()
+			&& text_click.is_none()
 			&& mouse_down.is_empty()
 			&& mouse_move.is_empty()
 			&& mouse_up.is_empty()

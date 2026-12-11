@@ -1,0 +1,39 @@
+//! The line names each part of a paragraph that a tap clicks, in the order they were clicked.
+
+use gpui::native::{NodeId, TestApp};
+use gpui_native_wire::{Batch, Op, Prop, PropChange};
+
+/// The node that `bytes` sets a prop on that `matches`.
+fn node(bytes: &[u8], matches: impl Fn(&Prop<'_>) -> bool) -> Option<NodeId> {
+	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+	batch.ops().find_map(|op| match op {
+		Op::SetProps { node, mut props } => props
+			.any(|change| matches!(change, PropChange::Set(prop) if matches(&prop)))
+			.then_some(node),
+		_ => None,
+	})
+}
+
+/// Whether the app has sent the host `text` since the last call.
+fn shows(app: &mut TestApp, text: &str) -> bool {
+	app.take_batches()
+		.iter()
+		.any(|bytes| node(bytes, |prop| *prop == Prop::Text(text)).is_some())
+}
+
+#[test]
+fn each_part_clicked_is_named_after_those_before_it() {
+	let mut app = TestApp::new();
+	app.update(paragraphs::open)
+		.expect("the app has no window yet");
+	let opened = app.take_batches();
+	let text =
+		|text| node(&opened[0], |prop| *prop == Prop::Text(text)).expect("the page shows it");
+	let mention = text("@ann wrote this");
+	let terms = text("Read the terms\nof service that apply here");
+
+	app.click_text(mention, 0);
+	assert!(shows(&mut app, "Mention"));
+	app.click_text(terms, 0);
+	assert!(shows(&mut app, "Mention, Terms"));
+}

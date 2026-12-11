@@ -24,6 +24,7 @@ use refineable::Refineable;
 use values::HostValues;
 
 use crate::element::{ElementKind, NodeElement, PaintCanvas, RenderRows, RowCount, index};
+use crate::elements::TextClicks;
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::native::{
@@ -926,7 +927,13 @@ impl Commit<'_> {
 					..made
 				}
 			}
-			NodeElement::Text(styled) => self.reconcile_text(existing, styled, text, around),
+			NodeElement::Text(styled) => {
+				self.reconcile_text(existing, None, styled, None, text, around)
+			}
+			NodeElement::InteractiveText(interactive) => {
+				let (element_id, styled, clicks) = interactive.into_parts();
+				self.reconcile_text(existing, Some(element_id), styled, clicks, text, around)
+			}
 			NodeElement::List {
 				interactivity,
 				rows,
@@ -1008,22 +1015,41 @@ impl Commit<'_> {
 		}
 	}
 
-	/// Does what [`reconcile`](Self::reconcile) does for a text, which holds nothing.
+	/// Does what [`reconcile`](Self::reconcile) does for a text, which holds nothing, and is the
+	/// target of the taps on its ranges if `clicks` gives it any.
 	fn reconcile_text<'update>(
-		&mut self, existing: Option<NodeId>, styled: StyledText, text: Cow<'update, InheritedText>,
-		around: Around<'update>,
+		&mut self, existing: Option<NodeId>, element_id: Option<ElementId>, styled: StyledText,
+		clicks: Option<TextClicks>, text: Cow<'update, InheritedText>, mut around: Around<'update>,
 	) -> Made<'update> {
 		let kind = NodeKind::Text;
 		let mut transitions = Vec::new();
 		let mut bindings = Vec::new();
 		text.move_node(kind, &mut transitions, &mut bindings);
+		let (ranges, listener) = match clicks {
+			Some(TextClicks { ranges, listener }) => (ranges, Some(listener)),
+			None => (Vec::new(), None),
+		};
 		let props = self
 			.default_props
-			.with_text(styled, &text.style)
+			.with_text(styled, &ranges, &text.style)
 			.with_transitions(&transitions)
 			.with_bindings(bindings);
+		let id = self.node(existing, kind, element_id, props);
+		if let Some(listener) = listener {
+			let target = EventTarget {
+				listeners: Listeners {
+					text_click: Some(listener),
+					..Listeners::default()
+				},
+				clickable: false,
+				focus: None,
+				key_context: None,
+				holds_events: false,
+			};
+			self.target(id, target, &mut around);
+		}
 		Made {
-			id: self.node(existing, kind, None, props),
+			id,
 			held: Held::Nothing,
 			group: None,
 			text,
