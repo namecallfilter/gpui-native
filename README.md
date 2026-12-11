@@ -7,6 +7,15 @@ Android creates, lays out and draws the views.
 This is early work and nothing here is usable yet. [COMPAT.md](COMPAT.md) lists what GPUI code can expect
 from it today.
 
+## Guides
+
+- [Developer guide](docs/guide.md): state, async work, lists, navigation, native views and plugins, the Android bridge
+  and testing.
+- [Coming from Jetpack Compose, Flutter or React Native](docs/migrating.md)
+- [Networking on Android](docs/networking.md): TLS against Android's trust store, and Tokio beside the engine.
+- [Release builds](docs/release.md): library size, symbols, R8 and ABIs.
+- [Stability, versioning and upstream sync](docs/stability.md)
+
 ## Running the examples
 
 `examples/hello` is one screen of text, `examples/counter` is a count with the buttons that change it,

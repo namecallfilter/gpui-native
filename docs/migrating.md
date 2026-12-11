@@ -62,6 +62,6 @@ You don't have to convert the whole app at once:
 - **Avoiding re-renders by hand.** Each view renders only when an entity it read was notified, when its inherited state
   or focus changed, or when it was mounted. Find out why it rendered with `cx.log_renders(true)` before you restructure.
 - **Doing work in `render`.** It runs on the app thread for every view that re-renders. Do I/O and heavy work in
-  `cx.background_spawn` or on your own runtime, and store the result in an entity.
+  `cx.background_spawn` or on your own runtime ([networking.md](networking.md)), and store the result in an entity.
 - **Holding views or Activities.** The host recreates views for each Activity and each recycled row. Keep state in
   entities on the Rust side, or, on the Android side, outside the `View`.
