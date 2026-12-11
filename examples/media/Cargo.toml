@@ -1,0 +1,20 @@
+[package]
+name = "media"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["components", "material-symbols"] }
+gpui-native-video = { path = "../../plugins/video" }
+serde = "1"
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["components", "material-symbols", "test-support"] }
+gpui-native-wire = { path = "../../crates/wire" }
+
+[lints]
+workspace = true

@@ -28,7 +28,7 @@ fn a_player_is_open_while_its_playback_is_kept_and_tells_where_it_is() {
 
 	app.send(HostEvent::StreamItem {
 		request: RequestId(1),
-		value: r#"{"playing":true,"position_millis":1500}"#.to_owned(),
+		value: r#"{"playing":true,"ended":false,"position_millis":1500}"#.to_owned(),
 	});
 	let first = app.block_on(async move {
 		let first = playback.next().await;
@@ -41,6 +41,7 @@ fn a_player_is_open_while_its_playback_is_kept_and_tells_where_it_is() {
 			.expect("the item is a playback"),
 		Playback {
 			playing: true,
+			ended: false,
 			position: Duration::from_millis(1500),
 			duration: None,
 		}
@@ -68,6 +69,7 @@ fn each_player_names_itself_by_its_own_id_in_its_views_and_its_methods() {
 		[
 			player.set_playing(cx, true),
 			player.seek_to(cx, Duration::from_millis(2500)),
+			player.set_speed(cx, 1.5),
 		]
 	});
 	let arguments: Vec<_> = app
@@ -83,6 +85,7 @@ fn each_player_names_itself_by_its_own_id_in_its_views_and_its_methods() {
 	assert_eq!(arguments, [
 		r#"io.github.namecallfilter.gpui.video.set_playing {"player":2,"playing":true}"#,
 		r#"io.github.namecallfilter.gpui.video.seek_to {"player":2,"millis":2500}"#,
+		r#"io.github.namecallfilter.gpui.video.set_speed {"player":2,"speed":1.5}"#,
 	]);
 
 	let view = app.update(|cx| {

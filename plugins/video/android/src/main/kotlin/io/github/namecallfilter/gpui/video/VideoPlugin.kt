@@ -22,6 +22,7 @@ class VideoPlugin : GpuiPlugin {
 		GpuiHost.registerStream("$PREFIX.playback") { playback(context, it) }
 		GpuiHost.registerMethod("$PREFIX.set_playing") { Players.open(it).playWhenReady = it.getBoolean("playing") }
 		GpuiHost.registerMethod("$PREFIX.seek_to") { Players.open(it).seekTo(it.getLong("millis")) }
+		GpuiHost.registerMethod("$PREFIX.set_speed") { Players.open(it).setPlaybackSpeed(it.getDouble("speed").toFloat()) }
 		GpuiView.registerNativeView("$PREFIX.player", Views)
 	}
 
@@ -39,7 +40,10 @@ class VideoPlugin : GpuiPlugin {
 		Players.opened(id, player)
 		return callbackFlow {
 			val tell = {
-				val playback = JSONObject().put("playing", player.playWhenReady).put("position_millis", player.currentPosition)
+				val playback = JSONObject()
+					.put("playing", player.playWhenReady)
+					.put("ended", player.playbackState == Player.STATE_ENDED)
+					.put("position_millis", player.currentPosition)
 				if (player.duration != C.TIME_UNSET) playback.put("duration_millis", player.duration)
 				trySend(playback)
 			}

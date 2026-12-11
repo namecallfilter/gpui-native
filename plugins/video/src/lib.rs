@@ -48,6 +48,9 @@ pub struct Media<'a> {
 pub struct Playback {
 	/// Whether it plays, or plays once it can, rather than being paused.
 	pub playing: bool,
+	/// Whether it has played to the end of the video, where it stays until it is moved. Where it
+	/// is then may be short of how long the video is.
+	pub ended: bool,
 	/// Where it is in the video.
 	pub position: Duration,
 	/// How long the video is, which is not known until the player has read it.
@@ -57,6 +60,7 @@ pub struct Playback {
 #[derive(Deserialize)]
 struct PlaybackMillis {
 	playing: bool,
+	ended: bool,
 	position_millis: u64,
 	duration_millis: Option<u64>,
 }
@@ -65,6 +69,7 @@ impl From<PlaybackMillis> for Playback {
 	fn from(playback: PlaybackMillis) -> Self {
 		Self {
 			playing: playback.playing,
+			ended: playback.ended,
 			position: Duration::from_millis(playback.position_millis),
 			duration: playback.duration_millis.map(Duration::from_millis),
 		}
@@ -113,6 +118,15 @@ impl Player {
 		cx.call_host(&SeekTo {
 			player: self.id,
 			millis: position.as_millis(),
+		})
+	}
+
+	/// Plays the video at `speed` times its own speed, at its own pitch. Media3 takes a speed above
+	/// 0, and fails the call for another.
+	pub fn set_speed(self, cx: &App, speed: f32) -> HostCall<()> {
+		cx.call_host(&SetSpeed {
+			player: self.id,
+			speed,
 		})
 	}
 }
@@ -165,4 +179,16 @@ impl HostMethod for SeekTo {
 	type Output = ();
 
 	const NAME: &'static str = "io.github.namecallfilter.gpui.video.seek_to";
+}
+
+#[derive(Serialize)]
+struct SetSpeed {
+	player: u64,
+	speed: f32,
+}
+
+impl HostMethod for SetSpeed {
+	type Output = ();
+
+	const NAME: &'static str = "io.github.namecallfilter.gpui.video.set_speed";
 }
