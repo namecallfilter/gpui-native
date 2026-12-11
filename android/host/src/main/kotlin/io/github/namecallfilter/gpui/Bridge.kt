@@ -110,6 +110,13 @@ internal object Bridge {
 	external fun nativeListRefresh(seq: Int, node: Int)
 
 	/**
+	 * Tells the app that the user let go of the row [from] of the list [node] at [to], having dragged it there, when batch
+	 * [seq] was the last applied and the list was as of [version].
+	 */
+	@JvmStatic
+	external fun nativeListReorder(seq: Int, node: Int, version: Int, from: Int, to: Int)
+
+	/**
 	 * Tells the app that a touch went down and came up on the modal overlay [node] and on none of its
 	 * children when batch [seq] was the last applied.
 	 */

@@ -669,6 +669,17 @@ impl Tree {
 		}
 	}
 
+	/// Moves the item `from` of the list `node` to `to`, as the user dragged it on a host whose
+	/// list was as of `version`, if the list can take the move. Returns whether it did. See
+	/// [`List::reorder`](list::List::reorder).
+	pub(crate) fn reorder_list(&self, node: NodeId, version: u32, from: u32, to: u32) -> bool {
+		let slot = self.nodes.slots.get(slot_index(node));
+		let list = slot
+			.and_then(Option::as_ref)
+			.and_then(|node| node.list.as_ref());
+		list.is_some_and(|list| list.reorder(version, from, to))
+	}
+
 	/// Whether the app handled a pull of a list to refresh it that the host has not been answered.
 	pub(crate) fn has_refreshes_to_answer(&self) -> bool {
 		let mut lists = self.nodes.lists.iter();
@@ -1150,8 +1161,8 @@ impl Commit<'_> {
 	///
 	/// # Panics
 	///
-	/// Panics if the list has more than one lane and is aligned to its bottom, or refreshes and
-	/// is horizontal.
+	/// Panics if the list has more than one lane and is aligned to its bottom, refreshes and is
+	/// horizontal, or is reordered and has no state.
 	fn reconcile_list<'update>(
 		&mut self, existing: Option<NodeId>, interactivity: Interactivity, rows: &RowCount,
 		layout: ListLayout, text: Cow<'update, InheritedText>, around: Around<'update>,
@@ -1164,7 +1175,8 @@ impl Commit<'_> {
 			layout.lanes == 1 || alignment == ListAlignment::Top,
 			"a list aligned to its bottom has one lane"
 		);
-		let refreshable = interactivity.listeners.refresh.is_some();
+		let listeners = interactivity.listeners.list.as_deref();
+		let refreshable = listeners.is_some_and(|listeners| listeners.refresh.is_some());
 		assert!(
 			layout.axis == Axis::Vertical || !(refreshable || layout.refreshing),
 			"a list that refreshes is vertical"
@@ -1178,10 +1190,16 @@ impl Commit<'_> {
 			!layout.paged || (layout.lanes == 1 && !sticky),
 			"a pager is in one lane and has no sticky headers"
 		);
+		let reorderable = listeners.is_some_and(|listeners| listeners.reorder.is_some());
+		assert!(
+			!reorderable || matches!(rows, RowCount::Tracked(_)),
+			"a list that is reordered has a `ListState` to move its items in"
+		);
 		let aligned = |props: NodeProps, _: &TextStyle| {
 			props
 				.with_list_alignment(alignment)
 				.with_list_layout(layout, refreshable)
+				.with_list_reorderable(reorderable)
 				.with_scroll_link(link)
 		};
 		let kind = NodeKind::List;

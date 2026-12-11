@@ -91,6 +91,21 @@ pub enum HostEvent {
 		seq: BatchSeq,
 		node: NodeId,
 	},
+	/// The user let go of the row `from` of the list `node` at `to`, having dragged it there, when
+	/// `seq` was the last batch the host had applied, or 0 if it had applied none, and the list
+	/// was as of `version`. Only a list whose `ListReorderable` prop is set is dragged. Until a
+	/// `ListMove` op of `from` to `to` at the next version answers the drag, the host shows the
+	/// row at `to`, and the rows of any `ListRows` op where they are after the drag. Any other op
+	/// that gives the list a version first undoes the drag, as the app does not take a drag of a
+	/// list it has other changes of to tell the host.
+	ListReorder {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		version: u32,
+		from: u32,
+		to: u32,
+	},
 	/// A touch went down and came up on the modal overlay `node` and on none of its children, or
 	/// went down outside the overlay `node` that is not modal, when `seq` was the last batch the
 	/// host had applied, or 0 if it had applied none. A host reports it on any overlay, whatever

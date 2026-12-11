@@ -243,6 +243,7 @@ internal object Wire {
 		const val LIST_STICKY_HEADERS = 622
 		const val LIST_PAGED = 623
 		const val LIST_ANIMATED = 624
+		const val LIST_REORDERABLE = 625
 	}
 
 	object LengthTag {
@@ -1384,6 +1385,7 @@ internal object Wire {
 		abstract fun listStickyHeaders(value: IntArray)
 		abstract fun listPaged(value: Boolean)
 		abstract fun listAnimated(value: Boolean)
+		abstract fun listReorderable(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1556,6 +1558,7 @@ internal object Wire {
 				PropId.LIST_STICKY_HEADERS -> listStickyHeaders(IntArray(buffer.getInt()) { buffer.getInt() })
 				PropId.LIST_PAGED -> listPaged(buffer.get().toInt() != 0)
 				PropId.LIST_ANIMATED -> listAnimated(buffer.get().toInt() != 0)
+				PropId.LIST_REORDERABLE -> listReorderable(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1731,6 +1734,7 @@ internal object Wire {
 				PropId.LIST_STICKY_HEADERS -> listStickyHeaders(IntArray(0))
 				PropId.LIST_PAGED -> listPaged(false)
 				PropId.LIST_ANIMATED -> listAnimated(false)
+				PropId.LIST_REORDERABLE -> listReorderable(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1905,6 +1909,7 @@ internal object Wire {
 			listStickyHeaders(IntArray(0))
 			listPaged(false)
 			listAnimated(false)
+			listReorderable(false)
 		}
 	}
 

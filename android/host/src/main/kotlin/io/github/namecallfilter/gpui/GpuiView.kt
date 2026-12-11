@@ -1865,6 +1865,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Tells the app that the user let go of a pull of the list [node] far enough down to refresh it. */
 	internal fun pulledToRefresh(node: Int) = Bridge.nativeListRefresh(applied, node)
 
+	/** Tells the app that the user let go of the row [from] of the list [node], as of [version], at [to], having dragged it there. */
+	internal fun reordered(node: Int, version: Int, from: Int, to: Int) = Bridge.nativeListReorder(applied, node, version, from, to)
+
 	/** Moves the values that the scrolls of [node] move, now that it has scrolled by [dx] and [dy] pixels. */
 	internal fun scrolled(node: Int, dx: Int, dy: Int) {
 		val density = resources.displayMetrics.density
@@ -3074,6 +3077,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun listAnimated(value: Boolean) {
 			(view as? ListView)?.animate(value)
+		}
+
+		override fun listReorderable(value: Boolean) {
+			(view as? ListView)?.reorder?.reorderable(value)
 		}
 
 		override fun imageSource(value: String) {

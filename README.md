@@ -18,7 +18,8 @@ starts at its last, gets more at either end and goes back to its last from where
 and hides the one at the top of those in sight, `examples/sections` is a list in sections whose header
 stays at its top while the section is in sight, in one lane or three, `examples/pager` is pages that a
 swipe goes through one at a time, side by side or one above another, `examples/tasks` is a list of tasks
-that fade in and out and slide as they are added, removed and moved, `examples/text` is text in each of the styles that it or
+that fade in and out and slide as they are added, removed and moved, and that a long press drags to
+another place, `examples/text` is text in each of the styles that it or
 a part of it can be given and with images in the place of parts of it, `examples/images` is images at
 their own sizes and at the sizes and
 fits that their styles give them, an image with other elements in its place until it is loaded, an image

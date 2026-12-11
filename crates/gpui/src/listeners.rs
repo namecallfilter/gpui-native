@@ -5,6 +5,7 @@ use gpui_native_wire::PointerEvents;
 
 use crate::native::{
 	BackEvent, DismissAction, DoubleTapEvent, LongPressEvent, RangeAction, RefreshEvent,
+	ReorderEvent,
 };
 use crate::{
 	Action, App, Bounds, ClickEvent, KeyDownEvent, KeyUpEvent, MouseDownEvent, MouseMoveEvent,
@@ -69,6 +70,15 @@ impl KeyListeners {
 	}
 }
 
+/// The listeners of one list.
+#[derive(Debug, Default)]
+pub(crate) struct ListListeners {
+	/// The one for a pull that refreshes the list.
+	pub(crate) refresh: Option<ElementListener<RefreshEvent>>,
+	/// The one for an item that the user dragged to reorder the list.
+	pub(crate) reorder: Option<ElementListener<ReorderEvent>>,
+}
+
 /// The listeners of one element.
 #[derive(Debug, Default)]
 pub(crate) struct Listeners {
@@ -77,8 +87,8 @@ pub(crate) struct Listeners {
 	pub(crate) double_tap: Vec<ElementListener<DoubleTapEvent>>,
 	/// The one of an `InteractiveText` for a tap on one of its ranges, told the index of the range.
 	pub(crate) text_click: Option<ElementListener<usize>>,
-	/// The one of a list for a pull that refreshes it, boxed as only a list has one.
-	pub(crate) refresh: Option<Box<ElementListener<RefreshEvent>>>,
+	/// Those of a list, boxed as only a list has them.
+	pub(crate) list: Option<Box<ListListeners>>,
 	pub(crate) mouse_down: Vec<ElementListener<MouseDownEvent>>,
 	pub(crate) mouse_move: Vec<ElementListener<MouseMoveEvent>>,
 	pub(crate) mouse_up: Vec<ElementListener<MouseUpEvent>>,
@@ -104,7 +114,7 @@ impl Listeners {
 			long_press,
 			double_tap,
 			text_click,
-			refresh,
+			list,
 			mouse_down,
 			mouse_move,
 			mouse_up,
@@ -121,7 +131,7 @@ impl Listeners {
 			&& long_press.is_empty()
 			&& double_tap.is_empty()
 			&& text_click.is_none()
-			&& refresh.is_none()
+			&& list.is_none()
 			&& mouse_down.is_empty()
 			&& mouse_move.is_empty()
 			&& mouse_up.is_empty()
@@ -138,6 +148,11 @@ impl Listeners {
 	/// The listeners for keys and actions, which the element has from when one is added.
 	pub(crate) fn keys_mut(&mut self) -> &mut KeyListeners {
 		self.keys.get_or_insert_default()
+	}
+
+	/// The listeners of a list, which the element has from when one is added.
+	pub(crate) fn list_mut(&mut self) -> &mut ListListeners {
+		self.list.get_or_insert_default()
 	}
 
 	/// Whether the element is a click target for these listeners. Android makes a long press and a

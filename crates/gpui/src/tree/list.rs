@@ -3,7 +3,7 @@ use std::ops::Range;
 
 use gpui_native_wire::{Axis, BatchWriter, ListAlignment, NodeId, RevealAt, RowIndices, Rows};
 
-use crate::element::{RowChange, RowCount, Splice, row_count};
+use crate::element::{RowChange, RowCount, Splice, index, row_count};
 use crate::elements::{ScrollRequest, ScrollTop, Shown};
 use crate::native::NamedValues;
 use crate::node_props::ListProps;
@@ -134,6 +134,27 @@ impl List {
 		let shown = self.shown.as_ref()?;
 		let event = shown.scrolled(first, at_start, in_sight.len())?;
 		Some((shown.state(), event))
+	}
+
+	/// Moves the item `from` to `to` in the state that the list shows, as the user dragged it on a
+	/// host whose list was as of `version`, unless the host has yet to be told of other changes:
+	/// the list has a later version, or a change of the state's rows that it has yet to make. The
+	/// host undoes the drag when it is told of them. Returns whether it moved the item.
+	///
+	/// # Panics
+	///
+	/// Panics if the list shows no state, as a list that the user can reorder does, or has no
+	/// item `from` or `to`: those are bugs in the host.
+	pub(super) fn reorder(&self, version: u32, from: u32, to: u32) -> bool {
+		use crate::native::ListStateExt;
+
+		let shown = self.shown.as_ref();
+		let shown = shown.expect("a list that the user can reorder shows a state");
+		if version != self.version || shown.has_row_changes() {
+			return false;
+		}
+		shown.state().move_item(index(from), index(to));
+		true
 	}
 
 	/// The changes of the rows that a host whose list is as of `version` has yet to run.

@@ -127,6 +127,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::ListRefreshing(_)
 		| Prop::ListStickyHeaders(_)
 		| Prop::ListAnimated(_)
+		| Prop::ListReorderable(_)
 		| Prop::TextAlign(_)
 		| Prop::Underline(_)
 		| Prop::Strikethrough(_)

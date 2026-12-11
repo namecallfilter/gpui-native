@@ -411,6 +411,26 @@ pub fn native_list_refresh<'local>(
 	});
 }
 
+/// Tells the app that the user let go of the row `from` of the list `node` at `to`, having dragged
+/// it there, when `seq` was the last batch applied and the list was as of `version`.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_list_reorder<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, version: jint,
+	from: jint, to: jint,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::ListReorder {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+			version: version.cast_unsigned(),
+			from: from.cast_unsigned(),
+			to: to.cast_unsigned(),
+		});
+	});
+}
+
 fn click_source(code: jint) -> ClickSource {
 	u8::try_from(code)
 		.ok()

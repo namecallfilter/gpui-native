@@ -1,6 +1,6 @@
-//! The example tells the host that its list is animated, and its buttons add a task at the top,
-//! move the top task down and remove the top task, each as one change to the list's rows that
-//! keeps each task's node with it.
+//! The example tells the host that its list is animated and that its tasks can be dragged, and its
+//! buttons add a task at the top, move the top task down and remove the top task, each as one
+//! change to the list's rows that keeps each task's node with it, as a drag of a task does.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -13,7 +13,7 @@ const MOVE: NodeId = NodeId(6);
 const LIST: NodeId = NodeId(8);
 
 /// What the batches submitted since the last call did: the texts they set, whether they made the
-/// list animated, and how they changed its rows.
+/// list animated and its tasks draggable, and how they changed its rows.
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
 	for bytes in app.take_batches() {
@@ -24,7 +24,9 @@ fn changes(app: &mut TestApp) -> Vec<String> {
 					for change in props {
 						match change {
 							PropChange::Set(Prop::Text(text)) => changes.push(text.to_owned()),
-							PropChange::Set(prop @ Prop::ListAnimated(_)) => {
+							PropChange::Set(
+								prop @ (Prop::ListAnimated(_) | Prop::ListReorderable(_)),
+							) => {
 								changes.push(format!("{prop:?}"));
 							}
 							_ => {}
@@ -57,6 +59,7 @@ fn the_buttons_add_move_and_remove_the_top_task_and_each_task_keeps_its_node() {
 		"Remove".to_owned(),
 		"Move".to_owned(),
 		"ListAnimated(true)".to_owned(),
+		"ListReorderable(true)".to_owned(),
 		format!("0 rows out and {TASKS} in at 0"),
 	]);
 	app.list_range(LIST, 1, 0..3);
@@ -80,4 +83,19 @@ fn the_buttons_add_move_and_remove_the_top_task_and_each_task_keeps_its_node() {
 
 	app.click(REMOVE);
 	assert_eq!(changes(&mut app), ["1 rows out and 0 in at 0"]);
+}
+
+#[test]
+fn a_dragged_task_keeps_its_node_and_the_app_moves_it_with_the_list() {
+	let mut app = TestApp::new();
+	app.update(tasks::open).expect("the app has no window yet");
+	app.list_range(LIST, 1, 0..4);
+	app.take_batches();
+
+	// No text is set again: the app's tasks move as the list's items do.
+	app.reorder_list(LIST, 1, 0, 3);
+	assert_eq!(changes(&mut app), ["row 0 moved to 3"]);
+
+	app.list_range(LIST, 2, 0..5);
+	assert_eq!(changes(&mut app), ["Task 4", "1 rows from 4"]);
 }

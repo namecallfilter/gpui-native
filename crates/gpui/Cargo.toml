@@ -90,6 +90,10 @@ name = "list_scroll"
 required-features = ["test-support"]
 
 [[test]]
+name = "list_reorder"
+required-features = ["test-support"]
+
+[[test]]
 name = "text"
 required-features = ["test-support"]
 

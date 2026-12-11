@@ -30,14 +30,15 @@ use entity_map::{Accessed, EntityMap};
 pub use entity_map::{AnyEntity, AnyWeakEntity, Entity, EntityId, WeakEntity};
 use gpui_native_wire::{BatchSeq, ClickSource, Header, NodeId, PointerPhase, ValueId};
 
+use crate::element::index;
 use crate::event_targets::EventTargets;
 use crate::key_dispatch::{self, KeyDispatch, OfferedKey};
 use crate::listeners::ElementListener;
 use crate::native::{
 	ActivityState, AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, DismissAction,
 	DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod, HostRequests, LongPressEvent,
-	Notifier, NotifySource, OpenUrl, RangeAction, RefreshEvent, Settled, TextReport, ValueIds,
-	ViewRender,
+	Notifier, NotifySource, OpenUrl, RangeAction, RefreshEvent, ReorderEvent, Settled, TextReport,
+	ValueIds, ViewRender,
 };
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
@@ -976,6 +977,38 @@ impl App {
 			presentation.tree_mut().list_refreshed(node);
 		})
 		.expect("a host has lists to pull only once the app has opened its window");
+	}
+
+	/// Moves the item `from` of the list `node` to `to`, as the user dragged it on a host whose list
+	/// was as of `version`, and runs the list's reorder listener, unless the list cannot take the
+	/// move: see [`Tree::reorder_list`].
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no reorder listener there, which is a bug in the host: it reports drags
+	/// only of the lists it was told the user can reorder.
+	pub(crate) fn list_reorder(
+		&mut self, node: NodeId, version: u32, from: u32, to: u32, shown: Option<&EventTargets>,
+	) {
+		self.with_presentation(|presentation, cx| {
+			if !presentation
+				.tree_mut()
+				.reorder_list(node, version, from, to)
+			{
+				return;
+			}
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listener = shown.unwrap_or(rendered).reordered(node);
+			let event = ReorderEvent {
+				from: index(from),
+				to: index(to),
+			};
+			listener.call(&event, window, cx);
+		})
+		.expect("a host has lists to drag only once the app has opened its window");
 	}
 
 	/// Runs the hover listeners of `node`, which a mouse starts to hover over if `hovered` and stops

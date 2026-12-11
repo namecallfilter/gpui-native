@@ -1109,6 +1109,19 @@ features and font fallbacks.
   is to reveal, as a removal of the item and then its insertion at `to` would. `move_item` panics if the
   state has no such items.
 
+  Drag to reorder is this engine's own too. `ListElement::on_reorder(listener)` lets the user press and
+  hold an item, then drag it, as Android's `ItemTouchHelper` drags it: the item lifts and follows the
+  finger, the items it passes make way, along the list or either way in more than one lane, and the list
+  scrolls when the item nears its end. The host runs the drag on Android's UI thread, so it keeps up with
+  the finger while the app's thread is busy. When the user lets go of the item away from where it was, the
+  list's `ListState` moves it there, as `move_item` does, and the listener is called with a `ReorderEvent`
+  of where it was and where it is, to move what the app shows in the items to match. No other item can be
+  dragged until the app has had the drag. A drag that the app changes the list's items or asks it to
+  scroll before it hears of is undone, and so is the part of one under way: the item stays under the
+  finger. A blank, an item that fades out and a sticky header are not dragged, and no item is dragged past
+  one, so an item stays in its section. A list
+  that is reordered and is a `uniform_list`, which has no state, panics when it is rendered.
+
   `list` takes its items from a `ListState`, and its function renders one item. A `splice` takes the views of
   the items it replaces and leaves those of the items around it. The view that renders the list is rendered
   again at the end of the turn that spliced the state, whether or not it was notified. New items that come
