@@ -830,7 +830,7 @@ impl Commit<'_> {
 			// A view rendered on its own, in a view that is kept, is placed in none of the nodes
 			// it is in, so the window keys its elements' states by the ids within it, which are
 			// the same in each render.
-			self.window.start_render(view.entity_id(), states);
+			self.window.start_render(&view, states);
 			let element = view.render(self.window, self.cx);
 			let element = self.lower(element);
 			views.push(PlacedView::Rendered {
@@ -1447,9 +1447,8 @@ impl Commit<'_> {
 		if shown_inside == node.props.focus_shown_inside() {
 			return;
 		}
-		let kind = node.kind;
 		let props = node.props.clone().with_focus_shown_inside(shown_inside);
-		self.node(Some(id), kind, None, props);
+		self.update_props(id, props);
 	}
 
 	/// Has the host report events on `id` as `target` says, and the elements inside it find it as
@@ -1614,17 +1613,14 @@ impl Commit<'_> {
 	/// Gives `props` to `existing`, or to a new node of `kind` if there is none.
 	fn node(
 		&mut self, existing: Option<NodeId>, kind: NodeKind, element_id: Option<ElementId>,
-		props: NodeProps,
+		mut props: NodeProps,
 	) -> NodeId {
+		if self.cx.debugging.name_nodes {
+			let view = self.window.rendering_view_type();
+			props = props.with_debug_name(debug_name(view, element_id.as_ref()));
+		}
 		if let Some(id) = existing {
-			let node = self.nodes.get_mut(id);
-			if node.props != props {
-				if let Some(changes) = props.changes_from(&node.props, self.default_props) {
-					self.values.create(props.values(), self.writer, self.cx);
-					self.writer.set_props(id, changes);
-				}
-				node.props = props;
-			}
+			self.update_props(id, props);
 			return id;
 		}
 
@@ -1652,6 +1648,18 @@ impl Commit<'_> {
 			self.writer.set_props(id, changes);
 		}
 		id
+	}
+
+	/// Gives the node `id` `props`, and sends the host what changed.
+	fn update_props(&mut self, id: NodeId, props: NodeProps) {
+		let node = self.nodes.get_mut(id);
+		if node.props != props {
+			if let Some(changes) = props.changes_from(&node.props, self.default_props) {
+				self.values.create(props.values(), self.writer, self.cx);
+				self.writer.set_props(id, changes);
+			}
+			node.props = props;
+		}
 	}
 
 	fn reconcile_children(
@@ -1942,4 +1950,18 @@ fn flipped(offset: Point<Pixels>) -> Point<Pixels> {
 
 fn slot_index(id: NodeId) -> usize {
 	index(id.0)
+}
+
+/// What a developer knows a node by: the type of the view that rendered it, then its element's id
+/// after a `#`.
+fn debug_name(view: Option<&str>, id: Option<&ElementId>) -> SharedString {
+	let id = id.map(|id| match id {
+		ElementId::Integer(integer) => format!("#{integer}"),
+		ElementId::Name(name) => format!("#{name}"),
+		ElementId::NamedInteger(name, integer) => format!("#{name}-{integer}"),
+		ElementId::CodeLocation(location) => format!("#{location}"),
+	});
+	let parts = [view.map(str::to_owned), id];
+	let name: Vec<String> = parts.into_iter().flatten().collect();
+	name.join(" ").into()
 }

@@ -13,6 +13,8 @@ import java.nio.ByteBuffer
  * middle of the view, in one color. Its parent cuts it to the view.
  */
 internal class SvgNodeView(context: Context, override val node: Int) : View(context), DrawingView, OverflowView {
+	class InspectionCompanion : NodeInspection<SvgNodeView>()
+
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f

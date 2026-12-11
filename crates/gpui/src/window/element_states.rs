@@ -30,6 +30,8 @@ impl Debug for ElementStates {
 #[derive(Debug)]
 pub(super) struct RenderingView {
 	pub(super) view: EntityId,
+	/// The name of the view's type.
+	pub(super) view_type: &'static str,
 	before: ElementStates,
 	now: ElementStates,
 	/// How many elements the view is placed in, which are not the view's own.
@@ -37,9 +39,12 @@ pub(super) struct RenderingView {
 }
 
 impl RenderingView {
-	pub(super) fn new(view: EntityId, before: ElementStates, depth: usize) -> Self {
+	pub(super) fn new(
+		view: EntityId, view_type: &'static str, before: ElementStates, depth: usize,
+	) -> Self {
 		Self {
 			view,
+			view_type,
 			before,
 			now: ElementStates::default(),
 			depth,

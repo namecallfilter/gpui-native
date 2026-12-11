@@ -201,6 +201,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** The layout props that a transition can move of each node that has been given one that is not its default. */
 	private val layoutLengths = SparseArray<LayoutLengths>()
 
+	/** What a developer knows each node that the app names by, which [NodeInspection] shows. */
+	private val debugNames = SparseArray<String>()
+
 	/** The nodes whose width or height goes to auto, until the layout of the tree or of the row they are in learns where. */
 	private val measuringAuto = ArrayList<Int>()
 
@@ -808,6 +811,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		reportedFrames.clear()
 		translations.clear()
 		layoutLengths.clear()
+		debugNames.clear()
 		measuringAuto.clear()
 		exits.clear()
 		transitions.clear()
@@ -1531,6 +1535,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	private fun delete(node: Int) {
 		children[node] = null
 		parents.delete(node)
+		debugNames.remove(node)
 		val view = nodes[node] ?: return layoutLengths.remove(node)
 		val exit = exits[node]
 		if (view is OverlayView) {
@@ -1796,14 +1801,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		// Android has a view take its parent's direction as it measures the parent, and the host measures few of its views.
 		if (rtl) view.layoutDirection = LAYOUT_DIRECTION_RTL
 		nodes[node] = view
-		// A container has its layout props before its view, which shows them.
+		// A container has its layout props and its name before its view, which shows them.
 		val lengths = layoutLengths[node]
+		val name = debugNames[node]
 		layoutLengths.remove(node)
 		propsOf(node) {
 			resetAll()
 			applyTransitions()
 		}
 		if (lengths != null) layoutLengths.put(node, lengths)
+		if (name != null) debugNames.put(node, name)
 	}
 
 	private fun setProps(node: Int, buffer: ByteBuffer) {
@@ -1878,6 +1885,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			}
 		}
 	}
+
+	/** What a developer knows [node] by, if the app names it. */
+	internal fun debugName(node: Int): String? = debugNames[node]
 
 	/** Has the next layout measure the node [node] again: what its view shows has changed. */
 	internal fun measureAgain(node: Int) {
@@ -2956,6 +2966,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			described { it.testTag = value }
 		}
 
+		override fun debugName(value: String) {
+			if (value.isEmpty()) debugNames.remove(node) else debugNames.put(node, value)
+		}
+
 		/** What tells services nothing, for the next view that tells them something. */
 		private var spareAccessibility = NodeAccessibility(this@GpuiView)
 
@@ -3215,7 +3229,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		private val BORDER_WIDTHS = Wire.PropId.BORDER_TOP_WIDTH..Wire.PropId.BORDER_LEFT_WIDTH
 
-		/** The props that only lay a node out, where its view shows none of them, apart from a display of none. */
+		/**
+		 * The props that only lay a node out, where its view shows none of them, apart from a display of none, and its name,
+		 * which no view shows.
+		 */
 		private val LAYOUT_PROPS = BitSet().apply {
 			set(Wire.PropId.DISPLAY, Wire.PropId.PADDING_LEFT + 1)
 			set(Wire.PropId.FLEX_SHRINK)
@@ -3224,6 +3241,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			set(Wire.PropId.AVOID_KEYBOARD)
 			set(Wire.PropId.SAFE_AREA_PADDING)
 			set(Wire.PropId.TRACKED_FRAME)
+			set(Wire.PropId.DEBUG_NAME)
 		}
 
 		/**

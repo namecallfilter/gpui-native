@@ -28,6 +28,8 @@ import kotlin.math.roundToInt
  */
 internal class CanvasNodeView(context: Context, override val node: Int, private val animatedImages: AnimatedImages) :
 	View(context), DrawingView {
+	class InspectionCompanion : NodeInspection<CanvasNodeView>()
+
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f

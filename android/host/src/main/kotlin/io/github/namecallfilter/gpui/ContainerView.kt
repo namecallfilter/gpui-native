@@ -86,6 +86,8 @@ internal open class ContainerView(context: Context, final override val node: Int
 	ParentView,
 	OverflowView,
 	NestedScrollingParent3 {
+	class InspectionCompanion : NodeInspection<ContainerView>()
+
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f

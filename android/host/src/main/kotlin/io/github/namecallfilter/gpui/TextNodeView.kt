@@ -60,6 +60,8 @@ internal class TextNodeView(
 	private val clicked: (range: Int) -> Unit,
 ) : View(context),
 	NodeView {
+	class InspectionCompanion : NodeInspection<TextNodeView>()
+
 	/**
 	 * Whether a paragraph with no letter that has a direction runs from right to left, as in Android's own text views. Any
 	 * other runs the way its first such letter does.

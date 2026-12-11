@@ -32,6 +32,8 @@ import kotlin.math.roundToInt
 internal class ListView(context: Context, override val node: Int, private val host: GpuiView) :
 	RecyclerView(context),
 	InteractiveView {
+	class InspectionCompanion : NodeInspection<ListView>()
+
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f

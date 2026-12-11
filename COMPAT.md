@@ -528,6 +528,12 @@ features and font fallbacks.
     view's tag alone: Android's list tells services of itself, with no resource name.
   - A shot of a tagged element for a golden image is the part of `UiAutomation.takeScreenshot` in the bounds that UI
     Automator gives it, which shows the shadows and blurs that only the GPU draws, where `View.draw` leaves them out.
+- **Layout Inspector**, which GPUI lacks: Android Studio's Layout Inspector shows the host's views, a class for each kind
+  of node (`ContainerView`, `TextNodeView`, `ImageNodeView` and the rest), and two attributes on each: `gpuiNode`, the
+  node's id, and `gpuiName`, the type of the view whose render made the element and the element's id after a `#`, such as
+  `counter::Counter #add-one`. An element that only lays out what is in it has no view, so it is not shown. A debug build names its nodes and a release build does not, and
+  `AppExt::name_nodes` turns it on or off from the next render. A `TestApp` names none until it is asked, so that its
+  batches are the same in either build.
 - **Layout:** the host lays elements out after the render, so an element knows its bounds only if it asks.
   `gpui::native::MeasuredElement` gives every interactive element `on_layout`, whose listener the host's
   report of the element's frame reaches once it has laid the element out, and again whenever the frame

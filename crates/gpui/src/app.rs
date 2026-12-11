@@ -222,8 +222,7 @@ pub struct App {
 	notifier: Notifier,
 	/// The views that the last render rendered, in the order it rendered them.
 	pub(crate) renders: Vec<ViewRender>,
-	/// Whether each view is logged as it is rendered.
-	pub(crate) log_renders: bool,
+	pub(crate) debugging: Debugging,
 	/// Whether the event being dispatched goes on to the listeners of the next element out.
 	pub(crate) propagate_event: bool,
 	pub(crate) keys: KeyDispatch,
@@ -260,6 +259,15 @@ enum Effect {
 	Defer {
 		callback: Box<dyn FnOnce(&mut App) + 'static>,
 	},
+}
+
+/// What the app tells a developer of what it does.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Debugging {
+	/// Whether each view is logged as it is rendered.
+	pub(crate) log_renders: bool,
+	/// Whether each node tells the host what a developer knows it by.
+	pub(crate) name_nodes: bool,
 }
 
 /// How the window as it was last rendered stands to the state of the app.
@@ -308,7 +316,10 @@ impl App {
 			notified: FxHashMap::default(),
 			notifier: Notifier::default(),
 			renders: Vec::new(),
-			log_renders: false,
+			debugging: Debugging {
+				log_renders: false,
+				name_nodes: cfg!(debug_assertions),
+			},
 			propagate_event: true,
 			keys: KeyDispatch::default(),
 			pending_effects: VecDeque::new(),
@@ -1402,7 +1413,7 @@ impl App {
 
 	/// Records that the render in progress renders a view, and logs it if the app asked.
 	pub(crate) fn record_render(&mut self, render: ViewRender) {
-		if self.log_renders {
+		if self.debugging.log_renders {
 			log::info!(target: "gpui::render", "{render}");
 		}
 		self.renders.push(render);

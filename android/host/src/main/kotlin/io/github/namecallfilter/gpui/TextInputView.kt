@@ -29,6 +29,8 @@ import kotlin.math.roundToInt
 internal class TextInputView(context: Context, override val node: Int, private val host: GpuiView) :
 	EditText(context),
 	InteractiveView {
+	class InspectionCompanion : NodeInspection<TextInputView>()
+
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f

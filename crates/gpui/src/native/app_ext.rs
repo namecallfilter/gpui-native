@@ -192,6 +192,13 @@ pub trait AppExt: Sealed {
 	/// if not. Each is logged at the info level with the target `gpui::render`, which on Android is
 	/// a line of logcat with the tag `gpui`.
 	fn log_renders(&mut self, log: bool);
+
+	/// Has each node that a render makes or changes from now on tell the host the type of the view
+	/// that rendered it and its element's id, if `name`, or tell it nothing if not. The host shows
+	/// them in Android Studio's Layout Inspector, as the `gpuiName` of the node's view. A debug
+	/// build names its nodes until the app says otherwise, and a release build and a `TestApp` do
+	/// not.
+	fn name_nodes(&mut self, name: bool);
 }
 
 impl Sealed for App {}
@@ -276,6 +283,10 @@ impl AppExt for App {
 	}
 
 	fn log_renders(&mut self, log: bool) {
-		self.log_renders = log;
+		self.debugging.log_renders = log;
+	}
+
+	fn name_nodes(&mut self, name: bool) {
+		self.debugging.name_nodes = name;
 	}
 }

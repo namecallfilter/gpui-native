@@ -16,8 +16,8 @@ use gpui_native_wire::{
 
 use crate::executor::send_task;
 use crate::native::{
-	BackEvent, DragEnded, Engine, Environment, Host, HostEvent, HostRequest, KeyClaims, KeyId,
-	RangeAction, Settled,
+	AppExt as _, BackEvent, DragEnded, Engine, Environment, Host, HostEvent, HostRequest,
+	KeyClaims, KeyId, RangeAction, Settled,
 };
 use crate::{
 	App, AssetSource, Bounds, ForegroundExecutor, KeyDownEvent, KeyUpEvent, Keystroke, Pixels,
@@ -29,7 +29,9 @@ const STALLED: Duration = Duration::from_secs(60);
 /// A headless app for tests: its host shows nothing and keeps each batch for the test to read.
 ///
 /// The host checks every batch as a real one does, and panics on one a real host would refuse
-/// or should never be sent.
+/// or should never be sent. The app names no nodes until the test has it
+/// [`name_nodes`](crate::native::AppExt::name_nodes), so that its batches are the same in a debug
+/// and a release build.
 #[derive(Debug)]
 pub struct TestApp {
 	engine: Engine,
@@ -131,6 +133,7 @@ impl TestApp {
 			attached: None,
 			acknowledges: true,
 		};
+		app.update(|cx| cx.name_nodes(false));
 		app.send(HostEvent::Attached {
 			attachment: AttachmentId(1),
 			environment: Environment::default(),
