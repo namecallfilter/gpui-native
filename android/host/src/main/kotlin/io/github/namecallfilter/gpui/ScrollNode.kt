@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Point
 import android.graphics.Rect
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.Choreographer
 import android.view.Gravity
@@ -44,6 +45,9 @@ internal interface ScrollNode : ParentView {
 
 	/** What `NestedScrollView` and `HorizontalScrollView` both have. */
 	fun smoothScrollBy(dx: Int, dy: Int)
+
+	/** Draws the thumb of the view's scrollbar in [color], or as the theme draws it where [color] is null. */
+	fun scrollbarColor(color: Int?)
 
 	/**
 	 * Stops a fling that is under way. A smooth scroll of no distance takes its place, and a second one within a quarter
@@ -103,6 +107,8 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 	/** What `NestedScrollView` tells accessibility services of itself, its scroll actions among them. */
 	val scrollAccessibility: AccessibilityDelegateCompat = checkNotNull(ViewCompat.getAccessibilityDelegate(this))
 
+	private val themeThumb = verticalScrollbarThumbDrawable
+
 	init {
 		clipChildren = false
 		// `NestedScrollView` reads this only as it brings its focused view into sight on a size change, which it does only
@@ -114,6 +120,10 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 	// What goes past the end of a view that is shown from right to left is to its left, where `NestedScrollView` never
 	// scrolls.
 	override fun scrollFromStart(x: Int, y: Int) = scrollTo(if (host.rtl) 0 else x, y)
+
+	override fun scrollbarColor(color: Int?) {
+		verticalScrollbarThumbDrawable = color?.let(::ColorDrawable) ?: themeThumb
+	}
 
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
 		inSight(super.getChildVisibleRect(child, r, offset), r)
@@ -193,6 +203,8 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 	/** How far `HorizontalScrollView` scrolls. */
 	private val endX get() = max(0, content.width - width)
 
+	private val themeThumb = horizontalScrollbarThumbDrawable
+
 	init {
 		clipChildren = false
 		if (rtl) (content.layoutParams as LayoutParams).gravity = Gravity.TOP or Gravity.END
@@ -204,6 +216,10 @@ internal class ScrollXView(context: Context, override val node: Int, private val
 	}
 
 	override fun scrollFromStart(x: Int, y: Int) = scrollTo(if (rtl) endX - x else x, y)
+
+	override fun scrollbarColor(color: Int?) {
+		horizontalScrollbarThumbDrawable = color?.let(::ColorDrawable) ?: themeThumb
+	}
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
 		if (rtl) {

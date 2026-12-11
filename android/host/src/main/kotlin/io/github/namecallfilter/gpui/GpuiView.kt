@@ -3017,6 +3017,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			if (value.isEmpty()) debugNames.remove(node) else debugNames.put(node, value)
 		}
 
+		override fun scrollbarColor(rgba: Int?) {
+			(view as? ScrollNode)?.scrollbarColor(rgba?.let { argb(it) })
+		}
+
 		/** What tells services nothing, for the next view that tells them something. */
 		private var spareAccessibility = NodeAccessibility(this@GpuiView)
 

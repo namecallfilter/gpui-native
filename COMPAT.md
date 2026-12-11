@@ -224,7 +224,8 @@ features and font fallbacks.
   decide. The host reads them as its view attaches and on each configuration change. A new wallpaper or new
   colors from the user make Android create the Activity again, and its view attaches with the new palette.
 - **The Activity's theme:** Android draws some parts of the window itself, in the colors of the Activity's theme:
-  the window's background, which the starting window shows until the app's first frame, the scrollbars, the glow
+  the window's background, which the starting window shows until the app's first frame, the scrollbars that the
+  app gives no color, the glow
   at the end of a scroll before Android 12, the highlight over a focused element while a keyboard is in use, a
   text input's spelling suggestions, the toolbar over selected text on Android 10 but not on Android 17, and,
   until the app gives them some, whether the system bars' icons are dark. The autofill suggestions follow the
@@ -1024,7 +1025,9 @@ features and font fallbacks.
 - **Scrolling:** an element that scrolls up and down is an AndroidX `NestedScrollView`, and one that
   scrolls sideways an Android `HorizontalScrollView`. Android scrolls it, flings it and draws its
   scrollbar and its edges, and the app is told how far it is scrolled
-  afterwards. An element scrolls one way: one that is asked to scroll both ways scrolls up and down. An
+  afterwards. Android shows the scrollbar while the element scrolls and fades it out after, with its thumb in
+  the color of the Activity's theme, or in the one that `gpui::native::StyledExt::scrollbar_color`, which GPUI
+  lacks, gives it. A transparent one hides the scrollbar. A list shows no scrollbar, and its color is ignored. An element scrolls one way: one that is asked to scroll both ways scrolls up and down. An
   element that starts or stops scrolling gets a new view, and so does everything in it. What it scrolls ends
   where its children do, plus its padding. `ScrollHandle::offset` is what the host said last, or what the app
   set since, so it is behind a finger by a frame or more. `set_offset` and `scroll_to_bottom` are carried out

@@ -1,5 +1,5 @@
 //! An element that scrolls is a view that the host scrolls: the app is told how far, and a handle
-//! asks the host for another offset.
+//! asks the host for another offset. The color of its scrollbar reaches the host too.
 
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
@@ -7,12 +7,12 @@ use std::time::Duration;
 
 use gpui::native::{
 	self, AttachmentId, BatchSeq, Environment, Host, HostEvent, NodeId, PointerPhase,
-	ScrollHandleExt, ScrollSnapElement, TestApp, Timing,
+	ScrollHandleExt, ScrollSnapElement, StyledExt, TestApp, Timing,
 };
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, Application, Entity, MouseButton, ScrollHandle, Window, WindowOptions, div, point,
-	px,
+	px, rgb,
 };
 use gpui_native_wire::Batch;
 
@@ -158,6 +158,31 @@ fn an_element_that_scrolls_up_and_down_has_no_snap_offsets() {
 #[should_panic(expected = "each above the one before")]
 fn snap_offsets_are_in_ascending_order() {
 	let _ = div().snap_offsets([120., 0.]);
+}
+
+#[test]
+fn the_color_of_a_scrollbar_reaches_the_host_and_one_taken_away_is_reset() {
+	let mut app = TestApp::new();
+	let scroller = open(&mut app, |_| {
+		let list = div()
+			.id("list")
+			.overflow_y_scroll()
+			.scrollbar_color(rgb(0xff_00_00));
+		div().child(list).into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: ScrollY }",
+		"SetProps { node: NodeId(1), props: [Set(OverflowY(Hidden)), \
+		 Set(ScrollbarColor(Some(Rgba(0xff0000ff))))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+
+	show(&mut app, &scroller, untracked_list);
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(ScrollbarColor)] }"
+	]]);
 }
 
 #[test]
