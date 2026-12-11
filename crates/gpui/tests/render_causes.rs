@@ -65,6 +65,30 @@ fn notified(entity: EntityId, source: NotifySource) -> RenderCause {
 	RenderCause::Notified(vec![Notification { entity, source }])
 }
 
+/// Where `notify` was called on `view`, the one view that `renders` has, for itself alone.
+fn called_at<V: 'static>(renders: &[ViewRender], view: &Entity<V>) -> &'static Location<'static> {
+	let [
+		ViewRender {
+			cause: RenderCause::Notified(notifications),
+			..
+		},
+	] = renders
+	else {
+		panic!("only one view was notified, and the window rendered {renders:?}");
+	};
+	let [
+		Notification {
+			entity,
+			source: NotifySource::Called { location },
+		},
+	] = notifications.as_slice()
+	else {
+		panic!("`notify` was called on the view, and the render has {notifications:?}");
+	};
+	assert_eq!(*entity, view.entity_id());
+	location
+}
+
 #[test]
 fn the_first_render_mounts_each_view_from_the_outside_in() {
 	let mut app = TestApp::new();
@@ -90,25 +114,7 @@ fn a_notify_names_where_it_was_called_and_renders_only_its_view() {
 	});
 
 	let renders = last_renders(&mut app);
-	let [render] = renders.as_slice() else {
-		panic!("only the leaf was notified, and the window rendered {renders:?}");
-	};
-	let RenderCause::Notified(notifications) = &render.cause else {
-		panic!(
-			"the leaf was notified, and was rendered for {:?}",
-			render.cause
-		);
-	};
-	let [
-		Notification {
-			entity,
-			source: NotifySource::Called { location: called },
-		},
-	] = notifications.as_slice()
-	else {
-		panic!("the test called `notify` on the leaf, and the render has {notifications:?}");
-	};
-	assert_eq!(*entity, leaf.entity_id());
+	let called = called_at(&renders, &leaf);
 	assert_eq!(called.file(), location.file());
 	assert_eq!(
 		called.line(),
@@ -116,7 +122,7 @@ fn a_notify_names_where_it_was_called_and_renders_only_its_view() {
 		"`notify` is called on the line after the test takes its location"
 	);
 	assert_eq!(
-		render.to_string(),
+		renders[0].to_string(),
 		format!(
 			"{} (entity {}) rendered: entity {} notified at {called}",
 			type_name::<Leaf>(),
@@ -124,6 +130,40 @@ fn a_notify_names_where_it_was_called_and_renders_only_its_view() {
 			leaf.entity_id(),
 		)
 	);
+}
+
+#[test]
+fn of_two_notifies_in_a_turn_the_first_names_where_it_was_called() {
+	let mut app = TestApp::new();
+	let (_parent, leaf) = open_parent(&mut app);
+
+	let location = app.update(|cx| {
+		leaf.update(cx, |_, cx| {
+			let location = Location::caller();
+			cx.notify();
+			cx.notify();
+			location
+		})
+	});
+
+	let called = called_at(&last_renders(&mut app), &leaf);
+	assert_eq!(called.line(), location.line() + 1);
+}
+
+#[test]
+fn writing_an_entity_names_the_line_that_wrote_it() {
+	let mut app = TestApp::new();
+	let (_parent, leaf) = open_parent(&mut app);
+
+	let location = app.update(|cx| {
+		let location = Location::caller();
+		leaf.write(cx, Leaf);
+		location
+	});
+
+	let called = called_at(&last_renders(&mut app), &leaf);
+	assert_eq!(called.file(), location.file());
+	assert_eq!(called.line(), location.line() + 1);
 }
 
 #[test]

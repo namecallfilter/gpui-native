@@ -6,6 +6,7 @@ use std::cmp::Ordering;
 use std::fmt::{self, Debug, Display, Formatter};
 use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
+use std::panic::Location;
 use std::sync::atomic::Ordering::SeqCst;
 use std::sync::atomic::{AtomicU64, AtomicUsize};
 use std::sync::{Arc, Weak};
@@ -393,10 +394,12 @@ impl<T: 'static> Entity<T> {
 	}
 
 	/// Replaces the entity referenced by this handle with the given value and notifies.
+	#[track_caller]
 	pub fn write<C: AppContext>(&self, cx: &mut C, value: T) -> C::Result<()> {
+		let location = Location::caller();
 		self.update(cx, |entity, cx| {
 			*entity = value;
-			cx.notify();
+			cx.notify_at(location);
 		})
 	}
 }
