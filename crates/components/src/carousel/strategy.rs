@@ -409,7 +409,7 @@ mod tests {
 	}
 
 	#[test]
-	fn the_host_is_given_each_offset_that_an_item_settles_at_where_the_keylines_shift() {
+	fn the_host_is_given_the_offsets_where_the_keylines_shift_from_one_step_to_the_next() {
 		let (width, spacing, count) = (360., 0., 3);
 		let keylines = keylines::multi_browse(width, 186., spacing, count, SMALL)
 			.expect("the carousel has a size");
