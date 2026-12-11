@@ -33,7 +33,7 @@ use super::{VerticalArrangement, WideNavigationRail, WideNavigationRailItem};
 use crate::bottom_sheet::{BACK_SETTLE_DAMPING_RATIO, BACK_SETTLE_STIFFNESS};
 use crate::dialog::{DismissHandler, SCRIM_OPACITY};
 use crate::expansion::Expansion;
-use crate::side_back::{BackDistances, BackScale};
+use crate::side_back::{BackDistances, BackScale, Edge};
 use crate::{DismissRequest, Theme};
 
 /// How fast a finger flings a rail that hides on collapse on to where it is going, in dp a second:
@@ -238,7 +238,7 @@ impl RenderOnce for ModalWideNavigationRail {
 				window,
 				cx,
 			);
-			let scale = size.and_then(|size| BackScale::new(size, BACK_DISTANCES));
+			let scale = size.and_then(|size| BackScale::new(size, Edge::Left, BACK_DISTANCES));
 			let content = content.when_some(scale, |content, scale| {
 				content
 					.bind(&back, scale.content_scale_x())

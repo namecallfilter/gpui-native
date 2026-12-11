@@ -25,6 +25,7 @@ mod navigator;
 mod radio_button;
 mod route;
 mod short_navigation_bar;
+mod side_sheet;
 mod slider;
 mod snackbar;
 mod split_button;

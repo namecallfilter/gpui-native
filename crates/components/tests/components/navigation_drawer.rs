@@ -3,7 +3,7 @@
 //! closes either with Compose's thresholds, and its state's commands, a tap on the scrim, back
 //! and an accessibility service's dismiss move it with the theme's motions. A back gesture scales
 //! the sheet as Compose's does. A permanent drawer has its sheet beside its content, and an item
-//! is a tab that tells services whether it is selected.
+//! is a tab that tells services whether it is selected. The side sheets' tests share this window.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -13,35 +13,39 @@ use gpui::prelude::*;
 use gpui::{Bounds, Entity, Window, WindowOptions, div, point, px, size, svg};
 use gpui_native_components::{
 	ColorScheme, Colors, DismissibleNavigationDrawer, DrawerSheet, DrawerState, DrawerValue,
-	ModalNavigationDrawer, NavigationDrawerItem, PermanentNavigationDrawer, Theme,
+	ModalNavigationDrawer, ModalSideSheet, NavigationDrawerItem, PermanentNavigationDrawer,
+	StandardSideSheet, Theme,
 };
 
 use crate::support::{self, Icons};
 
 /// The window's width and height, in dp.
 const WIDTH: f32 = 400.;
-const HEIGHT: f32 = 800.;
+pub(super) const HEIGHT: f32 = 800.;
 
 /// The theme's `default_spatial` motion, which opens a drawer.
 const OPEN: &str = "stiffness: 380.0, damping_ratio: 0.8 }";
 
 /// The theme's `fast_effects` motion, which closes a drawer.
-const CLOSE: &str = "stiffness: 3800.0, damping_ratio: 1.0 }";
+pub(super) const CLOSE: &str = "stiffness: 3800.0, damping_ratio: 1.0 }";
 
 /// The spring that moves a back value back to 0: Compose's default spring.
-const BACK_SETTLE: &str = "stiffness: 1500.0, damping_ratio: 1.0 }";
+pub(super) const BACK_SETTLE: &str = "stiffness: 1500.0, damping_ratio: 1.0 }";
 
 /// The pane title that accessibility services are told a drawer's sheet has.
 const PANE: &str = "PaneTitle(\"Navigation menu\")";
 
 #[derive(Clone, Copy)]
-enum Kind {
+pub(super) enum Kind {
 	Modal,
 	Dismissible,
 	Permanent,
+	ModalSideSheet,
+	StandardSideSheet,
 }
 
-/// A window that shows a drawer of a kind, whose sheet has one item, which counts its clicks.
+/// A window that shows a drawer or a side sheet of a kind, whose sheet has one item, which counts
+/// its clicks.
 struct Drawers {
 	state: Entity<DrawerState>,
 	kind: Kind,
@@ -65,24 +69,31 @@ impl Render for Drawers {
 				root.child(DismissibleNavigationDrawer::new(&self.state, sheet).child(content))
 			}
 			Kind::Permanent => root.child(PermanentNavigationDrawer::new(sheet).child(content)),
+			Kind::ModalSideSheet => root
+				.child(content)
+				.child(ModalSideSheet::new(&self.state).child("Details")),
+			Kind::StandardSideSheet => root
+				.flex()
+				.child(content.flex_1())
+				.child(StandardSideSheet::new(&self.state).child("Details")),
 		})
 	}
 }
 
 /// A window that shows a drawer, as the host has it.
-struct Showing {
-	app: TestApp,
+pub(super) struct Showing {
+	pub(super) app: TestApp,
 	state: Entity<DrawerState>,
 	clicks: Rc<Cell<u32>>,
 	/// How far the drawer is open, which a permanent drawer has not.
 	value: Option<ValueId>,
 	/// What the host was sent when the window opened.
-	opened: Vec<String>,
+	pub(super) opened: Vec<String>,
 }
 
 impl Showing {
 	/// Opens a window `WIDTH` by `HEIGHT` dp that shows a closed drawer of `kind`.
-	fn open(kind: Kind) -> Self {
+	pub(super) fn open(kind: Kind) -> Self {
 		let mut app = TestApp::with_assets(Icons);
 		app.environment_changed(Environment {
 			viewport_size: size(px(WIDTH), px(HEIGHT)),
@@ -129,12 +140,12 @@ impl Showing {
 	}
 
 	/// How far the drawer is open.
-	fn value(&self) -> ValueId {
+	pub(super) fn value(&self) -> ValueId {
 		self.value.expect("the drawer opens and closes")
 	}
 
 	/// Moves the drawer with `command`, and returns what that sends the host.
-	fn command(
+	pub(super) fn command(
 		&mut self,
 		command: impl FnOnce(&mut DrawerState, &mut Context<DrawerState>) -> gpui::Task<()>,
 	) -> Vec<String> {
@@ -146,7 +157,9 @@ impl Showing {
 
 	/// Reports that each animation that `ops` start settles as `settled` makes of its target, and
 	/// returns what that sends the host.
-	fn settle(&mut self, ops: &[String], settled: impl Fn(f32) -> Settled) -> Vec<String> {
+	pub(super) fn settle(
+		&mut self, ops: &[String], settled: impl Fn(f32) -> Settled,
+	) -> Vec<String> {
 		for op in ops {
 			let Some(animation) = op.strip_prefix("AnimateValue { value: ValueId(") else {
 				continue;
@@ -172,13 +185,13 @@ impl Showing {
 	}
 
 	/// The motion that `ops` start of `value`, as its target and its timing.
-	fn motion(ops: &[String], value: ValueId) -> Option<&str> {
+	pub(super) fn motion(ops: &[String], value: ValueId) -> Option<&str> {
 		let prefix = format!("AnimateValue {{ value: {value:?}, ");
 		ops.iter().find_map(|op| op.strip_prefix(&prefix))
 	}
 
 	/// Whether `ops` move the drawer to `target` with `timing`.
-	fn moves_to(&self, ops: &[String], target: &str, timing: &str) -> bool {
+	pub(super) fn moves_to(&self, ops: &[String], target: &str, timing: &str) -> bool {
 		Self::motion(ops, self.value()).is_some_and(|motion| {
 			motion.contains(&format!("target: {target}, ")) && motion.contains(timing)
 		})
@@ -186,7 +199,9 @@ impl Showing {
 }
 
 /// The values that `ops` create from `source`.
-fn values_of<'ops>(ops: &'ops [String], source: &str) -> impl Iterator<Item = ValueId> + 'ops {
+pub(super) fn values_of<'ops>(
+	ops: &'ops [String], source: &str,
+) -> impl Iterator<Item = ValueId> + 'ops {
 	let source = format!(", source: {source}");
 	ops.iter()
 		.filter(move |op| op.contains(&source))
@@ -194,7 +209,7 @@ fn values_of<'ops>(ops: &'ops [String], source: &str) -> impl Iterator<Item = Va
 }
 
 /// The node that `ops` set all of `has` on.
-fn node(ops: &[String], has: &[&str]) -> NodeId {
+pub(super) fn node(ops: &[String], has: &[&str]) -> NodeId {
 	let set = ops
 		.iter()
 		.find(|op| op.starts_with("SetProps") && has.iter().all(|has| op.contains(has)))
@@ -222,7 +237,7 @@ fn field<'a>(animation: &'a str, name: &str) -> &'a str {
 }
 
 /// What `ops` set or bind on `node`, as text.
-fn props_of(ops: &[String], node: NodeId) -> String {
+pub(super) fn props_of(ops: &[String], node: NodeId) -> String {
 	let prefix = format!("SetProps {{ node: {node:?}, props: [");
 	ops.iter()
 		.filter_map(|op| op.strip_prefix(&prefix))
@@ -230,8 +245,9 @@ fn props_of(ops: &[String], node: NodeId) -> String {
 		.join(", ")
 }
 
-/// The drag that opens and closes a drawer whose sheet is `width` dp wide, by `value`.
-fn drag(value: ValueId, width: f32) -> String {
+/// The drag that opens and closes a drawer whose sheet is `width` dp wide, by `value`, which is
+/// below 0 for a sheet at the right edge.
+pub(super) fn drag(value: ValueId, width: f32) -> String {
 	format!(
 		"Set(Drag(Some(Drag {{ kind: Movement, axis: Horizontal, value: {value:?}, min: 0.0, max: \
 		 1.0, travel_unit: Dp, travel: {width:?}, snap_points: [0.0, 1.0], settle: Timing {{ kind: \
@@ -264,12 +280,17 @@ fn a_closed_modal_drawer_waits_hidden_in_a_layer_that_takes_no_input() {
 		scrim.contains("Stops([(0.0, Opacity(0.0)), (1.0, Opacity(1.0))])"),
 		"the scrim fades in at 0.32 as the drawer opens: {scrim}"
 	);
-	let slid = props_of(ops, node(ops, &["ReportsLayout(true)"]));
+	let slid = props_of(
+		ops,
+		node(ops, &[
+			"Stops([(0.0, TranslateX(Fraction(-1.0))), (1.0, TranslateX(Fraction(0.0)))])",
+		]),
+	);
 	for prop in [
+		"Set(InsetLeft(Dp(0.0)))",
 		"Set(Width(Dp(360.0)))",
 		"Set(MaxWidth(Fraction(1.0)))",
 		"Set(Height(Fraction(1.0)))",
-		"Stops([(0.0, TranslateX(Fraction(-1.0))), (1.0, TranslateX(Fraction(0.0)))])",
 		&hidden,
 	] {
 		assert!(slid.contains(prop), "{prop} is not in {slid}");

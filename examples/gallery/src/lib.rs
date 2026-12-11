@@ -52,6 +52,7 @@ mod outlined_text_fields;
 mod progress;
 mod radio_buttons;
 mod shapes;
+mod side_sheets;
 mod sliders;
 mod snackbars;
 mod split_buttons;
@@ -98,6 +99,7 @@ const SECTIONS: &[Section] = &[
 	top_app_bars::SECTION,
 	dialogs::SECTION,
 	bottom_sheets::SECTION,
+	side_sheets::SECTION,
 	fab_menus::SECTION,
 	menus::SECTION,
 	snackbars::SECTION,

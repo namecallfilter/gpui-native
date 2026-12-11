@@ -23,7 +23,7 @@ use gpui::prelude::*;
 use gpui::{AnyElement, App, Entity, Window, div, px};
 
 use super::sheet::{DrawerSheet, Sliding};
-use super::state::DrawerState;
+use super::state::{DRAWER, DrawerState};
 
 /// [Material Design navigation drawer](https://m3.material.io/components/navigation-drawer/overview).
 ///
@@ -98,8 +98,8 @@ impl RenderOnce for DismissibleNavigationDrawer {
 		let drawer = state.read(cx);
 		let id = state.entity_id().as_u64();
 		let value = drawer.value();
-		let width = drawer.width();
-		let drag = gestures_enabled.then(|| drawer.drag());
+		let width = drawer.width(DRAWER.width);
+		let drag = gestures_enabled.then(|| drawer.drag(DRAWER));
 		let content = div()
 			.flex()
 			.flex_col()

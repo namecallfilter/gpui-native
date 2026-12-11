@@ -23,10 +23,13 @@ use gpui::native::{
 	Sides, WindowExt,
 };
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Bounds, Div, Entity, Pixels, ReadGlobal, Window, div, px, relative};
+use gpui::{
+	AnyElement, App, Bounds, Div, Entity, Pixels, ReadGlobal, Stateful, Window, div, px, relative,
+};
 
-use super::state::{DrawerState, DrawerValue, MAX_WIDTH};
+use super::state::{Anchor, DRAWER, DrawerState, DrawerValue};
 use crate::Theme;
+use crate::side_back::Edge;
 
 /// The content of a navigation drawer's sheet, which the drawer draws as its kind of drawer has
 /// it.
@@ -56,93 +59,33 @@ impl DrawerSheet {
 		let scheme = Theme::global(cx).colors.scheme(window);
 		div()
 			.flex_none()
-			.w(px(MAX_WIDTH))
+			.w(px(DRAWER.width))
 			.max_w_full()
 			.h_full()
 			.bg(scheme.surface)
 			.text_color(scheme.on_surface)
 			.accessibility(|a| a.pane_title(window.host_strings().navigation_menu.clone()))
-			.child(self.content())
+			.child(column(self.children, DRAWER.edge))
 	}
 
 	/// The sheet of a drawer whose state is `state`, of `kind`, which slides in from off its left
-	/// edge as the drawer opens, and is hidden while the drawer is closed. Back closes the drawer
-	/// while it is open or opening, and its predictive gesture scales the sheet. An accessibility
-	/// service's dismiss closes the drawer while it is open.
+	/// edge as the drawer opens, as [`container`] and [`slide_in`] have it.
 	pub(super) fn sliding(
 		self, state: &Entity<DrawerState>, kind: Sliding, window: &Window, cx: &App,
 	) -> impl IntoElement {
 		let scheme = Theme::global(cx).colors.scheme(window);
 		let corner = Theme::global(cx).shapes.large;
-		let drawer = state.read(cx);
-		let id = state.entity_id().as_u64();
-		let back = drawer.back();
-		let scale = drawer.back_scale();
-		let backed = (drawer.target_value() == DrawerValue::Open).then(|| state.clone());
-		let dismissed = drawer.is_open().then(|| state.clone());
-		let laid_out = state.clone();
-		let content = self.content().when_some(scale, |content, scale| {
-			content
-				.bind(back, scale.content_scale_x())
-				.bind(back, scale.content_translate_x())
-		});
-		let container = div()
-			.id(("navigation-drawer-sheet", id))
-			.flex()
-			.size_full()
+		let sheet = container(state, DRAWER.edge, self.children, cx)
 			.text_color(scheme.on_surface)
-			.map(|container| match kind {
-				Sliding::Modal => container
+			.map(|sheet| match kind {
+				Sliding::Modal => sheet
 					.bg(scheme.surface_container_low)
 					.rounded_tr(corner)
 					.rounded_br(corner),
-				Sliding::Dismissible => container.bg(scheme.surface),
+				Sliding::Dismissible => sheet.bg(scheme.surface),
 			})
-			.accessibility(|a| a.pane_title(window.host_strings().navigation_menu.clone()))
-			.when_some(dismissed, |container, state| {
-				container.on_dismiss_action(move |_, _, cx| {
-					state.update(cx, |state, cx| state.close(cx).detach());
-				})
-			})
-			.when_some(backed, |container, state| {
-				container
-					.on_back(move |_, _, cx| state.update(cx, DrawerState::backed))
-					.back_value(back)
-			})
-			.when_some(scale, |container, scale| {
-				container
-					.bind(back, scale.scale_x())
-					.bind(back, scale.translate_x())
-					.bind(back, scale.scale_y())
-			})
-			.child(content);
-		div()
-			.id(("navigation-drawer-slid", id))
-			.absolute()
-			.top_0()
-			.left_0()
-			.h_full()
-			.w(px(MAX_WIDTH))
-			.max_w_full()
-			.bind(
-				drawer.value(),
-				Bound::translate_x([(0., relative(-1.)), (1., relative(0.))]),
-			)
-			.bind(drawer.value(), Bound::hidden_at(0.))
-			.on_layout(move |bounds: &Bounds<Pixels>, _, cx| {
-				laid_out.update(cx, |state, cx| state.laid_out(bounds.size, cx));
-			})
-			.child(container)
-	}
-
-	/// The sheet's children in a column, padded by the safe area at the drawer's edge.
-	fn content(self) -> Div {
-		div()
-			.flex()
-			.flex_col()
-			.size_full()
-			.safe_area_padding_at(Sides::TOP | Sides::BOTTOM | Sides::LEFT)
-			.children(self.children)
+			.accessibility(|a| a.pane_title(window.host_strings().navigation_menu.clone()));
+		slide_in(state, DRAWER, sheet, cx)
 	}
 }
 
@@ -161,4 +104,89 @@ pub(super) enum Sliding {
 	/// Beside the content, which it pushes aside, on the theme's surface color:
 	/// `DismissibleDrawerSheet`.
 	Dismissible,
+}
+
+/// The container of a sheet at `edge` whose state is `state`, with `children` in a column padded
+/// by the safe area at the top, the bottom and `edge`, which tells the state the size that the host
+/// lays it out at. Back closes the sheet while it is open or opening, and its predictive gesture
+/// scales the sheet. An accessibility service's dismiss closes the sheet while it is open.
+pub(crate) fn container(
+	state: &Entity<DrawerState>, edge: Edge, children: Vec<AnyElement>, cx: &App,
+) -> Stateful<Div> {
+	let drawer = state.read(cx);
+	let back = drawer.back();
+	let scale = drawer.back_scale(edge);
+	let backed = (drawer.target_value() == DrawerValue::Open).then(|| state.clone());
+	let dismissed = drawer.is_open().then(|| state.clone());
+	let laid_out = state.clone();
+	let content = column(children, edge).when_some(scale, |content, scale| {
+		content
+			.bind(back, scale.content_scale_x())
+			.bind(back, scale.content_translate_x())
+	});
+	div()
+		.id(("sheet-container", state.entity_id().as_u64()))
+		.flex()
+		.size_full()
+		.on_layout(move |bounds: &Bounds<Pixels>, _, cx| {
+			laid_out.update(cx, |state, cx| state.laid_out(bounds.size, cx));
+		})
+		.when_some(dismissed, |container, state| {
+			container.on_dismiss_action(move |_, _, cx| {
+				state.update(cx, |state, cx| state.close(cx).detach());
+			})
+		})
+		.when_some(backed, |container, state| {
+			container
+				.on_back(move |_, _, cx| state.update(cx, |state, cx| state.backed(edge, cx)))
+				.back_value(back)
+		})
+		.when_some(scale, |container, scale| {
+			container
+				.bind(back, scale.scale_x())
+				.bind(back, scale.translate_x())
+				.bind(back, scale.scale_y())
+		})
+		.child(content)
+}
+
+/// `sheet`, as tall as its parent and as wide as `anchor` has it, at the edge of its parent that
+/// `anchor` has, which slides in from off that edge as the state `state` opens, and is hidden while
+/// it is closed.
+pub(crate) fn slide_in(
+	state: &Entity<DrawerState>, anchor: Anchor, sheet: impl IntoElement, cx: &App,
+) -> Stateful<Div> {
+	let value = state.read(cx).value();
+	let Anchor { edge, width } = anchor;
+	div()
+		.id(("sliding-sheet", state.entity_id().as_u64()))
+		.absolute()
+		.top_0()
+		.map(|slid| match edge {
+			Edge::Left => slid.left_0(),
+			Edge::Right => slid.right_0(),
+		})
+		.h_full()
+		.w(px(width))
+		.max_w_full()
+		.bind(
+			value,
+			Bound::translate_x([(0., relative(-edge.sign())), (1., relative(0.))]),
+		)
+		.bind(value, Bound::hidden_at(0.))
+		.child(sheet)
+}
+
+/// `children` in a column, padded by the safe area at the top, the bottom and `edge`.
+fn column(children: Vec<AnyElement>, edge: Edge) -> Div {
+	let side = match edge {
+		Edge::Left => Sides::LEFT,
+		Edge::Right => Sides::RIGHT,
+	};
+	div()
+		.flex()
+		.flex_col()
+		.size_full()
+		.safe_area_padding_at(Sides::TOP | Sides::BOTTOM | side)
+		.children(children)
 }
