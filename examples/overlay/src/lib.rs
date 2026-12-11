@@ -12,20 +12,20 @@
 //! closes it. The low menu is placed under its button and lined up by its start, where it does
 //! not fit, so it opens above the button, lined up by its end, kept inside the same margins and
 //! above the keyboard. A click on it closes it, and its item lights while a keyboard focuses it. A
-//! touch beside the snackbar reaches the box beneath it, which counts it, and
-//! one on the snackbar does not. The box's overlay is shown only while the box is, and the box says
-//! how many times a finger has gone down on the overlay. The list's menu
-//! opens against another side of where its button is drawn each time, follows the row as the list
-//! scrolls, and is shown only while the row is. Its overlay pads it, and the box that it is in,
-//! not the padding, is placed against the button, which keeps the menu 4 dp from it. The dialog
-//! grows from 0.8 of its size as it opens, taking every touch from its first frame, and shrinks
-//! back to 0.8 as it closes, taking none. A modal overlay that the app keeps hidden takes nothing.
+//! touch beside the snackbar reaches the box beneath it, which counts it, and the snackbar counts
+//! it as outside it as it goes down. One on the snackbar is neither. The box's overlay is shown
+//! only while the box is, and the box says how many times a finger has gone down on the overlay.
+//! The list's menu opens against another side of where its button is drawn each time, follows the
+//! row as the list scrolls, and is shown only while the row is. Its overlay pads it, and the box
+//! that it is in, not the padding, is placed against the button, which keeps the menu 4 dp from
+//! it. The dialog grows from 0.8 of its size as it opens, taking every touch from its first frame,
+//! and shrinks back to 0.8 as it closes, taking none. A modal overlay that the app keeps hidden takes nothing.
 //!
 //! The lines at the top say what is open, how the dialog last closed, how many times the menu was
 //! picked from, how many touches reached the box beneath and what the dialog's field holds. The
-//! line above the list says how the list's menu is placed while it is open, and the line under the
-//! box beneath says how many times the app was told of a finger going down on it. Each button shows
-//! its label, by which the example's tests find it.
+//! line above the list says how the list's menu is placed while it is open, and the lines under the
+//! box beneath say how many times the app was told of a finger going down on it, and of one going
+//! down outside the snackbar. Each button shows its label, by which the example's tests find it.
 
 use std::ops::Range;
 use std::time::Duration;
@@ -95,6 +95,8 @@ pub struct Screen {
 	pressed_beneath: u32,
 	/// How many times a finger has gone down on the box's overlay.
 	box_overlay_pressed: u32,
+	/// How many times a finger has gone down outside the snackbar.
+	outside_snackbar: u32,
 	/// Where in [`PLACEMENTS`] the list's menu is placed while it is open, or next opens.
 	placement: usize,
 }
@@ -179,10 +181,11 @@ impl Render for Screen {
 			)
 			.child(self.beneath(cx))
 			.child(format!("Pressed beneath: {}", self.pressed_beneath))
+			.child(format!("Outside the snackbar: {}", self.outside_snackbar))
 			.child(div().flex().justify_end().child(low_menu_button))
 			.child(overlay().modal().invisible())
 			.when(self.is_open(Part::Snackbar), |screen| {
-				screen.child(snackbar())
+				screen.child(snackbar(cx))
 			})
 			.when(self.is_open(Part::Dialog), |screen| {
 				screen.child(self.dialog(cx))
@@ -383,9 +386,15 @@ fn low_menu(cx: &Context<Screen>) -> AnyElement {
 		.into_any_element()
 }
 
-/// The snackbar at the bottom of the window, which takes no click.
-fn snackbar() -> AnyElement {
+/// The snackbar at the bottom of the window, which takes no click and counts each finger that goes
+/// down outside it.
+fn snackbar(cx: &Context<Screen>) -> AnyElement {
+	let count_outside = cx.listener(|screen: &mut Screen, _, _, cx| {
+		screen.outside_snackbar += 1;
+		cx.notify();
+	});
 	overlay()
+		.on_click_outside(count_outside)
 		.safe_area_padding()
 		.p(px(16.))
 		.flex()
@@ -422,6 +431,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Screen>> {
 			beneath: 0,
 			pressed_beneath: 0,
 			box_overlay_pressed: 0,
+			outside_snackbar: 0,
 			placement: 0,
 		})
 	})

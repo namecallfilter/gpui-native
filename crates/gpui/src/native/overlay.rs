@@ -40,11 +40,12 @@ pub(crate) struct Anchor {
 ///
 /// A click inside an overlay does not bubble out of it. A touch on one of its children, where the
 /// child is drawn, is the overlay's, and goes to nothing outside it even if nothing inside takes
-/// it. A touch on none of its children is outside it: one on an overlay that is not
-/// [`modal`](Overlay::modal) reaches what is beneath, and one on a modal overlay runs its
-/// [`on_click_outside`](Overlay::on_click_outside) listeners when it ends. A scrim that closes a
-/// dialog is either the overlay's own background, with a listener for a click outside, or a child
-/// with a click listener of its own.
+/// it. A touch on none of its children is outside it, and runs its
+/// [`on_click_outside`](Overlay::on_click_outside) listeners. On an overlay that is not
+/// [`modal`](Overlay::modal), they run as it goes down, and it goes on to what is beneath. A modal
+/// overlay takes it, and they run when it ends. A scrim that closes a dialog is either the
+/// overlay's own background, with a listener for a click outside, or a child with a click listener
+/// of its own.
 ///
 /// [`safe_area_padding`]: super::SafeAreaElement::safe_area_padding
 /// [`avoid_keyboard`]: super::KeyboardAvoidingElement::avoid_keyboard
@@ -153,8 +154,11 @@ impl Overlay {
 		self
 	}
 
-	/// Bind the given callback to a touch outside a [`modal`](Self::modal) overlay: one that
-	/// starts and ends on none of its children.
+	/// Bind the given callback to a touch outside the overlay. On a [`modal`](Self::modal)
+	/// overlay, that is a touch that starts and ends on none of its children, and the callback is
+	/// called as it ends. On one that is not modal, it is a touch that goes down on none of its
+	/// children, or where an overlay above takes it, and the callback is called as it goes down,
+	/// while the touch goes on to what it is on.
 	///
 	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
 	/// this callback.

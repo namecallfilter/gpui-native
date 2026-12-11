@@ -875,6 +875,10 @@ features and font fallbacks.
     as Compose's menu grows out of its anchor and shrinks back into it.
   - A touch on one of the overlay's children, where the child is drawn, is the overlay's, whether a child
     takes it or not. A touch on none of them reaches what is beneath, unless the overlay is `modal`.
+  - An overlay that is not `modal` runs its `on_click_outside` listeners as a touch goes down on none of its
+    children, or where an overlay above takes it, and the touch goes on to what it is on. Android reports a
+    touch outside a window that watches for one in the same way, as it goes down, and Compose dismisses a
+    popup that is not focusable with it.
   - A `modal` overlay takes every touch, and runs its `on_click_outside` listeners for one that starts and
     ends on none of its children. Accessibility services, the keys that move focus, a mouse and
     explore-by-touch see only it and what is above it. It takes focus when it is shown, unless an element in

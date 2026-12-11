@@ -895,6 +895,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	// that starts on it while it shows the app: a touch that no view takes is not seen to its end.
 	private fun dispatch(event: MotionEvent): Boolean {
 		if (root != null) reportPointer(event)
+		if (event.actionMasked == MotionEvent.ACTION_DOWN) overlays.wentDown(event.x, event.y)
 		taps.follow(event)
 		pinches.follow(event)
 		val handled = drags.watch(event) { super.dispatchTouchEvent(event) } || root != null
