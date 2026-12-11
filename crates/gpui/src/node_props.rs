@@ -56,6 +56,8 @@ pub(crate) struct NodeProps {
 	/// Whether the host offers accessibility services to dismiss the node.
 	dismissable: bool,
 	reports_layout: bool,
+	/// Where in the text of its parent's first child the node is drawn, as the `InlineAt` prop says.
+	inline_at: Option<u32>,
 	/// What the host draws on a canvas node, which is no commands on a node of another kind and
 	/// on a canvas whose size is not known yet.
 	display_list: wire::DisplayListBuf,
@@ -472,6 +474,7 @@ impl NodeProps {
 			adjustable: self.adjustable,
 			dismissable: self.dismissable,
 			reports_layout: self.reports_layout,
+			inline_at: self.inline_at,
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
@@ -695,6 +698,13 @@ impl NodeProps {
 	/// These props for a node whose frame the host reports if `reports_layout`.
 	pub(crate) fn with_reports_layout(mut self, reports_layout: bool) -> Self {
 		self.reports_layout = reports_layout;
+		self
+	}
+
+	/// These props for a node that the host draws in the place of the inline image whose run
+	/// starts at `at`, if any, in UTF-16 code units of the text of its parent's first child.
+	pub(crate) fn with_inline_at(mut self, at: Option<u32>) -> Self {
+		self.inline_at = at;
 		self
 	}
 
@@ -980,6 +990,7 @@ impl NodeProps {
 			adjustable: self.adjustable,
 			dismissable: self.dismissable,
 			reports_layout: self.reports_layout,
+			inline_at: self.inline_at,
 			display_list: self.display_list.clone(),
 			back_handler: self.back_handler,
 			safe_area_padding: self.safe_area_padding,
@@ -1037,7 +1048,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 171] {
+	fn props(&self) -> [Prop<'_>; 172] {
 		self.props_with_style(&self.style)
 	}
 
@@ -1050,7 +1061,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 171] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 172] {
 		let Self {
 			style: _,
 			text,
@@ -1070,6 +1081,7 @@ impl NodeProps {
 			adjustable,
 			dismissable,
 			reports_layout,
+			inline_at,
 			display_list,
 			back_handler,
 			safe_area_padding,
@@ -1231,6 +1243,7 @@ impl NodeProps {
 			Prop::Selectable(text.selectable),
 			Prop::TestTag(&accessibility.test_tag),
 			Prop::InputMask(&input.mask),
+			Prop::InlineAt(*inline_at),
 			Prop::DebugName(debug_name),
 			Prop::NativeViewName(&native_view.name),
 			Prop::Ripple(*ripple),
@@ -1322,6 +1335,7 @@ impl Default for NodeProps {
 			adjustable: false,
 			dismissable: false,
 			reports_layout: false,
+			inline_at: None,
 			display_list: wire::DisplayListBuf::default(),
 			back_handler: None,
 			safe_area_padding: wire::Sides::NONE,

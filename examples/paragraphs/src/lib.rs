@@ -6,14 +6,17 @@
 //! ends short, and runs over its last lines, the paragraph that waves starts with an image that a
 //! tap clicks, and the Hebrew paragraph, which runs from right to left, starts with a link.
 //!
-//! A long press on a word of the paragraph that waves or of the last one selects it, with handles
-//! that move its ends and Android's menu, which copies or shares it.
+//! A long press on a word of the paragraph that waves or of the one after the Hebrew one selects
+//! it, with handles that move its ends and Android's menu, which copies or shares it.
+//!
+//! The next paragraph has a button on its second line, between its words, and the last one has a
+//! badge on a second line that a clamp to one line cuts, and so shows no badge.
 //!
 //! A click on the line clears it.
 
 use std::ops::Range;
 
-use gpui::native::{InlineImage, SafeAreaElement, StyledTextExt};
+use gpui::native::{InlineElement, InlineImage, SafeAreaElement, StyledTextExt, TextWithElements};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, Div, HighlightStyle, InteractiveText, Result, SharedString, Stateful,
@@ -45,6 +48,12 @@ const HEBREW: &str = "\u{5e7}\u{5d9}\u{5e9}\u{5d5}\u{5e8} \u{5d5}\u{5e2}\u{5d5}\
 
 /// Two lines of words that a long press selects.
 const QUOTE: &str = "Hold a word\nto copy it";
+
+/// Two lines with a button in the place of ":like:" on the second.
+const LIKE: &str = "Tap the button\nto :like: this";
+
+/// Two lines with a badge in the place of ":new:" on the second, which a clamp to one line cuts.
+const CUT: &str = "Only one line\nshows, not :new:";
 
 /// The app's one screen.
 #[derive(Debug)]
@@ -86,6 +95,33 @@ impl Paragraphs {
 				Self::names("Mention", cx),
 			))
 	}
+
+	fn like(cx: &Context<Self>) -> TextWithElements {
+		let like = cx.listener(|paragraphs: &mut Self, _, _, cx| {
+			paragraphs.clicked.push("Liked".into());
+			cx.notify();
+		});
+		let button = div()
+			.id("like")
+			.flex()
+			.size_full()
+			.items_center()
+			.justify_center()
+			.bg(rgb(0x1a_5fb4))
+			.text_color(white())
+			.on_click(like)
+			.child("Like");
+		StyledText::new(LIKE)
+			.with_inline_elements([(18..24, InlineElement::new(button, size(px(56.), px(28.))))])
+	}
+}
+
+fn cut() -> TextWithElements {
+	let badge = div().size_full().bg(rgb(0xe0_e0e0)).child("New");
+	StyledText::new(CUT).with_inline_elements([(
+		25..CUT.len(),
+		InlineElement::new(badge, size(px(40.), px(20.))),
+	)])
 }
 
 /// `text` with `range` styled as a link, which a tap clicks.
@@ -161,6 +197,8 @@ impl Render for Paragraphs {
 							.flex_none()
 							.child(StyledText::new(QUOTE).selectable()),
 					)
+					.child(div().flex().flex_none().child(Self::like(cx)))
+					.child(div().flex().flex_none().line_clamp(1).child(cut()))
 					.child(div().flex_none().h(px(1200.))),
 			)
 	}

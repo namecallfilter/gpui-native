@@ -206,6 +206,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::Selectable(_)
 		| Prop::TestTag(_)
 		| Prop::InputMask(_)
+		| Prop::InlineAt(_)
 		| Prop::DebugName(_)
 		| Prop::ReportsLayout(_)
 		| Prop::TrackedFrame(_)

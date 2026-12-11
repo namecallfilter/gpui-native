@@ -123,6 +123,9 @@ pub(crate) enum NodeElement {
 	Div {
 		interactivity: Interactivity,
 		children: Vec<AnyElement>,
+		/// Where the host draws the div in the text of its parent's first child, as the
+		/// `InlineAt` prop says.
+		inline_at: Option<u32>,
 	},
 	Text(StyledText),
 	InteractiveText(InteractiveText),
@@ -409,6 +412,7 @@ impl Element for Empty {
 		AnyElement(ElementKind::Node(NodeElement::Div {
 			interactivity: Interactivity::default(),
 			children: Vec::new(),
+			inline_at: None,
 		}))
 	}
 }

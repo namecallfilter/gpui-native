@@ -209,6 +209,7 @@ internal object Wire {
 		const val SELECTABLE = 235
 		const val TEST_TAG = 236
 		const val INPUT_MASK = 237
+		const val INLINE_AT = 238
 		const val DEBUG_NAME = 250
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
@@ -1353,6 +1354,7 @@ internal object Wire {
 		abstract fun selectable(value: Boolean)
 		abstract fun testTag(value: String)
 		abstract fun inputMask(value: String)
+		abstract fun inlineAt(value: Int?)
 		abstract fun debugName(value: String)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
@@ -1528,6 +1530,7 @@ internal object Wire {
 				PropId.SELECTABLE -> selectable(buffer.get().toInt() != 0)
 				PropId.TEST_TAG -> testTag(readString(buffer))
 				PropId.INPUT_MASK -> inputMask(readString(buffer))
+				PropId.INLINE_AT -> inlineAt(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.DEBUG_NAME -> debugName(readString(buffer))
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
@@ -1706,6 +1709,7 @@ internal object Wire {
 				PropId.SELECTABLE -> selectable(false)
 				PropId.TEST_TAG -> testTag("")
 				PropId.INPUT_MASK -> inputMask("")
+				PropId.INLINE_AT -> inlineAt(null)
 				PropId.DEBUG_NAME -> debugName("")
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
@@ -1883,6 +1887,7 @@ internal object Wire {
 			selectable(false)
 			testTag("")
 			inputMask("")
+			inlineAt(null)
 			debugName("")
 			nativeViewName("")
 			ripple(null)

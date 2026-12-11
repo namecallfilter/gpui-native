@@ -623,6 +623,18 @@ impl ParentElement for Div {
 	}
 }
 
+impl Div {
+	/// This div as a box that the host draws in the place of the inline image of the text of its
+	/// parent's first child whose run starts at `at`, in UTF-16 code units of the text.
+	pub(crate) fn placed_inline(self, at: u32) -> AnyElement {
+		AnyElement(ElementKind::Node(NodeElement::Div {
+			interactivity: self.interactivity,
+			children: self.children,
+			inline_at: Some(at),
+		}))
+	}
+}
+
 impl Sealed for Div {}
 
 impl Element for Div {
@@ -630,6 +642,7 @@ impl Element for Div {
 		AnyElement(ElementKind::Node(NodeElement::Div {
 			interactivity: self.interactivity,
 			children: self.children,
+			inline_at: None,
 		}))
 	}
 }

@@ -447,6 +447,12 @@ props! {
 	/// a digit, each `A` one for a letter and each `*` one for either, and each other character
 	/// one of the pattern's own. An empty one formats nothing.
 	InputMask = 237 => &'text str = "",
+	/// Where the node is drawn in the text of its parent's first child, a text node: in the place
+	/// of the inline image whose run starts at this offset of the text, in UTF-16 code units, with
+	/// the node's middle at the middle of the image's line. None is where the node's layout puts
+	/// it. The node is not drawn while the text does not show the image, as where a line clamp or
+	/// an ellipsis cuts the text before it.
+	InlineAt = 238 => Option<u32> = None,
 	/// What a developer knows the node by: the type of the view whose render made it and its
 	/// element's id, which an Android host shows in Android Studio's Layout Inspector. It is laid
 	/// out and drawn as nothing, so a node that has only this has no view of its own. An empty one is
