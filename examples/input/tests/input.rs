@@ -1,6 +1,7 @@
 //! The screen says what the user has typed in each input and how many edits of the message the app
-//! heard, the send key sends the message and clears it, and starting over clears every input
-//! whatever the user has typed in it.
+//! heard, the send key sends the message and clears it, inserting puts a smiley in the place of what
+//! is selected of the message, and starting over clears every input whatever the user has typed in
+//! it.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -11,7 +12,8 @@ use gpui_native_wire::{Batch, Op, Prop, PropChange};
 const MESSAGE: NodeId = NodeId(8);
 const PASSWORD: NodeId = NodeId(9);
 const NOTES: NodeId = NodeId(10);
-const START_OVER: NodeId = NodeId(13);
+const INSERT_SMILEY: NodeId = NodeId(13);
+const START_OVER: NodeId = NodeId(15);
 
 /// The texts shown and the texts the inputs are given, with whether each is forced, by the
 /// batches submitted since the last call.
@@ -94,5 +96,30 @@ fn the_screen_says_what_is_typed_and_sending_or_clearing_empties_an_input() {
 				(NOTES, String::new(), true)
 			]
 		)
+	);
+}
+
+#[test]
+fn inserting_puts_a_smiley_in_the_place_of_the_selection_and_the_cursor_after_it() {
+	let mut app = TestApp::new();
+	app.update(input::open).expect("the app has no window yet");
+	app.edit_text(MESSAGE, 1, "hello");
+	app.select_text(MESSAGE, 1, 1..3);
+	changes(&mut app);
+
+	app.click(INSERT_SMILEY);
+	assert_eq!(
+		changes(&mut app),
+		(vec!["Message: h:)lo".to_owned()], vec![(
+			MESSAGE,
+			"h:)lo".to_owned(),
+			false
+		)])
+	);
+	app.click(INSERT_SMILEY);
+	assert_eq!(
+		changes(&mut app).1,
+		[(MESSAGE, "h:):)lo".to_owned(), false)],
+		"the cursor is after the smiley the app put in"
 	);
 }

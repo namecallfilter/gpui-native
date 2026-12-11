@@ -1,34 +1,41 @@
 //! A text the user edits. GPUI has no such element, because desktop apps paint their own: here the
 //! host's own editor shows it.
 
-use gpui_native_wire::{BatchSeq, BatchWriter, NodeId};
+use std::ops::Range;
+
+use gpui_native_wire::{BatchSeq, BatchWriter, NodeId, TextRange};
 pub use gpui_native_wire::{ImeAction, InputType};
 
 use crate::element::seal::Sealed;
-use crate::element::{ElementKind, NodeElement};
+use crate::element::{ElementKind, NodeElement, index};
 use crate::{
 	AnyElement, App, Context, Element, Entity, EventEmitter, FocusHandle, Hsla, InteractiveElement,
 	Interactivity, IntoElement, SharedString, StyleRefinement, Styled,
 };
 
-/// The text of a [`text_input`], which the user and the app both change.
+/// The text of a [`text_input`] and what is selected of it, which the user and the app both
+/// change.
 ///
 /// The host counts the user's edits of the text, and tells the app of each with the text it
-/// leaves and that count, the text's revision. A text the app sets is based on the revision it
-/// last heard of, and the host keeps what the user has typed since instead, so that clearing the
-/// input after a submit cannot erase what the user typed in the meantime. A text that the app
+/// leaves and that count, the text's revision. A text or a selection the app sets is based on the
+/// revision it last heard of, and the host keeps what the user has typed since instead, so that
+/// clearing the input after a submit cannot erase what the user typed in the meantime, and moving
+/// the cursor cannot break into what the keyboard is composing. A text that the app
 /// [replaces](Self::replace_text) replaces what the user has typed all the same. The host counts
 /// the edits of each input apart, so a state is the text of one input at a time.
 ///
-/// The app hears of the text when the host has it, so a view that shows it is rendered again
-/// once the user has typed. A view whose render reads the state is rendered again when it
-/// changes.
+/// The app hears of the text and the selection when the host has them, so a view that shows them
+/// is rendered again once the user has typed or moved the cursor. A view whose render reads the
+/// state is rendered again when it changes.
 #[derive(Debug)]
 pub struct TextInputState {
 	text: SharedString,
+	/// What is selected of `text`, in UTF-16 code units as a host counts it: the cursor where it
+	/// is empty.
+	selection: TextRange,
 	/// The revision of the host's text that `text` is, or that the app's own `text` replaces.
 	revision: u32,
-	/// How many times the app has set the text.
+	/// How many times the app has set the text or the selection.
 	sets: u64,
 	/// What `sets` was once the app last [replaced](Self::replace_text) the text, or 0.
 	forced_at: u64,
@@ -54,6 +61,7 @@ impl TextInputState {
 	pub fn new(cx: &mut Context<Self>) -> Self {
 		Self {
 			text: SharedString::default(),
+			selection: TextRange { start: 0, end: 0 },
 			revision: 0,
 			sets: 0,
 			forced_at: 0,
@@ -67,23 +75,77 @@ impl TextInputState {
 		&self.text
 	}
 
+	/// What is selected of the text, as a range of its bytes: the cursor where it is empty. It is
+	/// what the host last said, or what the app set since.
+	#[must_use]
+	pub fn selection(&self) -> Range<usize> {
+		byte_at(&self.text, self.selection.start)..byte_at(&self.text, self.selection.end)
+	}
+
 	/// Sets the text, unless the user has typed in the input since the app last heard of its
 	/// text: the input keeps what the user typed, and the state has it again once the host says
-	/// so. The text is the state's at once, and the input's at the end of the turn.
+	/// so. The text is the state's at once, and the input's at the end of the turn. A text that is
+	/// the state's already is not set again.
 	///
-	/// It moves the cursor to the end of the text, and ends what the keyboard is composing, if
-	/// the text is not what the input has.
+	/// It puts the cursor at the end of the text, and the input ends what the keyboard is
+	/// composing if the text is not what it has.
 	pub fn set_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
-		self.text = text.into();
+		let text = text.into();
+		if text != self.text {
+			self.set(text, cx);
+		}
+	}
+
+	/// Selects `selection`, a range of the bytes of the text, or puts the cursor at its start if
+	/// it is empty, unless the user has typed in the input since the app last heard of its text,
+	/// as [`set_text`](Self::set_text) does. The selection is the state's at once, and the
+	/// input's at the end of the turn, after a text that the app set in the same turn. A text
+	/// other than the state's that the app sets after it puts the cursor at that text's end.
+	///
+	/// # Panics
+	///
+	/// Panics if `selection` starts after it ends, ends past the text, or starts or ends between
+	/// the bytes of a character.
+	pub fn set_selection(&mut self, selection: Range<usize>, cx: &mut Context<Self>) {
+		let units = |byte: usize| {
+			let before = self.text.get(..byte).unwrap_or_else(|| {
+				panic!(
+					"selection {selection:?} ends past {:?} or inside a character",
+					self.text
+				)
+			});
+			utf16_len(before)
+		};
+		assert!(
+			selection.start <= selection.end,
+			"selection {selection:?} starts after it ends"
+		);
+		self.selection = TextRange {
+			start: units(selection.start),
+			end: units(selection.end),
+		};
 		self.sets += 1;
 		cx.notify();
 	}
 
 	/// Sets the text as [`set_text`](Self::set_text) does, but whatever the user has typed in the
-	/// input. The app does not hear of what the user typed before the input has this text.
+	/// input, and even if it is the state's already, whose selection the input then has. The app
+	/// does not hear of what the user typed before the input has this text.
 	pub fn replace_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
-		self.set_text(text, cx);
+		self.set(text.into(), cx);
 		self.forced_at = self.sets;
+	}
+
+	/// Makes `text` the state's, for the input to have at the end of the turn, with the cursor at
+	/// its end if it is not the state's already.
+	fn set(&mut self, text: SharedString, cx: &mut Context<Self>) {
+		if text != self.text {
+			let end = utf16_len(&text);
+			self.selection = TextRange { start: end, end };
+		}
+		self.text = text;
+		self.sets += 1;
+		cx.notify();
 	}
 
 	/// The handle that the input of this state tracks, unless its element is given another.
@@ -95,11 +157,11 @@ impl TextInputState {
 
 /// A text the user edits, in the host's own editor.
 ///
-/// Its text and its revisions are its [`TextInputState`]'s. It is one line long unless it is
-/// [`multi_line`](Self::multi_line), and as wide as its text or its hint unless its style gives
-/// it a width. Its text is in its inherited text style, inside its padding, and it draws no
-/// background of its own. It tracks the state's focus handle unless it is given another, and the
-/// on-screen keyboard shows when the app focuses it.
+/// Its text, its selection and its revisions are its [`TextInputState`]'s. It is one line long
+/// unless it is [`multi_line`](Self::multi_line), and as wide as its text or its hint unless its
+/// style gives it a width. Its text is in its inherited text style, inside its padding, and it
+/// draws no background of its own. It tracks the state's focus handle unless it is given another,
+/// and the on-screen keyboard shows when the app focuses it.
 #[derive(Debug)]
 pub struct TextInput {
 	pub(crate) interactivity: Interactivity,
@@ -107,6 +169,7 @@ pub struct TextInput {
 	pub(crate) hint: SharedString,
 	pub(crate) hint_color: Option<Hsla>,
 	pub(crate) multi_line: bool,
+	pub(crate) max_lines: Option<usize>,
 	pub(crate) input_type: InputType,
 	pub(crate) ime_action: ImeAction,
 	pub(crate) cursor_color: Option<Hsla>,
@@ -125,6 +188,7 @@ pub fn text_input(state: &Entity<TextInputState>) -> TextInput {
 		hint: SharedString::default(),
 		hint_color: None,
 		multi_line: false,
+		max_lines: None,
 		input_type: InputType::Text,
 		ime_action: ImeAction::Done,
 		cursor_color: None,
@@ -151,11 +215,27 @@ impl TextInput {
 		self
 	}
 
-	/// Gives the input as many lines as its text needs, each started by the Enter key, which
-	/// then submits nothing. On Android an input of a number or a phone number has one line.
+	/// Gives the input as many lines as its text needs, up to its
+	/// [`max_lines`](Self::max_lines), each started by the Enter key, which then submits nothing.
+	/// The input grows and shrinks with its text as the user types, in the frame that shows the
+	/// edit. On Android an input of a number or a phone number has one line.
 	#[must_use]
 	pub fn multi_line(mut self) -> Self {
 		self.multi_line = true;
+		self
+	}
+
+	/// The most lines that a [`multi_line`](Self::multi_line) input grows to, past which it
+	/// scrolls its text to keep the cursor in sight. With none, which is the default, it grows
+	/// with all of its text. It is the input's own: the line clamp of its text style is not.
+	///
+	/// # Panics
+	///
+	/// Panics if `lines` is 0.
+	#[must_use]
+	pub fn max_lines(mut self, lines: usize) -> Self {
+		assert!(lines > 0, "a text input shows at least one line");
+		self.max_lines = Some(lines);
 		self
 	}
 
@@ -303,10 +383,20 @@ impl IntoElement for TextInput {
 #[derive(Debug)]
 pub(crate) struct TextReport {
 	pub(crate) seq: BatchSeq,
-	/// The revision of `text`.
+	/// The revision of the text that the report tells of.
 	pub(crate) revision: u32,
-	pub(crate) text: String,
-	pub(crate) submitted: bool,
+	pub(crate) change: TextChange,
+}
+
+/// What the user did to the text of a text input.
+#[derive(Debug)]
+pub(crate) enum TextChange {
+	/// Edited it to `text`, leaving `selection` selected.
+	Edited { text: String, selection: TextRange },
+	/// Selected this part of it, which they did not change.
+	Selected(TextRange),
+	/// Submitted it, which is this.
+	Submitted(String),
 }
 
 /// What the tree keeps of a node that is a text input.
@@ -325,8 +415,8 @@ pub(crate) struct InputNode {
 
 impl InputNode {
 	/// Gives `node`, the record of the text input `id` that shows `state`, the text that `writer`
-	/// gives the node. A node that showed no state or another one is given the state's text
-	/// whatever it has, and one that showed this state the text that the app set since.
+	/// gives the node. A node that showed no state or another one is given the state's text and
+	/// selection whatever it has, and one that showed this state them if the app set them since.
 	pub(crate) fn reconcile(
 		node: &mut Option<Self>, id: NodeId, state: &Entity<TextInputState>,
 		writer: &mut BatchWriter, cx: &App,
@@ -347,19 +437,31 @@ impl InputNode {
 					base: 0,
 					forced_in: BatchSeq(0),
 				});
-				new.give(id, shown, /* forced= */ true, writer);
+				new.give(
+					id, shown, // forced=
+					true, writer,
+				);
 			}
 		}
 	}
 
-	/// Gives the node `id`, a new node on a host that has none of the tree, the state's text.
+	/// Gives the node `id`, a new node on a host that has none of the tree, the state's text and
+	/// selection.
 	pub(crate) fn snapshot(&mut self, id: NodeId, writer: &mut BatchWriter, cx: &App) {
-		self.give(id, self.state.read(cx), /* forced= */ true, writer);
+		self.give(
+			id,
+			self.state.read(cx),
+			// forced=
+			true,
+			writer,
+		);
 	}
 
+	/// Gives the node `id` the state's text and selection, whatever the user has typed if
+	/// `forced`.
 	fn give(&mut self, id: NodeId, state: &TextInputState, forced: bool, writer: &mut BatchWriter) {
 		let seq = writer.header().seq;
-		writer.set_text(id, state.revision, forced, &state.text);
+		writer.set_text(id, state.revision, forced, &state.text, state.selection);
 		self.given = state.sets;
 		self.set_in = seq;
 		self.base = state.revision;
@@ -370,7 +472,7 @@ impl InputNode {
 
 	/// Records what the host told of the node's text, unless it tells of a text that the app
 	/// set or replaced since: the text the host had then, before it had the app's, or one the app
-	/// had heard of when it set its own.
+	/// had heard of when it set its own. A selection is recorded only with the text it is of.
 	pub(crate) fn reported(&mut self, report: TextReport, cx: &mut App) {
 		self.state.update(cx, |state, cx| {
 			let unsent = state.sets != self.given;
@@ -381,17 +483,44 @@ impl InputNode {
 			if replaced {
 				return;
 			}
-			let text = SharedString::from(report.text);
-			if report.submitted {
-				cx.emit(TextInputEvent::Submit { text });
-			} else {
-				state.text = text;
-				state.revision = report.revision;
-				// The host would keep this edit over a text the app set before it heard of it.
-				self.given = state.sets;
-				cx.emit(TextInputEvent::Changed);
-				cx.notify();
+			match report.change {
+				TextChange::Edited { text, selection } => {
+					state.text = text.into();
+					state.selection = selection;
+					state.revision = report.revision;
+					// The host would keep this edit over a text the app set before it heard of it.
+					self.given = state.sets;
+					cx.emit(TextInputEvent::Changed);
+					cx.notify();
+				}
+				TextChange::Selected(selection) => {
+					if report.revision == state.revision {
+						state.selection = selection;
+						cx.notify();
+					}
+				}
+				TextChange::Submitted(text) => {
+					cx.emit(TextInputEvent::Submit { text: text.into() });
+				}
 			}
 		});
 	}
+}
+
+/// How long `text` is in UTF-16 code units, as a host counts a text.
+fn utf16_len(text: &str) -> u32 {
+	u32::try_from(text.encode_utf16().count()).expect("a text on the wire is shorter than 4 GiB")
+}
+
+/// The byte of `text` that is `units` UTF-16 code units into it: the end of the text if it is
+/// shorter, and the start of the character that the units end inside if they do.
+fn byte_at(text: &str, units: u32) -> usize {
+	let units = index(units);
+	let mut counted = 0;
+	text.char_indices()
+		.find(|&(_, char)| {
+			counted += char.len_utf16();
+			counted > units
+		})
+		.map_or(text.len(), |(byte, _)| byte)
 }

@@ -963,11 +963,12 @@ pub fn native_row_released<'local>(
 }
 
 /// Measures the text input `node` again at the next layout, and tells the app that the user edited
-/// its text to `text`, whose revision is `revision`, when `seq` was the last batch applied.
+/// its text to `text`, whose revision is `revision`, with the UTF-16 code units from `start` to
+/// `end` selected, when `seq` was the last batch applied.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_text_changed<'local>(
 	mut env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, revision: jint,
-	text: JString<'local>,
+	text: JString<'local>, start: jint, end: jint,
 ) {
 	env.with_env_no_catch(|env| -> Result<()> {
 		let text = text.try_to_string(env)?;
@@ -982,11 +983,31 @@ pub fn native_text_changed<'local>(
 				node,
 				revision: revision.cast_unsigned(),
 				text,
+				selection: start.cast_unsigned()..end.cast_unsigned(),
 			});
 		});
 		Ok(())
 	})
 	.resolve::<ThrowRuntimeExAndDefault>();
+}
+
+/// Tells the app that the user selected the UTF-16 code units from `start` to `end` of the text of
+/// the text input `node`, whose revision is `revision`, when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_selection_changed<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint, revision: jint,
+	start: jint, end: jint,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::SelectionChanged {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+			revision: revision.cast_unsigned(),
+			selection: start.cast_unsigned()..end.cast_unsigned(),
+		});
+	});
 }
 
 /// Tells the app that the user submitted `text`, whose revision is `revision`, in the text input

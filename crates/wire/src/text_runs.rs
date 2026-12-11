@@ -1,4 +1,5 @@
 use std::fmt::{self, Debug, Formatter};
+use std::ops::Range;
 
 use crate::decode_error::DecodeError;
 use crate::reader::Reader;
@@ -46,6 +47,15 @@ wire_struct! {
 	TextRange {
 		start: u32,
 		end: u32,
+	}
+}
+
+impl From<Range<u32>> for TextRange {
+	fn from(range: Range<u32>) -> Self {
+		Self {
+			start: range.start,
+			end: range.end,
+		}
 	}
 }
 

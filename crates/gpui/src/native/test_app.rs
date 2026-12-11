@@ -645,7 +645,8 @@ impl TestApp {
 	}
 
 	/// Reports that the user edited the text of the text input `node`, as the host has it, which
-	/// is as the last batch reported applied left it, to `text` of `revision`.
+	/// is as the last batch reported applied left it, to `text` of `revision`, with the cursor at
+	/// its end.
 	///
 	/// # Panics
 	///
@@ -655,12 +656,36 @@ impl TestApp {
 			.attached
 			.as_ref()
 			.expect("the user edits a view of the host that is attached");
+		let end = u32::try_from(text.encode_utf16().count())
+			.expect("a text on the wire is shorter than 4 GiB");
 		self.send(HostEvent::TextChanged {
 			attachment: attached.id,
 			seq: attached.applied,
 			node,
 			revision,
 			text: text.to_owned(),
+			selection: end..end,
+		});
+	}
+
+	/// Reports that the user selected `selection`, in UTF-16 code units, of the text of `revision`
+	/// of the text input `node`, as the host has it, which is as the last batch reported applied
+	/// left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached.
+	pub fn select_text(&mut self, node: NodeId, revision: u32, selection: Range<u32>) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("the user selects in a view of the host that is attached");
+		self.send(HostEvent::SelectionChanged {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			revision,
+			selection,
 		});
 	}
 
@@ -957,6 +982,7 @@ impl TestApp {
 			| HostEvent::Stopped { .. }
 			| HostEvent::Frame { .. }
 			| HostEvent::TextChanged { .. }
+			| HostEvent::SelectionChanged { .. }
 			| HostEvent::Submit { .. }
 			| HostEvent::ValueChanged { .. }
 			| HostEvent::ValueSettled { .. }

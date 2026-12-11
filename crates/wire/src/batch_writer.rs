@@ -2,6 +2,7 @@ use crate::animated_prop::AnimatedValues;
 use crate::batch::{Header, NodeId, NodeKind, OpCode, ValueId, WIRE_VERSION};
 use crate::prop::{self, PropChange};
 use crate::system_bar_icons::SystemBarIcons;
+use crate::text_runs::TextRange;
 use crate::timing::Timing;
 use crate::value::{RevealAt, Value};
 use crate::value_source::ValueSource;
@@ -164,11 +165,14 @@ impl BatchWriter {
 	/// # Panics
 	///
 	/// Panics if `text` is 4 GiB or longer.
-	pub fn set_text(&mut self, node: NodeId, base: u32, forced: bool, text: &str) {
+	pub fn set_text(
+		&mut self, node: NodeId, base: u32, forced: bool, text: &str, selection: TextRange,
+	) {
 		self.op(OpCode::SetText, node.0);
 		base.write(&mut self.bytes);
 		forced.write(&mut self.bytes);
 		text.write(&mut self.bytes);
+		selection.write(&mut self.bytes);
 	}
 
 	pub fn enter(&mut self, node: NodeId, from: AnimatedValues<'_>) {

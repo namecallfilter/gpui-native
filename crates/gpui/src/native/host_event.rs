@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::time::Duration;
 
 use gpui_native_wire::{
@@ -308,10 +309,11 @@ pub enum HostEvent {
 		node: NodeId,
 		row: NodeId,
 	},
-	/// The user edited the text of the text input `node`, which is `text` now, when `seq` was
-	/// the last batch the host had applied. `revision` is the text's revision: the host adds one
-	/// to it for each edit, and makes it the `base` of each `SetText` op that it runs. A host
-	/// reports each edit, and not the change that a `SetText` op makes.
+	/// The user edited the text of the text input `node`, which is `text` now with `selection`
+	/// selected, when `seq` was the last batch the host had applied. `revision` is the text's
+	/// revision: the host adds one to it for each edit, and makes it the `base` of each `SetText`
+	/// op that it runs. A host reports each edit, and not the change that a `SetText` op makes. A
+	/// selection is in UTF-16 code units, and starts where it ends at the cursor.
 	///
 	/// The app drops a report of a text that it has set since: one made before the host applied a
 	/// batch that sets the text, based on `revision` or a later one or forced, and one made after
@@ -324,6 +326,22 @@ pub enum HostEvent {
 		node: NodeId,
 		revision: u32,
 		text: String,
+		selection: Range<u32>,
+	},
+	/// The user selected `selection` of the text of the text input `node`, or moved the cursor
+	/// there, without changing the text, whose revision is `revision`, when `seq` was the last
+	/// batch the host had applied. A host reports each such move that a `TextChanged` does not
+	/// tell of, and not the selection that a `SetText` op makes.
+	///
+	/// The app drops a report as it drops a `TextChanged`, and one of a revision whose text it
+	/// does not have. The app is not told of a report that another for the same node follows
+	/// before it has handled the first.
+	SelectionChanged {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+		revision: u32,
+		selection: Range<u32>,
 	},
 	/// The user submitted `text`, the text of the text input `node`, whose revision is
 	/// `revision`, when `seq` was the last batch the host had applied: with the action key of the

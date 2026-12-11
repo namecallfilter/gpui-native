@@ -19,6 +19,7 @@ import android.widget.EditText
 import android.widget.TextView
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -39,11 +40,21 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	/** Whether the text is being set by the app, or set again as it is by Android, which is not an edit of the user's. */
 	private var setting = false
 
+	/** What the app last heard is selected, from a report of the user's or from a set of its own, its start no later than its end. */
+	private var heardStart = 0
+	private var heardEnd = 0
+
+	/** Whether the view is made. [TextView]'s constructor selects in its text before this class has its fields. */
+	private var made = false
+
 	private var weight = 400f
 	private var italic = false
 	private var family = ""
 	private var lineScale = 0f
 	private var multiLine = false
+
+	/** The most lines that an input of several lines grows to, or none. */
+	private var lineClamp: Int? = null
 
 	/** The type of input of the input's kind, to which [inputTypeChanged] adds the rest. */
 	private var kindType = InputType.TYPE_CLASS_TEXT
@@ -72,8 +83,8 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	/** How far in from each edge the node's padding and border reach, in pixels. */
 	private val insets = Rect()
 
-	/** How much higher than the font each line is, in pixels. */
-	private var leading = 0
+	/** How much higher than the font each line is, in pixels, or lower where it is less than 0. */
+	private var spacing = 0
 
 	/** Whether the on-screen keyboard is to show once the input method has taken this view's input. */
 	private var keyboardWanted = false
@@ -89,7 +100,8 @@ internal class TextInputView(context: Context, override val node: Int, private v
 			override fun afterTextChanged(text: Editable) {
 				if (setting) return
 				revision++
-				host.textEdited(node, revision, text.toString())
+				heard()
+				host.textEdited(node, revision, text.toString(), heardStart, heardEnd)
 			}
 		})
 		setOnEditorActionListener { _, action, event ->
@@ -113,21 +125,37 @@ internal class TextInputView(context: Context, override val node: Int, private v
 				}
 			}
 		}
+		made = true
 	}
 
 	/**
-	 * Sets the text to [text] if [forced] or if the user has not edited it since the app heard of
-	 * revision [base], and makes [base] the text's revision. A text that is the one the input has is
-	 * left alone, with its selection and what the keyboard is composing in it.
+	 * Sets the text to [text] and selects [selection] of it if [forced] or if the user has not edited
+	 * it since the app heard of revision [base], and makes [base] the text's revision. A text that is
+	 * the one the input has is left alone, with what the keyboard is composing in it.
 	 */
-	fun set(base: Int, forced: Boolean, text: String) {
+	fun set(base: Int, forced: Boolean, text: String, selection: Wire.TextRange) {
 		if (!forced && base != revision) return
 		revision = base
-		if (this.text.contentEquals(text)) return
 		setting {
-			setText(text)
-			setSelection(text.length)
+			if (!this.text.contentEquals(text)) setText(text)
+			setSelection(selection.start, selection.end)
 		}
+		heard()
+	}
+
+	// TextView tells of each change of the selection: the user's own, and those of the user's edits and the app's sets,
+	// which an edit's report and the set tell of.
+	override fun onSelectionChanged(selStart: Int, selEnd: Int) {
+		super.onSelectionChanged(selStart, selEnd)
+		if (!made || setting || min(selStart, selEnd) == heardStart && max(selStart, selEnd) == heardEnd) return
+		heard()
+		host.textSelected(node, revision, heardStart, heardEnd)
+	}
+
+	/** Records the selection as what the app hears of, its start no later than its end. */
+	private fun heard() {
+		heardStart = min(selectionStart, selectionEnd)
+		heardEnd = max(selectionStart, selectionEnd)
 	}
 
 	val color: Int get() = currentTextColor
@@ -210,6 +238,11 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		gravityChanged()
 	}
 
+	/** Has an input of several lines grow with its text to [value] lines, or to all of them with none, and scroll past them. */
+	fun lineClamp(value: Int?) {
+		lineClamp = value
+	}
+
 	fun inputType(value: Int) {
 		kindType = when (value) {
 			Wire.InputType.TEXT -> InputType.TYPE_CLASS_TEXT
@@ -290,8 +323,19 @@ internal class TextInputView(context: Context, override val node: Int, private v
 		}
 		measure(widthSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
 		val width = (measuredWidth - horizontal).toFloat()
-		val height = (measuredHeight - vertical).toFloat()
+		val height = ((clampedHeight() ?: measuredHeight) - vertical).toFloat()
 		return (width.toRawBits().toLong() shl 32) or (height.toRawBits().toLong() and 0xFFFF_FFFF)
+	}
+
+	/**
+	 * The height of an input of several lines that has more of them than its [lineClamp]: as high as if the lines it shows
+	 * were all it had, inside its padding. Android's own limit keeps the spacing under the last line it shows, which it
+	 * adds only between lines.
+	 */
+	private fun clampedHeight(): Int? {
+		val clamp = lineClamp?.takeIf { startsLines } ?: return null
+		val layout = layout?.takeIf { it.lineCount > clamp } ?: return null
+		return layout.getLineTop(clamp) - spacing + totalPaddingTop + totalPaddingBottom
 	}
 
 	/** Gives the view the frame of its node, whose size is the one it was measured to. */
@@ -388,13 +432,13 @@ internal class TextInputView(context: Context, override val node: Int, private v
 	 */
 	private fun lineHeightChanged() {
 		val metrics = paint.fontMetricsInt
-		val extra = (lineScale * textSize).roundToInt() - (metrics.descent - metrics.ascent)
-		setLineSpacing(extra.toFloat(), 1f)
-		leading = max(extra, 0)
+		spacing = (lineScale * textSize).roundToInt() - (metrics.descent - metrics.ascent)
+		setLineSpacing(spacing.toFloat(), 1f)
 		paddingChanged()
 	}
 
 	private fun paddingChanged() {
+		val leading = max(spacing, 0)
 		val above = leading / 2
 		setPadding(insets.left, insets.top + above, insets.right, insets.bottom + leading - above)
 	}

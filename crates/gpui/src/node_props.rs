@@ -847,6 +847,7 @@ impl NodeProps {
 	/// These props for a text input that `input` describes, whose text is in `style`.
 	pub(crate) fn with_text_input(mut self, input: &TextInput, style: &TextStyle) -> Self {
 		self.text = TextProps::lower(StyledText::new(""), &[], style);
+		self.text.line_clamp = input.max_lines.map(host_lines);
 		self.input = InputProps {
 			hint: input.hint.clone(),
 			hint_color: input.hint_color.map(rgba),
@@ -1411,10 +1412,7 @@ impl TextProps {
 			},
 			wrap: style.white_space == WhiteSpace::Normal,
 			ellipsis: style.text_overflow.is_some(),
-			// A host counts lines in a signed integer.
-			line_clamp: style
-				.line_clamp
-				.map(|lines| i32::try_from(lines).unwrap_or(i32::MAX).cast_unsigned()),
+			line_clamp: style.line_clamp.map(host_lines),
 			underline: style.underline.is_some(),
 			strikethrough: style.strikethrough.is_some(),
 			background: text_background(style.background_color),
@@ -1516,6 +1514,11 @@ fn other_than<T: PartialEq>(own: &T, of_run: T) -> Option<T> {
 
 fn text_background(color: Option<Hsla>) -> wire::Rgba {
 	rgba(color.unwrap_or_else(transparent_black))
+}
+
+/// A count of `lines` as a host takes it, which counts lines in a signed integer.
+fn host_lines(lines: usize) -> u32 {
+	i32::try_from(lines).unwrap_or(i32::MAX).cast_unsigned()
 }
 
 /// `opacity`, kept from 0 to 1.

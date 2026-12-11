@@ -4,6 +4,7 @@
 
 mod batches;
 
+use std::ops::Range;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 use std::{mem, thread};
@@ -125,8 +126,33 @@ fn heard(app: &mut TestApp, chat: &Entity<Chat>) -> Vec<String> {
 	app.update(|cx| chat.update(cx, |chat, _| mem::take(&mut chat.heard)))
 }
 
+/// A `SetText` that puts the cursor at the end of the text.
 fn set(node: NodeId, base: u32, forced: bool, text: &str) -> String {
-	format!("SetText {{ node: {node:?}, base: {base}, forced: {forced}, text: {text:?} }}")
+	let end =
+		u32::try_from(text.encode_utf16().count()).expect("a test text is shorter than 4 GiB");
+	set_selecting(node, base, forced, text, end..end)
+}
+
+/// A `SetText` that selects `selection`, in UTF-16 code units, after it sets the text.
+fn set_selecting(
+	node: NodeId, base: u32, forced: bool, text: &str, selection: Range<u32>,
+) -> String {
+	let Range { start, end } = selection;
+	format!(
+		"SetText {{ node: {node:?}, base: {base}, forced: {forced}, text: {text:?}, selection: \
+		 TextRange {{ start: {start}, end: {end} }} }}"
+	)
+}
+
+fn set_selection(app: &mut TestApp, chat: &Entity<Chat>, selection: Range<usize>) {
+	app.update(|cx| {
+		let state = chat.read(cx).state.clone();
+		state.update(cx, |state, cx| state.set_selection(selection, cx));
+	});
+}
+
+fn selection(app: &mut TestApp, chat: &Entity<Chat>) -> Range<usize> {
+	app.update(|cx| chat.read(cx).state.read(cx).selection())
 }
 
 fn status(text: &str) -> String {
@@ -184,7 +210,39 @@ fn a_new_input_is_given_its_state_s_text_whatever_the_host_has() {
 			"an input is editable and enabled unless the app says otherwise: {props}"
 		);
 	}
-	assert!(first.contains(&set(INPUT, 0, true, "")), "{first:?}");
+	assert!(
+		first.contains(&set_selecting(INPUT, 0, true, "", 0..0)),
+		"{first:?}"
+	);
+}
+
+#[test]
+fn a_multi_line_input_grows_to_its_own_max_lines_and_not_to_its_text_style_s_line_clamp() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, |chat| {
+		text_input(&chat.state)
+			.multi_line()
+			.max_lines(4)
+			.line_clamp(2)
+	});
+	let sent = batches(&mut app);
+	assert!(
+		sent[0]
+			.iter()
+			.any(|op| op.starts_with(&format!("SetProps {{ node: {INPUT:?}"))
+				&& op.contains("Set(LineClamp(Some(4)))")),
+		"{sent:?}"
+	);
+
+	app.update(|cx| {
+		chat.update(cx, |chat, cx| {
+			chat.input = |chat| text_input(&chat.state).multi_line().line_clamp(2);
+			cx.notify();
+		});
+	});
+	assert_eq!(batches(&mut app), [[format!(
+		"SetProps {{ node: {INPUT:?}, props: [Reset(LineClamp)] }}"
+	)]]);
 }
 
 #[test]
@@ -217,6 +275,168 @@ fn a_text_the_app_sets_is_based_on_the_last_revision_it_heard_of() {
 		set(INPUT, 2, false, "hello"),
 		status("hello")
 	]]);
+}
+
+#[test]
+fn the_state_has_the_selection_the_host_reports_in_bytes_of_its_text() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 1, "h😀llo");
+	assert_eq!(
+		selection(&mut app, &chat),
+		8..8,
+		"an edit tells where the cursor is"
+	);
+
+	app.select_text(INPUT, 1, 1..4);
+	assert_eq!(selection(&mut app, &chat), 1..6);
+	app.select_text(INPUT, 1, 2..9);
+	assert_eq!(
+		selection(&mut app, &chat),
+		1..8,
+		"a selection that ends inside a character or past the text is kept to whole characters"
+	);
+	app.select_text(INPUT, 2, 0..0);
+	assert_eq!(
+		selection(&mut app, &chat),
+		1..8,
+		"the state does not have the text of a later revision"
+	);
+	assert_eq!(
+		heard(&mut app, &chat),
+		["changed"],
+		"a selection is not an edit"
+	);
+}
+
+#[test]
+fn a_selection_the_app_sets_reaches_the_host_based_on_the_last_revision_it_heard_of() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 2, "héllo");
+	app.take_batches();
+
+	set_selection(&mut app, &chat, 1..3);
+	assert_eq!(selection(&mut app, &chat), 1..3);
+	assert_eq!(batches(&mut app), [[set_selecting(
+		INPUT,
+		2,
+		false,
+		"héllo",
+		1..2
+	)]]);
+
+	app.update(|cx| {
+		let state = chat.read(cx).state.clone();
+		state.update(cx, |state, cx| {
+			state.set_text("ab", cx);
+			state.set_selection(1..1, cx);
+		});
+	});
+	assert_eq!(
+		batches(&mut app),
+		[[set_selecting(INPUT, 2, false, "ab", 1..1), status("ab")]],
+		"a selection set after a text in a turn is of that text"
+	);
+
+	app.update(|cx| {
+		let state = chat.read(cx).state.clone();
+		state.update(cx, |state, cx| {
+			state.set_selection(0..0, cx);
+			state.set_text("abc", cx);
+		});
+	});
+	assert_eq!(selection(&mut app, &chat), 3..3);
+	assert_eq!(
+		batches(&mut app),
+		[[set(INPUT, 2, false, "abc"), status("abc")]],
+		"a text set after a selection puts the cursor at its end"
+	);
+
+	app.update(|cx| {
+		let state = chat.read(cx).state.clone();
+		state.update(cx, |state, cx| {
+			state.set_selection(1..2, cx);
+			state.set_text("abc", cx);
+		});
+	});
+	assert_eq!(selection(&mut app, &chat), 1..2);
+	assert_eq!(
+		batches(&mut app),
+		[[set_selecting(INPUT, 2, false, "abc", 1..2)]],
+		"the text the state has leaves the selection set before it"
+	);
+}
+
+#[test]
+fn a_text_that_is_the_state_s_already_is_not_set_again_and_drops_no_selection_the_host_reports() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 1, "hello");
+	app.take_batches();
+
+	set_text(&mut app, &chat, "hello");
+	assert_eq!(batches(&mut app), [[""; 0]; 0]);
+	app.select_text(INPUT, 1, 2..2);
+	assert_eq!(selection(&mut app, &chat), 2..2);
+
+	// Replacing it gives the host the state's selection, which a text that the host changes
+	// keeps.
+	app.update(|cx| {
+		let state = chat.read(cx).state.clone();
+		state.update(cx, |state, cx| state.replace_text("hello", cx));
+	});
+	assert_eq!(batches(&mut app), [[set_selecting(
+		INPUT,
+		1,
+		true,
+		"hello",
+		2..2
+	)]]);
+}
+
+#[test]
+fn an_edit_takes_the_place_of_a_selection_the_app_has_yet_to_send() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 2, "hi");
+	app.hold_acknowledgements();
+	app.edit_text(INPUT, 3, "hi!");
+	set_selection(&mut app, &chat, 0..0);
+	app.take_batches();
+
+	app.edit_text(INPUT, 4, "hi!?");
+	assert_eq!(
+		selection(&mut app, &chat),
+		4..4,
+		"what the keyboard composes keeps the cursor where the user typed"
+	);
+	app.send(applied(3));
+	assert_eq!(batches(&mut app), [[status("hi!?")]]);
+}
+
+#[test]
+fn a_selection_the_host_reports_before_it_has_a_text_the_app_set_is_dropped() {
+	let mut app = TestApp::new();
+	let chat = open(&mut app, input);
+	app.edit_text(INPUT, 2, "hi");
+	app.take_batches();
+	app.hold_acknowledgements();
+
+	set_text(&mut app, &chat, "hello");
+	assert_eq!(batches(&mut app), [[
+		set(INPUT, 2, false, "hello"),
+		status("hello")
+	]]);
+	app.select_text(INPUT, 2, 0..1);
+	assert_eq!(
+		selection(&mut app, &chat),
+		5..5,
+		"the selection is of the text the host had before the set"
+	);
+	app.send(applied(3));
+	app.select_text(INPUT, 2, 0..1);
+	assert_eq!(selection(&mut app, &chat), 0..1);
 }
 
 #[test]
@@ -451,7 +671,7 @@ fn an_input_given_another_state_has_its_text_whatever_the_user_typed() {
 		});
 	});
 	assert_eq!(batches(&mut app), [[
-		set(INPUT, 0, true, "other"),
+		set_selecting(INPUT, 0, true, "other", 5..5),
 		status("other")
 	]]);
 }
@@ -483,10 +703,11 @@ fn an_input_tracks_its_state_s_focus_handle_unless_given_another() {
 }
 
 #[test]
-fn a_new_host_is_given_the_text_and_has_the_input_focused() {
+fn a_new_host_is_given_the_text_and_the_selection_and_has_the_input_focused() {
 	let mut app = TestApp::new();
 	let chat = open(&mut app, input);
 	app.edit_text(INPUT, 2, "hi");
+	app.select_text(INPUT, 2, 0..1);
 	app.focus_changed(Some(INPUT));
 	app.take_batches();
 
@@ -502,7 +723,7 @@ fn a_new_host_is_given_the_text_and_has_the_input_focused() {
 		panic!("expected one batch, got {sent:?}");
 	};
 	assert!(
-		snapshot.contains(&set(INPUT, 2, true, "hi")),
+		snapshot.contains(&set_selecting(INPUT, 2, true, "hi", 0..1)),
 		"{snapshot:?}"
 	);
 	assert_eq!(
@@ -609,6 +830,7 @@ fn an_app_that_is_behind_is_told_of_the_last_of_the_edits_of_an_input_that_it_mi
 			node: NodeId(node),
 			revision,
 			text: text.to_owned(),
+			selection: 0..0,
 		});
 	};
 	let logged = || log.recv_timeout(WAIT).expect("the app handles every event");

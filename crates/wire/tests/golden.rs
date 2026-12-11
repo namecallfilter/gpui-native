@@ -1618,9 +1618,12 @@ fn list_refreshed_is_its_code_and_the_node() {
 }
 
 #[test]
-fn set_text_is_its_code_the_node_the_base_whether_it_is_forced_and_the_text() {
+fn set_text_is_its_code_the_node_the_base_whether_it_is_forced_the_text_and_the_selection() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
-	writer.set_text(NodeId(9), 0x0102, true, "hé");
+	writer.set_text(NodeId(9), 0x0102, true, "hé", TextRange {
+		start: 1,
+		end: 2,
+	});
 	let bytes = writer.finish();
 	#[rustfmt::skip]
 	assert_eq!(bytes[HEADER_BYTES.len()..], [
@@ -1628,9 +1631,11 @@ fn set_text_is_its_code_the_node_the_base_whether_it_is_forced_and_the_text() {
 		2, 1, 0, 0,
 		1,
 		3, 0, 0, 0, b'h', 0xc3, 0xa9,
+		1, 0, 0, 0, 2, 0, 0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [
-		"SetText { node: NodeId(9), base: 258, forced: true, text: \"hé\" }"
+		"SetText { node: NodeId(9), base: 258, forced: true, text: \"hé\", selection: TextRange { \
+		 start: 1, end: 2 } }"
 	]);
 }
 

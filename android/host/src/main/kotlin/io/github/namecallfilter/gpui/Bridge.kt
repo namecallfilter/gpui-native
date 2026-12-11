@@ -300,10 +300,18 @@ internal object Bridge {
 
 	/**
 	 * Measures the text input [node] again at the next layout, and tells the app that the user edited
-	 * its text to [text], whose revision is [revision], when batch [seq] was the last applied.
+	 * its text to [text], whose revision is [revision], with the UTF-16 code units from [start] to [end]
+	 * selected, when batch [seq] was the last applied.
 	 */
 	@JvmStatic
-	external fun nativeTextChanged(seq: Int, node: Int, revision: Int, text: String)
+	external fun nativeTextChanged(seq: Int, node: Int, revision: Int, text: String, start: Int, end: Int)
+
+	/**
+	 * Tells the app that the user selected the UTF-16 code units from [start] to [end] of the text of the
+	 * text input [node], whose revision is [revision], when batch [seq] was the last applied.
+	 */
+	@JvmStatic
+	external fun nativeSelectionChanged(seq: Int, node: Int, revision: Int, start: Int, end: Int)
 
 	/**
 	 * Tells the app that the user submitted [text], whose revision is [revision], in the text input
