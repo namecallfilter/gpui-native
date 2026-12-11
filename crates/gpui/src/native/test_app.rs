@@ -268,6 +268,28 @@ impl TestApp {
 		});
 	}
 
+	/// Drags the item `from` of the list `node` to `to` and lets go, on a host whose list is as of
+	/// `version` and otherwise as the last batch reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the list has no reorder listener in the last batch
+	/// reported applied.
+	pub fn reorder_list(&mut self, node: NodeId, version: u32, from: u32, to: u32) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a drag is in a list of the host that is attached");
+		self.send(HostEvent::ListReorder {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+			version,
+			from,
+			to,
+		});
+	}
+
 	/// Touches outside the overlay `node`, as the host has it, which is as the last batch reported
 	/// applied left it.
 	///
@@ -962,6 +984,7 @@ impl TestApp {
 			| HostEvent::DoubleTap { .. }
 			| HostEvent::TextClick { .. }
 			| HostEvent::ListRefresh { .. }
+			| HostEvent::ListReorder { .. }
 			| HostEvent::OutsideClick { .. }
 			| HostEvent::RangeAction { .. }
 			| HostEvent::DismissAction { .. }

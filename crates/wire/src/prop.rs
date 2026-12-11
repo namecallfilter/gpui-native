@@ -569,6 +569,12 @@ props! {
 	/// inserts fades in, one that it removes fades out where it was, though its node is gone, and
 	/// the rows that a splice or a `ListMove` moves slide to their places. Only a list reads it.
 	ListAnimated = 624 => bool = false,
+	/// Whether the user can drag a list's rows to reorder it: a row that is pressed and held lifts
+	/// and follows the finger, and the rows it passes make way. The host tells the app where the
+	/// row went when the user lets go of it, as of the list's version. A `ListMove` op of that row
+	/// at the next version answers it, and any other op that gives the list a version undoes the
+	/// drag first. Only a list reads it.
+	ListReorderable = 625 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

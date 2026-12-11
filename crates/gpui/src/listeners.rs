@@ -5,6 +5,7 @@ use gpui_native_wire::PointerEvents;
 
 use crate::native::{
 	BackEvent, DismissAction, DoubleTapEvent, LongPressEvent, RangeAction, RefreshEvent,
+	ReorderEvent,
 };
 use crate::{
 	Action, App, Bounds, ClickEvent, KeyDownEvent, KeyUpEvent, MouseDownEvent, MouseMoveEvent,
@@ -79,6 +80,9 @@ pub(crate) struct Listeners {
 	pub(crate) text_click: Option<ElementListener<usize>>,
 	/// The one of a list for a pull that refreshes it, boxed as only a list has one.
 	pub(crate) refresh: Option<Box<ElementListener<RefreshEvent>>>,
+	/// The one of a list for an item that the user dragged to reorder it, boxed as only a list has
+	/// one.
+	pub(crate) reorder: Option<Box<ElementListener<ReorderEvent>>>,
 	pub(crate) mouse_down: Vec<ElementListener<MouseDownEvent>>,
 	pub(crate) mouse_move: Vec<ElementListener<MouseMoveEvent>>,
 	pub(crate) mouse_up: Vec<ElementListener<MouseUpEvent>>,
@@ -105,6 +109,7 @@ impl Listeners {
 			double_tap,
 			text_click,
 			refresh,
+			reorder,
 			mouse_down,
 			mouse_move,
 			mouse_up,
@@ -122,6 +127,7 @@ impl Listeners {
 			&& double_tap.is_empty()
 			&& text_click.is_none()
 			&& refresh.is_none()
+			&& reorder.is_none()
 			&& mouse_down.is_empty()
 			&& mouse_move.is_empty()
 			&& mouse_up.is_empty()

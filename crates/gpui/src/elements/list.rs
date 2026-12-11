@@ -19,7 +19,7 @@ use crate::element::{
 };
 use crate::listeners::ElementListener;
 use crate::native::{
-	DrivenValue, ListElement, ListLayout, ListStateExt, NamedValues, RefreshEvent,
+	DrivenValue, ListElement, ListLayout, ListStateExt, NamedValues, RefreshEvent, ReorderEvent,
 };
 use crate::{
 	AnyElement, App, Element, ElementId, Entity, Interactivity, IntoElement, Pixels,
@@ -125,6 +125,13 @@ impl ListElement for List {
 
 	fn animated(mut self) -> Self {
 		self.layout.animated = true;
+		self
+	}
+
+	fn on_reorder(
+		mut self, listener: impl Fn(&ReorderEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.interactivity.listeners.reorder = Some(Box::new(ElementListener::new(listener)));
 		self
 	}
 }

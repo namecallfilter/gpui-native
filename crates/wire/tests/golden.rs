@@ -248,7 +248,8 @@ fn the_grid_props_have_the_pinned_bytes() {
 }
 
 #[test]
-fn the_list_axis_lanes_staggered_refresh_paged_and_animated_props_have_the_pinned_bytes() {
+fn the_list_axis_lanes_staggered_refresh_paged_animated_and_reorderable_props_have_the_pinned_bytes()
+ {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(
 		NodeId(3),
@@ -260,6 +261,7 @@ fn the_list_axis_lanes_staggered_refresh_paged_and_animated_props_have_the_pinne
 			Prop::ListRefreshing(true),
 			Prop::ListPaged(true),
 			Prop::ListAnimated(true),
+			Prop::ListReorderable(true),
 		]
 		.map(PropChange::Set),
 	);
@@ -274,12 +276,13 @@ fn the_list_axis_lanes_staggered_refresh_paged_and_animated_props_have_the_pinne
 		0x6d, 2, 1,     // ListRefreshing = true
 		0x6f, 2, 1,     // ListPaged = true
 		0x70, 2, 1,     // ListAnimated = true
+		0x71, 2, 1,     // ListReorderable = true
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"SetProps { node: NodeId(3), props: [Set(ListAxis(Horizontal)), Set(ListLanes(258)), \
 		 Set(ListStaggered(true)), Set(ListRefreshable(true)), Set(ListRefreshing(true)), \
-		 Set(ListPaged(true)), Set(ListAnimated(true))] }"
+		 Set(ListPaged(true)), Set(ListAnimated(true)), Set(ListReorderable(true))] }"
 	]);
 }
 

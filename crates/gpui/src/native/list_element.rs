@@ -6,7 +6,8 @@ use crate::{App, Pixels, Window};
 /// What this engine adds to [`list`](crate::list) and [`uniform_list`](crate::uniform_list): which
 /// way the list lays its items out, in how many lanes, how long a blank is that the list shows for
 /// an item whose views have yet to come, whether the user can pull it to refresh it, which items
-/// head its sections, whether it is a pager, and whether it animates its items.
+/// head its sections, whether it is a pager, whether it animates its items, and whether the user
+/// can drag them to reorder it.
 pub trait ListElement: Sealed {
 	/// Have the list show a blank `height` tall, or `height` wide if the list is
 	/// [horizontal](Self::horizontal), for each item whose views have yet to come, until it has
@@ -108,6 +109,21 @@ pub trait ListElement: Sealed {
 	/// whether or not the app's thread is busy. An item that fades out takes no touch.
 	#[must_use]
 	fn animated(self) -> Self;
+
+	/// Let the user drag the list's items to reorder them. An item that is pressed and held lifts
+	/// and follows the finger, the items it passes make way, and it stays where it is let go of.
+	/// The host runs the drag on Android's UI thread, whether or not the app's thread is busy.
+	/// When the user lets go of an item away from where it was, the list's
+	/// [`ListState`](crate::ListState) [moves](ListStateExt::move_item) it there, and `listener` is
+	/// called to move what the app shows in the items to match. A drag that the app changes the
+	/// list's items or asks it to scroll before it hears of is undone.
+	///
+	/// # Panics
+	///
+	/// When the list is rendered, panics if it is a [`uniform_list`](crate::uniform_list), which
+	/// has no state to move the item in.
+	#[must_use]
+	fn on_reorder(self, listener: impl Fn(&ReorderEvent, &mut Window, &mut App) + 'static) -> Self;
 }
 
 /// What this engine adds to [`ListState`](crate::ListState): moving an item.
@@ -131,6 +147,17 @@ pub trait ListStateExt: Sealed {
 /// list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RefreshEvent;
+
+/// What an [`on_reorder`](ListElement::on_reorder) listener is told of an item that the user
+/// dragged: the list's state has moved it, as [`move_item`](ListStateExt::move_item) moves an
+/// item, by the time the listener is called.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReorderEvent {
+	/// Where the item was.
+	pub from: usize,
+	/// Where the item is.
+	pub to: usize,
+}
 
 /// How a list lays its items out, whether it shows that it refreshes, which items head its
 /// sections, whether it is a pager and whether it animates its items, as its [`ListElement`]

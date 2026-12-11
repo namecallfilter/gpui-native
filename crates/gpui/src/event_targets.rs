@@ -6,7 +6,7 @@ use gpui_native_wire::{NodeId, PointerEvents};
 
 use crate::focus::Focusable;
 use crate::listeners::{ElementListener, KeyListeners, Listeners};
-use crate::native::RefreshEvent;
+use crate::native::{RefreshEvent, ReorderEvent};
 use crate::{KeyContext, WeakFocusHandle};
 
 /// The nodes of one tree that the host reports events on: those with listeners; those that are
@@ -141,6 +141,19 @@ impl EventTargets {
 			.get(&node)
 			.and_then(|entry| entry.target.listeners.refresh.as_deref())
 			.expect("the host reported a pull of a list that had no refresh listener then")
+	}
+
+	/// The reorder listener of the list `node`, which the host reported a drag of an item of.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has none. A host reports a drag only of the lists it was told the user can
+	/// reorder, so that is a bug in the host.
+	pub(crate) fn reordered(&self, node: NodeId) -> &ElementListener<ReorderEvent> {
+		self.0
+			.get(&node)
+			.and_then(|entry| entry.target.listeners.reorder.as_deref())
+			.expect("the host reported a drag in a list that had no reorder listener then")
 	}
 
 	/// The listeners of `node`, which the host reported that a mouse hovers over, or no longer does.

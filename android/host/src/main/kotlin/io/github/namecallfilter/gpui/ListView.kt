@@ -14,6 +14,7 @@ import android.widget.EdgeEffect
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
@@ -65,8 +66,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean =
 		host.accessibilityAction { super.performAccessibilityAction(action, arguments) }
 
-	/** What the last `ListSplice`, `ListScrollTo` or `ListScrollToStart` op gave the list. */
-	private var version = 0
+	/** What the last `ListSplice`, `ListMove`, `ListScrollTo`, `ListReveal` or `ListScrollToStart` op gave the list. */
+	var version = 0
+		private set
 	private var count = 0
 
 	/** The view of the node of each row that has one, by the index of the row. */
@@ -109,6 +111,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	/** The pull that refreshes the list, and what the list shows at its top while it refreshes. */
 	val refresh = ListRefresh(this) { host.pulledToRefresh(node) }
+
+	/** The drag of a row that reorders the list. */
+	val reorder = ListReorder(this) { version, from, to -> host.reordered(node, version, from, to) }
 
 	/** The rows that head the list's sections, in ascending order. */
 	private var headers = IntArray(0)
@@ -341,6 +346,18 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		itemAnimator = if (animated) animator else null
 	}
 
+	/**
+	 * The ways along which the user can drag the row that [slot] shows, as `ItemTouchHelper` flags: along the list, or
+	 * either way in more than one lane. A blank, a row that fades out and the header pinned at the top are not dragged,
+	 * and no row is dragged in their place.
+	 */
+	fun dragDirections(slot: ViewHolder): Int {
+		val view = slot.itemView as RowView
+		if (view === pinned || view.leaving || view.childCount == 0) return 0
+		val along = if (horizontal) ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT else ItemTouchHelper.UP or ItemTouchHelper.DOWN
+		return if (lanes > 1) ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT else along
+	}
+
 	/** The last of [headers] up to [row], or -1 if none is. */
 	private fun headerOf(row: Int): Int {
 		val found = headers.binarySearch(row)
@@ -482,7 +499,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * Where a `ListScrollTo` op asked the list to be moves as [ListTarget.splice] says.
 	 */
 	fun splice(version: Int, start: Int, removed: Int, inserted: Int) {
-		this.version = version
+		versioned(version)
 		count += inserted - removed
 		target.splice(start, removed, inserted)
 		val new = if (start in wantedStart..wantedEnd) min(inserted, wantedEnd - wantedStart) else 0
@@ -519,26 +536,34 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	/**
 	 * Runs a `ListMove` op, which gives the list [version]: the row at [from] goes to [to], with its node, and the rows
 	 * between them one place toward [from]. The list wants the same rows by number, as the app takes it to:
-	 * `wanted_after` in the engine's `tree/list.rs`. Where a `ListScrollTo` op asked the list to be moves as
-	 * [ListTarget.moveRow] says.
+	 * `wanted_after` in the engine's `tree/list.rs`. An op that answers the user's drag of the row finds it there already.
 	 */
 	fun move(version: Int, from: Int, to: Int) {
-		this.version = version
-		target.moveRow(from, to)
-		rows[from]?.let(moved::add)
-		val after = SparseArray<View>(rows.size())
-		for (index in 0 until rows.size()) {
-			val row = rows.keyAt(index)
-			val at = when (row) {
-				from -> to
-				in from + 1..to -> row - 1
-				in to until from -> row + 1
-				else -> row
-			}
-			after.put(at, rows.valueAt(index))
+		if (reorder.answered(version, from, to)) {
+			this.version = version
+			return
 		}
+		versioned(version)
+		rows[from]?.let(moved::add)
+		moveRows(from, to)
+	}
+
+	/**
+	 * Moves the row at [from] to [to], with its node, and the rows between them one place toward [from]. Where a
+	 * `ListScrollTo` op asked the list to be moves as [ListTarget.moveRow] says.
+	 */
+	fun moveRows(from: Int, to: Int) {
+		target.moveRow(from, to)
+		val after = SparseArray<View>(rows.size())
+		for (index in 0 until rows.size()) after.put(movedRow(rows.keyAt(index), from, to), rows.valueAt(index))
 		rows = after
 		slots.notifyItemMoved(from, to)
+	}
+
+	/** Gives the list [version], of an op that the app sent it with no answer to a drag in mind, which undoes the drag. */
+	private fun versioned(version: Int) {
+		reorder.undo()
+		this.version = version
 	}
 
 	/**
@@ -547,7 +572,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * if [row] is the number of its rows, until it has been with the node of that row or is scrolled.
 	 */
 	fun scrollTo(version: Int, row: Int, offset: Float) {
-		this.version = version
+		versioned(version)
 		stopScroll()
 		target.scrollTo(row, (offset * resources.displayMetrics.density).roundToInt())
 	}
@@ -559,7 +584,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * row or is scrolled.
 	 */
 	fun reveal(version: Int, row: Int, at: Int) {
-		this.version = version
+		versioned(version)
 		stopScroll()
 		target.reveal(row, at)
 	}
@@ -569,7 +594,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * start from here on, until it is scrolled or asked to scroll elsewhere.
 	 */
 	fun scrollToStart(version: Int) {
-		this.version = version
+		versioned(version)
 		stopScroll()
 		target.scrollToStart()
 	}
@@ -580,8 +605,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * nodes in the batch of the op.
 	 */
 	fun want(start: Int, end: Int) {
-		wantedStart = start
-		wantedEnd = end
+		val drag = reorder.drag
+		wantedStart = drag?.coverStart(start, end) ?: start
+		wantedEnd = drag?.coverEnd(start, end) ?: end
 		releaseUnwanted()
 	}
 
@@ -609,7 +635,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			is ListTarget.Reveal -> reveal(next)
 			ListTarget.End -> if (count > 0) rowLayout.scrollToPosition(count - 1)
 			ListTarget.Start -> if (count > 0) rowLayout.scrollToPosition(if (fromEnd) count - 1 else 0)
-			null -> keepRowInSight()
+			// `ItemTouchHelper` has the layout manager keep the row that the finger drags where it is, as it lays the rows
+			// out with the row in its new place.
+			null -> if (!reorder.dragging) keepRowInSight()
 		}
 	}
 
@@ -713,9 +741,10 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	/**
 	 * Takes [row], the view of the node that a `ListRows` op gives the row at [index]. A node for a
 	 * row that the list no longer wants is let go of at once, unless it takes the place of one that
-	 * the list has kept.
+	 * the list has kept. The app has the rows that a drag it has yet to answer moved where they were.
 	 */
-	fun giveRow(index: Int, row: View) {
+	fun giveRow(ofApp: Int, row: View) {
+		val index = reorder.drag?.shown(ofApp) ?: ofApp
 		val had = rows[index]
 		if (had == null && !wants(index)) {
 			release(row)
@@ -853,7 +882,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		wantedEnd = past
 		// The app is told which rows the list wants before it is told of the nodes the list lets
 		// go of: it gives another node to a row that it still takes the list to want.
-		Bridge.nativeListRange(node, version, start, past)
+		val drag = reorder.drag
+		Bridge.nativeListRange(node, version, drag?.coverStart(start, past) ?: start, drag?.coverEnd(start, past) ?: past)
 		releaseUnwanted()
 	}
 
@@ -893,7 +923,10 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		toldEnd = end
 		toldOffset = offset
 		toldAtStart = atStart
-		Bridge.nativeListScroll(node, version, first, end, offset / resources.displayMetrics.density, atStart)
+		val drag = reorder.drag
+		val firstOfApp = drag?.ofApp(first) ?: first
+		val endOfApp = drag?.coverEnd(first, end) ?: end
+		Bridge.nativeListScroll(node, version, firstOfApp, endOfApp, offset / resources.displayMetrics.density, atStart)
 	}
 
 	/**

@@ -1,6 +1,11 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
@@ -10,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -85,6 +91,46 @@ class TasksTest {
 				order.take(tasks.size),
 			)
 			assertNull("${tasks[0]} has gone", onActivity(scenario) { textViewOrNull(it, tasks[0]) })
+		}
+	}
+
+	@Test
+	fun aTaskThatIsHeldFollowsTheFingerAndStaysWhereItIsLetGoOfAsTheAppHasIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val tasks = started(scenario)
+			val top = tasks.first()
+			val text = onActivity(scenario) { textView(it, top) }
+			val bounds = texts(scenario) { texts -> texts.any { it.text == tasks[4] } }
+			val from = bounds.first { it.text == top }.bounds
+			// A dragged row passes another once its far edge does, so the finger stops past the fourth task's middle.
+			val toY = (bounds.first { it.text == tasks[3] }.bounds.exactCenterY() + bounds.first { it.text == tasks[4] }.bounds.exactCenterY()) / 2
+			val x = from.exactCenterX()
+
+			val down = SystemClock.uptimeMillis()
+			fun finger(action: Int, y: Float) {
+				val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+				event.source = InputDevice.SOURCE_TOUCHSCREEN
+				inject(event)
+				event.recycle()
+			}
+			finger(MotionEvent.ACTION_DOWN, from.exactCenterY())
+			SystemClock.sleep(ViewConfiguration.getLongPressTimeout() + 300L)
+			val steps = 10
+			for (step in 1..steps) {
+				finger(MotionEvent.ACTION_MOVE, from.exactCenterY() + (toY - from.exactCenterY()) * step / steps)
+				SystemClock.sleep(30)
+			}
+			val held = onActivity(scenario) { activity -> Rect().also { slotOf(activity, top).getGlobalVisibleRect(it) } }
+			finger(MotionEvent.ACTION_UP, toY)
+
+			assertTrue("$top follows the finger: it is at $held", held.contains(x.toInt(), toY.toInt()))
+			await("the tasks to settle") { onActivity(scenario) { settled(it) && order(it).take(4) == tasks.drop(1).take(3) + top } }
+			assertSame("$top keeps its views", text, onActivity(scenario) { textView(it, top) })
+
+			// The app moved its own tasks as the list moved them, so "Move" moves the task now at the top.
+			onActivity(scenario) { click(it, "Move") }
+			val moved = listOf(tasks[2], tasks[3], tasks[1], top) + tasks.drop(4)
+			await("the top task to move") { onActivity(scenario) { settled(it) && order(it).take(tasks.size) == moved.take(tasks.size) } }
 		}
 	}
 

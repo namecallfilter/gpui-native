@@ -1,8 +1,9 @@
 //! A gpui-native app that shows a list of tasks, which animates them as they come, go and move.
 //! "Add" puts a new task at the top, "Remove" takes the top task away, and "Move" moves the top
-//! task down [`MOVED_BY`] places. Each task keeps the number it was given.
+//! task down [`MOVED_BY`] places. A task that is pressed and held can be dragged to another place.
+//! Each task keeps the number it was given.
 
-use gpui::native::{ListElement, ListStateExt, SafeAreaElement};
+use gpui::native::{ListElement, ListStateExt, ReorderEvent, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, Div, ListAlignment, ListState, Result, Stateful, Window,
@@ -85,6 +86,10 @@ fn button(label: &'static str, change: fn(&mut Tasks), cx: &Context<Tasks>) -> S
 impl Render for Tasks {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let tasks = cx.processor(|tasks: &mut Self, index: usize, _, _| task(tasks.numbers[index]));
+		let reorder = cx.listener(|tasks: &mut Self, event: &ReorderEvent, _, _| {
+			let task = tasks.numbers.remove(event.from);
+			tasks.numbers.insert(event.to, task);
+		});
 		div()
 			.flex()
 			.flex_col()
@@ -101,7 +106,12 @@ impl Render for Tasks {
 					.child(button("Remove", Self::remove, cx))
 					.child(button("Move", Self::move_down, cx)),
 			)
-			.child(list(self.list.clone(), tasks).animated().flex_grow())
+			.child(
+				list(self.list.clone(), tasks)
+					.animated()
+					.on_reorder(reorder)
+					.flex_grow(),
+			)
 	}
 }
 

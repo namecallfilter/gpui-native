@@ -288,6 +288,7 @@ pub(crate) struct ListProps {
 	pub(crate) refreshing: bool,
 	pub(crate) paged: bool,
 	pub(crate) animated: bool,
+	pub(crate) reorderable: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -646,6 +647,12 @@ impl NodeProps {
 		self.list.paged = layout.paged;
 		self.list.animated = layout.animated;
 		self.sticky_headers = layout.sticky_headers;
+		self
+	}
+
+	/// These props for a list whose items the user can drag to reorder it if `reorderable`.
+	pub(crate) fn with_list_reorderable(mut self, reorderable: bool) -> Self {
+		self.list.reorderable = reorderable;
 		self
 	}
 
@@ -1236,6 +1243,7 @@ impl NodeProps {
 			Prop::ListStickyHeaders(sticky_headers.as_records()),
 			Prop::ListPaged(list.paged),
 			Prop::ListAnimated(list.animated),
+			Prop::ListReorderable(list.reorderable),
 		]
 	}
 }
@@ -1261,6 +1269,7 @@ impl Default for NodeProps {
 				refreshing: false,
 				paged: false,
 				animated: false,
+				reorderable: false,
 			},
 			image: ImageProps {
 				source: ImageLocation::default(),

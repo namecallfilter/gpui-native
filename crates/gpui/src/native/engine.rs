@@ -171,6 +171,16 @@ impl Engine {
 				seq,
 				node,
 			} => self.on_views(attachment, seq, |app, shown| app.list_refresh(node, shown)),
+			HostEvent::ListReorder {
+				attachment,
+				seq,
+				node,
+				version,
+				from,
+				to,
+			} => self.on_views(attachment, seq, |app, shown| {
+				app.list_reorder(node, version, from, to, shown);
+			}),
 			HostEvent::Hover {
 				attachment,
 				seq,

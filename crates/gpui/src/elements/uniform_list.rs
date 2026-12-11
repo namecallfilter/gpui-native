@@ -12,7 +12,7 @@ use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index, row_count};
 use crate::elements::ScrollRequest;
 use crate::listeners::ElementListener;
-use crate::native::{ListElement, ListLayout, RefreshEvent};
+use crate::native::{ListElement, ListLayout, RefreshEvent, ReorderEvent};
 use crate::{
 	AnyElement, App, Element, ElementId, InteractiveElement, Interactivity, IntoElement, Pixels,
 	StyleRefinement, Styled, Window,
@@ -224,6 +224,13 @@ impl ListElement for UniformList {
 
 	fn animated(mut self) -> Self {
 		self.layout.animated = true;
+		self
+	}
+
+	fn on_reorder(
+		mut self, listener: impl Fn(&ReorderEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.interactivity.listeners.reorder = Some(Box::new(ElementListener::new(listener)));
 		self
 	}
 }
