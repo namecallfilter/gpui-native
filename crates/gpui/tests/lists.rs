@@ -885,3 +885,73 @@ fn a_list_rendered_with_a_handle_that_was_asked_to_scroll_is_given_the_rows_it_w
 		Some("ListReveal { node: NodeId(1), version: 2, row: 60, at: End }")
 	);
 }
+
+/// Shows two lists of 100 rows, nodes 1 and 12, that track one handle, and keeps the rows that
+/// each was asked to render.
+struct Twins {
+	handle: UniformListScrollHandle,
+	asked_for: Vec<String>,
+}
+
+impl Render for Twins {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let list = |id: &'static str| {
+			let render_rows = cx.processor(move |twins: &mut Self, rows: Range<usize>, _, _| {
+				twins.asked_for.push(format!("{id} {rows:?}"));
+				let text = |row| format!("{id} {row}").into_any_element();
+				rows.map(text).collect::<Vec<_>>()
+			});
+			uniform_list(id, 100, render_rows)
+				.row_height_estimate(px(96.))
+				.track_scroll(self.handle.clone())
+		};
+		div().child(list("first")).child(list("second"))
+	}
+}
+
+#[test]
+fn of_two_lists_that_track_one_handle_only_the_one_that_reveals_the_row_is_given_rows_for_it() {
+	let mut app = TestApp::new();
+	app.environment_changed(Environment {
+		viewport_size: size(px(400.), px(480.)),
+		..Environment::default()
+	});
+	let twins = app.update(|cx| {
+		let twins = cx.new(|_| Twins {
+			handle: UniformListScrollHandle::new(),
+			asked_for: Vec::new(),
+		});
+		let root = twins.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		twins
+	});
+	app.take_batches();
+	let asked_for = |app: &mut TestApp| {
+		app.update(|cx| twins.update(cx, |twins, _| mem::take(&mut twins.asked_for)))
+	};
+
+	app.update(|cx| {
+		twins.update(cx, |twins, cx| {
+			twins.handle.scroll_to_item(60, ScrollStrategy::Bottom);
+			cx.notify();
+		});
+	});
+
+	let batch = batches(&mut app).concat();
+	let wanted = batch.iter().filter(|op| op.starts_with("ListWanted"));
+	assert_eq!(wanted.collect::<Vec<_>>(), [
+		"ListWanted { node: NodeId(1), start: 51, end: 61 }"
+	]);
+	assert_eq!(
+		batch.last().map(String::as_str),
+		Some("ListReveal { node: NodeId(1), version: 2, row: 60, at: End }")
+	);
+	asked_for(&mut app);
+	app.list_range(NodeId(12), 1, 0..12);
+	let asked = asked_for(&mut app);
+	assert!(
+		asked.iter().any(|rows| rows == "second 0..12"),
+		"the other list is given the rows its host asks for: {asked:?}"
+	);
+}

@@ -56,6 +56,10 @@ pub(super) struct List {
 	shown: Option<Shown>,
 	/// The handle that the list tracks, if it is a uniform list that tracks one.
 	handle: Option<UniformListScrollHandle>,
+	/// What the handle asked for when the list was rendered, until the host is sent it. The list
+	/// takes it from the handle then, so that another list that tracks the handle is not given
+	/// rows ahead for it.
+	handle_request: Option<ScrollRequest>,
 }
 
 impl List {
@@ -177,8 +181,12 @@ impl List {
 		let replaces_rows = |splice: &Splice| splice.removed != 0 || splice.inserted != 0;
 		let splices = match rows {
 			RowCount::Fixed { count, handle } => {
-				self.handle = handle;
 				let count = row_count(count);
+				let asked = handle
+					.as_ref()
+					.and_then(|handle| handle.take_request(count));
+				self.handle_request = asked.or(self.handle_request);
+				self.handle = handle;
 				let kept = count.min(self.count);
 				let last_rows = Splice {
 					start: kept,
@@ -272,7 +280,8 @@ impl List {
 	/// it shows or the handle that it tracks.
 	fn scroll_request(&self) -> Option<ScrollRequest> {
 		let shown = self.shown.as_ref().and_then(Shown::scroll_request);
-		shown.or_else(|| self.handle.as_ref()?.request(self.count))
+		let handle = || self.handle.as_ref()?.request(self.count);
+		shown.or(self.handle_request).or_else(handle)
 	}
 
 	/// Whether the list was asked to scroll to somewhere that the host has not been sent.
@@ -283,7 +292,8 @@ impl List {
 	/// Writes the op that scrolls the list `id` to where it was asked to scroll to, if it was.
 	pub(super) fn take_scroll_request(&mut self, id: NodeId, writer: &mut BatchWriter) {
 		let shown = self.shown.as_ref().and_then(Shown::take_scroll_request);
-		let request = shown.or_else(|| self.handle.as_ref()?.take_request(self.count));
+		let handle = || self.handle.as_ref()?.take_request(self.count);
+		let request = shown.or_else(|| self.handle_request.take()).or_else(handle);
 		self.scroll_top = match request {
 			Some(ScrollRequest::Start) => None,
 			Some(ScrollRequest::To(top)) => Some(top),
