@@ -211,6 +211,7 @@ internal object Wire {
 		const val INPUT_MASK = 237
 		const val INLINE_AT = 238
 		const val DEBUG_NAME = 250
+		const val SCROLLBAR_COLOR = 255
 		const val NATIVE_VIEW_NAME = 500
 		const val RIPPLE = 501
 		const val OVERLAY_MODAL = 502
@@ -1356,6 +1357,7 @@ internal object Wire {
 		abstract fun inputMask(value: String)
 		abstract fun inlineAt(value: Int?)
 		abstract fun debugName(value: String)
+		abstract fun scrollbarColor(rgba: Int?)
 		abstract fun nativeViewName(value: String)
 		abstract fun ripple(rgba: Int?)
 		abstract fun overlayModal(value: Boolean)
@@ -1532,6 +1534,7 @@ internal object Wire {
 				PropId.INPUT_MASK -> inputMask(readString(buffer))
 				PropId.INLINE_AT -> inlineAt(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.DEBUG_NAME -> debugName(readString(buffer))
+				PropId.SCROLLBAR_COLOR -> scrollbarColor(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName(readString(buffer))
 				PropId.RIPPLE -> ripple(if (buffer.get().toInt() != 0) buffer.getInt() else null)
 				PropId.OVERLAY_MODAL -> overlayModal(buffer.get().toInt() != 0)
@@ -1711,6 +1714,7 @@ internal object Wire {
 				PropId.INPUT_MASK -> inputMask("")
 				PropId.INLINE_AT -> inlineAt(null)
 				PropId.DEBUG_NAME -> debugName("")
+				PropId.SCROLLBAR_COLOR -> scrollbarColor(null)
 				PropId.NATIVE_VIEW_NAME -> nativeViewName("")
 				PropId.RIPPLE -> ripple(null)
 				PropId.OVERLAY_MODAL -> overlayModal(false)
@@ -1889,6 +1893,7 @@ internal object Wire {
 			inputMask("")
 			inlineAt(null)
 			debugName("")
+			scrollbarColor(null)
 			nativeViewName("")
 			ripple(null)
 			overlayModal(false)

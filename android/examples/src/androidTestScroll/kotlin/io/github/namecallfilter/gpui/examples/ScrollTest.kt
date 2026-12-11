@@ -355,6 +355,26 @@ class ScrollTest {
 		}
 	}
 
+	/** Android shows a scrollbar while its view scrolls and fades it out after, so each is drawn as it scrolls. */
+	@Test
+	fun theRowsAndTheChipsDrawTheirScrollbarsInTheAppsColors() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			started(scenario)
+			scenario.onActivity { activity ->
+				val content = activity.findViewById<View>(android.R.id.content)
+				val rows = find(content, NestedScrollView::class.java)!!
+				rows.scrollTo(0, rows.scrollY + 1)
+				val rowsEdge = drawnScrolled(rows).let { drawn -> (0 until rows.height).map { drawn.getPixel(rows.width - 1, it) } }
+				assertTrue("the rows' scrollbar is blue", ROWS_SCROLLBAR in rowsEdge)
+
+				val chips = find(content, HorizontalScrollView::class.java)!!
+				chips.scrollTo(chips.scrollX + 1, 0)
+				val chipsEdge = drawnScrolled(chips).let { drawn -> (0 until chips.width).map { drawn.getPixel(it, chips.height - 1) } }
+				assertTrue("the chips' scrollbar is pink", CHIPS_SCROLLBAR in chipsEdge)
+			}
+		}
+	}
+
 	@Test
 	fun rowsAttachedAgainStayWhereTheyWereScrolled() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -599,6 +619,12 @@ class ScrollTest {
 	}
 
 	/** The first view of [type] in or under [view], top to bottom. */
+	/** What [view] draws where it is, scrolled as it is. */
+	private fun drawnScrolled(view: View): Bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
+		// A view's parent moves the canvas back by how far the view scrolls before the view draws itself.
+		view.draw(Canvas(it).apply { translate(-view.scrollX.toFloat(), -view.scrollY.toFloat()) })
+	}
+
 	private fun <V : View> find(view: View, type: Class<V>): V? {
 		if (type.isInstance(view)) return type.cast(view)
 		if (view !is ViewGroup) return null
@@ -684,6 +710,10 @@ class ScrollTest {
 
 	private companion object {
 		const val FOCUSED = 0xff2b2d31.toInt()
+
+		/** The colors that the app gives the scrollbars of the rows and of the chips. */
+		const val ROWS_SCROLLBAR = 0xff8ab4f8.toInt()
+		const val CHIPS_SCROLLBAR = 0xfff2b8b5.toInt()
 
 		/** How wide a chip is, in dp, and so how far apart the places that the chips settle at are. */
 		const val CHIP = 120f

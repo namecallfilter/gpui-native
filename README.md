@@ -11,7 +11,7 @@ from it today.
 
 `examples/hello` is one screen of text, `examples/counter` is a count with the buttons that change it,
 `examples/queue` is a list with the buttons that add to it and take from it, `examples/touch` is a pad
-that says what the finger on it does, `examples/scroll` is rows that scroll and say how far,
+that says what the finger on it does, `examples/scroll` is rows that scroll and say how far, with scrollbars in colors of its own,
 `examples/list` is a list of ten thousand rows, `examples/chat` is a log of ten thousand messages that
 starts at its last, gets more at either end and goes back to its last from wherever it is scrolled to,
 `examples/feed` is a feed of posts that gets new ones at its top, also when it is pulled down from there,

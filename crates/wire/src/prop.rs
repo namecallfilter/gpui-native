@@ -458,6 +458,10 @@ props! {
 	/// out and drawn as nothing, so a node that has only this has no view of its own. An empty one is
 	/// none.
 	DebugName = 250 => &'text str = "",
+	/// The color of the thumb of the scrollbar that the node's view draws while it is scrolled, if
+	/// it scrolls. None is the color of the Activity's theme, and a transparent one hides the
+	/// scrollbar.
+	ScrollbarColor = 255 => Option<Rgba> = None,
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",
