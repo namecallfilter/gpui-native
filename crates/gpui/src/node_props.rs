@@ -48,9 +48,7 @@ pub(crate) struct NodeProps {
 	/// an SVG and on one that shows none.
 	svg: SharedString,
 	input: InputProps,
-	/// The name of the factory that makes the view of a native view node, which is empty on a node
-	/// of another kind.
-	native_view: SharedString,
+	native_view: NativeViewProps,
 	accessibility: Accessibility,
 	/// Whether the host offers accessibility services to set the node's range and to move it a
 	/// step.
@@ -291,6 +289,15 @@ struct ImageProps {
 	object_fit: wire::ObjectFit,
 	grayscale: bool,
 	reports_load: bool,
+}
+
+/// The props of a native view node, which are empty on a node of another kind.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct NativeViewProps {
+	/// The name of the factory that makes the node's view.
+	name: SharedString,
+	/// The JSON object that the host gives the factory, which is empty for one with no members.
+	arguments: SharedString,
 }
 
 /// How an element is pressed: the style it has while it is, the color of the ripple drawn over it
@@ -872,9 +879,10 @@ impl NodeProps {
 		self
 	}
 
-	/// These props for a native view node whose view the factory registered as `name` makes.
-	pub(crate) fn with_native_view(mut self, name: SharedString) -> Self {
-		self.native_view = name;
+	/// These props for a native view node whose view the factory registered as `name` makes, given
+	/// the JSON object `arguments`.
+	pub(crate) fn with_native_view(mut self, name: SharedString, arguments: SharedString) -> Self {
+		self.native_view = NativeViewProps { name, arguments };
 		self
 	}
 
@@ -972,7 +980,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 163] {
+	fn props(&self) -> [Prop<'_>; 164] {
 		self.props_with_style(&self.style)
 	}
 
@@ -985,7 +993,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 163] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 164] {
 		let Self {
 			style: _,
 			text,
@@ -1162,7 +1170,7 @@ impl NodeProps {
 			Prop::ClickableRanges(text.clickable.as_records()),
 			Prop::Selectable(text.selectable),
 			Prop::TestTag(&accessibility.test_tag),
-			Prop::NativeViewName(native_view),
+			Prop::NativeViewName(&native_view.name),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
 			Prop::AnchorSide(overlay.anchor_side),
@@ -1170,6 +1178,7 @@ impl NodeProps {
 			Prop::OverlayOrder(overlay.order),
 			Prop::OverlayEdgeMarginX(overlay.edge_margin_x),
 			Prop::OverlayEdgeMarginY(overlay.edge_margin_y),
+			Prop::NativeViewArguments(&native_view.arguments),
 			Prop::AccessibilityLabel(&accessibility.label),
 			Prop::AccessibilityRole(accessibility.role),
 			Prop::Checked(accessibility.checked),
@@ -1237,7 +1246,7 @@ impl Default for NodeProps {
 				disabled: false,
 				autofill_hints: SharedString::default(),
 			},
-			native_view: SharedString::default(),
+			native_view: NativeViewProps::default(),
 			accessibility: Accessibility::default(),
 			adjustable: false,
 			dismissable: false,

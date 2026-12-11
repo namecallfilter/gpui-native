@@ -1,0 +1,17 @@
+[package]
+name = "webview"
+version = "0.0.0"
+description = "A page in the WebView of the gpui-native-webview plugin, which buttons above it change."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+gpui-native-webview = { path = "../../plugins/webview" }
+
+[lints]
+workspace = true

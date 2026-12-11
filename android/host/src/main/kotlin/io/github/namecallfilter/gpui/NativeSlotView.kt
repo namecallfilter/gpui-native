@@ -6,6 +6,7 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
+import org.json.JSONObject
 
 /**
  * The view of a native view node. It holds the view that the factory registered under the node's
@@ -24,6 +25,19 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 	/** How far in from each of its edges, in pixels, it shows the view it holds. */
 	private val insets = Rect()
 
+	/** The name of the factory whose view it holds, as the app sent it. An empty one is no view. */
+	var name = ""
+
+	/** The arguments of the view it holds, the text of a JSON object as the app sent it. An empty one has no members. */
+	var arguments = ""
+
+	/** The factory that made the view it holds, which is registered as [made]. */
+	private var factory: NativeViewFactory<View>? = null
+	private var made = ""
+
+	/** The arguments that it last gave the view it holds. */
+	private var given: String? = null
+
 	init {
 		// A view it holds that can take focus takes it in the slot's place, so a key does not stop at the slot as well and
 		// the app's focus lands inside. The slot takes focus itself only when the view it holds cannot.
@@ -34,10 +48,23 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
 		inSight(super.getChildVisibleRect(child, r, offset), r)
 
-	/** Holds a view that the factory registered as [value] makes, in place of the one it holds. An empty [value] is no view. */
-	fun name(value: String) {
-		removeAllViews()
-		if (value.isNotEmpty()) addView(GpuiView.nativeView(value, context))
+	/**
+	 * Holds a view that the factory registered as [name] makes, if it holds one of another factory, and gives the view
+	 * [arguments] if they changed. The host calls this once it has set the node's props.
+	 */
+	fun show() {
+		if (name != made) {
+			removeAllViews()
+			made = name
+			given = null
+			@Suppress("UNCHECKED_CAST")
+			factory = if (name.isEmpty()) null else GpuiView.nativeViewFactory(name) as NativeViewFactory<View>
+			factory?.let { addView(it.create(context)) }
+		}
+		val factory = factory ?: return
+		if (arguments == given) return
+		given = arguments
+		factory.update(getChildAt(0), JSONObject(arguments.ifEmpty { "{}" }))
 	}
 
 	/**

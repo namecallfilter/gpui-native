@@ -20,3 +20,6 @@ rootProject.name = "gpui-native"
 include(":host")
 include(":examples")
 include(":compose")
+// The Android halves of the plugins in `plugins/`.
+include(":webview")
+project(":webview").projectDir = file("../plugins/webview/android")

@@ -1,3 +1,5 @@
+use serde::Serialize;
+
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement};
 use crate::{
@@ -17,6 +19,45 @@ use crate::{
 pub struct NativeView {
 	interactivity: Interactivity,
 	name: SharedString,
+	arguments: SharedString,
+}
+
+impl NativeView {
+	/// Gives the factory `arguments`, which have to be a JSON object, as a struct with named fields
+	/// is. The host hands them to the factory's `NativeViewFactory.update` with each view it makes,
+	/// and again each time they change.
+	///
+	/// # Panics
+	///
+	/// Panics if `arguments` are not a JSON object.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// use gpui::native::native_view;
+	/// use serde::Serialize;
+	///
+	/// #[derive(Serialize)]
+	/// struct Page<'a> {
+	/// 	url: &'a str,
+	/// }
+	///
+	/// let page = native_view("com.example.web").arguments(&Page {
+	/// 	url: "https://example.com",
+	/// });
+	/// ```
+	#[must_use]
+	pub fn arguments(mut self, arguments: &impl Serialize) -> Self {
+		let value =
+			serde_json::to_value(arguments).expect("the arguments of a native view have JSON");
+		assert!(
+			value.is_object(),
+			"the arguments of native view {:?} are a JSON object, not {value}",
+			self.name
+		);
+		self.arguments = value.to_string().into();
+		self
+	}
 }
 
 /// Creates an element that shows the view of the factory registered as `name`. An empty name
@@ -41,6 +82,7 @@ pub fn native_view(name: impl Into<SharedString>) -> NativeView {
 	NativeView {
 		interactivity: Interactivity::default(),
 		name: name.into(),
+		arguments: SharedString::default(),
 	}
 }
 
@@ -63,6 +105,7 @@ impl Element for NativeView {
 		AnyElement(ElementKind::Node(NodeElement::NativeView {
 			interactivity: self.interactivity,
 			name: self.name,
+			arguments: self.arguments,
 		}))
 	}
 }
