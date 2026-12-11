@@ -946,6 +946,23 @@ fn a_selectable_text_is_prop_235_a_byte() {
 }
 
 #[test]
+fn a_test_tag_is_prop_236() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::TestTag("add-one"))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		236, 0, 7, 0, 0, 0,
+		b'a', b'd', b'd', b'-', b'o', b'n', b'e',
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(TestTag(\"add-one\"))] }"
+	]);
+}
+
+#[test]
 fn a_ripple_is_prop_501() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::Ripple(Some(Rgba(

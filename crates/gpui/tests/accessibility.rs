@@ -109,6 +109,56 @@ fn accessibility_given_twice_is_built_on_what_was_given_first() {
 }
 
 #[test]
+fn a_test_finds_a_node_by_its_tag_until_the_node_loses_it_or_goes() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || {
+		div()
+			.child(div().test_tag("add-one").accessibility(|a| a.label("Add")))
+			.child(div().test_tag("reset"))
+			.into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"Create { node: NodeId(0), kind: Container }",
+		"Create { node: NodeId(1), kind: Container }",
+		"SetProps { node: NodeId(1), props: [Set(TestTag(\"add-one\")), \
+		 Set(AccessibilityLabel(\"Add\"))] }",
+		"Create { node: NodeId(2), kind: Container }",
+		"SetProps { node: NodeId(2), props: [Set(TestTag(\"reset\"))] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1), NodeId(2)] }",
+		"SetRoot { node: NodeId(0) }",
+	]]);
+	assert_eq!(app.find_tag("add-one"), Some(NodeId(1)));
+	assert_eq!(app.find_tag("reset"), Some(NodeId(2)));
+	assert_eq!(app.find_tag("Add"), None);
+
+	support::show(&mut app, &screen, || {
+		div()
+			.child(div().accessibility(|a| a.label("Add")))
+			.into_any_element()
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Reset(TestTag)] }",
+		"SetChildren { node: NodeId(0), children: [NodeId(1)] }",
+		"Delete { node: NodeId(2) }",
+	]]);
+	assert_eq!(app.find_tag("add-one"), None);
+	assert_eq!(app.find_tag("reset"), None);
+}
+
+#[test]
+#[should_panic(expected = "more than one has \"row\"")]
+fn a_tag_that_two_nodes_have_finds_neither() {
+	let mut app = TestApp::new();
+	support::open(&mut app, || {
+		div()
+			.child(div().test_tag("row"))
+			.child(div().test_tag("row"))
+			.into_any_element()
+	});
+	let _ = app.find_tag("row");
+}
+
+#[test]
 fn a_value_outside_the_range_is_told_as_the_end_it_is_past() {
 	let above = Accessibility::default().range(0.0..=1.0, 1.5);
 	let below = Accessibility::default().range(0.0..=1.0, -0.5);

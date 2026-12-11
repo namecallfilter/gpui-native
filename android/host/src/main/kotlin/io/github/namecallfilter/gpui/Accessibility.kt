@@ -51,10 +51,17 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	var error: String? = null
 	var hidden = false
 
+	/** The resource name of the view's node, which UI Automator's `By.res` matches, if it is not empty. */
+	var testTag = ""
+
 	/** Whether this tells services nothing that Android does not tell of a view. */
 	val isEmpty: Boolean
 		get() = !describes && !clickable && !adjustable && !dismissable && paneTitle.isEmpty() && !hidden &&
 			!selectableGroup && selected == null
+
+	/** Whether the view needs this as its delegate: while it tells services anything, or has a [testTag]. */
+	val isUsed: Boolean
+		get() = !isEmpty || testTag.isNotEmpty()
 
 	private val describes: Boolean
 		get() = label.isNotEmpty() || role != null || toggled != null || expanded != null || disabled || range != null ||
@@ -99,7 +106,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		if (view is ListView) return
 		val own = own(view)
 		when {
-			!isEmpty -> view.accessibilityDelegate = this
+			isUsed -> view.accessibilityDelegate = this
 			own != null -> ViewCompat.setAccessibilityDelegate(view, own)
 			else -> view.accessibilityDelegate = null
 		}
@@ -125,6 +132,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		if (own == null) super.onInitializeAccessibilityNodeInfo(host, info)
 		else own.onInitializeAccessibilityNodeInfo(host, AccessibilityNodeInfoCompat.wrap(info))
 		touchBox(host)?.let { widen(host, info, it) }
+		if (testTag.isNotEmpty()) info.viewIdResourceName = testTag
 		when (role) {
 			Wire.Role.BUTTON -> info.className = Button::class.java.name
 			Wire.Role.CHECKBOX -> info.className = CheckBox::class.java.name

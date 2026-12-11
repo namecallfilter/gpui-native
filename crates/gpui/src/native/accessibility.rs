@@ -44,6 +44,7 @@ pub struct Accessibility {
 	pub(crate) error: Option<SharedString>,
 	pub(crate) hidden: bool,
 	pub(crate) selectable_group: bool,
+	pub(crate) test_tag: SharedString,
 }
 
 impl Accessibility {
@@ -206,6 +207,7 @@ impl Default for Accessibility {
 			error: None,
 			hidden: false,
 			selectable_group: false,
+			test_tag: SharedString::default(),
 		}
 	}
 }
@@ -247,6 +249,18 @@ pub trait AccessibleElement: InteractiveElement {
 			self.interactivity().accessibility.get_or_insert_default();
 		*accessibility = f(mem::take(accessibility));
 		self
+	}
+
+	/// Tags the element for tests, which find its node by `tag`: a headless one with `TestApp::find_tag`, and one
+	/// on Android by the tag of the node's view, as Espresso's `withTagValue` matches it, or by the resource name of
+	/// the view's accessibility node, as UI Automator's `By.res` matches it. An empty tag is none.
+	#[must_use]
+	fn test_tag(self, tag: impl Into<SharedString>) -> Self {
+		let test_tag = tag.into();
+		self.accessibility(|accessibility| Accessibility {
+			test_tag,
+			..accessibility
+		})
 	}
 
 	/// Bind the given callback to what an accessibility service asks of the element's range.
