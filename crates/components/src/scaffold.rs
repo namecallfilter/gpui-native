@@ -110,6 +110,8 @@ impl Scaffold {
 
 	/// Shows `bar` at the bottom of the window, under the content, in place of a navigation suite.
 	/// The bar pads itself by the safe area at its bottom, as one at the bottom of the window does.
+	/// The scaffold leaves the bar out while the keyboard is up, so a text input, such as a message
+	/// composer's, belongs in the content.
 	pub fn bottom_bar(mut self, bar: impl IntoElement) -> Self {
 		self.bottom = Some(Bottom::Bar(Box::new(bar.into_any_element())));
 		self
