@@ -29,7 +29,8 @@ a service can set and sample text that scrolls in a box that is a slider of the 
 `examples/video` is a video that the `plugins/video` plugin plays in a Media3
 `PlayerView` for a native view, at a size that the app changes, with a poster that
 takes its place, a frame that goes around it when the app says, a caption that a keyboard can
-focus, picture-in-picture and a media session, `examples/webview` is a page in the `WebView` of the
+focus, picture-in-picture, a media session and a button that opens another player of the video in
+place of the first, `examples/webview` is a page in the `WebView` of the
 `plugins/webview` plugin, which buttons above it change, `examples/measure` is a box and the rows of a list that say the frames they are laid out in,
 with buttons that widen and narrow a sidebar beside the box and that stop and start its measuring,
 `examples/visibility` is a box that a button hides and shows again,

@@ -6,12 +6,15 @@
 //! focus, a line that says whether it has focus, and a button that focuses it.
 //!
 //! The last buttons play and pause the video, show it in picture-in-picture, where it is alone, and
-//! have the app go there as the user leaves it while the video plays. Android's media session tells
+//! have the app go there as the user leaves it while the video plays. Under them, one opens another
+//! player of the video, paused at [`REOPENED_AT`], in place of the one the app has. Android's media session tells
 //! of the video, which the user can also play, pause and seek with the controls that Android has for
 //! that, and the screen stays on while it plays.
 //!
 //! The video is a player of the `gpui-native-video` plugin. The example's Android code registers
 //! the factories of the views named "poster" and "caption".
+
+use std::time::Duration;
 
 use gpui::native::{
 	AppExt, HostCall, HostItems, MediaAction, MediaSession, PlaybackState, SafeAreaElement,
@@ -42,15 +45,39 @@ pub const SMALL: f32 = 200.;
 pub const FRAME: f32 = 8.;
 /// How many times as wide as it is high the video is.
 const RATIO: f32 = 16. / 9.;
+/// Where in the video a player that the app opens again starts.
+pub const REOPENED_AT: Duration = Duration::from_secs(1);
+/// The video, which plays at once and from the start again as it ends.
+const VIDEO: Media<'static> = Media {
+	uri: "asset:///quadrants.mp4",
+	looping: true,
+	playing: true,
+};
+
+/// The player that the app has open, and the task that follows its playback, which keeps it open.
+struct Opened {
+	player: Player,
+	_playback: Task<()>,
+}
+
+impl Opened {
+	fn new(cx: &mut Context<Video>, media: &Media<'_>) -> Self {
+		let (player, playback) = Player::open(cx, media);
+		Self {
+			player,
+			_playback: follow(cx, playback, Video::played),
+		}
+	}
+}
 
 /// What the app knows of the player and has it do.
 struct Controls {
-	player: Player,
+	opened: Opened,
 	playing: bool,
 	in_picture_in_picture: bool,
 	/// Whether the app goes into picture-in-picture as the user leaves it while the video plays.
 	pops_out_on_leaving: bool,
-	_followed: [Task<()>; 3],
+	_followed: [Task<()>; 2],
 }
 
 /// The app's one screen.
@@ -65,11 +92,7 @@ pub struct Video {
 
 impl Video {
 	fn new(cx: &mut Context<Self>) -> Self {
-		let (player, playback) = Player::open(cx, &Media {
-			uri: "asset:///quadrants.mp4",
-			looping: true,
-			playing: true,
-		});
+		let opened = Opened::new(cx, &VIDEO);
 		let picture_in_picture = cx.picture_in_picture_changes();
 		let actions = cx.media_actions();
 		Self {
@@ -78,17 +101,16 @@ impl Video {
 			framed: false,
 			caption: cx.focus_handle(),
 			controls: Controls {
-				player,
+				opened,
 				playing: false,
 				in_picture_in_picture: false,
 				pops_out_on_leaving: false,
 				_followed: [
-					follow(cx, playback, Self::played),
 					follow(cx, picture_in_picture, |video, shown, _| {
 						video.controls.in_picture_in_picture = shown;
 					}),
 					follow(cx, actions, |video, action, cx| {
-						let player = video.controls.player;
+						let player = video.controls.opened.player;
 						match action {
 							MediaAction::Play => tell(cx, player.set_playing(cx, true)),
 							MediaAction::Pause | MediaAction::Stop => {
@@ -122,6 +144,16 @@ impl Video {
 		self.pop_out_on_leaving(cx);
 	}
 
+	/// Opens another player of the video, paused at [`REOPENED_AT`], and closes the one the app had.
+	fn reopen(&mut self, cx: &mut Context<Self>) {
+		let opened = Opened::new(cx, &Media {
+			playing: false,
+			..VIDEO
+		});
+		tell(cx, opened.player.seek_to(cx, REOPENED_AT));
+		self.controls.opened = opened;
+	}
+
 	fn pop_out_on_leaving(&self, cx: &App) {
 		let pops_out = self.controls.playing && self.controls.pops_out_on_leaving;
 		cx.set_picture_in_picture_on_leave(pops_out.then_some(RATIO));
@@ -141,10 +173,8 @@ impl Video {
 				"play",
 				if playing { "Pause" } else { "Play" },
 				|video, cx| {
-					let Controls {
-						player, playing, ..
-					} = video.controls;
-					tell(cx, player.set_playing(cx, !playing));
+					let player = video.controls.opened.player;
+					tell(cx, player.set_playing(cx, !video.controls.playing));
 				},
 			))
 			.child(button(cx, "pop-out", "Pop out", |_, cx| {
@@ -197,7 +227,7 @@ impl Render for Video {
 		let video = if self.poster {
 			native_view("poster")
 		} else {
-			let mut video = self.controls.player.view();
+			let mut video = self.controls.opened.player.view();
 			video.style().aspect_ratio = Some(RATIO);
 			video
 		};
@@ -268,6 +298,7 @@ impl Render for Video {
 					})),
 			)
 			.child(self.player_buttons(cx))
+			.child(button(cx, "reopen", "Reopen at 1 s", Self::reopen))
 	}
 }
 

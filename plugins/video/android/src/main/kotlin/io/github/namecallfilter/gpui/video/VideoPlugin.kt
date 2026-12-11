@@ -26,33 +26,37 @@ class VideoPlugin : GpuiPlugin {
 	}
 
 	/** Opens the player that [arguments] say, and tells what it does, now and at each change, until the app closes it. */
-	private fun playback(context: Context, arguments: JSONObject): Flow<JSONObject> = callbackFlow {
+	private fun playback(context: Context, arguments: JSONObject): Flow<JSONObject> {
 		val id = arguments.getLong("player")
+		// The flow's block runs in a later message than this, after a method that the app called in the turn it opened
+		// the player, so the player is open from here.
 		val player = playerBuilder(context).build().apply {
 			setMediaItem(MediaItem.fromUri(arguments.getString("uri")))
 			repeatMode = if (arguments.getBoolean("looping")) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
 			playWhenReady = arguments.getBoolean("playing")
 			prepare()
 		}
-		val tell = {
-			val playback = JSONObject().put("playing", player.playWhenReady).put("position_millis", player.currentPosition)
-			if (player.duration != C.TIME_UNSET) playback.put("duration_millis", player.duration)
-			trySend(playback)
-		}
-		val listener = object : Player.Listener {
-			override fun onEvents(player: Player, events: Player.Events) {
-				tell()
-			}
-		}
-		player.addListener(listener)
 		Players.opened(id, player)
-		tell()
-		awaitClose {
-			player.removeListener(listener)
-			Players.closed(id)
-			player.release()
-		}
-	}.conflate()
+		return callbackFlow {
+			val tell = {
+				val playback = JSONObject().put("playing", player.playWhenReady).put("position_millis", player.currentPosition)
+				if (player.duration != C.TIME_UNSET) playback.put("duration_millis", player.duration)
+				trySend(playback)
+			}
+			val listener = object : Player.Listener {
+				override fun onEvents(player: Player, events: Player.Events) {
+					tell()
+				}
+			}
+			player.addListener(listener)
+			tell()
+			awaitClose {
+				player.removeListener(listener)
+				Players.closed(id)
+				player.release()
+			}
+		}.conflate()
+	}
 
 	/** Makes the views of the players, which show the player that their arguments name while they are in a window. */
 	private object Views : NativeViewFactory<VideoView> {

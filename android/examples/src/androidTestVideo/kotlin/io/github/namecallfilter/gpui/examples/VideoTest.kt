@@ -290,6 +290,21 @@ class VideoTest {
 		}
 	}
 
+	// The app opens the player, seeks it and shows it in one turn: the host is given the view's batch before it opens the
+	// player, and the seek before the player's stream starts.
+	@Test
+	fun aPlayerThatTheAppOpensAndSeeksInOneTurnShowsInTheViewWhereItSeeked() {
+		show { scenario ->
+			val closed = awaitValue(scenario) { player(it).player }
+			onActivity(scenario) { click(it, "Reopen at 1 s") }
+			shown(scenario, "Play")
+			await(scenario) { activity ->
+				val player = player(activity).player
+				player != null && player !== closed && !player.playWhenReady && player.currentPosition == REOPENED_AT
+			}
+		}
+	}
+
 	/** Waits until the activity is in picture-in-picture, where the video plays and fills the window. */
 	private fun fillsPictureInPicture(scenario: ActivityScenario<GpuiActivity>) {
 		val (width, height) = awaitValue(scenario) { activity ->
@@ -449,6 +464,9 @@ class VideoTest {
 
 		/** The padding that frames the video in dp, as the app's `FRAME` says. */
 		const val FRAME = 8
+
+		/** Where in the video, in milliseconds, a player that the app opens again starts, as the app's `REOPENED_AT` says. */
+		const val REOPENED_AT = 1000L
 
 		/** The colors of the video's quadrants, top left, top right, bottom left and bottom right. */
 		val RED = 0xffff0000.toInt()
