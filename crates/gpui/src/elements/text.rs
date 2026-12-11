@@ -65,6 +65,9 @@ pub struct StyledText {
 	runs: Option<Vec<TextRun>>,
 	delayed_highlights: Option<Vec<(Range<usize>, HighlightStyle)>>,
 	inline_images: InlineImages,
+	/// Whether a long press selects a word of the text, as
+	/// [`StyledTextExt::selectable`](crate::native::StyledTextExt::selectable) says.
+	pub(crate) selectable: bool,
 }
 
 impl StyledText {
@@ -75,6 +78,7 @@ impl StyledText {
 			runs: None,
 			delayed_highlights: None,
 			inline_images: Vec::new(),
+			selectable: false,
 		}
 	}
 

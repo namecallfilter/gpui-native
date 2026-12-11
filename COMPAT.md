@@ -1102,6 +1102,17 @@ features and font fallbacks.
   slop clicks nothing, and the page it scrolls takes it. Accessibility services are told of each range as a link
   of the text, which TalkBack lists and clicks. `on_click` panics on a range that starts after it ends, ends past
   the text or starts or ends inside a character, in every build.
+- **Selectable text**, which GPUI lacks, is a `StyledText` given `gpui::native::StyledTextExt::selectable`.
+  A long press on it selects the word under the finger, in the theme's color for highlighted text, with
+  Android's selection handles at its ends, which a finger drags to move them, and Android's floating menu over
+  it: Copy puts the selection on the clipboard, Share sends it to an app the user picks, and Select all selects
+  all of the text. A tap on the text, a copy, a share, a change of the text or its runs, or the text leaving
+  the window ends the selection. An inline image is copied and shared as the text of its range, and what the
+  text's ellipsis or line clamp cuts off is not selected. A selection is of one text and does not run on
+  into the next. A selectable text takes every touch that comes down on it, as Android's selectable text
+  does, so a tap on it clicks no element around it, but a finger that moves still scrolls the page it is in.
+  Back goes to the app while a selection shows, accessibility services are not offered the selection's
+  actions, and the menu has no Share on a device whose platform has no name for it.
 - **Images:** an `img` is a view that accessibility services are told is an `ImageView`, and the host loads
   its image with [Coil](https://coil-kt.github.io/coil/).
   - A URI is one of the schemes `http`, `https`, `file`, `content`, `data` and, with the number of a resource,

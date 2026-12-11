@@ -69,6 +69,17 @@ pub trait StyledTextExt: Sealed {
 	fn with_inline_images(
 		self, images: impl IntoIterator<Item = (Range<usize>, InlineImage)>,
 	) -> Self;
+
+	/// Lets a long press on the text select the word under the finger, as Android's selectable
+	/// text does. A handle at each end of the selection moves that end, and Android's floating
+	/// menu over it copies the selection to the clipboard, shares it or selects all of the text.
+	/// A tap on the text, a copy, a share or a change of the text ends the selection. A selection
+	/// is of one text, and an inline image is copied as the text of its range.
+	///
+	/// A selectable text takes every touch that comes down on it, so a tap on it clicks no element
+	/// around it, but a finger that moves still scrolls the page it is in.
+	#[must_use]
+	fn selectable(self) -> Self;
 }
 
 impl StyledTextExt for StyledText {
@@ -76,5 +87,10 @@ impl StyledTextExt for StyledText {
 		self, images: impl IntoIterator<Item = (Range<usize>, InlineImage)>,
 	) -> Self {
 		self.with_images(images.into_iter().collect())
+	}
+
+	fn selectable(mut self) -> Self {
+		self.selectable = true;
+		self
 	}
 }

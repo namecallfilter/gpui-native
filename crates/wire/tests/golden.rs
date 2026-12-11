@@ -930,6 +930,22 @@ fn clickable_ranges_are_prop_234_their_number_and_then_each_start_and_end() {
 }
 
 #[test]
+fn a_selectable_text_is_prop_235_a_byte() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::Selectable(true))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		235, 0, 1,
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(Selectable(true))] }"
+	]);
+}
+
+#[test]
 fn a_ripple_is_prop_501() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::Ripple(Some(Rgba(

@@ -6,6 +6,9 @@
 //! ends short, and runs over its last lines, the paragraph that waves starts with an image that a
 //! tap clicks, and the Hebrew paragraph, which runs from right to left, starts with a link.
 //!
+//! A long press on a word of the paragraph that waves or of the last one selects it, with handles
+//! that move its ends and Android's menu, which copies or shares it.
+//!
 //! A click on the line clears it.
 
 use std::ops::Range;
@@ -39,6 +42,9 @@ const WAVE: &str = ":wave: wave back";
 /// "Link and more words", in Hebrew.
 const HEBREW: &str = "\u{5e7}\u{5d9}\u{5e9}\u{5d5}\u{5e8} \u{5d5}\u{5e2}\u{5d5}\u{5d3} \
                       \u{5de}\u{5d9}\u{5dc}\u{5d9}\u{5dd}";
+
+/// Two lines of words that a long press selects.
+const QUOTE: &str = "Hold a word\nto copy it";
 
 /// The app's one screen.
 #[derive(Debug)]
@@ -111,7 +117,9 @@ impl Render for Paragraphs {
 			cx.notify();
 		});
 		let square = InlineImage::new(SQUARE, size(px(24.), px(24.)));
-		let wave = StyledText::new(WAVE).with_inline_images([(0..6, square)]);
+		let wave = StyledText::new(WAVE)
+			.with_inline_images([(0..6, square)])
+			.selectable();
 		div()
 			.flex()
 			.flex_col()
@@ -147,6 +155,12 @@ impl Render for Paragraphs {
 						0..10,
 						Self::names("Hebrew link", cx),
 					)))
+					.child(
+						div()
+							.flex()
+							.flex_none()
+							.child(StyledText::new(QUOTE).selectable()),
+					)
 					.child(div().flex_none().h(px(1200.))),
 			)
 	}

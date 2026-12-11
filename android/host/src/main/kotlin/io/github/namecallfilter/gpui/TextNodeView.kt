@@ -1,10 +1,16 @@
 package io.github.namecallfilter.gpui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PointF
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Region
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
@@ -22,12 +28,23 @@ import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
 import android.text.style.ReplacementSpan
 import android.util.TypedValue
+import android.view.ActionMode
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.Menu
+import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.ImageView
+import android.widget.PopupWindow
 import coil3.size.Size
+import java.text.BreakIterator
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -69,6 +86,21 @@ internal class TextNodeView(
 	private var pressed = emptyList<Int>()
 	private val down = PointF()
 	private val slop = ViewConfiguration.get(context).scaledTouchSlop
+
+	/** Whether a long press selects the word under the finger. */
+	private var selectable = false
+
+	/** The part of the text that a long press selected, while one did. */
+	private var selection: Selection? = null
+
+	private val longPress = Runnable(::selectWord)
+
+	/** Paints a selection behind its text in the theme's color for highlighted text, as a text view paints one. */
+	private val highlight = Paint().apply {
+		val attributes = context.obtainStyledAttributes(intArrayOf(android.R.attr.textColorHighlight))
+		color = attributes.getColor(0, 0)
+		attributes.recycle()
+	}
 
 	/**
 	 * The text with [lines] and its background over all of it and its style over each of its
@@ -123,13 +155,20 @@ internal class TextNodeView(
 	fun text(value: String) {
 		text = value
 		accessibleText = null
+		selection?.close()
 		textChanged()
 		notifyAccessibilityChange(this, AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT)
 	}
 
 	fun runs(value: List<Wire.TextRun>) {
 		runs = value
+		selection?.close()
 		textChanged()
+	}
+
+	fun selectable(value: Boolean) {
+		selectable = value
+		if (!value) selection?.close()
 	}
 
 	fun clickableRanges(value: List<Wire.TextRange>) {
@@ -234,9 +273,9 @@ internal class TextNodeView(
 
 	override fun onDraw(canvas: Canvas) {
 		val layout = layoutFor(width)
-		// Text wider than the view goes past the edge it ends at.
-		if (rtl) canvas.translate((width - layout.width).toFloat(), 0f)
-		layout.draw(canvas)
+		canvas.translate(drawnFrom(layout), 0f)
+		val selection = selection
+		if (selection == null) layout.draw(canvas) else layout.draw(canvas, selection.path(layout), highlight, 0)
 	}
 
 	override fun onAttachedToWindow() {
@@ -245,6 +284,8 @@ internal class TextNodeView(
 	}
 
 	override fun onDetachedFromWindow() {
+		removeCallbacks(longPress)
+		selection?.close()
 		for (image in images) image.loaded?.detach()
 		super.onDetachedFromWindow()
 	}
@@ -268,23 +309,63 @@ internal class TextNodeView(
 		override fun onClick(widget: View) = clicked(index)
 	}
 
-	// A touch that comes down on no range is left to the views around this one, as a link's text leaves it.
+	// A touch that comes down on no range is left to the views around this one, as a link's text leaves it, unless a long
+	// press on the text selects it. A touch that comes down on the text ends its selection.
 	override fun onTouchEvent(event: MotionEvent): Boolean {
 		when (event.actionMasked) {
 			MotionEvent.ACTION_DOWN -> {
+				selection?.close()
 				pressed = rangesAt(event.x, event.y)
 				down.set(event.x, event.y)
-				return pressed.isNotEmpty()
+				if (selectable) postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+				return selectable || pressed.isNotEmpty()
 			}
-			MotionEvent.ACTION_MOVE -> if (hypot(event.x - down.x, event.y - down.y) > slop) pressed = emptyList()
+			MotionEvent.ACTION_MOVE -> if (hypot(event.x - down.x, event.y - down.y) > slop) {
+				pressed = emptyList()
+				removeCallbacks(longPress)
+			}
 			MotionEvent.ACTION_UP -> {
+				removeCallbacks(longPress)
 				for (range in pressed) clicked(range)
 				pressed = emptyList()
 			}
-			MotionEvent.ACTION_CANCEL -> pressed = emptyList()
+			MotionEvent.ACTION_CANCEL -> {
+				removeCallbacks(longPress)
+				pressed = emptyList()
+			}
 		}
 		return true
 	}
+
+	/** Selects the word that the finger that is down came down on, which has pressed long. */
+	private fun selectWord() {
+		val layout = layoutFor(width)
+		val end = shownEnd(layout)
+		if (end == 0) return
+		pressed = emptyList()
+		val shown = content()
+		// A finger on the second half of a word's last letter is nearest the offset after the word, and still on the word.
+		var at = min(offsetAt(layout, down.x, down.y), end)
+		if (at == end || at > 0 && !Character.isLetterOrDigit(shown[at]) && Character.isLetterOrDigit(shown[at - 1])) at--
+		val words = BreakIterator.getWordInstance()
+		words.setText(shown.toString())
+		val wordEnd = min(words.following(at), end)
+		performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+		Selection(words.previous(), wordEnd).show()
+	}
+
+	/** How far right of this view's left edge [layout] is drawn: text wider than the view goes past the edge it ends at. */
+	private fun drawnFrom(layout: Layout): Float = if (rtl) (width - layout.width).toFloat() else 0f
+
+	/** Where the text that [layout] draws ends in [content]: where its ellipsis or line clamp cuts it, if it has one. */
+	private fun shownEnd(layout: Layout): Int {
+		val last = min(layout.lineCount, maxLines) - 1
+		return if (layout.getEllipsisCount(last) > 0) layout.getLineStart(last) + layout.getEllipsisStart(last) else layout.getLineEnd(last)
+	}
+
+	/** The offset in [content] that is nearest to ([x], [y]) where [layout] is drawn. */
+	private fun offsetAt(layout: Layout, x: Float, y: Float): Int =
+		layout.getOffsetForHorizontal(layout.getLineForVertical(y.toInt()), x - drawnFrom(layout))
 
 	/**
 	 * The indexes in [clickable] of the ranges that are drawn under ([x], [y]), on whichever lines and in whichever
@@ -293,14 +374,8 @@ internal class TextNodeView(
 	private fun rangesAt(x: Float, y: Float): List<Int> {
 		if (clickable.isEmpty()) return emptyList()
 		val layout = layoutFor(width)
-		// As [onDraw] has it, text wider than the view goes past the edge it ends at.
-		val left = if (rtl) x - (width - layout.width) else x
-		val last = layout.lineCount - 1
-		val shownEnd = if (layout.getEllipsisCount(last) > 0) {
-			layout.getLineStart(last) + layout.getEllipsisStart(last)
-		} else {
-			layout.getLineEnd(last)
-		}
+		val left = x - drawnFrom(layout)
+		val shownEnd = shownEnd(layout)
 		val path = Path()
 		val region = Region()
 		// The path of a range that is broken over lines runs on to the edges of the layout beside them, where nothing is
@@ -323,6 +398,199 @@ internal class TextNodeView(
 			if (region.contains(left.toInt(), y.toInt())) under.add(index)
 		}
 		return under
+	}
+
+	/** The theme's text selection handle for [attribute]. */
+	private fun selectionHandle(attribute: Int): Drawable {
+		val attributes = context.obtainStyledAttributes(intArrayOf(attribute))
+		val drawable = checkNotNull(attributes.getDrawable(0)) { "the theme has no text selection handle" }
+		attributes.recycle()
+		return drawable
+	}
+
+	/**
+	 * The part of [content] from [start] to [end] that a long press selected, drawn over [highlight], with a handle at each
+	 * end that a finger drags to move that end, and Android's floating menu over it, which copies it, shares it or selects
+	 * all of the text.
+	 */
+	private inner class Selection(var start: Int, var end: Int) :
+		ActionMode.Callback2(),
+		ViewTreeObserver.OnPreDrawListener {
+		private val path = Path()
+		private val bounds = RectF()
+		private val starts = Handle(atStart = true)
+		private val ends = Handle(atStart = false)
+		private var mode: ActionMode? = null
+
+		/** Where this view is in its window, as the handles were last placed. */
+		private val origin = IntArray(2)
+
+		/** The part of the window that this view is seen in. */
+		private val seen = Rect()
+
+		fun show() {
+			selection = this
+			viewTreeObserver.addOnPreDrawListener(this)
+			mode = startActionMode(this, ActionMode.TYPE_FLOATING)
+			invalidate()
+		}
+
+		/** Ends the selection and its menu. */
+		fun close() {
+			val mode = mode
+			if (mode != null) mode.finish() else closed()
+		}
+
+		private fun closed() {
+			mode = null
+			selection = null
+			viewTreeObserver.removeOnPreDrawListener(this)
+			starts.hide()
+			ends.hide()
+			invalidate()
+		}
+
+		/** The outline of the selection where [layout] draws it. */
+		fun path(layout: Layout): Path {
+			path.reset()
+			layout.getSelectionPath(start, end, path)
+			return path
+		}
+
+		/** Moves the start of the selection if [atStart], or its end if not, to the offset nearest ([x], [y]), keeping a character selected. */
+		fun moveTo(atStart: Boolean, x: Float, y: Float) {
+			val layout = layoutFor(width)
+			val offset = min(offsetAt(layout, x, y), shownEnd(layout))
+			if (atStart) {
+				start = min(offset, TextUtils.getOffsetBefore(content(), end))
+			} else {
+				end = max(offset, TextUtils.getOffsetAfter(content(), start))
+			}
+			mode?.invalidateContentRect()
+			invalidate()
+		}
+
+		// The handles and the menu are in windows of their own, which follow this view as it moves.
+		override fun onPreDraw(): Boolean {
+			val layout = layoutFor(width)
+			val x = origin[0]
+			val y = origin[1]
+			getLocationInWindow(origin)
+			if (origin[0] != x || origin[1] != y) mode?.invalidateContentRect()
+			val seen = seen.takeIf { getGlobalVisibleRect(it) }
+			starts.place(layout, start, seen)
+			ends.place(layout, end, seen)
+			return true
+		}
+
+		override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+			menu.add(Menu.NONE, android.R.id.copy, 0, android.R.string.copy)
+			// The platform keeps its own name for sharing out of its public resources, and a device may have none by it.
+			val share = Resources.getSystem().getIdentifier("share", "string", "android")
+			if (share != 0) menu.add(Menu.NONE, android.R.id.shareText, 1, share)
+			menu.add(Menu.NONE, android.R.id.selectAll, 2, android.R.string.selectAll)
+			return true
+		}
+
+		override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
+			menu.findItem(android.R.id.selectAll).isVisible = start > 0 || end < shownEnd(layoutFor(width))
+			return true
+		}
+
+		override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+			val selected = text.substring(textOffset(runs, start), textOffset(runs, end))
+			when (item.itemId) {
+				android.R.id.copy ->
+					context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, selected))
+				android.R.id.shareText -> {
+					val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, selected)
+					context.startActivity(Intent.createChooser(send, null))
+				}
+				android.R.id.selectAll -> {
+					start = 0
+					end = shownEnd(layoutFor(width))
+					mode.invalidate()
+					invalidate()
+					return true
+				}
+				else -> return false
+			}
+			mode.finish()
+			return true
+		}
+
+		override fun onDestroyActionMode(mode: ActionMode) = closed()
+
+		override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
+			val layout = layoutFor(width)
+			path(layout).computeBounds(bounds, true)
+			bounds.offset(drawnFrom(layout), 0f)
+			bounds.roundOut(outRect)
+		}
+
+		/** The handle at the start of the selection if [atStart], or at its end if not, which a finger drags to move that end. */
+		private inner class Handle(private val atStart: Boolean) : View.OnTouchListener {
+			private val left = selectionHandle(android.R.attr.textSelectHandleLeft)
+			private val right = selectionHandle(android.R.attr.textSelectHandleRight)
+			private val image = ImageView(context).apply { setOnTouchListener(this@Handle) }
+			private val popup = PopupWindow(image, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+				isClippingEnabled = false
+				windowLayoutType = WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL
+			}
+
+			/** How far right of the handle's left edge the point that it hangs from is. */
+			private var hotspot = 0
+
+			/** Where the finger that drags the handle is from the point that the handle hangs from. */
+			private val grab = PointF()
+			private val screen = IntArray(2)
+
+			/** Hangs the handle from the bottom of the line of [offset] in [layout] where that is in [seen], and hides it where not. */
+			fun place(layout: Layout, offset: Int, seen: Rect?) {
+				var line = layout.getLineForOffset(offset)
+				// The end of a selection that ends with a line is on that line, and not at the start of the next.
+				val horizontal = if (!atStart && line > 0 && offset == layout.getLineStart(line)) {
+					line--
+					if (layout.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT) layout.getLineLeft(line) else layout.getLineRight(line)
+				} else {
+					layout.getPrimaryHorizontal(offset)
+				}
+				val x = origin[0] + (drawnFrom(layout) + horizontal).roundToInt()
+				val y = origin[1] + layout.getLineBottom(line)
+				if (seen == null || x !in seen.left..seen.right || y - 1 !in seen.top..seen.bottom) {
+					popup.dismiss()
+					return
+				}
+				// A handle points away from the selection, as the start of one that runs from left to right points left.
+				val drawable = if (atStart == (layout.getParagraphDirection(line) == Layout.DIR_LEFT_TO_RIGHT)) left else right
+				if (image.drawable !== drawable) image.setImageDrawable(drawable)
+				hotspot = if (drawable === left) drawable.intrinsicWidth * 3 / 4 else drawable.intrinsicWidth / 4
+				if (popup.isShowing) {
+					popup.update(x - hotspot, y, -1, -1)
+				} else {
+					popup.showAtLocation(this@TextNodeView, Gravity.NO_GRAVITY, x - hotspot, y)
+				}
+			}
+
+			fun hide() = popup.dismiss()
+
+			override fun onTouch(view: View, event: MotionEvent): Boolean {
+				when (event.actionMasked) {
+					MotionEvent.ACTION_DOWN -> {
+						grab.set(event.x - hotspot, event.y)
+						mode?.hide(ActionMode.DEFAULT_HIDE_DURATION.toLong())
+					}
+					MotionEvent.ACTION_MOVE -> {
+						getLocationOnScreen(screen)
+						// The handle hangs from the bottom of a line, and the finger moves the middle of the line above.
+						moveTo(atStart, event.rawX - grab.x - screen[0], event.rawY - grab.y - screen[1] - linePixels / 2f)
+						mode?.hide(ActionMode.DEFAULT_HIDE_DURATION.toLong())
+					}
+					MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> mode?.hide(0)
+				}
+				return true
+			}
+		}
 	}
 
 	/**
@@ -482,6 +750,17 @@ internal fun shownOffset(runs: List<Wire.TextRun>, offset: Int, atStart: Boolean
 		taken += run.end - run.start - OBJECT_REPLACEMENT.length
 	}
 	return offset - taken
+}
+
+/** Where [shown], an offset in what a [TextNodeView] draws of a text with [runs], is in the text: [shownOffset] turned around. */
+internal fun textOffset(runs: List<Wire.TextRun>, shown: Int): Int {
+	var taken = 0
+	for (run in runs) {
+		if (run.image == null) continue
+		if (run.start - taken >= shown) break
+		taken += run.end - run.start - OBJECT_REPLACEMENT.length
+	}
+	return shown + taken
 }
 
 /** The typeface of the font [family] in [weight], italic or not: the app's family of that name, else the device's. */
