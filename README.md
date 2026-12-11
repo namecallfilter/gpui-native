@@ -161,8 +161,9 @@ and down, and rows scrolled half out of an element that scrolls and of a list, w
 cast their shadows on the next row, `examples/effects` is boxes filled with linear and radial gradients,
 boxes cut to a diamond with a hole in it and boxes that are blurred, `examples/fonts` is text in a family of fonts that the app
 brings in its APK, at four weights, in italic, in runs and in an input, and a line in a family that
-neither the app nor the device has, `examples/scaffold` is an inbox in a tab pager whose messages a swipe
-archives or deletes, and `examples/hybrid` is a Jetpack Compose view that the app's Android code makes for
+neither the app nor the device has, `examples/scaffold` is a mail app in a scaffold, with a navigation bar on a
+phone and a rail on a tablet, whose inbox is in a tab pager beside or in place of the message opened from it and
+whose messages a swipe archives or deletes, and `examples/hybrid` is a Jetpack Compose view that the app's Android code makes for
 a native view, as high as its content, between two texts of the app's, whose tests also show the app move between two
 `GpuiView`s in one Activity.
 

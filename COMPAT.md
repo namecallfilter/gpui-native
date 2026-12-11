@@ -1539,6 +1539,24 @@ features and font fallbacks.
     mounted, so each keeps its state, such as how far it is scrolled, while another is shown. A click on a tab scrolls
     the pages to its page with an animation, and a swipe settles on a page, whose tab the row then selects. It is not a
     paged `list`: a list moves to a page that the app scrolls it to with no animation.
+- **Screens that lay out their bars and adapt to the window**, which GPUI lacks, are the `Scaffold`, the
+  `NavigationSuite`, the `ListDetailPaneScaffold` and the `WindowSizeClass` of `gpui-native-components`.
+  - A scaffold lays out a screen's top app bar over its content, its navigation bar or bottom bar under it or its rail
+    beside it, its floating action button over the bottom corner of the content and its snackbars above that, and pads
+    each by the safe area only at the edges of the window that it reaches. While the keyboard is up it leaves out the
+    bar at the bottom, which the keyboard covers, and keeps the content, the button and the snackbars above the
+    keyboard. A top app bar beside a rail is still padded by the safe area at its left.
+  - `WindowSizeClass::of` gives Material's classes of the window's width and height, compact, medium or expanded, at
+    breakpoints of 600 and 840 dp wide and 480 and 900 dp tall. Every view renders again when the window's size changes,
+    as it does when the window is resized, folded or turned, or the density changes, so what reads the classes follows
+    them. A window that the host has not laid out yet is compact.
+  - A navigation suite in a scaffold is a bar at the bottom of a window of compact width, a bar whose items have their
+    icons at their start in a wider one of compact height, and a rail at the left otherwise, as Material recommends, or
+    whichever the app sets. A window's posture, such as a half-folded tabletop, is not known, so it does not change the
+    suite.
+  - A list-detail pane scaffold shows the list 360 dp wide beside the detail in a window of expanded width, and one of
+    them in a narrower one, the detail while there is one, with the list mounted, invisible, under it. It takes back
+    while it shows the detail alone, for the app to close the detail.
 - **Passkeys**, which GPUI lacks, are two methods of the host's own through Android's Credential Manager, which shows
   its sheet over the Activity that shows the app. `CreatePasskey` makes one from the JSON of WebAuthn's creation
   options and returns the JSON of its registration, or `None` if the user closed the sheet. `GetPasskey` signs in
