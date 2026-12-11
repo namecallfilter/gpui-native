@@ -14,18 +14,22 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Material's dropdown menu and its items.
+//! Material's dropdown menu and its items, and its exposed dropdown menu.
+
+mod exposed;
 
 use std::fmt;
 use std::rc::Rc;
 
+pub use exposed::ExposedDropdownMenu;
 use gpui::native::{
-	AccessibleElement, AnchorAlign, AnchorSide, Animated, BackHandlingElement, RippleElement,
-	StyledExt, TransitionElement, WindowExt, overlay,
+	AccessibleElement, AnchorAlign, AnchorSide, Animated, BackHandlingElement, Overlay,
+	RippleElement, StyledExt, TransitionElement, WindowExt, overlay,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, ElementId, Hsla, ReadGlobal, SharedString, Svg, Window, div, px,
+	AnyElement, App, ClickEvent, ElementId, Hsla, Pixels, ReadGlobal, SharedString, Svg, Window,
+	div, px,
 };
 
 use crate::dialog::DismissHandler;
@@ -133,50 +137,60 @@ impl ParentElement for DropdownMenu {
 
 impl RenderOnce for DropdownMenu {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-		let theme = Theme::global(cx);
-		let scheme = theme.colors.scheme(window);
-		let safe_area = window.safe_area_insets();
-		// Compose measures a popup at most the height of the window's visible display frame, which
-		// leaves out the bars and the keyboard.
-		let room = window.viewport_size().height
-			- safe_area.top
-			- safe_area.bottom.max(window.keyboard_inset());
 		let on_click_outside = Rc::clone(&self.on_dismiss_request);
 		let on_back = self.on_dismiss_request;
-		overlay()
+		surface(self.id, None, self.children, window, cx)
 			.modal()
-			.anchor(AnchorSide::Bottom, AnchorAlign::Start)
-			.edge_margin(px(0.), px(VERTICAL_MARGIN))
-			.flex()
-			.flex_col()
-			.items_start()
-			.transition(Animated::Scale, theme.motion.fast_spatial)
-			.transition(Animated::Opacity, theme.motion.fast_effects)
-			.entrance(|style| style.scale(CLOSED_SCALE).opacity(0.))
-			.exit(|style| style.scale(CLOSED_SCALE).opacity(0.))
 			.on_click_outside(move |_, window, cx| {
 				on_click_outside(&DismissRequest::ClickOutside, window, cx);
 			})
 			.on_back(move |_, window, cx| on_back(&DismissRequest::Back, window, cx))
-			.child(
-				div()
-					.flex()
-					.flex_col()
-					.max_h(room)
-					.py(px(VERTICAL_PADDING))
-					.rounded(theme.shapes.extra_small)
-					.bg(scheme.surface_container)
-					.elevation(px(ELEVATION))
-					.child(
-						div()
-							.id(self.id)
-							.flex()
-							.flex_col()
-							.overflow_y_scroll()
-							.children(self.children),
-					),
-			)
 	}
+}
+
+/// The overlay of a menu of `children`, placed against the element it is declared in, and its
+/// surface, as wide as the widest child, or `width` wide if that is given, with the children in a
+/// column that scrolls, whose `id` keeps where it is scrolled to while it is shown.
+fn surface(
+	id: ElementId, width: Option<Pixels>, children: Vec<AnyElement>, window: &Window, cx: &App,
+) -> Overlay {
+	let theme = Theme::global(cx);
+	let scheme = theme.colors.scheme(window);
+	let safe_area = window.safe_area_insets();
+	// Compose measures a popup at most the height of the window's visible display frame, which
+	// leaves out the bars and the keyboard.
+	let room = window.viewport_size().height
+		- safe_area.top
+		- safe_area.bottom.max(window.keyboard_inset());
+	overlay()
+		.anchor(AnchorSide::Bottom, AnchorAlign::Start)
+		.edge_margin(px(0.), px(VERTICAL_MARGIN))
+		.flex()
+		.flex_col()
+		.items_start()
+		.transition(Animated::Scale, theme.motion.fast_spatial)
+		.transition(Animated::Opacity, theme.motion.fast_effects)
+		.entrance(|style| style.scale(CLOSED_SCALE).opacity(0.))
+		.exit(|style| style.scale(CLOSED_SCALE).opacity(0.))
+		.child(
+			div()
+				.flex()
+				.flex_col()
+				.when_some(width, Styled::w)
+				.max_h(room)
+				.py(px(VERTICAL_PADDING))
+				.rounded(theme.shapes.extra_small)
+				.bg(scheme.surface_container)
+				.elevation(px(ELEVATION))
+				.child(
+					div()
+						.id(id)
+						.flex()
+						.flex_col()
+						.overflow_y_scroll()
+						.children(children),
+				),
+		)
 }
 
 /// [Material Design dropdown menu](https://m3.material.io/components/menus/overview) item.
@@ -198,6 +212,8 @@ pub struct DropdownMenuItem {
 	trailing_icon: Option<Svg>,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
+	/// Whether it stretches across a menu wider than its greatest width.
+	stretches: bool,
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -225,6 +241,7 @@ impl DropdownMenuItem {
 			trailing_icon: None,
 			on_click: None,
 			disabled: false,
+			stretches: false,
 		}
 	}
 
@@ -254,6 +271,13 @@ impl DropdownMenuItem {
 		self.disabled = disabled;
 		self
 	}
+
+	/// The item stretched across a menu wider than its greatest width, as Compose's item fills an
+	/// exposed dropdown menu as wide as its field.
+	fn stretched(mut self) -> Self {
+		self.stretches = true;
+		self
+	}
 }
 
 impl RenderOnce for DropdownMenuItem {
@@ -274,7 +298,7 @@ impl RenderOnce for DropdownMenuItem {
 			.flex()
 			.items_center()
 			.min_w(px(ITEM_MIN_WIDTH))
-			.max_w(px(ITEM_MAX_WIDTH))
+			.when(!self.stretches, |item| item.max_w(px(ITEM_MAX_WIDTH)))
 			.min_h(px(ITEM_MIN_HEIGHT))
 			.px(px(ITEM_PADDING))
 			.type_style(theme.typography.label_large)

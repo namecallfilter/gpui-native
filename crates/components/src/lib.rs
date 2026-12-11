@@ -158,7 +158,7 @@ pub use icon_button::{IconButton, IconButtonWidthOption};
 pub use linear_progress_indicator::LinearProgressIndicator;
 pub use list_item::ListItem;
 pub use loading_indicator::LoadingIndicator;
-pub use menu::{DropdownMenu, DropdownMenuItem};
+pub use menu::{DropdownMenu, DropdownMenuItem, ExposedDropdownMenu};
 pub use motion::MotionScheme;
 pub use navigation_drawer::{
 	DismissibleNavigationDrawer, DrawerSheet, DrawerState, DrawerValue, ModalNavigationDrawer,

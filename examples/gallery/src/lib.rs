@@ -36,6 +36,7 @@ mod chips;
 mod colors;
 mod dialogs;
 mod dividers;
+mod exposed_dropdown_menus;
 mod fab_menus;
 mod fabs;
 mod icon_buttons;
@@ -105,6 +106,7 @@ const SECTIONS: &[Section] = &[
 	side_sheets::SECTION,
 	fab_menus::SECTION,
 	menus::SECTION,
+	exposed_dropdown_menus::SECTION,
 	snackbars::SECTION,
 	tooltips::SECTION,
 	navigator::SECTION,
