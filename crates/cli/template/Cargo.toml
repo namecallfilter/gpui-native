@@ -1,0 +1,15 @@
+[package]
+name = "{{name}}"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "{{gpui}}/crates/gpui" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "{{gpui}}/crates/gpui", features = ["test-support"] }
+gpui-native-wire = { path = "{{gpui}}/crates/wire" }

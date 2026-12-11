@@ -467,6 +467,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-native-cli"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "gpui-native",
+ "gpui-native-wire",
+]
+
+[[package]]
 name = "gpui-native-components"
 version = "0.0.0"
 dependencies = [

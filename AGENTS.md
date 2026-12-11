@@ -6,6 +6,7 @@
 - `crates/layout` — Taffy layout wrapper
 - `crates/wire` — Rust <-> Android wire protocol
 - `crates/components` — Material 3 UI components
+- `crates/cli` — `gpui-native new`, which makes an app outside this repo from `crates/cli/template`
 - `android/host` — Kotlin Android view host and runtime
 - `android/examples` & `examples/*` — example apps and instrumented Android tests
 - `android/compose` — the `hello`, `chat`, `feed` and `form` examples written in Jetpack Compose, for the benchmarks
