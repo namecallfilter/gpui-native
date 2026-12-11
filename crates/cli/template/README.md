@@ -11,7 +11,9 @@ Building it needs the Rust targets `aarch64-linux-android` and `x86_64-linux-and
 cargo test                               # runs the app's headless tests
 ./gradlew installDebug                   # builds the library and the app and installs it on the connected device
 ./gradlew installDebug -Pabis=x86_64     # builds the library for an emulator alone
+./gradlew connectedDebugAndroidTest      # runs the app's device tests on the connected device
 ```
 
-The count and the button have test tags, which the headless tests find them by. A device test finds the same element
-by its view's tag, or by the resource name of its accessibility node, with UI Automator's `By.res("add-one")`.
+The count and the button have test tags, which the headless tests in `src/lib.rs` find them by. The device tests in
+`app/src/androidTest` find the same elements by the resource names of their accessibility nodes, with UI Automator's
+`By.res("add-one")`, or by their views' tags.

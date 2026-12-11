@@ -49,6 +49,7 @@ fn makes_an_app_named_after_its_directory_that_uses_this_checkout() {
 		"Cargo.toml",
 		"settings.gradle.kts",
 		"app/build.gradle.kts",
+		"app/src/androidTest/kotlin/AppTest.kt",
 		"README.md",
 	] {
 		assert!(!read(path).contains("{{"), "{path} has a placeholder left");

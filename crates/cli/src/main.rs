@@ -11,7 +11,7 @@ const USAGE: &str = "usage: gpui-native new <path>";
 
 /// The text files of a new app, each at its path in the app, with `{{name}}`, `{{library}}` and
 /// `{{gpui}}` for the app's name, its library's and the path of the checkout.
-const TEMPLATE: [(&str, &str); 9] = [
+const TEMPLATE: [(&str, &str); 10] = [
 	(".gitignore", include_str!("../template/gitignore")),
 	("README.md", include_str!("../template/README.md")),
 	("Cargo.toml", include_str!("../template/Cargo.toml")),
@@ -35,6 +35,10 @@ const TEMPLATE: [(&str, &str); 9] = [
 	(
 		"app/src/main/AndroidManifest.xml",
 		include_str!("../template/app/src/main/AndroidManifest.xml"),
+	),
+	(
+		"app/src/androidTest/kotlin/AppTest.kt",
+		include_str!("../template/app/src/androidTest/kotlin/AppTest.kt"),
 	),
 ];
 
