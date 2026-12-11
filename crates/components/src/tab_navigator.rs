@@ -19,11 +19,11 @@ use crate::{Navigator, Route};
 /// [`WideNavigationRail`](crate::WideNavigationRail), whose items [`select`](Self::select) the
 /// tabs.
 ///
-/// The selected tab's navigator takes back while its stack has more than one screen. While a tab
-/// other than the first is selected and its stack has one screen, the tabs take back, which
-/// selects the first tab, as Android's Navigation goes back to the start destination of a
-/// navigation bar. With the first tab selected and one screen on its stack, back is left to the
-/// system.
+/// The selected tab's navigator takes back while its stack has more than one screen, and so does
+/// any element of its screens that takes back. While a tab other than the first is selected, back
+/// that nothing in the tab takes selects the first tab, as Android's Navigation goes back to the
+/// start destination of a navigation bar. With the first tab selected, back that nothing in the
+/// tab takes is left to the system.
 ///
 /// [`open`](Self::open) opens a deep link: it selects the tab whose stack starts with the route at
 /// the bottom of the route's [`stack`](Route::stack), and sets the tab's stack to it. The tabs
@@ -119,7 +119,15 @@ impl<R: 'static> TabNavigator<R> {
 impl<R: 'static> Render for TabNavigator<R> {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let selected = self.selected;
-		let takes_back = selected != 0 && self.tabs[selected].read(cx).routes().nth(1).is_none();
+		// The host gives back to the shown handler that was registered last, and a handler that
+		// keeps its listener keeps its place. This one never drops its listener, so it stays below
+		// every handler in the tabs' screens however often the tabs switch.
+		let back = div()
+			.id("back")
+			.when(selected == 0, Styled::invisible)
+			.on_back(cx.listener(|tabs: &mut Self, _: &BackEvent, _, cx| {
+				tabs.select(0, cx);
+			}));
 		let tabs = self.tabs.iter().enumerate().map(|(index, tab)| {
 			div()
 				.absolute()
@@ -127,15 +135,6 @@ impl<R: 'static> Render for TabNavigator<R> {
 				.when(index != selected, Styled::invisible)
 				.child(tab.clone())
 		});
-		div()
-			.id("tabs")
-			.relative()
-			.size_full()
-			.children(tabs)
-			.when(takes_back, |tabs| {
-				tabs.on_back(cx.listener(|tabs: &mut Self, _: &BackEvent, _, cx| {
-					tabs.select(0, cx);
-				}))
-			})
+		div().relative().size_full().child(back).children(tabs)
 	}
 }

@@ -1345,11 +1345,11 @@ features and font fallbacks.
   - `TabNavigator` holds a `Navigator` for each tab of a navigation bar or rail, which the app shows itself, with items
     that `select` a tab. Each tab keeps its stack, and its screens their state, such as how far they are scrolled and
     what their fields hold, while another tab is shown: the other tabs stay mounted, invisible, so they take no touch,
-    no focus and no back. While a tab other than the first is selected with one screen on its stack, back selects the
-    first, as Android's Navigation goes back to the start destination of a navigation bar, and otherwise back is the
-    selected tab's navigator's. `open` opens a deep link in the tab whose stack starts with the bottom of the link's
-    stack. Navigators nest: tabs or a navigator can be a screen of another navigator, and while a screen covers them
-    they are hidden and take no back.
+    no focus and no back. Back goes first to the selected tab's navigator, while its stack has more than one screen,
+    and to its screens; while a tab other than the first is selected, back that nothing in it takes selects the first,
+    as Android's Navigation goes back to the start destination of a navigation bar. `open` opens a deep link in the
+    tab whose stack starts with the bottom of the link's stack. Navigators nest: tabs or a navigator can be a screen of
+    another navigator, and while a screen covers them they are hidden and take no back.
   - `push_for_result` pushes a screen and returns a task that finishes with what `pop_with_result` pops it with, or
     `None` once anything else, such as back or a replace, takes it off the stack. A screen that the navigator made
     again after process death returns its result to nothing.

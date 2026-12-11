@@ -1,11 +1,13 @@
 //! Tabs show the navigator of the selected tab and keep the others mounted, invisible. They take
-//! back, which selects the first tab, while another tab is selected with one screen on its stack,
-//! and a deep link selects the tab whose stack starts with the bottom of the link's stack.
+//! back that nothing in the selected tab takes, which selects the first tab, while another tab is
+//! selected, and a deep link selects the tab whose stack starts with the bottom of the link's
+//! stack.
 
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui::native::{NodeId, TestApp};
+use gpui::native::{BackHandlingElement, NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{AnyView, Entity, Window, WindowOptions, div};
 use gpui_native_components::{Navigator, Route, TabNavigator};
@@ -41,12 +43,22 @@ impl Render for Shows {
 	}
 }
 
+/// A screen that takes back itself, as one that closes a sheet of its own does.
+struct TakesBack;
+
+impl Render for TakesBack {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		div().id("takes back").size_full().on_back(|_, _, _| {})
+	}
+}
+
 type Tabs = TabNavigator<Page>;
 
-/// The tabs that a window shows, with the nodes of the inbox, the contacts and the notes tabs, and
-/// the ops that the window sent the host as it opened.
+/// The tabs that a window shows, with the node of the tabs' back handler, the nodes of the inbox,
+/// the contacts and the notes tabs, and the ops that the window sent the host as it opened.
 struct Opened {
 	tabs: Entity<Tabs>,
+	back: NodeId,
 	inbox: NodeId,
 	contacts: NodeId,
 	notes: NodeId,
@@ -55,11 +67,19 @@ struct Opened {
 
 /// Opens a window that shows tabs of the inbox, the contacts and the notes.
 fn open(app: &mut TestApp) -> Opened {
+	open_with(app, |page, cx| cx.new(|_| Shows(page)).into())
+}
+
+/// Opens a window that shows tabs of the inbox, the contacts and the notes, whose screens `view`
+/// makes.
+fn open_with(
+	app: &mut TestApp, view: impl Fn(Page, &mut Context<Navigator<Page>>) -> AnyView + 'static,
+) -> Opened {
 	let tabs = app.update(|cx| {
 		let tabs = cx.new(|cx| {
 			TabNavigator::new(
 				[Page::Inbox, Page::Contacts, Page::Notes],
-				|&page, cx| -> AnyView { cx.new(|_| Shows(page)).into() },
+				move |&page, cx| view(page, cx),
 				cx,
 			)
 		});
@@ -78,11 +98,12 @@ fn open(app: &mut TestApp) -> Opened {
 		.filter_map(|id| id.split(')').next()?.parse().ok())
 		.map(NodeId)
 		.collect();
-	let [inbox, contacts, notes] = mounted[..] else {
-		panic!("three tabs are mounted: {ops:#?}");
+	let [back, inbox, contacts, notes] = mounted[..] else {
+		panic!("the back handler and three tabs are mounted: {ops:#?}");
 	};
 	Opened {
 		tabs,
+		back,
 		inbox,
 		contacts,
 		notes,
@@ -126,12 +147,28 @@ fn props_of(ops: &[String], node: NodeId) -> String {
 		.join(", ")
 }
 
-fn takes_back(ops: &[String]) -> bool {
-	props_of(ops, NodeId(0)).contains("Set(BackHandler(Some(")
+/// Where each back handler that `ops` set comes in the order that the host gives back in, the
+/// last that `ops` set for each node.
+fn back_orders(ops: &[String]) -> HashMap<NodeId, u32> {
+	ops.iter()
+		.filter_map(|op| {
+			let rest = op.strip_prefix("SetProps { node: NodeId(")?;
+			let (node, props) = rest.split_once(')')?;
+			let order = props.split("Set(BackHandler(Some(").nth(1)?;
+			let order = order.split(')').next()?;
+			Some((NodeId(node.parse().ok()?), order.parse().ok()?))
+		})
+		.collect()
 }
 
-fn gives_up_back(ops: &[String]) -> bool {
-	props_of(ops, NodeId(0)).contains("Reset(BackHandler)")
+/// Whether the host gives back to a handler that `ops` set on another node than `back`, the tabs'
+/// handler, while both are shown: it gives back to the one set last.
+fn outranks_the_tabs(ops: &[String], back: NodeId) -> bool {
+	let orders = back_orders(ops);
+	let tabs = orders[&back];
+	orders
+		.iter()
+		.any(|(&node, &order)| node != back && order > tabs)
 }
 
 fn shows(ops: &[String], text: &str) -> bool {
@@ -143,6 +180,7 @@ fn shows(ops: &[String], text: &str) -> bool {
 fn the_first_tab_is_shown_and_the_others_are_mounted_invisible() {
 	let mut app = TestApp::new();
 	let Opened {
+		back,
 		inbox,
 		contacts,
 		notes,
@@ -153,13 +191,12 @@ fn the_first_tab_is_shown_and_the_others_are_mounted_invisible() {
 		assert!(shows(&ops, page), "{ops:#?}");
 	}
 	assert!(!props_of(&ops, inbox).contains("Hidden"), "{ops:#?}");
-	for hidden in [contacts, notes] {
+	for hidden in [contacts, notes, back] {
 		assert!(
 			props_of(&ops, hidden).contains("Set(Hidden(true))"),
 			"{ops:#?}"
 		);
 	}
-	assert!(!takes_back(&ops), "back is left to the system: {ops:#?}");
 }
 
 #[test]
@@ -188,12 +225,16 @@ fn selecting_a_tab_shows_it_and_hides_the_one_shown_without_unmounting_either() 
 fn back_at_the_root_of_another_tab_than_the_first_selects_the_first() {
 	let mut app = TestApp::new();
 	let Opened {
-		tabs, inbox, notes, ..
+		tabs,
+		back,
+		inbox,
+		notes,
+		..
 	} = open(&mut app);
 	let ops = change(&mut app, &tabs, |tabs, cx| tabs.select(2, cx));
-	assert!(takes_back(&ops), "{ops:#?}");
+	assert!(props_of(&ops, back).contains("Reset(Hidden)"), "{ops:#?}");
 
-	app.back(NodeId(0), false);
+	app.back(back, false);
 	let ops = support::ops(&mut app);
 	assert_eq!(app.update(|cx| tabs.read(cx).selected()), 0);
 	assert!(props_of(&ops, inbox).contains("Reset(Hidden)"), "{ops:#?}");
@@ -201,27 +242,59 @@ fn back_at_the_root_of_another_tab_than_the_first_selects_the_first() {
 		props_of(&ops, notes).contains("Set(Hidden(true))"),
 		"{ops:#?}"
 	);
-	assert!(gives_up_back(&ops), "{ops:#?}");
+	assert!(
+		props_of(&ops, back).contains("Set(Hidden(true))"),
+		"{ops:#?}"
+	);
 }
 
 #[test]
-fn the_tabs_leave_back_to_the_selected_tabs_navigator_while_its_stack_has_more_than_one_screen() {
+fn the_selected_tabs_navigator_takes_back_before_the_tabs_while_its_stack_has_more_than_one_screen()
+{
 	let mut app = TestApp::new();
-	let Opened { tabs, .. } = open(&mut app);
-	change(&mut app, &tabs, |tabs, cx| tabs.select(1, cx));
+	let Opened {
+		tabs,
+		back,
+		mut ops,
+		..
+	} = open(&mut app);
+	ops.extend(change(&mut app, &tabs, |tabs, cx| tabs.select(1, cx)));
+	assert!(!outranks_the_tabs(&ops, back), "{ops:#?}");
 
-	let ops = push(&mut app, &tabs, 1, Page::Contact(3));
-	assert!(gives_up_back(&ops), "{ops:#?}");
-	assert!(
-		ops.iter().any(|op| op.contains("Set(BackHandler(Some(")),
-		"the contact takes back: {ops:#?}"
-	);
+	ops.extend(push(&mut app, &tabs, 1, Page::Contact(3)));
+	assert!(outranks_the_tabs(&ops, back), "{ops:#?}");
 
 	app.update(|cx| {
 		let tab = tabs.read(cx).tabs()[1].clone();
 		tab.update(cx, Navigator::pop);
 	});
-	assert!(takes_back(&support::ops(&mut app)));
+	let popped = support::ops(&mut app);
+	assert!(
+		popped.iter().any(|op| op.contains("Reset(BackHandler)")),
+		"the navigator gives up back: {popped:#?}"
+	);
+	assert!(!props_of(&popped, back).contains("Hidden"), "{popped:#?}");
+}
+
+#[test]
+fn a_screen_that_takes_back_takes_it_before_the_tabs_however_often_the_tabs_switch() {
+	let mut app = TestApp::new();
+	let Opened {
+		tabs,
+		back,
+		mut ops,
+		..
+	} = open_with(&mut app, |page, cx| {
+		if page == Page::Contacts {
+			cx.new(|_| TakesBack).into()
+		} else {
+			cx.new(|_| Shows(page)).into()
+		}
+	});
+	for index in [1, 0, 1, 2, 1] {
+		ops.extend(change(&mut app, &tabs, |tabs, cx| tabs.select(index, cx)));
+		assert!(outranks_the_tabs(&ops, back), "{ops:#?}");
+	}
 }
 
 #[test]
