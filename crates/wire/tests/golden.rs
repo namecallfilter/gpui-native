@@ -247,11 +247,16 @@ fn the_grid_props_have_the_pinned_bytes() {
 }
 
 #[test]
-fn the_list_axis_and_lanes_props_have_the_pinned_bytes() {
+fn the_list_axis_lanes_and_staggered_props_have_the_pinned_bytes() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(
 		NodeId(3),
-		[Prop::ListAxis(Axis::Horizontal), Prop::ListLanes(0x0102)].map(PropChange::Set),
+		[
+			Prop::ListAxis(Axis::Horizontal),
+			Prop::ListLanes(0x0102),
+			Prop::ListStaggered(true),
+		]
+		.map(PropChange::Set),
 	);
 	let bytes = writer.finish();
 	#[rustfmt::skip]
@@ -259,10 +264,12 @@ fn the_list_axis_and_lanes_props_have_the_pinned_bytes() {
 		3, 3, 0, 0, 0,
 		0x69, 2, 0,     // ListAxis = Horizontal
 		0x6a, 2, 2, 1,  // ListLanes = 0x0102
+		0x6b, 2, 1,     // ListStaggered = true
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [
-		"SetProps { node: NodeId(3), props: [Set(ListAxis(Horizontal)), Set(ListLanes(258))] }"
+		"SetProps { node: NodeId(3), props: [Set(ListAxis(Horizontal)), Set(ListLanes(258)), \
+		 Set(ListStaggered(true))] }"
 	]);
 }
 

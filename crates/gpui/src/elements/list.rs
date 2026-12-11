@@ -89,6 +89,11 @@ impl ListElement for List {
 		self.layout.lanes(lanes);
 		self
 	}
+
+	fn staggered(mut self) -> Self {
+		self.layout.staggered = true;
+		self
+	}
 }
 
 impl Element for List {

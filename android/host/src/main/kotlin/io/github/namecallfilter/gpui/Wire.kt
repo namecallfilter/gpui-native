@@ -229,6 +229,7 @@ internal object Wire {
 		const val ROW_HEIGHT_ESTIMATE = 616
 		const val LIST_AXIS = 617
 		const val LIST_LANES = 618
+		const val LIST_STAGGERED = 619
 	}
 
 	object LengthTag {
@@ -1335,6 +1336,7 @@ internal object Wire {
 		abstract fun rowHeightEstimate(value: Float)
 		abstract fun listAxis(value: Int)
 		abstract fun listLanes(value: Int)
+		abstract fun listStaggered(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1496,6 +1498,7 @@ internal object Wire {
 				PropId.ROW_HEIGHT_ESTIMATE -> rowHeightEstimate(buffer.getFloat())
 				PropId.LIST_AXIS -> listAxis(buffer.get().toInt())
 				PropId.LIST_LANES -> listLanes(buffer.getShort().toInt() and 0xFFFF)
+				PropId.LIST_STAGGERED -> listStaggered(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1660,6 +1663,7 @@ internal object Wire {
 				PropId.ROW_HEIGHT_ESTIMATE -> rowHeightEstimate(48.0f)
 				PropId.LIST_AXIS -> listAxis(1)
 				PropId.LIST_LANES -> listLanes(1)
+				PropId.LIST_STAGGERED -> listStaggered(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1823,6 +1827,7 @@ internal object Wire {
 			rowHeightEstimate(48.0f)
 			listAxis(1)
 			listLanes(1)
+			listStaggered(false)
 		}
 	}
 

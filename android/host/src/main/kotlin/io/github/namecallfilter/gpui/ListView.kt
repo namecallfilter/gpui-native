@@ -12,6 +12,7 @@ import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -93,6 +94,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	/** How many lanes the list lays its rows out in, side by side across it. */
 	private var lanes = 1
 
+	/** Whether the list puts each row in the lane that ends nearest its start, rather than fill a line of its lanes at a time. */
+	private var staggered = false
+
 	/** Lays the rows out in one lane, from either end: `GridLayoutManager` lays them out only from the start. */
 	private val line = object : LinearLayoutManager(context) {
 		override fun onLayoutChildren(recycler: Recycler, state: State) {
@@ -119,7 +123,20 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		}
 	}
 
-	private var rowLayout: LinearLayoutManager = line
+	/** Lays the rows out in more than one lane, each in the lane that ends nearest the start of the list. */
+	private val masonry = object : StaggeredGridLayoutManager(2, VERTICAL) {
+		override fun onLayoutChildren(recycler: Recycler, state: State) {
+			place()
+			super.onLayoutChildren(recycler, state)
+		}
+
+		override fun onLayoutCompleted(state: State) {
+			super.onLayoutCompleted(state)
+			laidOut()
+		}
+	}
+
+	private var rowLayout: LayoutManager = line
 
 	private val slots = object : Adapter<Slot>() {
 		override fun getItemCount(): Int = count
@@ -164,6 +181,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		setItemViewCacheSize(0)
 		line.isItemPrefetchEnabled = false
 		grid.isItemPrefetchEnabled = false
+		masonry.isItemPrefetchEnabled = false
 	}
 
 	/**
@@ -186,10 +204,26 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		arrange()
 	}
 
+	/** Puts each row in the lane that ends nearest the start of the list if [staggered]. */
+	fun stagger(staggered: Boolean) {
+		this.staggered = staggered
+		arrange()
+	}
+
 	/** Has the layout manager for the list's lanes lay its rows out along its axis. */
 	private fun arrange() {
-		val manager = if (lanes > 1) grid.also { it.spanCount = lanes } else line
-		manager.orientation = if (horizontal) HORIZONTAL else VERTICAL
+		val orientation = if (horizontal) HORIZONTAL else VERTICAL
+		val manager = when {
+			lanes == 1 -> line.also { it.orientation = orientation }
+			staggered -> masonry.also {
+				it.spanCount = lanes
+				it.orientation = orientation
+			}
+			else -> grid.also {
+				it.spanCount = lanes
+				it.orientation = orientation
+			}
+		}
 		if (manager !== rowLayout) {
 			rowLayout = manager
 			layoutManager = manager
@@ -281,12 +315,23 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		val next = target.next(count)
 		if (losesFocusedRow(next)) return
 		when (next) {
-			is ListTarget.Row -> rowLayout.scrollToPositionWithOffset(next.row, -next.offset)
+			is ListTarget.Row -> scrollRowTo(next.row, -next.offset)
 			ListTarget.End -> if (count > 0) rowLayout.scrollToPosition(count - 1)
-			ListTarget.Start -> if (count > 0) rowLayout.scrollToPosition(if (rowLayout.stackFromEnd) count - 1 else 0)
+			ListTarget.Start -> if (count > 0) rowLayout.scrollToPosition(if (fromEnd) count - 1 else 0)
 			null -> keepRowInSight()
 		}
 	}
+
+	/** Has the list laid out next with the start of [row] [offset] pixels from its start. */
+	private fun scrollRowTo(row: Int, offset: Int) {
+		when (val manager = rowLayout) {
+			is LinearLayoutManager -> manager.scrollToPositionWithOffset(row, offset)
+			is StaggeredGridLayoutManager -> manager.scrollToPositionWithOffset(row, offset)
+		}
+	}
+
+	/** Whether the list lays its rows out from its end, which only a list in one lane does. */
+	private val fromEnd get() = line.stackFromEnd
 
 	/**
 	 * Whether laying the list out at its new length where [next] says would leave the row that holds
@@ -296,7 +341,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private fun losesFocusedRow(next: ListTarget.Place?): Boolean {
 		val row = rowLayout.focusedChild ?: return false
 		if (length == laidOutLength || next != null && next != ListTarget.Start) return false
-		val moved = if (next == ListTarget.Start && rowLayout.stackFromEnd) length - laidOutLength else 0
+		val moved = if (next == ListTarget.Start && fromEnd) length - laidOutLength else 0
 		return startOf(row) + moved < 0 || endOf(row) + moved > length
 	}
 
@@ -311,7 +356,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			}
 			held = held ?: slot
 		}
-		held?.let { rowLayout.scrollToPositionWithOffset(rowLayout.getPosition(it), startOf(it)) }
+		held?.let { scrollRowTo(rowLayout.getPosition(it), startOf(it)) }
 	}
 
 	private fun laidOut() {
@@ -433,11 +478,19 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	private fun rowsMoved() {
-		val top = rowLayout.findFirstVisibleItemPosition()
-		val first = if (top == NO_POSITION) 0 else top
-		val end = if (top == NO_POSITION) 0 else rowLayout.findLastVisibleItemPosition() + 1
-		askForRows(first, end)
-		tellOfScroll(first, end)
+		// `StaggeredGridLayoutManager` keeps the views of its rows in no order of the rows.
+		var first = Int.MAX_VALUE
+		var end = 0
+		for (index in 0 until rowLayout.childCount) {
+			val slot = rowLayout.getChildAt(index) as RowView
+			if (endOf(slot) <= 0 || startOf(slot) >= length) continue
+			val row = rowLayout.getPosition(slot)
+			first = min(first, row)
+			end = max(end, row + 1)
+		}
+		val start = if (end > 0) first else 0
+		askForRows(start, end)
+		tellOfScroll(start, end)
 	}
 
 	/**
@@ -477,10 +530,10 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * there, and has not been scrolled since it was asked, tells nothing.
 	 */
 	private fun tellOfScroll(first: Int, end: Int) {
-		val edge = rowLayout.findViewByPosition(if (rowLayout.stackFromEnd) count - 1 else 0)
+		val edge = rowLayout.findViewByPosition(if (fromEnd) count - 1 else 0)
 		val atStart = when {
 			edge == null -> count == 0
-			rowLayout.stackFromEnd -> endOf(edge) <= length
+			fromEnd -> endOf(edge) <= length
 			else -> startOf(edge) >= 0
 		}
 		target.atStart = atStart

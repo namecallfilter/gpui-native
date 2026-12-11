@@ -35,6 +35,7 @@ struct Feed {
 	row_height: Option<Pixels>,
 	horizontal: bool,
 	lanes: u16,
+	staggered: bool,
 	label: &'static str,
 	render_rows: fn(&Feed, Range<usize>, &mut Context<Feed>) -> Vec<AnyElement>,
 	asked_for: Vec<String>,
@@ -51,7 +52,8 @@ impl Render for Feed {
 		let list = uniform_list("feed", self.rows, render_rows)
 			.when_some(self.row_height, ListElement::row_height_estimate)
 			.when(self.horizontal, ListElement::horizontal)
-			.lanes(self.lanes);
+			.lanes(self.lanes)
+			.when(self.staggered, ListElement::staggered);
 		div().children((!self.hidden).then_some(list))
 	}
 }
@@ -90,6 +92,7 @@ fn open(
 			row_height: None,
 			horizontal: false,
 			lanes: 1,
+			staggered: false,
 			label: "row",
 			render_rows,
 			asked_for: Vec::new(),
@@ -184,6 +187,22 @@ fn a_horizontal_list_in_lanes_is_given_as_many_rows_as_fill_the_width_of_the_win
 		["0..24"],
 		"four rows of 100 dp fill the window's 400 dp in each of three lanes"
 	);
+}
+
+#[test]
+fn a_staggered_list_tells_the_host_to_stagger_its_lanes() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 0, texts);
+	app.take_batches();
+
+	change(&mut app, &feed, |feed| {
+		feed.lanes = 2;
+		feed.staggered = true;
+	});
+
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(ListLanes(2)), Set(ListStaggered(true))] }",
+	]]);
 }
 
 #[test]

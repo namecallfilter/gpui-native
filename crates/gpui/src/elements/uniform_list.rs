@@ -101,6 +101,11 @@ impl ListElement for UniformList {
 		self.layout.lanes(lanes);
 		self
 	}
+
+	fn staggered(mut self) -> Self {
+		self.layout.staggered = true;
+		self
+	}
 }
 
 impl Element for UniformList {

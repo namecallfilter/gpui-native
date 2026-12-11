@@ -3015,6 +3015,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? ListView)?.lanes(value)
 		}
 
+		override fun listStaggered(value: Boolean) {
+			(view as? ListView)?.stagger(value)
+		}
+
 		override fun imageSource(value: String) {
 			(view as? ImageNodeView)?.source(value)
 		}

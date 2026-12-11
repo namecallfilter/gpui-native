@@ -274,6 +274,7 @@ pub(crate) struct ListProps {
 	pub(crate) row_height_estimate: f32,
 	pub(crate) axis: wire::Axis,
 	pub(crate) lanes: u16,
+	pub(crate) staggered: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -614,6 +615,7 @@ impl NodeProps {
 		}
 		self.list.axis = layout.axis;
 		self.list.lanes = layout.lanes;
+		self.list.staggered = layout.staggered;
 		self
 	}
 
@@ -950,7 +952,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 157] {
+	fn props(&self) -> [Prop<'_>; 158] {
 		self.props_with_style(&self.style)
 	}
 
@@ -963,7 +965,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 157] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 158] {
 		let Self {
 			style: _,
 			text,
@@ -1164,6 +1166,7 @@ impl NodeProps {
 			Prop::RowHeightEstimate(list.row_height_estimate),
 			Prop::ListAxis(list.axis),
 			Prop::ListLanes(list.lanes),
+			Prop::ListStaggered(list.staggered),
 		]
 	}
 }
@@ -1184,6 +1187,7 @@ impl Default for NodeProps {
 				row_height_estimate: 48.,
 				axis: wire::Axis::Vertical,
 				lanes: 1,
+				staggered: false,
 			},
 			image: ImageProps {
 				source: ImageLocation::default(),
