@@ -1170,6 +1170,7 @@ version = "0.0.0"
 dependencies = [
  "gpui-native",
  "gpui-native-components",
+ "gpui-native-material-symbols",
 ]
 
 [[package]]
