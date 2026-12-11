@@ -18,7 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Presses, hovers over and reads the gallery's tooltips: an icon button, Add, which counts the notes it adds, with a
+ * Presses, hovers over, focuses and reads the gallery's tooltips: an icon button, Add, which counts the notes it adds, with a
  * plain tooltip, "Add a note", that hides itself after a while, and a button that shows it, and an icon button, Search,
  * with a persistent rich tooltip titled Search, whose action Got it dismisses it. A line above them says how many notes
  * were added and whether each tooltip is shown.
@@ -99,6 +99,28 @@ class TooltipsTest {
 		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 		awaitHidden(scenario)
 		hover(scenario, MotionEvent.ACTION_HOVER_EXIT, add.centerX(), add.centerY())
+	}
+
+	@Test
+	fun keyboardFocusOnTheAddButtonShowsItsPlainTooltipUntilFocusLeavesOrEscapeDismissesIt() = show { scenario ->
+		// The first key leaves touch mode, out of which a button keeps the focus that it is given.
+		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+		now { activity -> assertTrue("Add takes focus", described(activity, "Add").requestFocus()) }
+		line(scenario, PLAIN_SHOWN)
+		// Longer than a tooltip that a long press shows stays.
+		SystemClock.sleep(2_000)
+		line(scenario, PLAIN_SHOWN)
+		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+		awaitHidden(scenario)
+		now { activity -> assertTrue("Tab moved focus to Search", described(activity, "Search").isFocused) }
+
+		now { activity -> assertTrue("Add takes focus", described(activity, "Add").requestFocus()) }
+		line(scenario, PLAIN_SHOWN)
+		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ESCAPE)
+		awaitHidden(scenario)
+		// Escape went to the tooltip and not on to Android as back, which would leave the gallery's tooltips.
+		SystemClock.sleep(500)
+		line(scenario, HIDDEN)
 	}
 
 	@Test

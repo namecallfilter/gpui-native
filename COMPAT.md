@@ -342,6 +342,11 @@ features and font fallbacks.
   focused shows it once a key leaves touch mode. Of its style, what `active` shows is shown, and the active
   style is shown over it while the element is pressed. Android draws its own highlight over a focused view out
   of touch mode, and none over the view of an element that has a focus style.
+  `gpui::native::FocusWithinElement::on_focus_within`, which GPUI lacks, tells an element when the host's input
+  focus moves into it and when it leaves it, whether or not the element that has focus tracks a handle, so an
+  element around a button can tell what `contains_focused` tells only of handles. A move that the app makes is
+  told of once the host has made it. An element in an overlay is inside the element that the overlay is in, and
+  an element that Android focuses only because it scrolls, and that has no listener, is inside none.
 - **Tab order:** `Window::focus_next` and `focus_prev` move focus as in GPUI: through the elements whose handles
   are tab stops, by the indexes of the groups they are in and then their own, and in the order they are painted
   where those are the same. GPUI leaves the keys to the app. Here Android moves focus with no code of the app's:
