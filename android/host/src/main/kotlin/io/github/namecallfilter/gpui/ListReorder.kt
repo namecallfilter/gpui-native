@@ -79,23 +79,31 @@ internal class ListReorder(private val list: ListView, private val report: (vers
 
 		override fun onSelectedChanged(slot: RecyclerView.ViewHolder?, actionState: Int) {
 			super.onSelectedChanged(slot, actionState)
-			if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) dragging = true
-		}
-
-		override fun clearView(list: RecyclerView, slot: RecyclerView.ViewHolder) {
-			super.clearView(list, slot)
-			dragging = false
-			val drag = drag ?: return
-			if (drag.from == drag.to) {
-				this@ListReorder.drag = null
-			} else {
-				report(drag.version, drag.from, drag.to)
+			when {
+				actionState == ItemTouchHelper.ACTION_STATE_DRAG -> dragging = true
+				actionState == ItemTouchHelper.ACTION_STATE_IDLE && dragging -> dropped()
 			}
 		}
 	})
 
-	/** Lets the user drag the rows of the list if [reorderable]. */
-	fun reorderable(reorderable: Boolean) = helper.attachToRecyclerView(if (reorderable) list else null)
+	private fun dropped() {
+		dragging = false
+		val drag = drag ?: return
+		if (drag.from == drag.to) {
+			this.drag = null
+		} else {
+			report(drag.version, drag.from, drag.to)
+		}
+	}
+
+	/** Lets the user drag the rows of the list if [reorderable], and otherwise undoes the drag the app has yet to answer. */
+	fun reorderable(reorderable: Boolean) {
+		helper.attachToRecyclerView(if (reorderable) list else null)
+		if (!reorderable) {
+			dragging = false
+			undo()
+		}
+	}
 
 	/** Whether a `ListMove` op of [from] to [to] that gives the list [version] answers the drag, which the list then shows already. */
 	fun answered(version: Int, from: Int, to: Int): Boolean {

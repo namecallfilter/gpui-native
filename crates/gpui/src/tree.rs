@@ -1175,7 +1175,8 @@ impl Commit<'_> {
 			layout.lanes == 1 || alignment == ListAlignment::Top,
 			"a list aligned to its bottom has one lane"
 		);
-		let refreshable = interactivity.listeners.refresh.is_some();
+		let listeners = interactivity.listeners.list.as_deref();
+		let refreshable = listeners.is_some_and(|listeners| listeners.refresh.is_some());
 		assert!(
 			layout.axis == Axis::Vertical || !(refreshable || layout.refreshing),
 			"a list that refreshes is vertical"
@@ -1189,7 +1190,7 @@ impl Commit<'_> {
 			!layout.paged || (layout.lanes == 1 && !sticky),
 			"a pager is in one lane and has no sticky headers"
 		);
-		let reorderable = interactivity.listeners.reorder.is_some();
+		let reorderable = listeners.is_some_and(|listeners| listeners.reorder.is_some());
 		assert!(
 			!reorderable || matches!(rows, RowCount::Tracked(_)),
 			"a list that is reordered has a `ListState` to move its items in"

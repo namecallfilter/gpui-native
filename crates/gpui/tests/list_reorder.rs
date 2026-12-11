@@ -153,6 +153,28 @@ fn a_drag_of_a_list_whose_state_has_a_change_that_is_yet_to_be_sent_is_not_taken
 	);
 }
 
+#[test]
+fn a_splice_that_changes_no_items_leaves_a_drag_to_be_taken() {
+	let mut app = TestApp::new();
+	let tasks = open(&mut app);
+	app.take_batches();
+	app.hold_acknowledgements();
+	app.update(|cx| {
+		tasks.update(cx, |tasks, cx| {
+			tasks.title = "Some tasks";
+			cx.notify();
+		});
+	});
+	app.update(|cx| tasks.update(cx, |tasks, _| tasks.state.splice(10..10, 0)));
+
+	app.reorder_list(LIST, 1, 0, 2);
+
+	assert_eq!(reordered(&mut app, &tasks), [ReorderEvent {
+		from: 0,
+		to: 2
+	}]);
+}
+
 /// A uniform list that the user could drag the items of.
 struct Uniform;
 

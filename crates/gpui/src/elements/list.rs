@@ -104,7 +104,7 @@ impl ListElement for List {
 	fn on_refresh(
 		mut self, listener: impl Fn(&RefreshEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
-		self.interactivity.listeners.refresh = Some(Box::new(ElementListener::new(listener)));
+		self.interactivity.listeners.list_mut().refresh = Some(ElementListener::new(listener));
 		self
 	}
 
@@ -131,7 +131,7 @@ impl ListElement for List {
 	fn on_reorder(
 		mut self, listener: impl Fn(&ReorderEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
-		self.interactivity.listeners.reorder = Some(Box::new(ElementListener::new(listener)));
+		self.interactivity.listeners.list_mut().reorder = Some(ElementListener::new(listener));
 		self
 	}
 }
@@ -417,6 +417,9 @@ impl ListState {
 		let item_count = kept.checked_add(count);
 		let item_count = item_count.filter(|&items| i32::try_from(items).is_ok());
 		state.item_count = item_count.expect("a list has at most `i32::MAX` items");
+		if old_range.is_empty() && count == 0 {
+			return;
+		}
 		state.change_rows(RowChange::Splice(Splice {
 			start: row_count(old_range.start),
 			removed: row_count(old_range.len()),

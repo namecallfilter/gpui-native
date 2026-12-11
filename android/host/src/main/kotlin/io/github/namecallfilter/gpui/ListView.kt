@@ -348,12 +348,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	/**
 	 * The ways along which the user can drag the row that [slot] shows, as `ItemTouchHelper` flags: along the list, or
-	 * either way in more than one lane. A blank, a row that fades out and the header pinned at the top are not dragged,
-	 * and no row is dragged in their place.
+	 * either way in more than one lane. A blank, a row that fades out and a header are not dragged, and no row is dragged
+	 * in their place, so a row stays in its section.
 	 */
 	fun dragDirections(slot: ViewHolder): Int {
 		val view = slot.itemView as RowView
-		if (view === pinned || view.leaving || view.childCount == 0) return 0
+		val header = headers.binarySearch(slot.bindingAdapterPosition) >= 0
+		if (view === pinned || view.leaving || view.childCount == 0 || header) return 0
 		val along = if (horizontal) ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT else ItemTouchHelper.UP or ItemTouchHelper.DOWN
 		return if (lanes > 1) ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT else along
 	}
@@ -870,20 +871,23 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	/**
 	 * Asks the app for the rows from [first] up to [end], which the list shows, and as many again on
-	 * either side, if those are other rows than it last asked for, and lets go of the nodes of the
+	 * either side, with the rows that a drag the app has yet to answer moved if any of those are
+	 * among them, if those are other rows than it last asked for, and lets go of the nodes of the
 	 * other rows that no view shows.
 	 */
 	private fun askForRows(first: Int, end: Int) {
 		val around = end - first
-		val start = max(first - around, 0)
-		val past = min(end + around, count)
+		val near = max(first - around, 0)
+		val nearEnd = min(end + around, count)
+		val drag = reorder.drag
+		val start = drag?.coverStart(near, nearEnd) ?: near
+		val past = drag?.coverEnd(near, nearEnd) ?: nearEnd
 		if (start == wantedStart && past == wantedEnd) return
 		wantedStart = start
 		wantedEnd = past
 		// The app is told which rows the list wants before it is told of the nodes the list lets
 		// go of: it gives another node to a row that it still takes the list to want.
-		val drag = reorder.drag
-		Bridge.nativeListRange(node, version, drag?.coverStart(start, past) ?: start, drag?.coverEnd(start, past) ?: past)
+		Bridge.nativeListRange(node, version, start, past)
 		releaseUnwanted()
 	}
 

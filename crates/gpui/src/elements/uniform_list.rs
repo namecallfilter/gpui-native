@@ -203,7 +203,7 @@ impl ListElement for UniformList {
 	fn on_refresh(
 		mut self, listener: impl Fn(&RefreshEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
-		self.interactivity.listeners.refresh = Some(Box::new(ElementListener::new(listener)));
+		self.interactivity.listeners.list_mut().refresh = Some(ElementListener::new(listener));
 		self
 	}
 
@@ -230,7 +230,7 @@ impl ListElement for UniformList {
 	fn on_reorder(
 		mut self, listener: impl Fn(&ReorderEvent, &mut Window, &mut App) + 'static,
 	) -> Self {
-		self.interactivity.listeners.reorder = Some(Box::new(ElementListener::new(listener)));
+		self.interactivity.listeners.list_mut().reorder = Some(ElementListener::new(listener));
 		self
 	}
 }

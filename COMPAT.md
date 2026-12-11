@@ -1118,7 +1118,8 @@ features and font fallbacks.
   of where it was and where it is, to move what the app shows in the items to match. No other item can be
   dragged until the app has had the drag. A drag that the app changes the list's items or asks it to
   scroll before it hears of is undone, and so is the part of one under way: the item stays under the
-  finger. A blank, an item that fades out and a sticky header pinned at the top are not dragged. A list
+  finger. A blank, an item that fades out and a sticky header are not dragged, and no item is dragged past
+  one, so an item stays in its section. A list
   that is reordered and is a `uniform_list`, which has no state, panics when it is rendered.
 
   `list` takes its items from a `ListState`, and its function renders one item. A `splice` takes the views of

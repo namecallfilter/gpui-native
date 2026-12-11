@@ -139,7 +139,7 @@ impl EventTargets {
 	pub(crate) fn pulled_to_refresh(&self, node: NodeId) -> &ElementListener<RefreshEvent> {
 		self.0
 			.get(&node)
-			.and_then(|entry| entry.target.listeners.refresh.as_deref())
+			.and_then(|entry| entry.target.listeners.list.as_deref()?.refresh.as_ref())
 			.expect("the host reported a pull of a list that had no refresh listener then")
 	}
 
@@ -152,7 +152,7 @@ impl EventTargets {
 	pub(crate) fn reordered(&self, node: NodeId) -> &ElementListener<ReorderEvent> {
 		self.0
 			.get(&node)
-			.and_then(|entry| entry.target.listeners.reorder.as_deref())
+			.and_then(|entry| entry.target.listeners.list.as_deref()?.reorder.as_ref())
 			.expect("the host reported a drag in a list that had no reorder listener then")
 	}
 

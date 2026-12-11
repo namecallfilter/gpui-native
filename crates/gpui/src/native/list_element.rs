@@ -116,7 +116,9 @@ pub trait ListElement: Sealed {
 	/// When the user lets go of an item away from where it was, the list's
 	/// [`ListState`](crate::ListState) [moves](ListStateExt::move_item) it there, and `listener` is
 	/// called to move what the app shows in the items to match. A drag that the app changes the
-	/// list's items or asks it to scroll before it hears of is undone.
+	/// list's items or asks it to scroll before it hears of is undone. A
+	/// [sticky header](Self::sticky_headers) is not dragged, and an item is dragged only within
+	/// its section.
 	///
 	/// # Panics
 	///
