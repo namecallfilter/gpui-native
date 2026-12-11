@@ -11,10 +11,12 @@ use crate::{AnyElement, AnyEntity, App, Element, Entity, EntityId, IntoElement, 
 ///
 /// As an element it shows what the view renders, which takes the view's place in the tree. A
 /// view that keeps its place is rendered again only when its entity notifies, when an entity
-/// that its last render read or updated notifies, or when the text style it inherits changes.
-/// Until then it keeps what it shows, and the views around it are rendered without it. GPUI
-/// renders a view on every frame unless it is given to `AnyView::cached`, which this type does
-/// not have.
+/// that its last render read or updated notifies, when what it takes from the elements around it
+/// changes, which is the text style it inherits, the group that Android presses or focuses its
+/// elements with, and whether an element around it takes long presses, or when focus or the
+/// window's activation changes and its last render asked about them. Until then it keeps what it
+/// shows, and the views around it are rendered without it. GPUI renders a view on every frame
+/// unless it is given to `AnyView::cached`, which this type does not have.
 #[derive(Clone, Debug)]
 pub struct AnyView {
 	pub(crate) entity: AnyEntity,

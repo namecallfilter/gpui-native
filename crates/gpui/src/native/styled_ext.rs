@@ -54,8 +54,9 @@ pub trait StyledExt: Styled {
 
 	/// Raise the element `elevation` above its parent, which casts a shadow under it, past its
 	/// bounds, from its corners, as a light above the window lights it. The element is drawn in
-	/// its place among its siblings all the same, so one after it is drawn over it and its shadow,
-	/// and its parent cuts the shadow where the parent ends, as it cuts anything in it.
+	/// its place among its siblings all the same, so one after it is drawn over it and its shadow.
+	/// The shadow is drawn past the element's parent and cut off only where an ancestor cuts off
+	/// what is in it, as a box shadow is.
 	///
 	/// Android draws the shadow only on a canvas that the GPU draws, as a window's is, and not on
 	/// one that draws into a bitmap.
