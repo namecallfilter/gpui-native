@@ -218,6 +218,7 @@ impl Inbox {
 					.leading(avatar(&person, px(40.), window))
 					.on_click(cx.listener(move |inbox, _, _, cx| {
 						inbox.people = None;
+						cx.notify();
 						inbox.open(&conversation, cx);
 					}))
 			});
