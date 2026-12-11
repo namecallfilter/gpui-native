@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Обавештење</string>
 	<string name="gpui_dismiss">Одбаци</string>
 	<string name="gpui_navigation_rail">Трака за навигацију</string>
+	<string name="gpui_navigation_menu">Мени за навигацију</string>
+	<string name="gpui_tooltip">Објашњење</string>
+	<string name="gpui_range_start">Почетак опсега</string>
+	<string name="gpui_range_end">Крај опсега</string>
 </resources>

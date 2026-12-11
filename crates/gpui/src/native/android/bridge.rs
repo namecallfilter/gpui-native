@@ -200,6 +200,10 @@ fn read_host_strings<'local>(
 		alert: next()?,
 		dismiss: next()?,
 		navigation_rail: next()?,
+		navigation_menu: next()?,
+		tooltip: next()?,
+		range_start: next()?,
+		range_end: next()?,
 	}))
 }
 

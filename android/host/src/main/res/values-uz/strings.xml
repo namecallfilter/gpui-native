@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Signal</string>
 	<string name="gpui_dismiss">Yopish</string>
 	<string name="gpui_navigation_rail">Navigatsiya paneli</string>
+	<string name="gpui_navigation_menu">Navigatsiya menyusi</string>
+	<string name="gpui_tooltip">Maslahat oynasi</string>
+	<string name="gpui_range_start">Oraliq boshi</string>
+	<string name="gpui_range_end">Oraliq oxiri</string>
 </resources>

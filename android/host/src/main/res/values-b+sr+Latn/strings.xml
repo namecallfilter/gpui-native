@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Obaveštenje</string>
 	<string name="gpui_dismiss">Odbaci</string>
 	<string name="gpui_navigation_rail">Traka za navigaciju</string>
+	<string name="gpui_navigation_menu">Meni za navigaciju</string>
+	<string name="gpui_tooltip">Objašnjenje</string>
+	<string name="gpui_range_start">Početak opsega</string>
+	<string name="gpui_range_end">Kraj opsega</string>
 </resources>

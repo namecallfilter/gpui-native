@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Arifa</string>
 	<string name="gpui_dismiss">Ondoa</string>
 	<string name="gpui_navigation_rail">Reli ya usogezaji</string>
+	<string name="gpui_navigation_menu">Menyu ya kusogeza</string>
+	<string name="gpui_tooltip">Kidirisha cha vidokezo</string>
+	<string name="gpui_range_start">Mwanzo wa masafa</string>
+	<string name="gpui_range_end">Mwisho wa masafa</string>
 </resources>

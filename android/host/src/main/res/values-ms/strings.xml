@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Makluman</string>
 	<string name="gpui_dismiss">Ketepikan</string>
 	<string name="gpui_navigation_rail">Rel navigasi</string>
+	<string name="gpui_navigation_menu">Menu navigasi</string>
+	<string name="gpui_tooltip">Tip alat</string>
+	<string name="gpui_range_start">Permulaan julat</string>
+	<string name="gpui_range_end">Penghujung julat</string>
 </resources>

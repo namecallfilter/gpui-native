@@ -31,4 +31,8 @@
 	<string name="gpui_alert">การแจ้งเตือน</string>
 	<string name="gpui_dismiss">ปิด</string>
 	<string name="gpui_navigation_rail">แถบข้างสำหรับไปยังส่วนต่างๆ</string>
+	<string name="gpui_navigation_menu">เมนูการนำทาง</string>
+	<string name="gpui_tooltip">เคล็ดลับเครื่องมือ</string>
+	<string name="gpui_range_start">จุดเริ่มต้นของช่วง</string>
+	<string name="gpui_range_end">จุดสิ้นสุดของช่วง</string>
 </resources>

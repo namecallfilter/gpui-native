@@ -31,4 +31,8 @@
 	<string name="gpui_alert">விழிப்பூட்டல்</string>
 	<string name="gpui_dismiss">நிராகரிக்கும்</string>
 	<string name="gpui_navigation_rail">வழிசெலுத்தல் பாதை</string>
+	<string name="gpui_navigation_menu">வழிசெலுத்தல் மெனு</string>
+	<string name="gpui_tooltip">உதவிக்குறிப்பு</string>
+	<string name="gpui_range_start">வரம்பு தொடக்கம்</string>
+	<string name="gpui_range_end">வரம்பு முடிவு</string>
 </resources>

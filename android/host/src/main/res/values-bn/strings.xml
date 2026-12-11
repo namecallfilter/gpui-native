@@ -31,4 +31,8 @@
 	<string name="gpui_alert">সতর্কতা</string>
 	<string name="gpui_dismiss">বাতিল করুন</string>
 	<string name="gpui_navigation_rail">নেভিগেশন রেল</string>
+	<string name="gpui_navigation_menu">নেভিগেশন মেনু</string>
+	<string name="gpui_tooltip">টুলটিপ</string>
+	<string name="gpui_range_start">রেঞ্জ শুরু</string>
+	<string name="gpui_range_end">রেঞ্জ শেষ</string>
 </resources>

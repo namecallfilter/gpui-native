@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Alerta</string>
 	<string name="gpui_dismiss">Baztertu</string>
 	<string name="gpui_navigation_rail">Nabigazio-erraila</string>
+	<string name="gpui_navigation_menu">Nabigazio-menua</string>
+	<string name="gpui_tooltip">Aholkua</string>
+	<string name="gpui_range_start">Barrutiaren hasiera</string>
+	<string name="gpui_range_end">Barrutiaren amaiera</string>
 </resources>

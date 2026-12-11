@@ -31,4 +31,8 @@
 	<string name="gpui_alert">Абвестка</string>
 	<string name="gpui_dismiss">Закрыць</string>
 	<string name="gpui_navigation_rail">Планка навігацыі</string>
+	<string name="gpui_navigation_menu">Меню навігацыі</string>
+	<string name="gpui_tooltip">Падказка</string>
+	<string name="gpui_range_start">Пачатак пераліку</string>
+	<string name="gpui_range_end">Канец пераліку</string>
 </resources>
