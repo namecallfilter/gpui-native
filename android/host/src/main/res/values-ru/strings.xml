@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Дата не входит в допустимый диапазон: %1$s–%2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Перейти в режим выбора даты</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Перейти в режим ввода текста</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">Выбрать AM (до полудня) или PM (после полудня)</string>
+	<string name="gpui_select_hour">Выбрать час</string>
+	<string name="gpui_select_minutes">Выберите минуты</string>
+	<string name="gpui_hour_suffix">%1$d ч.</string>
+	<string name="gpui_hour_24h_suffix">%1$d ч.</string>
+	<string name="gpui_minute_suffix">%1$d мин.</string>
+	<string name="gpui_hour">Часы</string>
+	<string name="gpui_minute">Минуты</string>
+	<string name="gpui_hour_text_field">часы</string>
+	<string name="gpui_minute_text_field">минуты</string>
+	<string name="gpui_hour_error">Укажите от 1 до 12 ч.</string>
+	<string name="gpui_hour_error_24h">Укажите от 0 до 23 ч.</string>
+	<string name="gpui_minute_error">Укажите от 0 до 59 мин.</string>
 </resources>

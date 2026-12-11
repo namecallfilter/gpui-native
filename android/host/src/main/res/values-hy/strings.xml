@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Ամսաթիվը տարեթվերի թույլատրելի միջակայքից (%1$s – %2$s) դուրս է</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Անցնել օրացույցի մուտքագրման ռեժիմ</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Անցնել տեքստի մուտքագրման ռեժիմին</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">Ընտրել AM կամ PM</string>
+	<string name="gpui_select_hour">Ընտրեք ժամը</string>
+	<string name="gpui_select_minutes">Ընտրեք րոպեն</string>
+	<string name="gpui_hour_suffix">%1$d</string>
+	<string name="gpui_hour_24h_suffix">%1$d ժամ</string>
+	<string name="gpui_minute_suffix">%1$d րոպե</string>
+	<string name="gpui_hour">Ժամ</string>
+	<string name="gpui_minute">Րոպեներ</string>
+	<string name="gpui_hour_text_field">ժամեր</string>
+	<string name="gpui_minute_text_field">րոպեներ</string>
+	<string name="gpui_hour_error">Ժամը պետք է լինի 1–12</string>
+	<string name="gpui_hour_error_24h">Ժամը պետք է լինի 0–23</string>
+	<string name="gpui_minute_error">Րոպեն պետք է լինի 0–59</string>
 </resources>

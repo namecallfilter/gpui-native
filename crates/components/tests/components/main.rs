@@ -41,6 +41,7 @@ mod tab_navigator;
 mod tab_row;
 mod text_field;
 mod theme;
+mod time_picker;
 mod toggle_button;
 mod toolbar;
 mod tooltip;

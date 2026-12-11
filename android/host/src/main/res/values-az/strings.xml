@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Tarix gözlənilən il aralığından kənardır: %1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Təqvim daxiletmə rejiminə keçin</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Mətn daxiletmə rejiminə keçin</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">AM və ya PM seçin</string>
+	<string name="gpui_select_hour">Saat seçin</string>
+	<string name="gpui_select_minutes">Dəqiqə seçin</string>
+	<string name="gpui_hour_suffix">Saat: %1$d</string>
+	<string name="gpui_hour_24h_suffix">%1$d saat</string>
+	<string name="gpui_minute_suffix">%1$d dəqiqə</string>
+	<string name="gpui_hour">Saat</string>
+	<string name="gpui_minute">Dəqiqə</string>
+	<string name="gpui_hour_text_field">saatlıq</string>
+	<string name="gpui_minute_text_field">dəqiqəlik</string>
+	<string name="gpui_hour_error">Saat 1-12 aralığında olmalıdır</string>
+	<string name="gpui_hour_error_24h">Saat 0-23 aralığında olmalıdır</string>
+	<string name="gpui_minute_error">Dəqiqə 0-59 aralığında olmalıdır</string>
 </resources>

@@ -57,6 +57,7 @@ fn what_the_app_does_not_name_has_the_hosts_name() {
 				"Datumet faller utanför det förväntade årsintervallet %1$s–%2$s".into(),
 			date_picker_switch_to_calendar_mode: "Byt till kalender som inmatningsläge".into(),
 			date_picker_switch_to_input_mode: "Byt till text som inmatningsläge".into(),
+			..HostStrings::default()
 		}),
 		..Environment::default()
 	});

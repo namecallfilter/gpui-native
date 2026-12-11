@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Datums nav paredzētajā gadu diapazonā (%1$s.–%2$s. g.)</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Pārslēgties uz kalendāra ievades režīmu</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Pārslēgties uz teksta ievades režīmu</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">Atlasīt “AM” (priekšpusdienā) vai “PM” (pēcpusdienā)</string>
+	<string name="gpui_select_hour">Atlasīt stundu</string>
+	<string name="gpui_select_minutes">Atlasīt minūtes</string>
+	<string name="gpui_hour_suffix">%1$d</string>
+	<string name="gpui_hour_24h_suffix">%1$d</string>
+	<string name="gpui_minute_suffix">Minūtes: %1$d</string>
+	<string name="gpui_hour">Stunda</string>
+	<string name="gpui_minute">Minūtes</string>
+	<string name="gpui_hour_text_field">stundām</string>
+	<string name="gpui_minute_text_field">minūtēm</string>
+	<string name="gpui_hour_error">Stundas vērtība: 1–12</string>
+	<string name="gpui_hour_error_24h">Stundas vērtība: 0–23</string>
+	<string name="gpui_minute_error">Minūtes vērtība: 0–59</string>
 </resources>

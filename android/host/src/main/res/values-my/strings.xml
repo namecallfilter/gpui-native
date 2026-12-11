@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">ရက်စွဲသည် မျှော်မှန်းထားသော နှစ်အပိုင်းအခြား %1$s - %2$s တွင် မပါဝင်ပါ</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">ပြက္ခဒိန် လက်ကွက်ထည့်သွင်းနည်းသို့ ပြောင်းရန်</string>
 	<string name="gpui_date_picker_switch_to_input_mode">စာရိုက်နည်းသို့ ပြောင်းရန်</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">AM (သို့) PM ရွေးရန်</string>
+	<string name="gpui_select_hour">နာရီ ရွေးရန်</string>
+	<string name="gpui_select_minutes">မိနစ်များရွေးပါ</string>
+	<string name="gpui_hour_suffix">%1$d နာရီ</string>
+	<string name="gpui_hour_24h_suffix">%1$d နာရီ</string>
+	<string name="gpui_minute_suffix">%1$d မိနစ်</string>
+	<string name="gpui_hour">နာရီ</string>
+	<string name="gpui_minute">မိနစ်</string>
+	<string name="gpui_hour_text_field">နာရီကြာ</string>
+	<string name="gpui_minute_text_field">မိနစ်ကြာ</string>
+	<string name="gpui_hour_error">နာရီသည် ၁–၁၂ ဖြစ်ရမည်</string>
+	<string name="gpui_hour_error_24h">နာရီသည် ၀–၂၃ ဖြစ်ရမည်</string>
+	<string name="gpui_minute_error">မိနစ်သည် ၀–၅၉ ဖြစ်ရမည်</string>
 </resources>

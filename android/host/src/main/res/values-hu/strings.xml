@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">A dátum a várt időtartományon (%1$s – %2$s) kívül esik</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Váltás naptárbeviteli módra</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Váltás szövegbeviteli módra</string>
+	<string name="gpui_am">de.</string>
+	<string name="gpui_pm">du.</string>
+	<string name="gpui_select_am_or_pm">Napszak kiválasztása</string>
+	<string name="gpui_select_hour">Óra kiválasztása</string>
+	<string name="gpui_select_minutes">Perc kiválasztása</string>
+	<string name="gpui_hour_suffix">%1$d óra</string>
+	<string name="gpui_hour_24h_suffix">%1$d óra</string>
+	<string name="gpui_minute_suffix">%1$d perc</string>
+	<string name="gpui_hour">Óra</string>
+	<string name="gpui_minute">Perc</string>
+	<string name="gpui_hour_text_field">óra megadása</string>
+	<string name="gpui_minute_text_field">perc megadása</string>
+	<string name="gpui_hour_error">Az óra 1–12 lehet</string>
+	<string name="gpui_hour_error_24h">Az óra 0–23 lehet</string>
+	<string name="gpui_minute_error">A perc 0–59 lehet</string>
 </resources>

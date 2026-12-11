@@ -63,6 +63,7 @@ mod split_buttons;
 mod switches;
 mod tabs;
 mod text_fields;
+mod time_pickers;
 mod toggle_buttons;
 mod toolbars;
 mod tooltips;
@@ -113,6 +114,7 @@ const SECTIONS: &[Section] = &[
 	menus::SECTION,
 	exposed_dropdown_menus::SECTION,
 	date_pickers::SECTION,
+	time_pickers::SECTION,
 	snackbars::SECTION,
 	tooltips::SECTION,
 	navigator::SECTION,

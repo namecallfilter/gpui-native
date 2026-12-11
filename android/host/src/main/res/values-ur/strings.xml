@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">‏متوقع سال کی حد ‎%1$s‏ - %2$s سے باہر کی تاریخ</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">کیلنڈر اِن پٹ موڈ پر سوئچ کریں</string>
 	<string name="gpui_date_picker_switch_to_input_mode">ٹیکسٹ اِن پٹ موڈ پر سوئچ کریں</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">‏AM یا PM منتخب کریں</string>
+	<string name="gpui_select_hour">گھنٹہ منتخب کریں</string>
+	<string name="gpui_select_minutes">منٹ منتخب کریں</string>
+	<string name="gpui_hour_suffix">‏‎%1$d بجے</string>
+	<string name="gpui_hour_24h_suffix">‏‎%1$d گھنٹے</string>
+	<string name="gpui_minute_suffix">‏%1$d منٹس</string>
+	<string name="gpui_hour">گھنٹہ</string>
+	<string name="gpui_minute">منٹ</string>
+	<string name="gpui_hour_text_field">گھنٹے کے لیے</string>
+	<string name="gpui_minute_text_field">منٹ کے لیے</string>
+	<string name="gpui_hour_error">‏گھنٹہ ‎1-12 ہونا چاہیے</string>
+	<string name="gpui_hour_error_24h">‏گھنٹہ ‎0-23 ہونا چاہیے</string>
+	<string name="gpui_minute_error">‏منٹ ‎0-59 ہونا چاہیے</string>
 </resources>

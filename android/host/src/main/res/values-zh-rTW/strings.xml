@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">日期超出預期的年份範圍：%1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">切換至日曆輸入模式</string>
 	<string name="gpui_date_picker_switch_to_input_mode">切換至文字輸入模式</string>
+	<string name="gpui_am">上午</string>
+	<string name="gpui_pm">下午</string>
+	<string name="gpui_select_am_or_pm">選取上午或下午</string>
+	<string name="gpui_select_hour">選取小時</string>
+	<string name="gpui_select_minutes">選取分鐘數</string>
+	<string name="gpui_hour_suffix">%1$d 點</string>
+	<string name="gpui_hour_24h_suffix">%1$d 時</string>
+	<string name="gpui_minute_suffix">%1$d 分鐘</string>
+	<string name="gpui_hour">小時</string>
+	<string name="gpui_minute">分鐘</string>
+	<string name="gpui_hour_text_field">小時</string>
+	<string name="gpui_minute_text_field">分鐘</string>
+	<string name="gpui_hour_error">小時值須介於 1 至 12 之間</string>
+	<string name="gpui_hour_error_24h">小時值須介於 0 至 23 之間</string>
+	<string name="gpui_minute_error">分鐘值須介於 0 至 59 之間</string>
 </resources>

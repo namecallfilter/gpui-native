@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">កាលបរិច្ឆេទដែលស្ថិតនៅក្រៅចន្លោះឆ្នាំដែលរំពឹងទុក %1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">ប្ដូរទៅ​មុខងារបញ្ចូល​ប្រតិទិន</string>
 	<string name="gpui_date_picker_switch_to_input_mode">ប្ដូរទៅ​មុខងារបញ្ចូល​អក្សរ</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">ជ្រើសរើស AM ឬ PM</string>
+	<string name="gpui_select_hour">ជ្រើសរើសម៉ោង</string>
+	<string name="gpui_select_minutes">ជ្រើស​រើសនាទី</string>
+	<string name="gpui_hour_suffix">ម៉ោង %1$d</string>
+	<string name="gpui_hour_24h_suffix">%1$d ម៉ោង</string>
+	<string name="gpui_minute_suffix">%1$d នាទី</string>
+	<string name="gpui_hour">ម៉ោង</string>
+	<string name="gpui_minute">នាទី​</string>
+	<string name="gpui_hour_text_field">រយៈពេលប៉ុន្មានម៉ោង</string>
+	<string name="gpui_minute_text_field">រយៈពេលប៉ុន្មាននាទី</string>
+	<string name="gpui_hour_error">ម៉ោងត្រូវតែពី 1–12</string>
+	<string name="gpui_hour_error_24h">ម៉ោងត្រូវតែពី 0–23</string>
+	<string name="gpui_minute_error">នាទីត្រូវតែពី 0–59</string>
 </resources>

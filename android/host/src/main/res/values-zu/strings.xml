@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Usuku lungaphandle kwebanga lonyaka elilindelekile %1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Shintshela kwimodi yokufaka yekhalenda</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Shintshela kwimodi yokufaka yombhalo</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">Khetha u-AM noma u-PM</string>
+	<string name="gpui_select_hour">Khetha ihora</string>
+	<string name="gpui_select_minutes">Khetha imizuzu</string>
+	<string name="gpui_hour_suffix">Ngu-%1$d o\'clock</string>
+	<string name="gpui_hour_24h_suffix">Amahora angu-%1$d</string>
+	<string name="gpui_minute_suffix">Imizuzu engu-%1$d</string>
+	<string name="gpui_hour">Ihora</string>
+	<string name="gpui_minute">Umzuzu</string>
+	<string name="gpui_hour_text_field">ngehora</string>
+	<string name="gpui_minute_text_field">ngemizuzu</string>
+	<string name="gpui_hour_error">Ihora libe ngu-1–12</string>
+	<string name="gpui_hour_error_24h">Ihora libe ngu-0–23</string>
+	<string name="gpui_minute_error">Umzuzu ube ngu-0–59</string>
 </resources>

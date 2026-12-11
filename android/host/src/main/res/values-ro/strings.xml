@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Data este în afara intervalului de ani %1$s – %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Comută la modul de introducere în calendar</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Comută la modul de introducere a textului</string>
+	<string name="gpui_am">a.m.</string>
+	<string name="gpui_pm">p.m.</string>
+	<string name="gpui_select_am_or_pm">Selectează AM sau PM</string>
+	<string name="gpui_select_hour">Selectează ora</string>
+	<string name="gpui_select_minutes">Selectează minutele</string>
+	<string name="gpui_hour_suffix">Ora %1$d</string>
+	<string name="gpui_hour_24h_suffix">Ora %1$d</string>
+	<string name="gpui_minute_suffix">%1$d minute</string>
+	<string name="gpui_hour">Oră</string>
+	<string name="gpui_minute">Minut</string>
+	<string name="gpui_hour_text_field">pentru oră</string>
+	<string name="gpui_minute_text_field">pentru minute</string>
+	<string name="gpui_hour_error">Oră: între 1 și 12</string>
+	<string name="gpui_hour_error_24h">Oră: între 0 și 23</string>
+	<string name="gpui_minute_error">Minut: între 0 și 59</string>
 </resources>

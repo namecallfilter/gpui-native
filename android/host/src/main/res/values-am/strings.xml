@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">ቀን ከተጠበቀው የዓመት ክልል ውጭ ነው %1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">ወደ የቀን መቁጠሪያ ግቤት ሁነታ ይቀይሩ</string>
 	<string name="gpui_date_picker_switch_to_input_mode">ወደ የጽሁፍ ግቤት ሁነታ ይቀይሩ</string>
+	<string name="gpui_am">ኤኤም</string>
+	<string name="gpui_pm">ፒኤም</string>
+	<string name="gpui_select_am_or_pm">ኤኤም ወይም ፒኤምን ይምረጡ</string>
+	<string name="gpui_select_hour">ሰዓት ምረጥ</string>
+	<string name="gpui_select_minutes">ደቂቃዎችን ምረጥ</string>
+	<string name="gpui_hour_suffix">%1$d ሰዓት</string>
+	<string name="gpui_hour_24h_suffix">%1$d ሰዓታት</string>
+	<string name="gpui_minute_suffix">%1$d ደቂቃዎች</string>
+	<string name="gpui_hour">ሰዓት</string>
+	<string name="gpui_minute">ደቂቃ</string>
+	<string name="gpui_hour_text_field">ለሰዓት</string>
+	<string name="gpui_minute_text_field">ለደቂቃዎች</string>
+	<string name="gpui_hour_error">ሰዓት ከ1–12 መሆን አለበት</string>
+	<string name="gpui_hour_error_24h">ሰዓት ከ0–23 መሆን አለበት</string>
+	<string name="gpui_minute_error">ደቂቃ ከ0–59 መሆን አለበት</string>
 </resources>

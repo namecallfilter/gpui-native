@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Wala ang petsa sa inaasahang hanay ng taon na %1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Lumipat sa pamamaraan ng pag-input ng kalendaryo</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Lumipat sa pamamaraan ng pag-input ng text</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">Piliin ang AM o PM</string>
+	<string name="gpui_select_hour">Pumili ng oras</string>
+	<string name="gpui_select_minutes">Pumili ng mga minuto</string>
+	<string name="gpui_hour_suffix">%1$d o\'clock</string>
+	<string name="gpui_hour_24h_suffix">%1$d oras</string>
+	<string name="gpui_minute_suffix">%1$d (na) minuto</string>
+	<string name="gpui_hour">Oras</string>
+	<string name="gpui_minute">Minuto</string>
+	<string name="gpui_hour_text_field">nang ilang oras</string>
+	<string name="gpui_minute_text_field">nang ilang minuto</string>
+	<string name="gpui_hour_error">Dapat 1–12 ang oras</string>
+	<string name="gpui_hour_error_24h">Dapat 0–23 ang oras</string>
+	<string name="gpui_minute_error">Dapat 0–59 ang minuto</string>
 </resources>

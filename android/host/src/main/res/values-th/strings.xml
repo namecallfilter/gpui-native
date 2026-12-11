@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">วันที่อยู่นอกเหนือจากช่วงปีที่คาดไว้ %1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">สลับไปใช้โหมดป้อนข้อมูลปฏิทิน</string>
 	<string name="gpui_date_picker_switch_to_input_mode">สลับไปใช้โหมดการป้อนข้อความ</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">เลือก AM หรือ PM</string>
+	<string name="gpui_select_hour">เลือกชั่วโมง</string>
+	<string name="gpui_select_minutes">เลือกนาที</string>
+	<string name="gpui_hour_suffix">%1$d น.</string>
+	<string name="gpui_hour_24h_suffix">%1$d ชม.</string>
+	<string name="gpui_minute_suffix">%1$d นาที</string>
+	<string name="gpui_hour">ชั่วโมง</string>
+	<string name="gpui_minute">นาที</string>
+	<string name="gpui_hour_text_field">สำหรับชั่วโมง</string>
+	<string name="gpui_minute_text_field">สำหรับนาที</string>
+	<string name="gpui_hour_error">ชั่วโมงต้องเป็น 1-12</string>
+	<string name="gpui_hour_error_24h">ชั่วโมงต้องเป็น 0-23</string>
+	<string name="gpui_minute_error">นาทีต้องเป็น 0-59</string>
 </resources>

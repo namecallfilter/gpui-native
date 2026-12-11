@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">දිනය %1$s - %2$s අපේක්ෂිත වසර පරාසයෙන් පිටත වේ</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">දිනදර්ශන ආදාන ප්‍රකාරයට මාරු වන්න</string>
 	<string name="gpui_date_picker_switch_to_input_mode">පාඨ ආදාන ප්‍රකාරයට මාරු වන්න</string>
+	<string name="gpui_am">පෙ.ව.</string>
+	<string name="gpui_pm">ප.ව.</string>
+	<string name="gpui_select_am_or_pm">පෙ.ව. හෝ ප.ව. තෝරන්න</string>
+	<string name="gpui_select_hour">පැය තෝරන්න</string>
+	<string name="gpui_select_minutes">මිනිත්තු ගණන තෝරන්න</string>
+	<string name="gpui_hour_suffix">%1$dට</string>
+	<string name="gpui_hour_24h_suffix">පැය %1$d</string>
+	<string name="gpui_minute_suffix">මිනිත්තු %1$d</string>
+	<string name="gpui_hour">පැය</string>
+	<string name="gpui_minute">විනාඩි</string>
+	<string name="gpui_hour_text_field">පැයක් සඳහා</string>
+	<string name="gpui_minute_text_field">මිනිත්තු ගණනක් සඳහා</string>
+	<string name="gpui_hour_error">පැය 1–12 විය යුතු යි</string>
+	<string name="gpui_hour_error_24h">පැය 0–23 විය යුතු යි</string>
+	<string name="gpui_minute_error">මිනිත්තුව 0–59 විය යුතු යි</string>
 </resources>

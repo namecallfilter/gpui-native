@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Data jashtë diapazonit të pritur të vitit %1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Kalo te modaliteti i \"Hyrjes së kalendarit\"</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Kalo te modaliteti i \"Hyrjes së tekstit\"</string>
+	<string name="gpui_am">paradite</string>
+	<string name="gpui_pm">pasdite</string>
+	<string name="gpui_select_am_or_pm">Zgjidh paradite ose pasdite</string>
+	<string name="gpui_select_hour">Zgjidh orën</string>
+	<string name="gpui_select_minutes">Zgjidh minutat</string>
+	<string name="gpui_hour_suffix">ora %1$d</string>
+	<string name="gpui_hour_24h_suffix">%1$d orë</string>
+	<string name="gpui_minute_suffix">%1$d minuta</string>
+	<string name="gpui_hour">Ora</string>
+	<string name="gpui_minute">Minuta</string>
+	<string name="gpui_hour_text_field">për orë</string>
+	<string name="gpui_minute_text_field">për minuta</string>
+	<string name="gpui_hour_error">Ora duhet të jetë 1-12</string>
+	<string name="gpui_hour_error_24h">Ora duhet të jetë 0-23</string>
+	<string name="gpui_minute_error">Min. duhet të jetë 0-59</string>
 </resources>

@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">데이터가 예상 연도 범위(%1$s~%2$s)를 벗어남</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">캘린더 입력 모드로 전환</string>
 	<string name="gpui_date_picker_switch_to_input_mode">텍스트 입력 모드로 전환</string>
+	<string name="gpui_am">오전</string>
+	<string name="gpui_pm">오후</string>
+	<string name="gpui_select_am_or_pm">오전 또는 오후를 선택하세요.</string>
+	<string name="gpui_select_hour">시간 선택</string>
+	<string name="gpui_select_minutes">분 선택</string>
+	<string name="gpui_hour_suffix">%1$d시 정각</string>
+	<string name="gpui_hour_24h_suffix">%1$d시간</string>
+	<string name="gpui_minute_suffix">%1$d분</string>
+	<string name="gpui_hour">시간</string>
+	<string name="gpui_minute">분</string>
+	<string name="gpui_hour_text_field">기간(시간)</string>
+	<string name="gpui_minute_text_field">기간(분)</string>
+	<string name="gpui_hour_error">시간은 1~12여야 함</string>
+	<string name="gpui_hour_error_24h">시간은 0~23이어야 함</string>
+	<string name="gpui_minute_error">분은 0~59여야 함</string>
 </resources>

@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">Tarehe uliyoweka haiambatani na kipindi husika %1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">Badilisha uteue tarehe kwenye kalenda</string>
 	<string name="gpui_date_picker_switch_to_input_mode">Badilisha uandike tarehe mwenyewe</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">Chagua AM au PM</string>
+	<string name="gpui_select_hour">Chagua saa</string>
+	<string name="gpui_select_minutes">Chagua dakika</string>
+	<string name="gpui_hour_suffix">Saa %1$d</string>
+	<string name="gpui_hour_24h_suffix">Saa %1$d</string>
+	<string name="gpui_minute_suffix">Dakika %1$d</string>
+	<string name="gpui_hour">Saa</string>
+	<string name="gpui_minute">Dakika</string>
+	<string name="gpui_hour_text_field">cha moja</string>
+	<string name="gpui_minute_text_field">cha dakika</string>
+	<string name="gpui_hour_error">Ni sharti iwe saa 1–12</string>
+	<string name="gpui_hour_error_24h">Ni sharti iwe saa 0–23</string>
+	<string name="gpui_minute_error">Sharti iwe dakika 0–59</string>
 </resources>

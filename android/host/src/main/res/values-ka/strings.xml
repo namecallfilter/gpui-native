@@ -62,4 +62,19 @@
 	<string name="gpui_date_input_invalid_year_range">თარიღი არ არის წლების მოსალოდნელ დიაპაზონში %1$s - %2$s</string>
 	<string name="gpui_date_picker_switch_to_calendar_mode">კალენდარში შეყვანის რეჟიმზე გადართვა</string>
 	<string name="gpui_date_picker_switch_to_input_mode">ტექსტის შეყვანის რეჟიმზე გადართვა</string>
+	<string name="gpui_am">AM</string>
+	<string name="gpui_pm">PM</string>
+	<string name="gpui_select_am_or_pm">აირჩიეთ AM ან PM</string>
+	<string name="gpui_select_hour">აირჩიეთ საათი</string>
+	<string name="gpui_select_minutes">აირჩიეთ წუთები</string>
+	<string name="gpui_hour_suffix">%1$d სთ</string>
+	<string name="gpui_hour_24h_suffix">%1$d საათი</string>
+	<string name="gpui_minute_suffix">%1$d წთ</string>
+	<string name="gpui_hour">საათი</string>
+	<string name="gpui_minute">წუთი</string>
+	<string name="gpui_hour_text_field">ერთი საათით</string>
+	<string name="gpui_minute_text_field">რამდენიმე წუთით</string>
+	<string name="gpui_hour_error">საათი უნდა იყოს 1-12</string>
+	<string name="gpui_hour_error_24h">საათი უნდა იყოს 0-23</string>
+	<string name="gpui_minute_error">წუთი უნდა იყოს 0-59</string>
 </resources>
