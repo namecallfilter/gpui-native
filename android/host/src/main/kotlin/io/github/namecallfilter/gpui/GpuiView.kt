@@ -3418,11 +3418,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				"the manifest gives its application no `$LIBRARY` meta-data naming the app's library"
 			}
 			System.loadLibrary(name)
-			val version = Bridge.nativeWireVersion()
-			check(version == Wire.VERSION) {
-				"lib$name.so speaks version $version of the wire format and this host speaks version " +
-					"${Wire.VERSION}: build both from the same release of gpui-native"
-			}
+			checkWireVersion("lib$name.so", Bridge.nativeWireVersion())
 			Plugins.register(context, metaData)
 		}
 	}
@@ -3528,3 +3524,11 @@ internal fun argb(rgba: Int): Int = (rgba ushr 8) or (rgba shl 24)
 
 /** The `0xRRGGBBAA` bits of a wire color that Android has as [argb]. */
 internal fun rgba(argb: Int): Int = (argb shl 8) or (argb ushr 24)
+
+/** Fails unless [library] speaks [version] of the wire format, the one this host speaks. */
+internal fun checkWireVersion(library: String, version: Int) {
+	check(version == Wire.VERSION) {
+		"$library speaks version $version of the wire format and this host speaks version ${Wire.VERSION}: " +
+			"build both from the same release of gpui-native"
+	}
+}
