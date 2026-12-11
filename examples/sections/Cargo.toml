@@ -1,0 +1,20 @@
+[package]
+name = "sections"
+version = "0.0.0"
+description = "A gpui-native app that shows a list in sections, each under a header that stays at the top of the list."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

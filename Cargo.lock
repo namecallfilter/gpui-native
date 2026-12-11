@@ -1159,6 +1159,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sections"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-wire",
+]
+
+[[package]]
 name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"

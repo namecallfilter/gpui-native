@@ -107,6 +107,11 @@ impl ListElement for List {
 		self.layout.refreshing = refreshing;
 		self
 	}
+
+	fn sticky_headers(mut self, items: impl IntoIterator<Item = usize>) -> Self {
+		self.layout.stick(items);
+		self
+	}
 }
 
 impl Element for List {

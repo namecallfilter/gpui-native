@@ -1,7 +1,7 @@
 use std::mem;
 use std::ops::Range;
 
-use gpui_native_wire::{Axis, BatchWriter, ListAlignment, NodeId, RevealAt, Rows};
+use gpui_native_wire::{Axis, BatchWriter, ListAlignment, NodeId, RevealAt, RowIndices, Rows};
 
 use crate::element::{RowCount, Splice, row_count};
 use crate::elements::{ScrollRequest, ScrollTop, Shown};
@@ -327,9 +327,11 @@ impl List {
 
 	/// Writes the ops that give a host which has none of the list its rows, under the list's new
 	/// id, scroll it to where the last host had it, and have it want the rows that the last host
-	/// wanted. Returns the nodes of those rows, which the caller gives the new host under new
-	/// ids. The nodes of the other rows go.
-	pub(super) fn snapshot(&mut self, id: NodeId, writer: &mut BatchWriter) -> Rows {
+	/// wanted and their section's `header`. Returns the nodes of those rows, which the caller
+	/// gives the new host under new ids. The nodes of the other rows go.
+	pub(super) fn snapshot(
+		&mut self, id: NodeId, header: Option<u32>, writer: &mut BatchWriter,
+	) -> Rows {
 		self.given_ahead = None;
 		writer.list_splice(id, self.version, 0, 0, self.count);
 		if !self.wanted.is_empty() {
@@ -340,7 +342,7 @@ impl List {
 		}
 		let mut wanted = Rows::default();
 		for (row, node) in mem::take(&mut self.rows).iter() {
-			if self.wanted.contains(&row) {
+			if self.wanted.contains(&row) || header == Some(row) {
 				wanted.set(row, node);
 			}
 		}
@@ -363,6 +365,22 @@ pub(super) fn rows_in_sight(window: Size<Pixels>, props: ListProps) -> u32 {
 	)]
 	let lines = (f32::from(length) / props.row_height_estimate).ceil() as u32;
 	lines.saturating_mul(u32::from(props.lanes))
+}
+
+/// The header of the section that the first of the rows `wanted` is in, if it comes before them:
+/// the last of `headers` up to that row. A host that wants those rows wants it too, to keep it at
+/// the start of the list while they are in sight.
+///
+/// `ListView.wants` in the Android host makes the same of the rows it wants.
+pub(super) fn header_before(headers: RowIndices<'_>, wanted: Range<u32>) -> Option<u32> {
+	if wanted.is_empty() {
+		return None;
+	}
+	let header = headers
+		.iter()
+		.take_while(|&header| header <= wanted.start)
+		.last();
+	header.filter(|&header| header < wanted.start)
 }
 
 /// The rows that a host which wanted the rows `wanted` wants once it has run `splice`: those

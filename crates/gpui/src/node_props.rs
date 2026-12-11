@@ -94,6 +94,8 @@ pub(crate) struct NodeProps {
 	tracked_frame: Option<wire::FrameId>,
 	/// The props that take their lengths from frames, each once.
 	frame_lengths: wire::FrameLengthsBuf,
+	/// The rows of a list that head its sections.
+	sticky_headers: wire::RowIndicesBuf,
 }
 
 /// What a node does while a mouse or a stylus hovers over it.
@@ -475,6 +477,7 @@ impl NodeProps {
 			overlay: self.overlay,
 			tracked_frame: self.tracked_frame,
 			frame_lengths: self.frame_lengths.clone(),
+			sticky_headers: self.sticky_headers.clone(),
 		}
 	}
 
@@ -631,6 +634,7 @@ impl NodeProps {
 		self.list.staggered = layout.staggered;
 		self.list.refreshable = refreshable;
 		self.list.refreshing = layout.refreshing;
+		self.sticky_headers = layout.sticky_headers;
 		self
 	}
 
@@ -781,6 +785,11 @@ impl NodeProps {
 	/// The props that only a list reads, but for its alignment.
 	pub(crate) fn list(&self) -> ListProps {
 		self.list
+	}
+
+	/// The rows that head the sections of a list.
+	pub(crate) fn sticky_headers(&self) -> wire::RowIndices<'_> {
+		self.sticky_headers.as_records()
 	}
 
 	/// These props for a node whose scrolls move the values of `link`.
@@ -949,6 +958,7 @@ impl NodeProps {
 			overlay: self.overlay,
 			tracked_frame: self.tracked_frame,
 			frame_lengths: self.frame_lengths.clone(),
+			sticky_headers: self.sticky_headers.clone(),
 		}
 	}
 
@@ -981,7 +991,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 164] {
+	fn props(&self) -> [Prop<'_>; 165] {
 		self.props_with_style(&self.style)
 	}
 
@@ -994,7 +1004,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 164] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 165] {
 		let Self {
 			style: _,
 			text,
@@ -1036,6 +1046,7 @@ impl NodeProps {
 			overlay,
 			tracked_frame,
 			frame_lengths,
+			sticky_headers,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -1202,6 +1213,7 @@ impl NodeProps {
 			Prop::ListStaggered(list.staggered),
 			Prop::ListRefreshable(list.refreshable),
 			Prop::ListRefreshing(list.refreshing),
+			Prop::ListStickyHeaders(sticky_headers.as_records()),
 		]
 	}
 }
@@ -1281,6 +1293,7 @@ impl Default for NodeProps {
 			},
 			tracked_frame: None,
 			frame_lengths: wire::FrameLengthsBuf::default(),
+			sticky_headers: wire::RowIndicesBuf::default(),
 		}
 	}
 }

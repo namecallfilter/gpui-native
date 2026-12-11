@@ -149,7 +149,7 @@ pub use pinch::Pinch;
 pub use pointer_phase::PointerPhase;
 pub use prop::{Prop, PropChange, PropId, Props};
 pub use records::{Records, RecordsBuf};
-pub use rows::Rows;
+pub use rows::{RowIndices, RowIndicesBuf, Rows};
 pub use sides::Sides;
 pub use system_bar_icons::SystemBarIcons;
 pub use text_runs::{
