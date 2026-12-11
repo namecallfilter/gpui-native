@@ -204,6 +204,10 @@ fn read_host_strings<'local>(
 		tooltip: next()?,
 		range_start: next()?,
 		range_end: next()?,
+		side_sheet: next()?,
+		menu_expanded: next()?,
+		menu_collapsed: next()?,
+		toggle_dropdown_menu: next()?,
 	}))
 }
 

@@ -16,4 +16,8 @@ private val HOST_STRINGS = intArrayOf(
 	R.string.gpui_tooltip,
 	R.string.gpui_range_start,
 	R.string.gpui_range_end,
+	R.string.gpui_side_sheet,
+	R.string.gpui_menu_expanded,
+	R.string.gpui_menu_collapsed,
+	R.string.gpui_toggle_dropdown_menu,
 )

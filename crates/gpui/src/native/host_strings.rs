@@ -2,7 +2,8 @@ use crate::SharedString;
 
 /// What UI that comes and goes says of itself to accessibility services where the app gives it no
 /// words of its own, as Material's components have it, in the user's language. The host has each
-/// as an Android string resource with Compose's translations.
+/// as an Android string resource with Compose's or Material Components for Android's
+/// translations.
 ///
 /// See [`WindowExt::host_strings`](super::WindowExt::host_strings).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +28,16 @@ pub struct HostStrings {
 	pub range_start: SharedString,
 	/// The label of the thumb at the end of a range slider, "Range end" in English.
 	pub range_end: SharedString,
+	/// The title of a side sheet's pane, "Side Sheet" in English.
+	pub side_sheet: SharedString,
+	/// What an exposed dropdown menu's toggle says while its menu is shown, "Expanded" in
+	/// English.
+	pub menu_expanded: SharedString,
+	/// What an exposed dropdown menu's toggle says while its menu is hidden, "Collapsed" in
+	/// English.
+	pub menu_collapsed: SharedString,
+	/// The label of an exposed dropdown menu's toggle, "Toggle dropdown menu" in English.
+	pub toggle_dropdown_menu: SharedString,
 }
 
 impl Default for HostStrings {
@@ -43,6 +54,10 @@ impl Default for HostStrings {
 			tooltip: "Tooltip".into(),
 			range_start: "Range start".into(),
 			range_end: "Range end".into(),
+			side_sheet: "Side Sheet".into(),
+			menu_expanded: "Expanded".into(),
+			menu_collapsed: "Collapsed".into(),
+			toggle_dropdown_menu: "Toggle dropdown menu".into(),
 		}
 	}
 }

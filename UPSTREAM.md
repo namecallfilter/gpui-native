@@ -163,9 +163,11 @@ Of Compose UI's, only `selected`, `not_selected`, `state_on`, `state_off`, `inde
 translations. The host gives the first seven where `AndroidComposeViewAccessibilityDelegateCompat.android.kt` does, and
 the eighth where Compose Material 3's text fields do. Of Compose Material 3's, only `m3c_bottom_sheet_pane_title`,
 `m3c_bottom_sheet_drag_handle_description`, `m3c_dialog`, `m3c_snackbar_pane_title`, `m3c_snackbar_dismiss`,
-`m3c_wide_navigation_rail_pane_title` and `m3c_tooltip_pane_description` are kept, as `gpui_bottom_sheet`,
-`gpui_drag_handle`, `gpui_dialog`, `gpui_alert`, `gpui_dismiss`, `gpui_navigation_rail` and `gpui_tooltip`. The app is
-given these seven and the last three of Compose UI's as `gpui::native::HostStrings`.
+`m3c_wide_navigation_rail_pane_title`, `m3c_tooltip_pane_description`, `m3c_dropdown_menu_expanded`,
+`m3c_dropdown_menu_collapsed` and `m3c_dropdown_menu_toggle` are kept, as `gpui_bottom_sheet`, `gpui_drag_handle`,
+`gpui_dialog`, `gpui_alert`, `gpui_dismiss`, `gpui_navigation_rail`, `gpui_tooltip`, `gpui_menu_expanded`,
+`gpui_menu_collapsed` and `gpui_toggle_dropdown_menu`. The app is given these ten and the last three of Compose UI's as
+`gpui::native::HostStrings`. The files also have a string of Material Components for Android's, below.
 
 ## graphics-shapes
 
@@ -218,3 +220,14 @@ follows its lints.
 | File | Upstream | Removed or changed |
 | --- | --- | --- |
 | `crates/components/src/navigator.rs` | `androidMain/kotlin/androidx/navigation3/ui/NavDisplay.android.kt` | Only the default transitions of `NavDisplay` are kept, as the motion of `Navigator`, an entity that holds a stack of routes, the app's keys, each with the view that a function of the app makes of it as it goes on the stack, and changes it with `push`, `pop`, `replace`, `pop_to_root` and `set_stack`, where upstream's `NavDisplay` shows a back stack of keys that the app keeps and changes, with entries that a provider makes of the keys. Entries, entry decorators, scenes and scene strategies, metadata, the `onBack` argument, size transforms, the content alignment and shared elements are not kept. The screens under the top stay mounted, hidden, and keep their state as views do, where upstream disposes of them and saves their state with its entry decorators. A hidden screen holds no focus. While the stack has more than one screen, the top screen takes back and the navigator pops it, where upstream calls `onBack` and the app pops its back stack. `MOTION_DURATION` is `DEFAULT_TRANSITION_DURATION_MILLISECOND`, 700 ms, the duration of the `tween` of the default push and pop, and `FAST_OUT_SLOW_IN` is Compose's `FastOutSlowInEasing`, the tween's default easing. `DISMISSED_SCALE` is 0.7, the `targetScale` of the default predictive pop's `scaleOut`, and `SETTLE_STIFFNESS` and `SETTLE_DAMPING_RATIO` are 1600 and 1, the spring of its `fadeIn`, which upstream notes is Material 3's `motionScheme.defaultEffectsSpec()`. Upstream has two looks: a push and a pop cross-fade the two screens over 700 ms, and a predictive back gesture scales the top screen down to 0.7 as the screen under it fades in with the spring. Here one look serves all three, since one value of each screen drives both the gesture and the button: a push scales the new screen up from 0.7 as it fades it in, over 700 ms, over the screen it covers, which it does not fade, and a pop and a back gesture scale the top screen down to 0.7 as they fade it out, over the screen under it, which they do not fade. Each screen is hidden only while the screen over it is in. A pop moves the screen out over 700 ms, and a gesture moves it with the finger, after which the host settles it out or back in with the spring. A completed gesture has moved the screen out already, so the navigator only unmounts it, and any other back, as a gesture that starts while the screen moves in, pops the screen with the motion. A push, a pop, a replace, a pop to the first or a set stack while a screen moves out unmounts that screen at once. `replace`, `pop_to_root`, `set_stack`, `routes`, `push_for_result` and `pop_with_result` are this crate's. |
+
+## Material Components for Android
+
+The host's `gpui_side_sheet`, in `android/host/src/main/res/values*/strings.xml`, is adapted from Material Components
+for Android 1.14.0 (`com.google.android.material:material`), built from commit
+`66c334b7946dabf33adfe1a2b7cad6bcaa4ea3ad`, copyright The Android Open Source Project and licensed under Apache-2.0.
+It is upstream's `side_sheet_accessibility_pane_title`, without the ids of upstream's translations, from
+`lib/java/com/google/android/material/sidesheet/res/values*/strings.xml`, which each file's header names. Upstream has
+no folder for 5 of the 86: `values-en-rAU`, `values-en-rCA` and `values-en-rIN` take `values-en-rGB`'s words,
+`values-pt` takes `values-pt-rBR`'s, and `values-en-rXC` takes the English of `values`. The app is given it as
+`gpui::native::HostStrings`.

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-fr-rCA/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-fr-rCA/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-fr-rCA/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-fr-rCA/strings.xml`, and Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-fr-rCA/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -35,4 +35,8 @@
 	<string name="gpui_tooltip">Infobulle</string>
 	<string name="gpui_range_start">Début de plage</string>
 	<string name="gpui_range_end">Fin de plage</string>
+	<string name="gpui_side_sheet">Feuille latérale</string>
+	<string name="gpui_menu_expanded">Développé</string>
+	<string name="gpui_menu_collapsed">Réduit</string>
+	<string name="gpui_toggle_dropdown_menu">Ouvrir ou fermer le menu déroulant</string>
 </resources>

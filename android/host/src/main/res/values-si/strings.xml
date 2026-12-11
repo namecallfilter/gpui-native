@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-si/strings.xml`, and Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-si/strings.xml`.
+  Adapted from Compose UI 1.13.0, `compose/ui/ui/src/androidMain/res/values-si/strings.xml`, Compose Material 3 1.5.0, `compose/material3/material3/src/androidMain/res/values-si/strings.xml`, and Material Components for Android 1.14.0, `lib/java/com/google/android/material/sidesheet/res/values-si/strings.xml`.
 
   Copyright 2021 The Android Open Source Project
 
@@ -35,4 +35,8 @@
 	<string name="gpui_tooltip">මෙවලම් ඉඟිය</string>
 	<string name="gpui_range_start">පරාස ආරම්භය</string>
 	<string name="gpui_range_end">පරාස අන්තය</string>
+	<string name="gpui_side_sheet">පැති පත්‍රය</string>
+	<string name="gpui_menu_expanded">දිග හරින ලදි</string>
+	<string name="gpui_menu_collapsed">හකුළන ලදි</string>
+	<string name="gpui_toggle_dropdown_menu">පතන මෙනුව ටොගල් කරන්න</string>
 </resources>
