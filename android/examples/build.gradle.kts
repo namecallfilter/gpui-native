@@ -26,10 +26,10 @@ android {
 	// The window is drawn under the system bars. So an example whose root is white takes a light
 	// theme with dark icons on the status bar, and `environment` and `gallery`, whose roots are light
 	// in light mode, one that is light, with dark icons, in light mode.
-	val white = setOf("animation", "back", "background", "bars", "bridge", "canvas", "decoration", "drag", "effects", "elevation", "form", "fonts", "gestures", "icons", "images", "intents", "layout", "lifecycle", "locale", "measure", "morph", "overflow", "overlay", "palette", "presence", "primitives", "reflow", "ripple", "login", "shapes", "storage", "targets", "text", "transform", "values", "visibility")
+	val white = setOf("animation", "back", "background", "bars", "bridge", "canvas", "decoration", "drag", "effects", "elevation", "form", "fonts", "gestures", "icons", "images", "intents", "layout", "lifecycle", "locale", "measure", "morph", "navigation", "overflow", "overlay", "palette", "presence", "primitives", "reflow", "ripple", "login", "shapes", "storage", "targets", "text", "transform", "values", "visibility")
 	flavorDimensions += "example"
 	productFlavors {
-		for (example in listOf("hello", "counter", "queue", "touch", "scroll", "list", "lanes", "chat", "feed", "text", "images", "icons", "layout", "focus", "decoration", "accessibility", "video", "measure", "visibility", "input", "back", "canvas", "lifecycle", "environment", "transform", "fields", "ripple", "palette", "transition", "values", "overlay", "bars", "reflow", "gallery", "presence", "animation", "shapes", "morph", "drag", "targets", "elevation", "overflow", "form", "fonts", "bridge", "primitives", "intents", "background", "locale", "gestures", "effects", "desktop", "storage", "login")) {
+		for (example in listOf("hello", "counter", "queue", "touch", "scroll", "list", "lanes", "chat", "feed", "text", "images", "icons", "layout", "focus", "decoration", "accessibility", "video", "measure", "visibility", "input", "back", "canvas", "lifecycle", "environment", "transform", "fields", "ripple", "palette", "transition", "values", "overlay", "bars", "reflow", "gallery", "presence", "animation", "shapes", "morph", "drag", "targets", "elevation", "overflow", "form", "fonts", "bridge", "primitives", "intents", "background", "locale", "gestures", "effects", "desktop", "storage", "login", "navigation")) {
 			create(example) {
 				applicationId = "io.github.namecallfilter.gpui.$example"
 				manifestPlaceholders["library"] = example
