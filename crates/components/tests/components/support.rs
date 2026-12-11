@@ -272,6 +272,113 @@ fn laid_out<'a>(
 	frames.into_iter().skip(1).map(frame).collect()
 }
 
+/// The frame of each node that `batches`, sent in that order, show, as `[x, y, width, height]` in
+/// the window, on a screen of the size of `environment`'s viewport, whose edges its safe area
+/// covers and whose bottom its keyboard covers, where every text is `text_width` dp wide and 20 dp
+/// tall.
+pub fn window_frames(
+	batches: &[Vec<u8>], text_width: f32, environment: &Environment,
+) -> HashMap<NodeId, [f32; 4]> {
+	let mut tree = LayoutTree::new(1.);
+	let mut parents = HashMap::new();
+	for bytes in batches {
+		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+		tree.apply(&batch)
+			.expect("the engine sends a well-formed tree");
+		for op in batch.ops() {
+			if let Op::SetChildren { node, children } = op {
+				parents.extend(children.map(|child| (child, node)));
+			}
+		}
+	}
+	let safe_area = &environment.safe_area;
+	tree.set_safe_area(Insets {
+		top: safe_area.top.into(),
+		right: safe_area.right.into(),
+		bottom: safe_area.bottom.into(),
+		left: safe_area.left.into(),
+	});
+	tree.set_keyboard(environment.keyboard_inset.into());
+	let screen = Size {
+		width: Some(environment.viewport_size.width.into()),
+		height: Some(environment.viewport_size.height.into()),
+	};
+	lay_out(&mut tree, screen, |_, _| Size {
+		width: text_width,
+		height: 20.,
+	});
+	let own: HashMap<NodeId, Frame> = tree.frames().collect();
+	own.iter()
+		.map(|(&node, frame)| {
+			let (mut x, mut y) = (frame.x, frame.y);
+			let mut at = node;
+			while let Some(parent) = parents
+				.get(&at)
+				.and_then(|parent| own.get_key_value(parent))
+			{
+				x += parent.1.x;
+				y += parent.1.y;
+				at = *parent.0;
+			}
+			(node, [x, y, frame.width, frame.height])
+		})
+		.collect()
+}
+
+/// The props of each node that `batches`, sent in that order, leave in the tree, the last set of
+/// each kind.
+pub fn live_props(batches: &[Vec<u8>]) -> HashMap<NodeId, Vec<Prop<'_>>> {
+	let mut nodes: HashMap<NodeId, Vec<Prop<'_>>> = HashMap::new();
+	for bytes in batches {
+		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
+		for op in batch.ops() {
+			match op {
+				Op::Create { node, .. } => {
+					nodes.insert(node, Vec::new());
+				}
+				Op::Delete { node } => {
+					nodes.remove(&node);
+				}
+				Op::SetProps { node, props } => {
+					let set = nodes.entry(node).or_default();
+					for change in props {
+						match change {
+							PropChange::Set(prop) => {
+								set.retain(|kept| kept.id() != prop.id());
+								set.push(prop);
+							}
+							PropChange::Reset(id) => set.retain(|kept| kept.id() != id),
+							PropChange::Bind(_) => {}
+						}
+					}
+				}
+				_ => {}
+			}
+		}
+	}
+	nodes
+}
+
+/// The nodes that `batches` leave in the tree with `prop`, in the order they were made.
+pub fn live_with(batches: &[Vec<u8>], prop: &Prop<'_>) -> Vec<NodeId> {
+	let mut nodes: Vec<NodeId> = live_props(batches)
+		.into_iter()
+		.filter(|(_, props)| props.contains(prop))
+		.map(|(node, _)| node)
+		.collect();
+	nodes.sort();
+	nodes
+}
+
+/// The one node that `batches` leave in the tree tagged `tag` for tests.
+pub fn tagged(batches: &[Vec<u8>], tag: &str) -> NodeId {
+	let nodes = live_with(batches, &Prop::TestTag(tag));
+	let [node] = nodes[..] else {
+		panic!("one node is tagged {tag}: {nodes:?}");
+	};
+	node
+}
+
 /// Lays `tree` out in `screen`, with each text, native view and text input as large as `measure`
 /// says, as a host does: it first shows each prop that stopped following a frame at its own value,
 /// then lays the tree out, shows each prop that takes its length from a frame at that length, and

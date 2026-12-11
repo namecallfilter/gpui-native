@@ -19,13 +19,17 @@
 //!   its own children. A swipe-to-dismiss box takes the content that a swipe moves as its
 //!   children, and what is behind it in [`SwipeToDismissBox::background_content`]. A tab pager
 //!   takes its pages as its children, and its tabs with [`TabPager::tab`] and [`TabPager::tabs`].
+//!   A scaffold takes a screen's content as its children, and its bars, its floating action button
+//!   and its snackbar host with builder methods. A list-detail pane scaffold takes its list in
+//!   [`ListDetailPaneScaffold::new`] and the detail in [`ListDetailPaneScaffold::detail`].
 //!   A button group, which lays out its
 //!   buttons itself, takes them with [`ButtonGroup::button`] and [`ButtonGroup::buttons`], as a
 //!   connected button group does with [`ConnectedButtonGroup::button`] and
 //!   [`ConnectedButtonGroup::buttons`], a tab row does with [`TabRow::tab`] and
 //!   [`TabRow::tabs`], a short navigation bar does with [`ShortNavigationBar::item`] and
 //!   [`ShortNavigationBar::items`], a wide navigation rail does with [`WideNavigationRail::item`]
-//!   and [`WideNavigationRail::items`], a modal one does with [`ModalWideNavigationRail::item`]
+//!   and [`WideNavigationRail::items`], a navigation suite does with [`NavigationSuite::item`] and
+//!   [`NavigationSuite::items`], a modal rail does with [`ModalWideNavigationRail::item`]
 //!   and [`ModalWideNavigationRail::items`], a toolbar does with
 //!   [`FlexibleBottomAppBar::item`] or [`FloatingToolbar::item`] and their `items`, and a top app
 //!   bar does with [`TopAppBar::action`] and [`TopAppBar::actions`]. A split button takes its
@@ -111,17 +115,20 @@ mod interactive;
 mod laid_out_width;
 mod linear_progress_indicator;
 mod linear_wavy_progress_indicator;
+mod list_detail_pane_scaffold;
 mod list_item;
 mod loading_indicator;
 mod menu;
 mod motion;
 mod navigation_drawer;
 mod navigation_item;
+mod navigation_suite;
 mod navigator;
 mod polygon;
 mod progress;
 mod radio_button;
 mod route;
+mod scaffold;
 mod search_bar;
 mod shape;
 mod short_navigation_bar;
@@ -147,6 +154,7 @@ mod top_app_bar;
 mod typography;
 mod wave;
 mod wide_navigation_rail;
+mod window_size_class;
 
 pub use badge::{Badge, BadgedBox};
 pub use bottom_sheet::{ModalBottomSheet, SheetState, SheetValue};
@@ -172,6 +180,7 @@ pub use floating_action_button_menu::{
 pub use icon_button::{IconButton, IconButtonWidthOption};
 pub use linear_progress_indicator::LinearProgressIndicator;
 pub use linear_wavy_progress_indicator::LinearWavyProgressIndicator;
+pub use list_detail_pane_scaffold::ListDetailPaneScaffold;
 pub use list_item::ListItem;
 pub use loading_indicator::LoadingIndicator;
 pub use menu::{DropdownMenu, DropdownMenuItem, ExposedDropdownMenu};
@@ -180,10 +189,12 @@ pub use navigation_drawer::{
 	DismissibleNavigationDrawer, DrawerSheet, DrawerState, DrawerValue, ModalNavigationDrawer,
 	NavigationDrawerItem, PermanentNavigationDrawer,
 };
+pub use navigation_suite::{NavigationSuite, NavigationSuiteItem, NavigationSuiteType};
 pub use navigator::Navigator;
 pub use polygon::{CornerRounding, MaterialShape, Morph, RoundedPolygon, Rounding};
 pub use radio_button::RadioButton;
 pub use route::{LinkParams, Links, Route};
+pub use scaffold::{FabPosition, Scaffold};
 pub use search_bar::SearchBar;
 pub use shape::Shapes;
 pub use short_navigation_bar::{ShortNavigationBar, ShortNavigationBarItem};
@@ -210,3 +221,4 @@ pub use typography::{TypeStyle, TypeStyleExt, Typography};
 pub use wide_navigation_rail::{
 	ModalWideNavigationRail, VerticalArrangement, WideNavigationRail, WideNavigationRailItem,
 };
+pub use window_size_class::{SizeClass, WindowSizeClass};

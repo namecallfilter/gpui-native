@@ -2,15 +2,19 @@ package io.github.namecallfilter.gpui.examples
 
 import android.graphics.Rect
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
@@ -59,6 +63,60 @@ class ScaffoldTest {
 		await("the row to select the archived tab") { now { selected(it, "Archived") } }
 	}
 
+	@Test
+	fun onAPhoneTheNavigationIsABarUnderTheContentWithTheButtonAndItsSnackbarAboveIt() = show { scenario ->
+		val mail = text(scenario, "Mail").bounds
+		val layout = text(scenario, "Layout").bounds
+		assertEquals("the bar's items are side by side", mail.top, layout.top)
+		assertTrue("the items share the bar's width", layout.left > now { it.window.decorView.width } / 2)
+		// The selected item is as tall as the bar.
+		val bar = now { bounds(generateSequence(textView(it, "Mail")) { view -> view.parent as? View }.first { view -> view.createAccessibilityNodeInfo().isSelected }) }
+		val button = now { bounds(described(it, "New message")) }
+		assertEquals("the button is 16 dp above the bar", (bar.top - now { dp(it, 16) }).toFloat(), button.bottom.toFloat(), 1f)
+
+		tap(Text("", button))
+		val snackbar = texts(scenario) { texts -> texts.any { it.text == "Message 9 came in" } }.first { it.text == "Message 9 came in" }
+		assertTrue("the snackbar is 12 dp above the button", snackbar.bounds.bottom <= button.top - now { dp(it, 12) })
+		texts(scenario) { texts -> texts.any { it.text == "9 in the inbox, 0 archived" } }
+	}
+
+	/**
+	 * A window 900 dp wide, as a lower density makes the screen, is of expanded width: the navigation is a rail, and the
+	 * open message is beside the list. Back at the phone's density the message takes the list's place, and back closes it.
+	 */
+	@Test
+	fun inAWideWindowTheNavigationIsARailAndAMessageIsBesideTheListWhichItReplacesOnAPhone() = show { scenario ->
+		val density = shell("wm density").lineSequence().firstOrNull { it.startsWith("Override density: ") }?.substringAfter(": ")?.trim()
+		try {
+			shell("wm density ${now { it.resources.displayMetrics.widthPixels } * 160 / WIDE}")
+			await("the navigation to be a rail") {
+				val mail = text(scenario, "Mail").bounds
+				val layout = text(scenario, "Layout").bounds
+				abs(mail.centerX() - layout.centerX()) <= 1 && layout.top > mail.bottom
+			}
+			tap(text(scenario, "Layout"))
+			texts(scenario) { texts -> texts.any { it.text == "This window is expanded wide and expanded tall." } }
+			tap(text(scenario, "Mail"))
+
+			tap(text(scenario, "Message 1"))
+			val message = texts(scenario) { texts -> texts.any { it.text == "This is message 1." } }.first { it.text == "This is message 1." }
+			assertTrue("the message is beside the 96 dp rail and the 360 dp list", message.bounds.left >= now { dp(it, 96 + 360 + 24) })
+			assertTrue("the list is in sight", now { textView(it, "Message 2").isShown })
+		} finally {
+			shell(density?.let { "wm density $it" } ?: "wm density reset")
+		}
+
+		// The host builds its views again for the new density.
+		await("the message to take the list's place") {
+			now { textViewOrNull(it, "Message 2")?.isShown == false && textViewOrNull(it, "This is message 1.")?.isShown == true }
+		}
+		assertEquals("the navigation is a bar again", text(scenario, "Mail").bounds.top, text(scenario, "Layout").bounds.top)
+		InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+		await("back to close the message") {
+			now { textViewOrNull(it, "Message 2")?.isShown == true && textViewOrNull(it, "This is message 1.") == null }
+		}
+	}
+
 	/** Shows the inbox with every message in it, at its first page, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -96,6 +154,9 @@ class ScaffoldTest {
 
 	private fun dp(activity: GpuiActivity, dp: Int): Int = (dp * activity.resources.displayMetrics.density).roundToInt()
 
+	/** Where [view] is on the screen. */
+	private fun bounds(view: View): Rect = Rect().also { view.getGlobalVisibleRect(it) }
+
 	private companion object {
 		/** The line above the pager with every message in the inbox. */
 		const val INBOX = "8 in the inbox, 0 archived"
@@ -105,6 +166,9 @@ class ScaffoldTest {
 
 		/** What the archived page shows with nothing archived. */
 		const val NONE_ARCHIVED = "Nothing is archived."
+
+		/** How wide the screen is made, in dp, to be of Material's expanded width. */
+		const val WIDE = 900
 
 		/** How many moves a slow drag takes. */
 		const val DRAG_STEPS = 20

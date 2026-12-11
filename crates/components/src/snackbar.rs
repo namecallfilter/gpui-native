@@ -368,6 +368,9 @@ pub struct SnackbarHost {
 	id: ElementId,
 	state: Entity<SnackbarHostState>,
 	dismiss_icon: Svg,
+	/// Whether the host is laid out where its parent puts it, as a scaffold's is, and not in an
+	/// overlay at the bottom of the window.
+	inline: bool,
 }
 
 impl fmt::Debug for SnackbarHost {
@@ -390,7 +393,15 @@ impl SnackbarHost {
 			id: id.into(),
 			state,
 			dismiss_icon,
+			inline: false,
 		}
+	}
+
+	/// The host laid out where its parent puts it, as wide as the parent and as tall as its
+	/// snackbar and its margin, which the parent keeps clear of the safe area and the keyboard.
+	pub(crate) fn inline(mut self) -> Self {
+		self.inline = true;
+		self
 	}
 }
 
@@ -411,6 +422,7 @@ impl RenderOnce for SnackbarHost {
 			id,
 			state,
 			dismiss_icon,
+			inline,
 		} = self;
 		let shown = state
 			.read(cx)
@@ -496,17 +508,23 @@ impl RenderOnce for SnackbarHost {
 				})
 				.children(dismiss_button)
 		});
-		overlay()
-			.id(id)
-			.safe_area_padding()
-			.avoid_keyboard()
-			.p(px(MARGIN))
-			.flex()
-			.flex_col()
-			.justify_end()
-			.items_center()
-			.children(snackbar)
+		if inline {
+			holding(div().id(id), snackbar).into_any_element()
+		} else {
+			let host = overlay().id(id).safe_area_padding().avoid_keyboard();
+			holding(host, snackbar).into_any_element()
+		}
 	}
+}
+
+/// `host`, which shows `snackbar` at its bottom, `MARGIN` inside it and centered across.
+fn holding<E: Styled + ParentElement>(host: E, snackbar: Option<impl IntoElement>) -> E {
+	host.p(px(MARGIN))
+		.flex()
+		.flex_col()
+		.justify_end()
+		.items_center()
+		.children(snackbar)
 }
 
 /// A listener that ends the snackbar `id` of `state` with `result`.
