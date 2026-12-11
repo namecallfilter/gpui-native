@@ -1,0 +1,20 @@
+[package]
+name = "catalog"
+version = "0.0.0"
+description = "A catalog of gpui-native's Material 3 Expressive components, with a live theme inspector."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["components", "material-symbols"] }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["components", "material-symbols", "test-support"] }
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true
