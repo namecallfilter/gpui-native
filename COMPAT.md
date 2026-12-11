@@ -291,7 +291,9 @@ features and font fallbacks.
 - **Long presses and double taps**, which GPUI lacks, are listened for with `on_long_press` and `on_double_tap`
   of `gpui::native::GestureElement`, on any element that takes mouse listeners. An element with either is a
   click target, as one with a click listener is, and only its own listeners run, not those of the elements
-  around it. Android decides what a long press is: a finger that stays down for the time that the user has set,
+  around it. A long press on a click target that takes none, such as a button, goes to the nearest element
+  around it that does, inside the overlay it is in and an element that occludes, and makes no click either;
+  a text input keeps its own. Android decides what a long press is: a finger that stays down for the time that the user has set,
   Enter or Space held down, or an accessibility service that asks for one, which `LongPressEvent::source` tells
   apart. The listener runs while the finger is still down, with Android's haptic feedback, and no click follows.
   In a text input it runs in place of Android's selection of the word under the finger. The host decides what

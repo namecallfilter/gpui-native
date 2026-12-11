@@ -121,6 +121,9 @@ struct RenderedView {
 	/// The group of the element that Android focuses in place of the elements of the view, which
 	/// decided whether they show their group's focus.
 	focused_group: Option<SharedString>,
+	/// Whether an element around the view took long presses, which decided whether its click
+	/// targets are long pressable.
+	long_pressed_with: bool,
 	/// The entities that rendering the view read or updated, its own among them. The view is
 	/// rendered again when one of them notifies.
 	accessed_entities: FxHashSet<EntityId>,
@@ -186,17 +189,22 @@ struct Around<'update> {
 	/// What Android focuses in the element's place if it does not focus the element, whose state
 	/// the element's view can take.
 	focused_with: Nearest<'update>,
+	/// Whether an element around the element takes long presses, out to the overlay it is in or
+	/// the nearest one that occludes, which a long press on the element goes to if it takes none.
+	long_pressed_with: bool,
 }
 
 impl<'update> Around<'update> {
 	/// What is around an element of `kind`, if this is what is around its place. Android presses
 	/// the view of an overlay or a text input with nothing around it: the host mounts an overlay's
-	/// view in a layer of its own, and keeps a text input's view clickable.
+	/// view in a layer of its own, and keeps a text input's view clickable, and a long press in a
+	/// text input selects its text.
 	fn at(self, kind: NodeKind) -> Self {
 		if matches!(kind, NodeKind::Overlay | NodeKind::TextInput) {
 			return Self {
 				pressed_with: Nearest::Nothing,
 				focused_with: Nearest::Nothing,
+				long_pressed_with: false,
 				..self
 			};
 		}
@@ -209,6 +217,8 @@ impl<'update> Around<'update> {
 		Self {
 			pressed_with: self.pressed_with.inside(props.clickable(), group),
 			focused_with: self.focused_with.inside(props.focus_target(), group),
+			long_pressed_with: props.long_pressable()
+				|| (self.long_pressed_with && !props.occludes()),
 			..self
 		}
 	}
@@ -737,7 +747,8 @@ impl Commit<'_> {
 							if shown.view == view
 								&& shown.text == *text
 								&& shown.pressed_group.as_ref() == around.pressed_with.group()
-								&& shown.focused_group.as_ref() == around.focused_with.group() =>
+								&& shown.focused_group.as_ref() == around.focused_with.group()
+								&& shown.long_pressed_with == around.long_pressed_with =>
 						{
 							Ok(shown)
 						}
@@ -827,6 +838,7 @@ impl Commit<'_> {
 						text,
 						pressed_group: around.pressed_with.group().cloned(),
 						focused_group: around.focused_with.group().cloned(),
+						long_pressed_with: around.long_pressed_with,
 						accessed_entities: accessed.entities,
 						read_entities: accessed.read,
 						reads_focus,
@@ -1244,7 +1256,7 @@ impl Commit<'_> {
 				adjustable,
 			)
 			.with_dismissable(!listeners.dismiss_action.is_empty())
-			.with_taps(&listeners)
+			.with_taps(&listeners, around.long_pressed_with)
 			.with_reports_layout(!listeners.layout.is_empty())
 			.with_safe_area_padding(safe_area_padding)
 			.with_touch_target(touch_target)

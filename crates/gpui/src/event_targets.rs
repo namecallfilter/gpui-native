@@ -92,14 +92,16 @@ impl EventTargets {
 		self.path(Some(node))
 	}
 
-	/// The listeners of `node`, which the host reported a long press on.
+	/// The listeners that a long press on `node`, which the host reported, reaches: the node's
+	/// own if it has any, and else those of the nearest target around it that has some.
 	///
 	/// # Panics
 	///
-	/// Panics if `node` has no listener for one. A host reports a long press only on the nodes it
-	/// was told are long pressable, so that is a bug in the host.
+	/// Panics if neither `node` nor a target around it has a listener for one. A host reports a
+	/// long press only on the nodes it was told are long pressable, so that is a bug in the host.
 	pub(crate) fn long_pressed(&self, node: NodeId) -> &Listeners {
-		self.listeners_with(node, |listeners| !listeners.long_press.is_empty())
+		self.path(self.0.contains_key(&node).then_some(node))
+			.find(|listeners| !listeners.long_press.is_empty())
 			.expect("the host reported a long press on a node that had no listener for it then")
 	}
 

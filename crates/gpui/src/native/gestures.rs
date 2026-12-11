@@ -26,17 +26,23 @@ pub struct DoubleTapEvent {
 ///
 /// Like an element with click listeners, one with either of these is a click target: Android
 /// presses it, and a click on it runs the click listeners of the elements around it too. A touch is
-/// on the innermost click target under the finger, so a long press or a double tap on a button
-/// inside the element is none of the element's. Only the element's own listeners run, from the
-/// first added to the last, unless one of them calls [`App::stop_propagation`].
+/// on the innermost click target under the finger, so a double tap on a button inside the element
+/// is none of the element's. A long press on a click target inside the element that takes none
+/// itself, such as a button, is the element's, unless an overlay or an element that
+/// [occludes](InteractiveElement::occlude) is between them. A text input
+/// takes its own long presses, which select its text. Only the listeners of the element that takes
+/// the gesture run, from the first added to the last, unless one of them calls
+/// [`App::stop_propagation`].
 pub trait GestureElement: InteractiveElement {
-	/// Bind the given callback to long presses of this element: a finger that stays down on it for
-	/// the time that the user has set in Android, Enter or Space held down while it has focus, or
-	/// an accessibility service that asks for one.
+	/// Bind the given callback to long presses of this element, or of a click target inside it
+	/// that takes none itself: a finger that stays down on it for the time that the user has set
+	/// in Android, Enter or Space held down while it has focus, or an accessibility service that
+	/// asks for one.
 	///
 	/// The listener runs while the finger is still down, as Android gives its haptic feedback for
 	/// a long press, and the press makes no click when the finger lifts. A finger that moves off
-	/// the element, or that something around it starts to scroll or drag with, makes none.
+	/// the element it pressed, or that something around it starts to scroll or drag with, makes
+	/// none.
 	///
 	/// See [`Context::listener`](crate::Context::listener) to get access to a view's state from
 	/// this callback.
