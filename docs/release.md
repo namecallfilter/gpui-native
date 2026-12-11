@@ -14,7 +14,7 @@ at commit `0e7d419e`:
 | Entry | Size |
 | --- | --- |
 | APK | 5.69 MiB |
-| `lib/arm64-v8a/libhello.so` | 3.57 MiB |
+| `lib/arm64-v8a/libfixture_hello.so` | 3.57 MiB |
 | `classes.dex` (after R8) | 1.28 MiB |
 | `resources.arsc` | 0.58 MiB |
 
@@ -24,16 +24,16 @@ stripped size, and only the download is compressed. [BENCHMARKS.md](../BENCHMARK
 it the library, at `b8499e29`. The library has grown since, so measure your own app rather than relying on either number.
 
 The library in the APK is stripped. When it has the NDK, Android Gradle plugin strips each library it packages,
-`llvm-strip --strip-unneeded` style: the APK's `libhello.so` is byte for byte the size of that command's output for
-Cargo's library, which is 5.12 MiB before stripping. You don't need `strip = true` in Cargo, and you want the unstripped
-copy to symbolize crashes.
+`llvm-strip --strip-unneeded` style: the APK's `libfixture_hello.so` is byte for byte the size of that command's
+output for Cargo's library, which is 5.12 MiB before stripping. You don't need `strip = true` in Cargo, and you want
+the unstripped copy to symbolize crashes.
 
 ## Cargo profile settings
 
 `fixtures/hello`, built for `aarch64-linux-android` with each setting in turn through `CARGO_PROFILE_RELEASE_*`, then
 stripped like the APK's copy. "gzip -9" is a rough stand-in for download size.
 
-| Release profile | Stripped `libhello.so` | Change | gzip -9 |
+| Release profile | Stripped `libfixture_hello.so` | Change | gzip -9 |
 | --- | --- | --- | --- |
 | Default | 3.57 MiB | | 1.53 MiB |
 | `lto = "thin"` | 3.57 MiB | 0% | 1.53 MiB |

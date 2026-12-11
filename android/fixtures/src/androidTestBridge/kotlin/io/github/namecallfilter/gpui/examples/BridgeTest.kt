@@ -129,7 +129,7 @@ class BridgeTest {
 				val expected = Regex("""thread 'worker' panicked at fixtures[/\\]bridge[/\\]src[/\\]lib\.rs:\d+:\d+:\nthe worker gave up""")
 				assertTrue(message, expected.matches(message))
 				val stack = panic.stackTraceToString()
-				assertEquals(stack, "libbridge.so", panic.stackTrace.first().className)
+				assertEquals(stack, "libfixture_bridge.so", panic.stackTrace.first().className)
 				assertEquals(stack, "libc.so", panic.stackTrace.last().className)
 			}
 		} finally {
