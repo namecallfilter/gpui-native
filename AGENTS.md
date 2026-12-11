@@ -49,6 +49,7 @@ cd android && ./gradlew :examples:connectedAndroidTest -Pabis=x86_64
 
 - Default to small (~100–400 LOC), independent PRs off `master` in parallel worktrees.
 - Never use branch prefixes (e.g., use `fix-focus-leak`, not `fix/focus-leak`). Use conventional commits and never add AI attribution (`Generated with ...`, `Co-Authored-By`, etc.).
+- Fill out every section of `.github/pull_request_template.md` in the PR body (`gh pr create --body` does not apply it); `lint-pr` fails a PR missing a section or a checked Risk Tier box.
 - Only stack PRs (max 2–3 deep) when PR #2 strictly depends on PR #1. Add `Depends-On: #<pr>` to the dependent PR body so the merge queue enforces bottom-up merge order.
 - Merging uses the in-repo merge queue (`.github/workflows/merge-queue.yml` + `.github/scripts/merge_queue.py`) triggered by GitHub native Auto-Merge: once review has converged, click **Enable auto-merge** or run `gh pr merge <pr> --auto --merge` to enter the queue; disable auto-merge (`gh pr merge <pr> --disable-auto`) to dequeue. The queue waits for PR CI without polling, fast-paths PRs already up to date with `master`, batches up to 5 PRs with parallel `rust`/`host` checks and automatic bisection on failure, retargets stacked PRs before branch deletion, and closes linked issues.
 

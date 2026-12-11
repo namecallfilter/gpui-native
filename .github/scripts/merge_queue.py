@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+import hashlib
 import heapq
 import json
 import os
@@ -40,6 +41,7 @@ OPTIONAL_PR_CHECKS = ("queue-tests",)
 FRESH_PUSH_GRACE_SECONDS = 90
 MERGE_RETRY_ATTEMPTS = 3
 MERGE_RETRY_DELAY_SECONDS = 3
+EJECT_MARKER_PREFIX = "<!-- merge-queue-eject"
 
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 DEPENDS_ON_LINE_RE = re.compile(r"(?im)^\s*depends-on\s*:\s*(.+)$")
@@ -163,6 +165,7 @@ class GitHubClient(Protocol):
     def get_commit_timestamp(self, sha: str) -> datetime | None: ...
     def set_status(self, sha: str, state: str, description: str) -> None: ...
     def disable_auto_merge(self, number: int) -> None: ...
+    def list_pr_comments(self, number: int) -> list[str]: ...
     def comment_pr(self, number: int, body: str) -> None: ...
     def merge_pr(self, number: int, head_sha: str, merge_method: str = "MERGE") -> tuple[bool, str]: ...
     def list_open_prs_by_base(self, base_branch: str) -> list[int]: ...
@@ -396,7 +399,13 @@ class GhCliClient:
             print(f"::warning::Failed to set {STATUS_CONTEXT} status on {sha}: {proc.stderr.strip()}")
 
     def disable_auto_merge(self, number: int) -> None:
-        self._run_gh("pr", "merge", str(number), "--disable-auto", check=False)
+        proc = self._run_gh("pr", "merge", str(number), "--disable-auto", check=False)
+        if proc.returncode != 0:
+            print(f"::warning::Failed to disable auto-merge on #{number}: {proc.stderr.strip()}")
+
+    def list_pr_comments(self, number: int) -> list[str]:
+        comments = self._api_json(f"repos/{self.repo}/issues/{number}/comments?per_page=100", paginate=True)
+        return [str(comment.get("body") or "") for comment in comments]
 
     def comment_pr(self, number: int, body: str) -> None:
         self._run_gh("pr", "comment", str(number), "--body", body)
@@ -608,9 +617,17 @@ def eject_pr(gh: GitHubClient, number: int, head_sha: str, reason: str) -> None:
     if head_sha:
         gh.set_status(head_sha, "failure", "Removed from merge queue: see PR comment")
     gh.disable_auto_merge(number)
+    # A PR whose auto-merge could not be disabled is ejected again on every queue run.
+    marker = f"{EJECT_MARKER_PREFIX} {head_sha} {hashlib.sha256(reason.encode()).hexdigest()[:12]} -->"
+    last_ejection = next(
+        (body for body in reversed(gh.list_pr_comments(number)) if EJECT_MARKER_PREFIX in body),
+        "",
+    )
+    if marker in last_ejection:
+        return
     gh.comment_pr(
         number,
-        f"Removed from the merge queue: {reason}\n\n"
+        f"{marker}\nRemoved from the merge queue: {reason}\n\n"
         f"Fix the issue and re-enable auto-merge (`gh pr merge --auto --merge`) to re-queue. "
         f"Queue run: {gh.run_url}",
     )

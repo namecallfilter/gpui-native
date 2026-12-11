@@ -70,8 +70,25 @@ jobs:
             if (!titleOk) {
               errors.push(`PR title "${pr.title}" must use conventional format (e.g. "feat(list): ...", "fix(host): ...").`);
             }
-            if (cleanBody.length < 25) {
-              errors.push('PR description is empty or only template placeholders. Fill in intent, risk tier, and verification.');
+            const lines = cleanBody.split('\n').map(line => line.trim());
+            const missing = [
+              '## Intent / Linked Issue',
+              '## Risk Tier',
+              '## Verification & Evidence',
+              '## Left as is / Rejected alternatives',
+              '## How to revert',
+            ].filter(heading => !lines.includes(heading));
+            if (missing.length > 0) {
+              errors.push(`PR description is missing required sections: ${missing.map(h => `"${h}"`).join(', ')}. Copy .github/pull_request_template.md into the PR body and fill in every section.`);
+            }
+            const riskStart = lines.indexOf('## Risk Tier');
+            if (riskStart !== -1) {
+              const rest = lines.slice(riskStart + 1);
+              const riskEnd = rest.findIndex(line => line.startsWith('## '));
+              const riskLines = riskEnd === -1 ? rest : rest.slice(0, riskEnd);
+              if (!riskLines.some(line => /^[-*] \[[xX]\] \**(Low|Medium|High)\b/.test(line))) {
+                errors.push('"## Risk Tier" has no checked box. Mark Low, Medium, or High with "- [x]" as in .github/pull_request_template.md.');
+              }
             }
             if (errors.length > 0) {
               core.setFailed(errors.join('\n'));
