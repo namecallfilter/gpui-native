@@ -1012,6 +1012,25 @@ fn a_test_tag_is_prop_236() {
 }
 
 #[test]
+fn a_debug_name_is_prop_250() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::DebugName(
+		"app::Row #send",
+	))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		250, 0, 14, 0, 0, 0,
+		b'a', b'p', b'p', b':', b':', b'R', b'o', b'w', b' ', b'#', b's', b'e', b'n', b'd',
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(DebugName(\"app::Row #send\"))] }"
+	]);
+}
+
+#[test]
 fn a_ripple_is_prop_501() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::Ripple(Some(Rgba(

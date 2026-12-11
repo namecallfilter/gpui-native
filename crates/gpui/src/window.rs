@@ -293,9 +293,15 @@ impl Window {
 	/// Makes `view` the view that is being rendered, inside those that already are, until
 	/// [`end_render`](Self::end_render). Its elements take their states from `states`, those that
 	/// its last render kept.
-	pub(crate) fn start_render(&mut self, view: EntityId, states: ElementStates) {
+	pub(crate) fn start_render(&mut self, view: &AnyView, states: ElementStates) {
 		let depth = self.element_ids.len();
-		self.rendering.push(RenderingView::new(view, states, depth));
+		let rendering = RenderingView::new(view.entity_id(), view.type_name, states, depth);
+		self.rendering.push(rendering);
+	}
+
+	/// The name of the type of the innermost view that is being rendered, if one is.
+	pub(crate) fn rendering_view_type(&self) -> Option<&'static str> {
+		self.rendering.last().map(|rendering| rendering.view_type)
 	}
 
 	/// Returns the states that the elements of the view whose render ends kept.

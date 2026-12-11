@@ -830,7 +830,7 @@ impl Commit<'_> {
 			// A view rendered on its own, in a view that is kept, is placed in none of the nodes
 			// it is in, so the window keys its elements' states by the ids within it, which are
 			// the same in each render.
-			self.window.start_render(view.entity_id(), states);
+			self.window.start_render(&view, states);
 			let element = view.render(self.window, self.cx);
 			let element = self.lower(element);
 			views.push(PlacedView::Rendered {
@@ -1614,8 +1614,12 @@ impl Commit<'_> {
 	/// Gives `props` to `existing`, or to a new node of `kind` if there is none.
 	fn node(
 		&mut self, existing: Option<NodeId>, kind: NodeKind, element_id: Option<ElementId>,
-		props: NodeProps,
+		mut props: NodeProps,
 	) -> NodeId {
+		if self.cx.debugging.name_nodes {
+			let view = self.window.rendering_view_type();
+			props = props.with_debug_name(debug_name(view, element_id.as_ref()));
+		}
 		if let Some(id) = existing {
 			let node = self.nodes.get_mut(id);
 			if node.props != props {
@@ -1942,4 +1946,18 @@ fn flipped(offset: Point<Pixels>) -> Point<Pixels> {
 
 fn slot_index(id: NodeId) -> usize {
 	index(id.0)
+}
+
+/// What a developer knows a node by: the type of the view that rendered it, then its element's id
+/// after a `#`.
+fn debug_name(view: Option<&str>, id: Option<&ElementId>) -> SharedString {
+	let id = id.map(|id| match id {
+		ElementId::Integer(integer) => format!("#{integer}"),
+		ElementId::Name(name) => format!("#{name}"),
+		ElementId::NamedInteger(name, integer) => format!("#{name}-{integer}"),
+		ElementId::CodeLocation(location) => format!("#{location}"),
+	});
+	let parts = [view.map(str::to_owned), id];
+	let name: Vec<String> = parts.into_iter().flatten().collect();
+	name.join(" ").into()
 }

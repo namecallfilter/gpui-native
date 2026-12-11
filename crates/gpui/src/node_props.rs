@@ -96,6 +96,8 @@ pub(crate) struct NodeProps {
 	frame_lengths: wire::FrameLengthsBuf,
 	/// The rows of a list that head its sections.
 	sticky_headers: wire::RowIndicesBuf,
+	/// What a developer knows the node by, which is empty unless the app names its nodes.
+	debug_name: SharedString,
 }
 
 /// What a node does while a mouse or a stylus hovers over it.
@@ -484,6 +486,7 @@ impl NodeProps {
 			tracked_frame: self.tracked_frame,
 			frame_lengths: self.frame_lengths.clone(),
 			sticky_headers: self.sticky_headers.clone(),
+			debug_name: self.debug_name.clone(),
 		}
 	}
 
@@ -904,6 +907,12 @@ impl NodeProps {
 		self
 	}
 
+	/// These props for a node that a developer knows as `name`.
+	pub(crate) fn with_debug_name(mut self, name: SharedString) -> Self {
+		self.debug_name = name;
+		self
+	}
+
 	pub(crate) fn clickable(&self) -> bool {
 		self.clickable
 	}
@@ -967,6 +976,7 @@ impl NodeProps {
 			tracked_frame: self.tracked_frame,
 			frame_lengths: self.frame_lengths.clone(),
 			sticky_headers: self.sticky_headers.clone(),
+			debug_name: self.debug_name.clone(),
 		}
 	}
 
@@ -999,7 +1009,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 167] {
+	fn props(&self) -> [Prop<'_>; 168] {
 		self.props_with_style(&self.style)
 	}
 
@@ -1012,7 +1022,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 167] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 168] {
 		let Self {
 			style: _,
 			text,
@@ -1055,6 +1065,7 @@ impl NodeProps {
 			tracked_frame,
 			frame_lengths,
 			sticky_headers,
+			debug_name,
 		} = self;
 		[
 			Prop::Display(style.display),
@@ -1190,6 +1201,7 @@ impl NodeProps {
 			Prop::ClickableRanges(text.clickable.as_records()),
 			Prop::Selectable(text.selectable),
 			Prop::TestTag(&accessibility.test_tag),
+			Prop::DebugName(debug_name),
 			Prop::NativeViewName(&native_view.name),
 			Prop::Ripple(*ripple),
 			Prop::OverlayModal(overlay.modal),
@@ -1306,6 +1318,7 @@ impl Default for NodeProps {
 			tracked_frame: None,
 			frame_lengths: wire::FrameLengthsBuf::default(),
 			sticky_headers: wire::RowIndicesBuf::default(),
+			debug_name: SharedString::default(),
 		}
 	}
 }

@@ -16,6 +16,8 @@ internal class NativeSlotView(context: Context, override val node: Int, private 
 	ViewGroup(context),
 	InteractiveView,
 	OverflowView {
+	class InspectionCompanion : NodeInspection<NativeSlotView>()
+
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f

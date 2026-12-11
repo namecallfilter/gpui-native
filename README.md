@@ -236,6 +236,12 @@ shows under the tag `gpui`:
 chat::Composer (entity 12) rendered: entity 7 notified at src/lib.rs:88:17 by an observer of global chat::Theme
 ```
 
+## Inspecting the views
+
+Android Studio's Layout Inspector shows an app's Android views: a class for each kind of node, such as `ContainerView` and
+`TextNodeView`, and, in a debug build, a `gpuiName` attribute on each that names the type of the view that rendered it and
+its element's id, such as `counter::Counter #add-one`, beside `gpuiNode`, the node's id.
+
 ## Crash reports
 
 A panic of an app's Rust code is, by default, the uncaught exception of the thread that panicked: a `RustPanic`

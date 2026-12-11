@@ -82,6 +82,8 @@ internal class ScrollContent(context: Context) : NodeContent(context) {
 internal class ScrollYView(context: Context, override val node: Int, private val host: GpuiView) :
 	NestedScrollView(context, null, android.R.attr.scrollViewStyle),
 	ScrollNode {
+	class InspectionCompanion : NodeInspection<ScrollYView>()
+
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f
@@ -164,6 +166,8 @@ internal class ScrollYView(context: Context, override val node: Int, private val
 internal class ScrollXView(context: Context, override val node: Int, private val host: GpuiView) :
 	HorizontalScrollView(context),
 	ScrollNode {
+	class InspectionCompanion : NodeInspection<ScrollXView>()
+
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f

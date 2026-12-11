@@ -367,6 +367,8 @@ internal class OverlayView(context: Context, override val node: Int, private val
 	ParentView,
 	OverflowView,
 	PassesTouches {
+	class InspectionCompanion : NodeInspection<OverlayView>()
+
 	override var pointerEvents = Wire.PointerEvents.NONE
 	override var accessibility: NodeAccessibility? = null
 	override var touchTarget = 0f

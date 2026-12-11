@@ -8,6 +8,9 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inspector.PropertyMapper
+import android.view.inspector.PropertyReader
+import android.view.inspector.StaticInspectionCompanionProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -20,6 +23,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.lang.reflect.Proxy
 
 @RunWith(AndroidJUnit4::class)
 class CounterTest {
@@ -225,6 +229,55 @@ class CounterTest {
 			assertEquals(0xFF5865F2.toInt(), shot.getPixel(corner, corner))
 		}
 	}
+
+	@Test
+	fun layoutInspectorShowsEachViewsNodeAndTheViewOfTheAppThatRenderedIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startingFromZero(scenario)
+			val (addOne, inspected) = onActivity(scenario) { activity ->
+				val root = activity.window.decorView
+				val nodes = viewsIn(root).map(::inspected).filter { "gpuiNode" in it }
+				inspected(root.findViewWithTag("add-one")) to nodes.toList()
+			}
+			assertEquals("counter::Counter #add-one", addOne["gpuiName"])
+			// The screen, the count, the two buttons and the four texts have views. The buttons' names have their ids.
+			assertEquals(8, inspected.size)
+			assertEquals(8, inspected.map { it["gpuiNode"] }.toSet().size)
+			val names = inspected.map { it["gpuiName"] }.sortedBy(Any?::toString)
+			assertEquals(List(6) { "counter::Counter" } + listOf("counter::Counter #add-one", "counter::Counter #reset"), names)
+		}
+	}
+
+	/**
+	 * The properties that Android Studio's Layout Inspector reads of [view], as it reads them: from the inspection companion
+	 * of the view's class and of each class that it extends.
+	 */
+	private fun inspected(view: View): Map<String, Any?> {
+		val names = mutableListOf<String>()
+		val properties = mutableMapOf<String, Any?>()
+		val mapper = recording<PropertyMapper> { names.add(it[0] as String).let { names.size - 1 } }
+		val reader = recording<PropertyReader> { properties[names[it[0] as Int]] = it[1] }
+		var type: Class<*>? = view.javaClass
+		while (type != null) {
+			@Suppress("UNCHECKED_CAST")
+			StaticInspectionCompanionProvider().provide(type as Class<View>)?.run {
+				mapProperties(mapper)
+				readProperties(view, reader)
+			}
+			type = type.superclass
+		}
+		return properties
+	}
+
+	/** [view] and every view in it. */
+	private fun viewsIn(view: View): Sequence<View> = sequence {
+		yield(view)
+		if (view is ViewGroup) for (index in 0 until view.childCount) yieldAll(viewsIn(view.getChildAt(index)))
+	}
+
+	/** An [T] whose every method calls [call] with its arguments and returns what it returns. */
+	private inline fun <reified T> recording(crossinline call: (Array<Any?>) -> Any?): T =
+		Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, _, args -> call(args) } as T
 
 	/**
 	 * Hands [activity] an event of a touch that went down at [downTime], with a finger on the middle

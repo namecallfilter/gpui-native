@@ -443,6 +443,11 @@ props! {
 	/// The tag that tests find the node by. An Android host makes it the tag of the node's view and
 	/// the resource name of the view's accessibility node. An empty one is none.
 	TestTag = 236 => &'text str = "",
+	/// What a developer knows the node by: the type of the view whose render made it and its
+	/// element's id, which an Android host shows in Android Studio's Layout Inspector. It is laid
+	/// out and drawn as nothing, so a node that has only this has no view of its own. An empty one is
+	/// none.
+	DebugName = 250 => &'text str = "",
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",
