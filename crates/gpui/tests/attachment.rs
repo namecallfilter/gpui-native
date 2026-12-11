@@ -242,7 +242,7 @@ fn an_acknowledgement_from_a_host_that_was_replaced_is_dropped() {
 }
 
 /// How many elements deep [`deep`] nests its text.
-const DEPTH: usize = 128;
+const DEPTH: usize = 64;
 
 /// The text in [`DEPTH`] elements, each in the one before.
 fn deep() -> AnyElement {
@@ -254,13 +254,14 @@ fn deep() -> AnyElement {
 }
 
 #[test]
-fn a_deep_screen_is_built_and_sent_whole_to_a_host_that_attaches_later_on_the_app_threads_stack() {
-	// The app thread has Rust's default stack, 2 MiB. The engine builds a screen and sends it to a
-	// host by recursing once for each level of the tree, and a debug build takes a few kilobytes
-	// of stack for each, so a level that takes much more stack than it does now overflows this
-	// thread's, which aborts the test binary.
+fn a_deep_screen_is_built_and_sent_whole_to_a_host_that_attaches_later_in_a_mebibyte_of_stack() {
+	// Windows gives a main thread 1 MiB of stack, and Android's app thread has Rust's default,
+	// 2 MiB. The engine builds a screen and sends it to a host by recursing once for each level of
+	// the tree, and a debug build takes a few kilobytes of stack for each and some more for the
+	// node at the bottom, about half of this thread's stack in all. A level or a node that takes
+	// much more stack than it does now overflows it, which aborts the test binary.
 	let sent = thread::Builder::new()
-		.stack_size(2 << 20)
+		.stack_size(1 << 20)
 		.spawn(|| {
 			let mut app = TestApp::new();
 			open(&mut app, deep);

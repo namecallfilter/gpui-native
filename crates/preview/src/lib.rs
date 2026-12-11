@@ -10,9 +10,6 @@
 //! shadows, gradients, transforms and the runs of a text are not drawn, and a prop that a driven
 //! value moves keeps the value it was set to.
 //!
-//! A debug build of the engine takes more stack than the 1 MiB that Windows gives a main thread,
-//! so a preview runs on a spawned thread, as a test does and as Android runs the app.
-//!
 //! ```
 //! use gpui::prelude::*;
 //! use gpui::{Window, WindowOptions, div, rgb};
@@ -26,17 +23,12 @@
 //! 	}
 //! }
 //!
-//! let svg = std::thread::spawn(|| {
-//! 	let mut preview = Preview::new(200., 100.);
-//! 	preview
-//! 		.app()
-//! 		.update(|cx| cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Screen)))
-//! 		.expect("the app has no window yet");
-//! 	preview.svg()
-//! })
-//! .join()
-//! .expect("the preview does not panic");
-//! assert!(svg.contains(">Hello</text>"));
+//! let mut preview = Preview::new(200., 100.);
+//! preview
+//! 	.app()
+//! 	.update(|cx| cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Screen)))
+//! 	.expect("the app has no window yet");
+//! assert!(preview.svg().contains(">Hello</text>"));
 //! ```
 
 mod look;
