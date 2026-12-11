@@ -28,11 +28,10 @@ pub struct DoubleTapEvent {
 /// presses it, and a click on it runs the click listeners of the elements around it too. A touch is
 /// on the innermost click target under the finger, so a double tap on a button inside the element
 /// is none of the element's. A long press on a click target inside the element that takes none
-/// itself, such as a button, is the element's, unless an overlay or an element that
-/// [occludes](InteractiveElement::occlude) is between them. A text input
-/// takes its own long presses, which select its text. Only the listeners of the element that takes
-/// the gesture run, from the first added to the last, unless one of them calls
-/// [`App::stop_propagation`].
+/// itself and does not [occlude](InteractiveElement::occlude), such as a button, is the element's,
+/// unless an overlay or an element that occludes is between them. A text input takes its own long
+/// presses, which select its text. Only the listeners of the element that takes the gesture run,
+/// from the first added to the last, unless one of them calls [`App::stop_propagation`].
 pub trait GestureElement: InteractiveElement {
 	/// Bind the given callback to long presses of this element, or of a click target inside it
 	/// that takes none itself: a finger that stays down on it for the time that the user has set

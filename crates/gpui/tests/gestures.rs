@@ -92,7 +92,9 @@ fn buttons_in_long_pressable(cx: &mut Context<Gestures>) -> AnyElement {
 		.child(div().id("button").on_click(click("button click", cx)))
 		.child(
 			div()
+				.id("scrim")
 				.occlude()
+				.on_click(click("scrim click", cx))
 				.child(div().id("occluded").on_click(click("occluded click", cx))),
 		)
 		.child(overlay().child(div().id("overlaid").on_click(click("overlaid click", cx))))
@@ -203,7 +205,7 @@ fn a_long_press_on_a_button_that_takes_none_goes_to_the_element_around_it_that_d
 		"Create { node: NodeId(1), kind: Container }",
 		"SetProps { node: NodeId(1), props: [Set(Clickable(true)), Set(LongPressable(true))] }",
 		"Create { node: NodeId(2), kind: Container }",
-		"SetProps { node: NodeId(2), props: [Set(Occlude(true))] }",
+		"SetProps { node: NodeId(2), props: [Set(Clickable(true)), Set(Occlude(true))] }",
 		"Create { node: NodeId(3), kind: Container }",
 		"SetProps { node: NodeId(3), props: [Set(Clickable(true))] }",
 		"SetChildren { node: NodeId(2), children: [NodeId(3)] }",

@@ -190,7 +190,8 @@ struct Around<'update> {
 	/// the element's view can take.
 	focused_with: Nearest<'update>,
 	/// Whether an element around the element takes long presses, out to the overlay it is in or
-	/// the nearest one that occludes, which a long press on the element goes to if it takes none.
+	/// the nearest one that occludes, which a long press on the element goes to if it takes none
+	/// and does not occlude.
 	long_pressed_with: bool,
 }
 
@@ -1256,7 +1257,7 @@ impl Commit<'_> {
 				adjustable,
 			)
 			.with_dismissable(!listeners.dismiss_action.is_empty())
-			.with_taps(&listeners, around.long_pressed_with)
+			.with_taps(&listeners, around.long_pressed_with && !occludes)
 			.with_reports_layout(!listeners.layout.is_empty())
 			.with_safe_area_padding(safe_area_padding)
 			.with_touch_target(touch_target)
