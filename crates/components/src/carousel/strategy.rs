@@ -91,11 +91,21 @@ impl Strategy {
 
 	/// The scroll offsets, from 0 to `max_scroll`, at which to place `count` items for the host to
 	/// move them straight between: every [`SAMPLE`] dp where the keylines shift, as an item's place
-	/// curves there, and where an item's center crosses a keyline in between, where its place
-	/// turns.
+	/// curves there, where they shift from one step to the next, and where an item's center
+	/// crosses a keyline in between, where its place turns.
 	pub(super) fn samples(&self, count: usize, max_scroll: f32) -> Vec<f32> {
 		let (start, end) = self.shifts(max_scroll);
 		let mut samples = vec![0., max_scroll, start.min(max_scroll), end];
+		samples.extend(
+			self.start_points
+				.iter()
+				.map(|point| (start * (1. - point)).min(max_scroll)),
+		);
+		samples.extend(
+			self.end_points
+				.iter()
+				.map(|point| end + (max_scroll - end) * point),
+		);
 		let mut shifted = |from: f32, to: f32| {
 			let mut scroll = from;
 			while scroll < to {
@@ -396,5 +406,24 @@ mod tests {
 			WIDTH - large / 2.,
 			"the center of the last item",
 		);
+	}
+
+	#[test]
+	fn the_host_is_given_each_offset_that_an_item_settles_at_where_the_keylines_shift() {
+		let (width, spacing, count) = (360., 0., 3);
+		let keylines = keylines::multi_browse(width, 186., spacing, count, SMALL)
+			.expect("the carousel has a size");
+		let strategy = Strategy::new(keylines, width, spacing);
+		let max_scroll = float(count) * strategy.pitch() - spacing - width;
+		let samples = strategy.samples(count, max_scroll);
+		for index in 0..count {
+			let settled = strategy.snap_offset(index, count).clamp(0., max_scroll);
+			assert!(
+				samples
+					.iter()
+					.any(|&sample| (sample - settled).abs() < SAME),
+				"item {index} settles at {settled}, not in {samples:?}"
+			);
+		}
 	}
 }
