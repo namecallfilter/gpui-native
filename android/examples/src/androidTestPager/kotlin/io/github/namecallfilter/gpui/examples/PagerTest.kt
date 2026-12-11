@@ -3,6 +3,7 @@ package io.github.namecallfilter.gpui.examples
 import android.graphics.Rect
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertEquals
@@ -74,6 +75,24 @@ class PagerTest {
 			assertEquals("the last page is at the start of the pager", 0, page.left)
 			assertEquals("the last page has the pager to itself", listOf(Rect(0, 0, size.width, size.height)), onActivity(scenario) { slotsInSight(it) })
 			texts(scenario) { texts -> texts.any { it.text == "Page $last of $PAGES" } }
+		}
+	}
+
+	@Test
+	fun thePagerComesToRestWhenTheAppMovesItWhileItSettles() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val size = started(scenario, vertical = false)
+
+			// A pager let go of half way to the next page settles this way.
+			onActivity(scenario) { (list(it) as RecyclerView).smoothScrollBy(size.width / 2, 0) }
+			onActivity(scenario) { click(it, "Last") }
+
+			assertEquals("the last page is at the start of the pager", 0, settled(scenario, "Page ${PAGES - 1}").left)
+			assertEquals(
+				"the pager is at rest, so a touch on a page is not taken to stop it",
+				RecyclerView.SCROLL_STATE_IDLE,
+				onActivity(scenario) { (list(it) as RecyclerView).scrollState },
+			)
 		}
 	}
 

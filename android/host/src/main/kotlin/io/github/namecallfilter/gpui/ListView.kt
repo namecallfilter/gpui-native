@@ -712,6 +712,14 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		return max(-startOf(first), 0) / resources.displayMetrics.density
 	}
 
+	override fun stopScroll() {
+		super.stopScroll()
+		// A pager's `PagerSnapHelper` starts to settle it as `stopScroll` has it go idle, and `stopScroll` then cuts that
+		// short and leaves it settling, so the next touch would only stop it. The helper has seen no scroll since, so it
+		// leaves the pager idle the second time.
+		if (scrollState != SCROLL_STATE_IDLE) super.stopScroll()
+	}
+
 	override fun onScrollStateChanged(state: Int) {
 		super.onScrollStateChanged(state)
 		when (state) {
