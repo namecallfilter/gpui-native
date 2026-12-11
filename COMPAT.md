@@ -1,8 +1,8 @@
 # Compatibility with GPUI
 
-What code written for [GPUI](https://crates.io/crates/gpui) 0.2.2 can expect from this crate today. The crate
-is imported as `gpui`, so the same `use` lines work. This file is updated in the pull request that changes
-what it describes.
+What code written for [GPUI](https://crates.io/crates/gpui) 0.2.2 can expect from this crate today. An app
+depends on the `gpui-native` crate under the name `gpui`, as `gpui = { package = "gpui-native", ... }`, so the same
+`use` lines work. This file is updated in the pull request that changes what it describes.
 
 ## The same
 

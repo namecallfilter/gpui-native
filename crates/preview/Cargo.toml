@@ -1,6 +1,6 @@
 [package]
 name = "gpui-native-preview"
-version = "0.0.0"
+version.workspace = true
 description = "Draws a gpui-native app's screen as an SVG on a desktop, without Android."
 publish = false
 edition.workspace = true
@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-gpui = { package = "gpui-native", path = "../gpui", features = ["test-support"] }
+gpui = { workspace = true, features = ["test-support"] }
 gpui-native-layout.workspace = true
 gpui-native-wire.workspace = true
 

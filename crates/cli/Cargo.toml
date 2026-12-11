@@ -1,20 +1,22 @@
 [package]
 name = "gpui-native-cli"
-version = "0.0.0"
+version.workspace = true
 description = "`gpui-native new`, which makes a new gpui-native app."
 publish = false
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [[bin]]
 name = "gpui-native"
 path = "src/main.rs"
+doc = false
 
 [dependencies]
 anyhow.workspace = true
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "../gpui", features = ["test-support"] }
+gpui = { package = "gpui-native", path = "../gpui-native", features = ["test-support"] }
 gpui-native-wire.workspace = true
 
 [lints]

@@ -9,6 +9,9 @@ names the example that shows the whole thing working.
 `gpui-native new <path>` makes an app from [`crates/cli/template`](../crates/cli/template): a Rust `cdylib` in `src/lib.rs`
 and an Android app in `app/`.
 
+- The library depends on the `gpui-native` crate under the name `gpui`, which GPUI's macros expect. Its `components`
+  and `material-symbols` features add `gpui::components` and `gpui::material_symbols`, and `test-support` adds
+  `gpui::native::TestApp` for tests.
 - The library's `main` calls `Application::new().run(...)` and opens one window. `gpui::native::android_entry!(main)`
   names it as the entry point.
 - The manifest's `io.github.namecallfilter.gpui.library` meta-data names the library that `GpuiActivity` loads.

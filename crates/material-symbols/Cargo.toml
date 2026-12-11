@@ -1,13 +1,16 @@
 [package]
 name = "gpui-native-material-symbols"
-version = "0.0.0"
+version.workspace = true
 description = "Material Symbols icons for gpui-native apps, built into the app's library."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
-gpui = { package = "gpui-native", path = "../gpui" }
+gpui.workspace = true
 
 [lints]
 workspace = true

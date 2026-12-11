@@ -437,6 +437,35 @@ dependencies = [
 name = "gpui-native"
 version = "0.0.0"
 dependencies = [
+ "gpui-native-components",
+ "gpui-native-core",
+ "gpui-native-material-symbols",
+]
+
+[[package]]
+name = "gpui-native-cli"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "gpui-native",
+ "gpui-native-wire",
+]
+
+[[package]]
+name = "gpui-native-components"
+version = "0.0.0"
+dependencies = [
+ "futures-channel",
+ "gpui-native-core",
+ "gpui-native-layout",
+ "gpui-native-wire",
+ "percent-encoding",
+]
+
+[[package]]
+name = "gpui-native-core"
+version = "0.0.0"
+dependencies = [
  "android_logger",
  "anyhow",
  "async-task",
@@ -467,26 +496,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-native-cli"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "gpui-native",
- "gpui-native-wire",
-]
-
-[[package]]
-name = "gpui-native-components"
-version = "0.0.0"
-dependencies = [
- "futures-channel",
- "gpui-native",
- "gpui-native-layout",
- "gpui-native-wire",
- "percent-encoding",
-]
-
-[[package]]
 name = "gpui-native-layout"
 version = "0.0.0"
 dependencies = [
@@ -499,7 +508,7 @@ dependencies = [
 name = "gpui-native-material-symbols"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
+ "gpui-native-core",
 ]
 
 [[package]]
@@ -507,7 +516,7 @@ name = "gpui-native-preview"
 version = "0.0.0"
 dependencies = [
  "counter",
- "gpui-native",
+ "gpui-native-core",
  "gpui-native-layout",
  "gpui-native-wire",
  "resvg",
@@ -517,7 +526,7 @@ dependencies = [
 name = "gpui-native-video"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
+ "gpui-native-core",
  "gpui-native-wire",
  "serde",
 ]
@@ -526,7 +535,7 @@ dependencies = [
 name = "gpui-native-webview"
 version = "0.0.0"
 dependencies = [
- "gpui-native",
+ "gpui-native-core",
  "gpui-native-wire",
  "serde",
 ]

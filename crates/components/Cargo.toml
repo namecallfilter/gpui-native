@@ -1,18 +1,21 @@
 [package]
 name = "gpui-native-components"
-version = "0.0.0"
+version.workspace = true
 description = "Material 3 Expressive components for gpui-native apps."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 futures-channel.workspace = true
-gpui = { package = "gpui-native", path = "../gpui" }
+gpui.workspace = true
 percent-encoding.workspace = true
 
 [dev-dependencies]
-gpui = { package = "gpui-native", path = "../gpui", features = ["test-support"] }
+gpui = { workspace = true, features = ["test-support"] }
 gpui-native-layout.workspace = true
 gpui-native-wire.workspace = true
 

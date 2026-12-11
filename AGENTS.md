@@ -2,7 +2,8 @@
 
 ## Repo Layout
 
-- `crates/gpui` — core Rust UI engine, reconciler, and JNI bridge
+- `crates/gpui-native` — `gpui-native`, the crate apps depend on as `gpui`: re-exports the engine, with `components`, `material-symbols` and `test-support` features
+- `crates/gpui` — `gpui-native-core`: core Rust UI engine, reconciler, and JNI bridge
 - `crates/layout` — Taffy layout wrapper
 - `crates/wire` — Rust <-> Android wire protocol
 - `crates/components` — Material 3 UI components

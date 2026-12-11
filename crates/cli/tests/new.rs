@@ -38,9 +38,9 @@ fn makes_an_app_named_after_its_directory_that_uses_this_checkout() {
 	assert_eq!(
 		gpui.canonicalize().expect("the path exists"),
 		Path::new(env!("CARGO_MANIFEST_DIR"))
-			.join("../gpui")
+			.join("../gpui-native")
 			.canonicalize()
-			.expect("the engine's crate exists")
+			.expect("the gpui-native crate exists")
 	);
 	assert!(read("Cargo.toml").contains("name = \"my-app\""));
 	assert!(read("app/build.gradle.kts").contains("cargoPackage = \"my-app\""));
