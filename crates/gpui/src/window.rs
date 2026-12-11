@@ -366,8 +366,9 @@ impl Window {
 	/// refuse to focus the view, and moves focus as the user acts, and the window then follows
 	/// what the host says has focus.
 	///
-	/// In touch mode Android focuses only a view that a touch can focus, which no element is yet.
-	/// With a keyboard in use it focuses any element that tracks a handle or is clickable.
+	/// In touch mode Android focuses only a view that a touch can focus, which only the views of a
+	/// text input and of an overlay that tracks a handle are. With a keyboard in use it focuses any
+	/// element that tracks a handle or is clickable.
 	///
 	/// When the element that has focus is removed, nothing has focus. When it is shown by a new
 	/// view, such as after the Activity is created again, that view is focused.
