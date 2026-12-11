@@ -496,6 +496,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-native-webview"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-wire",
+ "serde",
+]
+
+[[package]]
 name = "gpui-native-wire"
 version = "0.0.0"
 
@@ -1488,6 +1497,14 @@ checksum = "b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403"
 dependencies = [
  "same-file",
  "winapi-util",
+]
+
+[[package]]
+name = "webview"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-webview",
 ]
 
 [[package]]

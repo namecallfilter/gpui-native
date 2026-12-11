@@ -17,6 +17,7 @@ import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -43,6 +44,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.BitSet
 import kotlin.math.max
+import org.json.JSONObject
 
 /**
  * Shows the app of the library that [load] loads, with an Android view for every node the app
@@ -1783,6 +1785,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				entry == Wire.PROP_END -> {
 					// A prop that changes along with the node's transitions moves by the ones it had before.
 					props.applyTransitions()
+					(nodes[node] as? NativeSlotView)?.show()
 					if (inParent && parents.indexOfKey(node) >= 0) keepViewsIn(parents[node])
 					return
 				}
@@ -3035,7 +3038,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun nativeViewName(value: String) {
-			(view as? NativeSlotView)?.name(value)
+			(view as? NativeSlotView)?.name = value
+		}
+
+		override fun nativeViewArguments(value: String) {
+			(view as? NativeSlotView)?.arguments = value
 		}
 
 		override fun displayList(value: Wire.DisplayList) {
@@ -3218,29 +3225,36 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		/** The factories of native views, by the name each is registered as. They belong to the main thread. */
-		private val nativeViews = HashMap<String, (Context) -> View>()
+		private val nativeViews = HashMap<String, NativeViewFactory<*>>()
 
 		/**
 		 * Registers [factory] as the one that makes the view of each `native_view(name)` element the app shows,
 		 * replacing a factory registered as [name] before. Register factories on the main thread before a view shows
-		 * the app, such as in `Application.onCreate`.
+		 * the app, such as in `Application.onCreate` or a [GpuiPlugin].
 		 *
-		 * The host calls [factory] with the `Context` of the view that shows the app, which is its Activity's, each
-		 * time it makes the view of such an element: when the element is first shown, again for each new Activity,
-		 * and for a row of a list that comes back after the list let go of it. The view belongs to the host from then
-		 * on, so what the app keeps across views, such as a video player, it keeps outside of them.
+		 * The host calls [NativeViewFactory.create] with the `Context` of the view that shows the app, which is its
+		 * Activity's, each time it makes the view of such an element: when the element is first shown, again for each
+		 * new Activity, and for a row of a list that comes back after the list let go of it. The view belongs to the
+		 * host from then on, so what the app keeps across views, such as a video player, it keeps outside of them.
 		 */
-		fun registerNativeView(name: String, factory: (Context) -> View) {
+		fun registerNativeView(name: String, factory: NativeViewFactory<*>) {
 			nativeViews[name] = factory
 		}
 
-		/** A view that the factory registered as [name] makes for [context]. */
-		internal fun nativeView(name: String, context: Context): View {
-			val factory = checkNotNull(nativeViews[name]) {
-				"the app shows a native view named \"$name\" and no factory is registered as \"$name\": register one " +
-					"with GpuiView.registerNativeView before the app shows it"
-			}
-			return factory(context)
+		/** Registers [factory] as [registerNativeView] does a [NativeViewFactory] that takes no arguments. */
+		fun registerNativeView(name: String, factory: (Context) -> View) = registerNativeView(
+			name,
+			object : NativeViewFactory<View> {
+				override fun create(context: Context) = factory(context)
+
+				override fun update(view: View, arguments: JSONObject) = Unit
+			},
+		)
+
+		/** The factory registered as [name]. */
+		internal fun nativeViewFactory(name: String): NativeViewFactory<*> = checkNotNull(nativeViews[name]) {
+			"the app shows a native view named \"$name\" and no factory is registered as \"$name\": register one " +
+				"with GpuiView.registerNativeView before the app shows it"
 		}
 
 		private const val LIBRARY = "io.github.namecallfilter.gpui.library"
@@ -3252,13 +3266,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		 * <meta-data android:name="io.github.namecallfilter.gpui.library" android:value="hello" />
 		 * ```
 		 *
+		 * It registers the plugins that the manifest names, as [GpuiPlugin] says.
+		 *
 		 * The app starts when the first view is attached to a window, or at the first [GpuiHost.callApp].
 		 * [GpuiActivity] calls this; an app that puts a [GpuiView] in its own activity calls it before the
 		 * view is shown.
 		 */
 		fun load(context: Context) {
 			val application = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
-			val name = checkNotNull(application.metaData?.getString(LIBRARY)) {
+			val metaData = application.metaData ?: Bundle.EMPTY
+			val name = checkNotNull(metaData.getString(LIBRARY)) {
 				"the manifest gives its application no `$LIBRARY` meta-data naming the app's library"
 			}
 			System.loadLibrary(name)
@@ -3267,6 +3284,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				"lib$name.so speaks version $version of the wire format and this host speaks version " +
 					"${Wire.VERSION}: build both from the same release of gpui-native"
 			}
+			Plugins.register(context, metaData)
 		}
 	}
 }

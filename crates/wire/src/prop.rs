@@ -480,6 +480,10 @@ props! {
 	/// How far inside the top and bottom edges of the area that
 	/// [`AnchorSide`](Self::AnchorSide) says an anchored overlay's content is kept, in dp.
 	OverlayEdgeMarginY = 507 => f32 = 0.,
+	/// What the host gives the factory of a native view node's view, as the text of a JSON object,
+	/// when it makes the view and each time the arguments change. An empty one is an object with no
+	/// members.
+	NativeViewArguments = 508 => &'text str = "",
 	/// What an accessibility service reads for the node in place of what is in it. An empty one is
 	/// none, and the service reads what is in the node.
 	AccessibilityLabel = 600 => &'text str = "",

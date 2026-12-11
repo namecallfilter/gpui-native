@@ -7,3 +7,5 @@
 }
 # Android makes the fragment again by name.
 -keep class io.github.namecallfilter.gpui.ResultFragment { <init>(); }
+# The host makes each plugin that the manifest names by its name.
+-keep class * implements io.github.namecallfilter.gpui.GpuiPlugin { public <init>(); }

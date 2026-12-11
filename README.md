@@ -29,7 +29,8 @@ a service can set and sample text that scrolls in a box that is a slider of the 
 `examples/video` is a video that the app's own Android code plays in a Media3
 `PlayerView` that it makes for a native view, at a size that the app changes, with a poster that
 takes its place, a frame that goes around it when the app says, a caption that a keyboard can
-focus, picture-in-picture and a media session, `examples/measure` is a box and the rows of a list that say the frames they are laid out in,
+focus, picture-in-picture and a media session, `examples/webview` is a page in the `WebView` of the
+`plugins/webview` plugin, which buttons above it change, `examples/measure` is a box and the rows of a list that say the frames they are laid out in,
 with buttons that widen and narrow a sidebar beside the box and that stop and start its measuring,
 `examples/visibility` is a box that a button hides and shows again,
 `examples/input` is a message that the keyboard sends, a password whose action key moves on to the
@@ -228,6 +229,11 @@ library that Cargo built:
 ```sh
 llvm-symbolizer --obj=target/aarch64-linux-android/release/libapp.so 0x1a2b
 ```
+
+## Plugins
+
+A plugin brings an Android view or service to apps as a Rust crate and an Android library that ship together, as
+`plugins/webview` brings a `WebView`. [PLUGINS.md](PLUGINS.md) describes how one is made and used.
 
 [COMPAT.md](COMPAT.md) has the rest.
 

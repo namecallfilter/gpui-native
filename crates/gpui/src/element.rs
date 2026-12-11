@@ -143,10 +143,12 @@ pub(crate) enum NodeElement {
 		path: Option<SharedString>,
 	},
 	TextInput(Box<TextInput>),
-	/// A view that the factory the app registered as `name` makes on the host.
+	/// A view that the factory the app registered as `name` makes on the host, which the host gives
+	/// the JSON object `arguments`.
 	NativeView {
 		interactivity: Interactivity,
 		name: SharedString,
+		arguments: SharedString,
 	},
 	/// An overlay, whose children the host shows in a layer above the window's content.
 	Overlay(Overlay),

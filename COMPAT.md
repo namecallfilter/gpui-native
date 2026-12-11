@@ -1201,9 +1201,14 @@ features and font fallbacks.
 - **Native views**, which GPUI lacks, are made by the app's own Android code: `gpui::native::native_view(name)`
   shows the view that the factory registered as `name` makes, as a video player is shown.
   - The app registers a factory with `GpuiView.registerNativeView(name) { context -> view }` on the main
-    thread before a view shows the app, as in `Application.onCreate`. A factory registered as a name that has
-    one replaces it for the views made after. The host fails with an error that names a name with no factory,
-    and shows no view for an empty name.
+    thread before a view shows the app, as in `Application.onCreate` or a plugin's `GpuiPlugin`, as
+    [PLUGINS.md](PLUGINS.md) says. A factory registered as a name that has one replaces it for the views made
+    after. The host fails with an error that names a name with no factory, and shows no view for an empty name.
+  - `NativeView::arguments` gives the view a JSON object, which a `NativeViewFactory` registered in place of
+    the function gets in `update`: once after it makes each view, with an object with no members if the
+    element gives none, and again each time the element gives other arguments. The host gives them to the
+    view after it has set all the element's props of a render, with the view of a new name made first.
+    Arguments that are not a JSON object panic.
   - The host calls the factory with the Activity's `Context` when it makes the element's view: when the
     element is first shown, again in each new Activity, and for a row of a list that comes back after the list
     let go of it. `GpuiActivity` is a `ComponentActivity`, so the view finds the Activity's lifecycle, saved state

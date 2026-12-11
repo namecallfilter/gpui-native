@@ -215,6 +215,7 @@ internal object Wire {
 		const val OVERLAY_ORDER = 505
 		const val OVERLAY_EDGE_MARGIN_X = 506
 		const val OVERLAY_EDGE_MARGIN_Y = 507
+		const val NATIVE_VIEW_ARGUMENTS = 508
 		const val ACCESSIBILITY_LABEL = 600
 		const val ACCESSIBILITY_ROLE = 601
 		const val CHECKED = 602
@@ -1351,6 +1352,7 @@ internal object Wire {
 		abstract fun overlayOrder(value: Int)
 		abstract fun overlayEdgeMarginX(value: Float)
 		abstract fun overlayEdgeMarginY(value: Float)
+		abstract fun nativeViewArguments(value: String)
 		abstract fun accessibilityLabel(value: String)
 		abstract fun accessibilityRole(value: Int?)
 		abstract fun checked(value: Int?)
@@ -1518,6 +1520,7 @@ internal object Wire {
 				PropId.OVERLAY_ORDER -> overlayOrder(buffer.getInt())
 				PropId.OVERLAY_EDGE_MARGIN_X -> overlayEdgeMarginX(buffer.getFloat())
 				PropId.OVERLAY_EDGE_MARGIN_Y -> overlayEdgeMarginY(buffer.getFloat())
+				PropId.NATIVE_VIEW_ARGUMENTS -> nativeViewArguments(readString(buffer))
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel(readString(buffer))
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
 				PropId.CHECKED -> checked(if (buffer.get().toInt() != 0) buffer.get().toInt() else null)
@@ -1688,6 +1691,7 @@ internal object Wire {
 				PropId.OVERLAY_ORDER -> overlayOrder(0)
 				PropId.OVERLAY_EDGE_MARGIN_X -> overlayEdgeMarginX(0.0f)
 				PropId.OVERLAY_EDGE_MARGIN_Y -> overlayEdgeMarginY(0.0f)
+				PropId.NATIVE_VIEW_ARGUMENTS -> nativeViewArguments("")
 				PropId.ACCESSIBILITY_LABEL -> accessibilityLabel("")
 				PropId.ACCESSIBILITY_ROLE -> accessibilityRole(null)
 				PropId.CHECKED -> checked(null)
@@ -1857,6 +1861,7 @@ internal object Wire {
 			overlayOrder(0)
 			overlayEdgeMarginX(0.0f)
 			overlayEdgeMarginY(0.0f)
+			nativeViewArguments("")
 			accessibilityLabel("")
 			accessibilityRole(null)
 			checked(null)

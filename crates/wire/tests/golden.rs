@@ -888,6 +888,24 @@ fn a_native_view_is_kind_8_and_its_name_is_prop_500() {
 }
 
 #[test]
+fn the_arguments_of_a_native_view_are_prop_508() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(NodeId(3), [PropChange::Set(Prop::NativeViewArguments(
+		"{}",
+	))]);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0xfc, 0x01, 2, 0, 0, 0, b'{', b'}',
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(NativeViewArguments(\"{}\"))] }",
+	]);
+}
+
+#[test]
 fn autofill_hints_are_prop_233() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(NodeId(3), [PropChange::Set(Prop::AutofillHints(

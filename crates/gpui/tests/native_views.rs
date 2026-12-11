@@ -8,6 +8,7 @@ use batches::batches;
 use gpui::native::{AttachmentId, Environment, HostEvent, NodeId, TestApp, native_view};
 use gpui::prelude::*;
 use gpui::{AnyElement, div, px, uniform_list};
+use serde::Serialize;
 
 type Build = fn() -> AnyElement;
 
@@ -69,6 +70,52 @@ fn a_native_view_given_another_name_is_sent_it() {
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(0), props: [Set(NativeViewName(\"camera\"))] }"
 	]]);
+}
+
+#[derive(Serialize)]
+struct Video {
+	url: &'static str,
+}
+
+/// The `player` view of the video at `url`.
+fn video(url: &'static str) -> AnyElement {
+	native_view("player")
+		.arguments(&Video { url })
+		.into_any_element()
+}
+
+#[test]
+fn a_native_view_is_sent_its_arguments_as_a_json_object() {
+	assert_eq!(shown(|| video("a.mp4")), [
+		"Create { node: NodeId(0), kind: NativeView }",
+		"SetProps { node: NodeId(0), props: [Set(NativeViewName(\"player\")), \
+		 Set(NativeViewArguments(\"{\\\"url\\\":\\\"a.mp4\\\"}\"))] }",
+		"SetRoot { node: NodeId(0) }",
+	]);
+}
+
+#[test]
+fn a_native_view_is_sent_only_arguments_that_changed() {
+	let mut app = TestApp::new();
+	let screen = support::open(&mut app, || video("a.mp4"));
+	app.take_batches();
+
+	support::show(&mut app, &screen, || video("a.mp4"));
+	assert!(
+		batches(&mut app).concat().is_empty(),
+		"the same arguments are not sent again"
+	);
+
+	support::show(&mut app, &screen, || video("b.mp4"));
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(0), props: [Set(NativeViewArguments(\"{\\\"url\\\":\\\"b.mp4\\\"}\"))] }"
+	]]);
+}
+
+#[test]
+#[should_panic(expected = "are a JSON object, not 3")]
+fn arguments_that_are_not_a_json_object_panic() {
+	let _ = native_view("player").arguments(&3);
 }
 
 #[test]

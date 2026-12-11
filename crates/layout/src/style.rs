@@ -96,7 +96,8 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::Hint(_)
 		| Prop::MultiLine(_)
 		| Prop::InputType(_)
-		| Prop::NativeViewName(_) => return Effect::Content,
+		| Prop::NativeViewName(_)
+		| Prop::NativeViewArguments(_) => return Effect::Content,
 		Prop::ImageSource(_) => return Effect::Image,
 		Prop::SafeAreaPadding(pads) => return Effect::SafeArea(pads),
 		Prop::AvoidKeyboard(avoids) => return Effect::Keyboard(avoids),
