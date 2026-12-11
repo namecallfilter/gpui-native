@@ -22,6 +22,8 @@ pub(crate) enum Effect {
 	Keyboard(bool),
 	/// The prop says whether the node's border is an overlay, which takes no room.
 	BorderOverlay(bool),
+	/// The prop says which way a list lays its rows out.
+	ListAxis(wire::Axis),
 }
 
 /// Sets `prop` in `style` if it is a layout prop, and says which kind of prop it is.
@@ -99,6 +101,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		Prop::SafeAreaPadding(pads) => return Effect::SafeArea(pads),
 		Prop::AvoidKeyboard(avoids) => return Effect::Keyboard(avoids),
 		Prop::BorderOverlay(overlays) => return Effect::BorderOverlay(overlays),
+		Prop::ListAxis(axis) => return Effect::ListAxis(axis),
 		Prop::Background(_)
 		| Prop::BackgroundGradient(_)
 		| Prop::ClipShape(_)
@@ -114,6 +117,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::PointerEvents(_)
 		| Prop::ListAlignment(_)
 		| Prop::RowHeightEstimate(_)
+		| Prop::ListLanes(_)
 		| Prop::TextAlign(_)
 		| Prop::Underline(_)
 		| Prop::Strikethrough(_)

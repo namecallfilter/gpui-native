@@ -23,6 +23,7 @@ use crate::value::{
 	ListAlignment, ObjectFit, Overflow, PointerEvents, Position, Rgba, TextAlign, Value,
 };
 use crate::value_ids::ValueIds;
+use crate::value_source::Axis;
 
 /// Declares every prop once: its name, its id on the wire, the type of its value and its default.
 macro_rules! props {
@@ -511,9 +512,16 @@ props! {
 	/// show the prop given that length: a change of it moves under the prop's transition. Until
 	/// then, and while the frame is not one the prop can follow, the prop shows its own value.
 	FrameLengths = 615 => FrameLengths<'text> = FrameLengths::NONE,
-	/// The height in dp of the blank that a list shows for a row whose node the host does not
-	/// have, until the list has laid out a row with its node. Only a list reads it.
+	/// The length in dp along the list of the blank that a list shows for a row whose node the host
+	/// does not have, until the list has laid out a row with its node. Only a list reads it.
 	RowHeightEstimate = 616 => f32 = 48.,
+	/// Which way a list lays its rows out, one after another, and scrolls. A horizontal list lays
+	/// them out from the side that a line of text starts at. Only a list reads it.
+	ListAxis = 617 => Axis = Axis::Vertical,
+	/// How many lanes a list lays its rows out in, side by side across it, which share its width,
+	/// or its height if it is horizontal, evenly. The rows fill a line of the lanes at a time, in
+	/// order, and each line is as long along the list as its longest row. Only a list reads it.
+	ListLanes = 618 => u16 = 1,
 }
 
 pub(crate) const END: u16 = 0;

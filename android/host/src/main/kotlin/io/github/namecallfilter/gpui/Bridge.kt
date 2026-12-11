@@ -368,12 +368,12 @@ internal object Bridge {
 	external fun nativeLayout(width: Float, height: Float, host: GpuiView, frames: FloatArray)
 
 	/**
-	 * Lays out [row], a node that shows a row of a list, and the nodes in it, in a space [width] pixels
-	 * wide and as tall as what the row shows. The host is told of the layout as [nativeLayout] tells it.
-	 * Returns the height in pixels that the row and its margins take in the list.
+	 * Lays out [row], a node that shows a row of a list, and the nodes in it, in a space [across] pixels
+	 * long across the list and as long along it as what the row shows. The host is told of the layout as
+	 * [nativeLayout] tells it. Returns the length in pixels that the row and its margins take along the list.
 	 */
 	@JvmStatic
-	external fun nativeLayoutRow(row: Int, width: Float, host: GpuiView, frames: FloatArray): Float
+	external fun nativeLayoutRow(row: Int, across: Float, host: GpuiView, frames: FloatArray): Float
 
 	/** Tells the app that the method that [request] called returned [value], which is JSON. */
 	@JvmStatic

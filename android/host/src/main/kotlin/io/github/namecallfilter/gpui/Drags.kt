@@ -612,11 +612,13 @@ private fun fromHost(view: View): Matrix? {
 }
 
 /**
- * Whether [view] scrolls content up and down and tells the views around it of each scroll: a list whether or not its
- * rows fill it, as it does then too, and a vertical scroll container whose content is taller than it.
+ * Whether [view] scrolls content up and down and tells the views around it of each scroll: a list that is not
+ * horizontal whether or not its rows fill it, as it does then too, and a vertical scroll container whose content is
+ * taller than it.
  */
 private fun scrollsUpAndDown(view: View) =
-	view is ListView || view is ScrollYView && (view.canScrollVertically(1) || view.canScrollVertically(-1))
+	view is ListView && !view.horizontal ||
+		view is ScrollYView && (view.canScrollVertically(1) || view.canScrollVertically(-1))
 
 /**
  * The number that a drag from [min] to [max] that follows position puts its value at when the finger is [along] pixels

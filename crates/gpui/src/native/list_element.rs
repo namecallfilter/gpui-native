@@ -1,12 +1,16 @@
+use gpui_native_wire as wire;
+
 use crate::Pixels;
 use crate::element::seal::Sealed;
 
-/// What this engine adds to [`list`](crate::list) and [`uniform_list`](crate::uniform_list): how
-/// tall a blank is that the list shows for an item whose views have yet to come.
+/// What this engine adds to [`list`](crate::list) and [`uniform_list`](crate::uniform_list): which
+/// way the list lays its items out, in how many lanes, and how long a blank is that the list shows
+/// for an item whose views have yet to come.
 pub trait ListElement: Sealed {
-	/// Have the list show a blank `height` tall for each item whose views have yet to come, until
-	/// it has laid out an item with its views. From then on a blank is as tall as the items the
-	/// list shows are on average. The default is 48 dp.
+	/// Have the list show a blank `height` tall, or `height` wide if the list is
+	/// [horizontal](Self::horizontal), for each item whose views have yet to come, until it has
+	/// laid out an item with its views. From then on a blank is as long as the items the list
+	/// shows are on average. The default is 48 dp.
 	///
 	/// # Panics
 	///
@@ -14,4 +18,61 @@ pub trait ListElement: Sealed {
 	/// item in sight at once.
 	#[must_use]
 	fn row_height_estimate(self, height: Pixels) -> Self;
+
+	/// Have the list lay its items out side by side and scroll sideways, from the side that a line
+	/// of text starts at in the user's locale: the first item is at the right in a right-to-left
+	/// locale. Each item is laid out in the height of the list, which its style can take with
+	/// `h_full`, and is as wide as its content unless its style gives it a width.
+	#[must_use]
+	fn horizontal(self) -> Self;
+
+	/// Have the list lay its items out in `lanes` columns, or rows if it is
+	/// [horizontal](Self::horizontal), which share its width, or its height, evenly. The items
+	/// fill a line of the lanes at a time, in order, each at the start of its lane, and each line
+	/// is as tall, or as wide, as its tallest item. The default is one lane.
+	///
+	/// # Panics
+	///
+	/// Panics if `lanes` is zero. When the list is rendered, panics if it has more than one lane
+	/// and its [`ListState`](crate::ListState) aligns it to its bottom: Android lays the lines of
+	/// lanes out only from the start.
+	#[must_use]
+	fn lanes(self, lanes: u16) -> Self;
+}
+
+/// How a list lays its items out, as its [`ListElement`] methods set it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ListLayout {
+	/// The length along the list of a blank item until the list has laid out an item, if not
+	/// the default.
+	pub(crate) row_height_estimate: Option<Pixels>,
+	pub(crate) axis: wire::Axis,
+	pub(crate) lanes: u16,
+}
+
+impl ListLayout {
+	/// See [`ListElement::row_height_estimate`].
+	pub(crate) fn estimate(&mut self, height: Pixels) {
+		assert!(
+			height > Pixels::ZERO,
+			"a row height estimate is more than zero"
+		);
+		self.row_height_estimate = Some(height);
+	}
+
+	/// See [`ListElement::lanes`].
+	pub(crate) fn lanes(&mut self, lanes: u16) {
+		assert!(lanes > 0, "a list has at least one lane");
+		self.lanes = lanes;
+	}
+}
+
+impl Default for ListLayout {
+	fn default() -> Self {
+		Self {
+			row_height_estimate: None,
+			axis: wire::Axis::Vertical,
+			lanes: 1,
+		}
+	}
 }

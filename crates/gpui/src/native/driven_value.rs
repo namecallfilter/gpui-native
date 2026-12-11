@@ -166,8 +166,9 @@ impl DrivenValue {
 	}
 
 	/// A value that the host moves by each distance, in logical pixels, that a list that shows
-	/// `list` scrolls, whether or not the app thread is free: up as the list's items move up, and
-	/// down as they move back, kept in `range`. It starts at the start of `range`.
+	/// `list` scrolls, whether or not the app thread is free: up as the list's items move up, or
+	/// toward its start if it is [horizontal](super::ListElement::horizontal), and down as they
+	/// move back, kept in `range`. It starts at the start of `range`.
 	///
 	/// The user's scrolls move it, as do those that accessibility services make and those that
 	/// bring a focused view into sight. A [`scroll_to`](ListState::scroll_to) of the state does
@@ -188,8 +189,10 @@ impl DrivenValue {
 	}
 
 	/// A value that the host keeps at how far, in logical pixels, the items of a list that shows
-	/// `list` have scrolled up from where the first of them is at the list's top, on every frame
-	/// the list scrolls or is laid out, whether or not the app thread is free.
+	/// `list` have scrolled up from where the first of them is at the list's top, or toward its
+	/// start from where the first is at its start if it is
+	/// [horizontal](super::ListElement::horizontal), on every frame the list scrolls or is laid
+	/// out, whether or not the app thread is free.
 	///
 	/// The value is exact while the list has its first item in sight, and is [`f32::MAX`] while
 	/// it has only later items in sight, as an app that observes it is told too. So it is for

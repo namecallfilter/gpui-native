@@ -931,16 +931,20 @@ impl Commit<'_> {
 				interactivity,
 				rows,
 				render,
-				row_height_estimate,
+				layout,
 			} => {
 				let (alignment, link) = match &rows {
 					RowCount::Fixed(_) => (ListAlignment::Top, NamedValues::default()),
 					RowCount::Tracked(state) => (state.alignment(), state.scroll_link()),
 				};
+				assert!(
+					layout.lanes == 1 || alignment == ListAlignment::Top,
+					"a list aligned to its bottom has one lane"
+				);
 				let aligned = |props: NodeProps, _: &TextStyle| {
 					props
 						.with_list_alignment(alignment)
-						.with_row_height_estimate(row_height_estimate)
+						.with_list_layout(layout)
 						.with_scroll_link(link)
 				};
 				let made = self.interactive(existing, kind, interactivity, aligned, text, around);
@@ -1402,9 +1406,9 @@ impl Commit<'_> {
 	fn reconcile_rows(
 		&mut self, id: NodeId, rows: RowCount, mut render: RenderRows, inherited: Inherited<'_>,
 	) {
-		let height = self.window.viewport_size().height;
+		let window = self.window.viewport_size();
 		let node = self.nodes.get_mut(id);
-		let in_sight = list::rows_in_sight(height, node.props.row_height_estimate());
+		let in_sight = list::rows_in_sight(window, node.props.list());
 		let list = node.list_mut();
 		list.splice(id, rows, in_sight, self.removed, self.writer);
 		// Nothing reads the rows of the list while they are rendered: what is placed is in them.

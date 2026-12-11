@@ -1,0 +1,16 @@
+[package]
+name = "lanes"
+version = "0.0.0"
+description = "A gpui-native app with a list of cards that scrolls sideways and a grid of tiles in three lanes."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+
+[lints]
+workspace = true

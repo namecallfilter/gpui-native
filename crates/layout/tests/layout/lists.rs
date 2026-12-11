@@ -1,7 +1,7 @@
 //! A list is laid out without its rows, and each row on its own.
 
 use gpui_native_layout::{ApplyError, LayoutTree};
-use gpui_native_wire::{Display, Length, NodeId, NodeKind, Position, Prop};
+use gpui_native_wire::{Axis, Display, Length, NodeId, NodeKind, Position, Prop};
 
 use crate::support::{
 	LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, text, try_apply,
@@ -80,6 +80,32 @@ fn a_row_is_inside_its_margins_and_takes_them_in_the_list() {
 	assert_eq!(
 		height, 42.,
 		"the row takes its height and its top and bottom margins"
+	);
+}
+
+#[test]
+fn a_row_of_a_horizontal_list_is_laid_out_in_the_height_it_is_given_and_takes_its_width() {
+	let mut tree = list(100, 0);
+	apply(&mut tree, |writer| {
+		set(writer, 0, [Prop::ListAxis(Axis::Horizontal)]);
+		writer.create(NodeId(3), NodeKind::Text);
+		children(writer, 1, [3]);
+		set(writer, 1, [
+			Prop::Height(Length::Fraction(1.)),
+			Prop::MarginLeft(Length::Dp(5.)),
+			Prop::MarginRight(Length::Dp(7.)),
+		]);
+	});
+
+	let width = tree.compute_row(NodeId(1), 120., text(4.));
+	assert_eq!(
+		frames(&tree),
+		[[5., 0., 40., 120.], [0., 0., 40., LINE]],
+		"the row is as wide as its text on one line, and its height is out of the one it is given"
+	);
+	assert_eq!(
+		width, 52.,
+		"the row takes its width and its left and right margins"
 	);
 }
 

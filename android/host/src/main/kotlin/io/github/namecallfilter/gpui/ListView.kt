@@ -9,6 +9,7 @@ import android.util.SparseArray
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.ViewCompat
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlin.math.max
@@ -76,16 +77,24 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	private var toldOffset = 0
 	private var toldAtStart = true
 
-	/** The height of a blank for a row without a node until the list has laid out a row with its node. */
+	/** The length along the list of a blank for a row without a node until the list has laid out a row with its node. */
 	private var estimate = 1
 
-	/** The height of the blank that was last shown for a row without a node, or 0 until a row had its node. */
+	/** The length of the blank that was last shown for a row without a node, or 0 until a row had its node. */
 	private var measured = 0
 
-	/** The height the list was last laid out at. */
-	private var laidOutHeight = 0
+	/** The length along it that the list was last laid out at. */
+	private var laidOutLength = 0
 
-	private val rowLayout = object : LinearLayoutManager(context) {
+	/** Whether the list lays its rows out side by side, from where a line of text starts, and scrolls sideways. */
+	var horizontal = false
+		private set
+
+	/** How many lanes the list lays its rows out in, side by side across it. */
+	private var lanes = 1
+
+	/** Lays the rows out in one lane, from either end: `GridLayoutManager` lays them out only from the start. */
+	private val line = object : LinearLayoutManager(context) {
 		override fun onLayoutChildren(recycler: Recycler, state: State) {
 			place()
 			super.onLayoutChildren(recycler, state)
@@ -93,17 +102,33 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 		override fun onLayoutCompleted(state: State) {
 			super.onLayoutCompleted(state)
-			laidOutHeight = this@ListView.height
-			target.laidOut(count) { rows[it] != null }
+			laidOut()
 		}
 	}
+
+	/** Lays the rows out in more than one lane, which the app gives only a list that starts at its first row. */
+	private val grid = object : GridLayoutManager(context, 2) {
+		override fun onLayoutChildren(recycler: Recycler, state: State) {
+			place()
+			super.onLayoutChildren(recycler, state)
+		}
+
+		override fun onLayoutCompleted(state: State) {
+			super.onLayoutCompleted(state)
+			laidOut()
+		}
+	}
+
+	private var rowLayout: LinearLayoutManager = line
 
 	private val slots = object : Adapter<Slot>() {
 		override fun getItemCount(): Int = count
 
 		override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Slot {
 			val view = RowView(context, this@ListView, host)
-			view.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+			// A slot takes its length across the list from the size it is measured with, whichever way the list lays
+			// its rows out.
+			view.layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
 			return Slot(view)
 		}
 
@@ -137,7 +162,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		// row and out of the list. Such a slot is not laid out with the rest, so it would come back
 		// showing its row as it was laid out last.
 		setItemViewCacheSize(0)
-		rowLayout.isItemPrefetchEnabled = false
+		line.isItemPrefetchEnabled = false
+		grid.isItemPrefetchEnabled = false
 	}
 
 	/**
@@ -145,7 +171,29 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * at its first row, or at its last if it is aligned to its bottom.
 	 */
 	fun align(alignment: Int) {
-		rowLayout.stackFromEnd = alignment == Wire.ListAlignment.BOTTOM
+		line.stackFromEnd = alignment == Wire.ListAlignment.BOTTOM
+	}
+
+	/** Lays the rows out one after another along [axis], a `Wire.Axis`. */
+	fun orient(axis: Int) {
+		horizontal = axis == Wire.Axis.HORIZONTAL
+		arrange()
+	}
+
+	/** Lays the rows out in [lanes] lanes, side by side across the list. */
+	fun lanes(lanes: Int) {
+		this.lanes = lanes
+		arrange()
+	}
+
+	/** Has the layout manager for the list's lanes lay its rows out along its axis. */
+	private fun arrange() {
+		val manager = if (lanes > 1) grid.also { it.spanCount = lanes } else line
+		manager.orientation = if (horizontal) HORIZONTAL else VERTICAL
+		if (manager !== rowLayout) {
+			rowLayout = manager
+			layoutManager = manager
+		}
 	}
 
 	/**
@@ -184,7 +232,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	/**
 	 * Runs a `ListScrollTo` op, which gives the list [version]: the list is laid out from here on
-	 * with the top of [row] [offset] dp above its own, or as near that as its rows go, and at its end
+	 * with the start of [row] [offset] dp before its own, or as near that as its rows go, and at its end
 	 * if [row] is the number of its rows, until it has been with the node of that row or is scrolled.
 	 */
 	fun scrollTo(version: Int, row: Int, offset: Float) {
@@ -241,30 +289,50 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	/**
-	 * Whether laying the list out at its new height where [next] says would leave the row that holds
-	 * the focus out of sight. Rows stay where they are from the top of the list, or from its bottom
+	 * Whether laying the list out at its new length where [next] says would leave the row that holds
+	 * the focus out of sight. Rows stay where they are from the start of the list, or from its end
 	 * at the start of a list aligned to its bottom.
 	 */
 	private fun losesFocusedRow(next: ListTarget.Place?): Boolean {
 		val row = rowLayout.focusedChild ?: return false
-		if (height == laidOutHeight || next != null && next != ListTarget.Start) return false
-		val moved = if (next == ListTarget.Start && rowLayout.stackFromEnd) height - laidOutHeight else 0
-		return row.top + moved < 0 || row.bottom + moved > height
+		if (length == laidOutLength || next != null && next != ListTarget.Start) return false
+		val moved = if (next == ListTarget.Start && rowLayout.stackFromEnd) length - laidOutLength else 0
+		return startOf(row) + moved < 0 || endOf(row) + moved > length
 	}
 
 	private fun keepRowInSight() {
 		var held: View? = null
 		for (index in 0 until rowLayout.childCount) {
 			val slot = rowLayout.getChildAt(index) as RowView
-			if (slot.bottom <= 0 || slot.top >= height) continue
+			if (endOf(slot) <= 0 || startOf(slot) >= length) continue
 			if (slot.childCount > 0) {
 				held = slot
 				break
 			}
 			held = held ?: slot
 		}
-		held?.let { rowLayout.scrollToPositionWithOffset(rowLayout.getPosition(it), it.top) }
+		held?.let { rowLayout.scrollToPositionWithOffset(rowLayout.getPosition(it), startOf(it)) }
 	}
+
+	private fun laidOut() {
+		laidOutLength = length
+		target.laidOut(count) { rows[it] != null }
+	}
+
+	/** The length of the list along it. */
+	private val length get() = if (horizontal) width else height
+
+	/**
+	 * How far in pixels [view] starts from the start of the list, along it, as the list was last laid out: from its top,
+	 * or if it is horizontal from its left, or its right where a line of text starts at the right.
+	 */
+	private fun startOf(view: View) = when {
+		!horizontal -> view.top
+		host.rtl -> laidOutLength - view.right
+		else -> view.left
+	}
+
+	private fun endOf(view: View) = startOf(view) + if (horizontal) view.width else view.height
 
 	/**
 	 * Takes [row], the view of the node that a `ListRows` op gives the row at [index]. A node for a
@@ -296,24 +364,27 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		layout(left, top, left + width, top + height)
 	}
 
-	/** Makes a blank [height] dp tall until the list has laid out a row with its node. */
+	/** Makes a blank [height] dp long along the list until the list has laid out a row with its node. */
 	fun estimateRowHeight(height: Float) {
 		// A list of blanks of no height would show every row it has at once.
 		estimate = max((height * resources.displayMetrics.density).roundToInt(), 1)
 	}
 
-	/** The height of a blank: that of the rows the list shows, on average, or the estimate until it has shown one. */
-	fun blankHeight(): Int {
+	/**
+	 * The length of a blank along the list: that of the rows the list shows, on average, or the estimate until it has
+	 * shown one.
+	 */
+	fun blankLength(): Int {
 		var shown = 0
-		var height = 0
+		var length = 0
 		for (index in 0 until childCount) {
 			val slot = getChildAt(index) as RowView
 			if (slot.childCount > 0) {
 				shown++
-				height += slot.measuredHeight
+				length += if (horizontal) slot.measuredWidth else slot.measuredHeight
 			}
 		}
-		if (shown > 0) measured = max(height / shown, 1)
+		if (shown > 0) measured = max(length / shown, 1)
 		return if (measured > 0) measured else estimate
 	}
 
@@ -325,14 +396,14 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	/**
-	 * How far in dp the rows have scrolled up from where the first of them is at the top of the list, while the first
-	 * row is laid out, and [Float.MAX_VALUE], past any number that a prop is bound through, while only later rows are. A
-	 * list with no rows laid out, or whose first row is under its top, is at 0.
+	 * How far in dp the rows have scrolled toward the start of the list from where the first of them is at its start,
+	 * while the first row is laid out, and [Float.MAX_VALUE], past any number that a prop is bound through, while only
+	 * later rows are. A list with no rows laid out, or whose first row is past its start, is at 0.
 	 */
 	fun offset(): Float {
 		if (childCount == 0) return 0f
 		val first = rowLayout.findViewByPosition(0) ?: return Float.MAX_VALUE
-		return max(-first.top, 0) / resources.displayMetrics.density
+		return max(-startOf(first), 0) / resources.displayMetrics.density
 	}
 
 	override fun onScrollStateChanged(state: Int) {
@@ -349,9 +420,16 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	override fun onScrolled(dx: Int, dy: Int) {
 		// A layout that changes the rows in sight calls this too, with no distance, and so does one
 		// that a splice or a `ListScrollTo` op makes.
-		if (dy != 0) target.scrolled()
+		val along = when {
+			!horizontal -> dy
+			host.rtl -> -dx
+			else -> dx
+		}
+		if (along != 0) target.scrolled()
 		rowsMoved()
-		host.scrolled(node, dx, dy)
+		// The values that the app links to a list follow its scrolls up and down, which are those along a horizontal
+		// list as well.
+		host.scrolled(node, 0, along)
 	}
 
 	private fun rowsMoved() {
@@ -402,12 +480,12 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		val edge = rowLayout.findViewByPosition(if (rowLayout.stackFromEnd) count - 1 else 0)
 		val atStart = when {
 			edge == null -> count == 0
-			rowLayout.stackFromEnd -> edge.bottom <= height
-			else -> edge.top >= 0
+			rowLayout.stackFromEnd -> endOf(edge) <= length
+			else -> startOf(edge) >= 0
 		}
 		target.atStart = atStart
 		if (target.asking) return
-		val offset = rowLayout.findViewByPosition(first)?.let { -it.top } ?: 0
+		val offset = rowLayout.findViewByPosition(first)?.let { -startOf(it) } ?: 0
 		if (version == toldVersion && first == toldFirst && end == toldEnd && offset == toldOffset && atStart == toldAtStart) {
 			return
 		}
@@ -445,10 +523,15 @@ internal class RowView(context: Context, private val list: ListView, private val
 		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-		val width = MeasureSpec.getSize(widthMeasureSpec)
+		val horizontal = list.horizontal
+		val across = MeasureSpec.getSize(if (horizontal) heightMeasureSpec else widthMeasureSpec)
+		val alongSpec = if (horizontal) widthMeasureSpec else heightMeasureSpec
 		val row = getChildAt(0)
-		val height = if (row == null) list.blankHeight() else host.layoutRow((row as NodeView).node, width)
-		setMeasuredDimension(width, height)
+		val laidOut = if (row == null) list.blankLength() else host.layoutRow((row as NodeView).node, across)
+		// `GridLayoutManager` measures the slots of a line of lanes again, each as long as the longest of them, and the
+		// row stays at the start of its slot.
+		val along = if (MeasureSpec.getMode(alongSpec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(alongSpec) else laidOut
+		if (horizontal) setMeasuredDimension(along, across) else setMeasuredDimension(across, along)
 	}
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {

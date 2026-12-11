@@ -6,7 +6,7 @@ mod batches;
 use std::mem;
 
 use batches::batches;
-use gpui::native::{AttachmentId, BatchSeq, Environment, HostEvent, NodeId, TestApp};
+use gpui::native::{AttachmentId, BatchSeq, Environment, HostEvent, ListElement, NodeId, TestApp};
 use gpui::prelude::*;
 use gpui::{
 	Entity, ListAlignment, ListOffset, ListState, Window, WindowOptions, div, list, px, size,
@@ -26,6 +26,7 @@ const NO_ITEMS: [usize; 0] = [];
 struct Log {
 	above: Option<ListState>,
 	hidden: bool,
+	lanes: u16,
 	state: ListState,
 	asked_for: Vec<usize>,
 }
@@ -36,7 +37,7 @@ impl Render for Log {
 			log.asked_for.push(item);
 			format!("item {item}").into_any_element()
 		});
-		let log = list(self.state.clone(), render_item);
+		let log = list(self.state.clone(), render_item).lanes(self.lanes);
 		let above = self.above.clone();
 		let above = above.map(|state| list(state, |_, _, _| "above".into_any_element()));
 		div()
@@ -51,6 +52,7 @@ fn open(app: &mut TestApp, state: &ListState) -> Entity<Log> {
 		let log = cx.new(|_| Log {
 			above: None,
 			hidden: false,
+			lanes: 1,
 			state: state.clone(),
 			asked_for: Vec::new(),
 		});
@@ -453,6 +455,16 @@ fn rows_that_a_host_asks_for_before_it_is_given_rows_ahead_are_not_rendered() {
 	);
 	app.list_range(LIST, 3, 0..5);
 	assert_eq!(asked_for(&mut app, &log), [0, 1, 2, 3, 4]);
+}
+
+#[test]
+#[should_panic(expected = "a list aligned to its bottom has one lane")]
+fn a_list_aligned_to_its_bottom_in_more_than_one_lane_panics() {
+	let mut app = TestApp::new();
+	let state = ListState::new(3, ListAlignment::Bottom, px(0.));
+	let log = open(&mut app, &state);
+
+	change(&mut app, &log, |log| log.lanes = 2);
 }
 
 #[test]

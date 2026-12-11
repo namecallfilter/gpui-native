@@ -1279,25 +1279,25 @@ pub fn native_layout<'local>(
 	.resolve::<ThrowRuntimeExAndDefault>();
 }
 
-/// Lays out `row`, a node that shows a row of a list, and the nodes in it, in a space `width`
-/// pixels wide and as tall as what the row shows. The host is told of the layout as
-/// [`native_layout`] tells it. Returns the height in pixels that the row and its margins take in
-/// the list.
+/// Lays out `row`, a node that shows a row of a list, and the nodes in it, in a space `across`
+/// pixels long across the list and as long along it as what the row shows. The host is told of the
+/// layout as [`native_layout`] tells it. Returns the length in pixels that the row and its margins
+/// take along the list.
 #[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
 pub fn native_layout_row<'local>(
-	mut env: EnvUnowned<'local>, _class: JClass<'local>, row: jint, width: jfloat,
+	mut env: EnvUnowned<'local>, _class: JClass<'local>, row: jint, across: jfloat,
 	host: JObject<'local>, frames: JFloatArray<'local>,
 ) -> jfloat {
 	env.with_env_no_catch(|env| -> Result<jfloat> {
 		MAIN_THREAD.with_borrow_mut(|main| {
 			let attached = main.attached();
 			let row = NodeId(row.cast_unsigned());
-			let height = attached.tree.compute_row(row, width, |node, constraints| {
+			let along = attached.tree.compute_row(row, across, |node, constraints| {
 				measure(env, &host, node, constraints)
 					.expect("`GpuiView.measureNode` does not throw")
 			});
 			attached.report(env, &host, &frames)?;
-			Ok(height)
+			Ok(along)
 		})
 	})
 	.resolve::<ThrowRuntimeExAndDefault>()

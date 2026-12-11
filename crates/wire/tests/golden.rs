@@ -247,6 +247,26 @@ fn the_grid_props_have_the_pinned_bytes() {
 }
 
 #[test]
+fn the_list_axis_and_lanes_props_have_the_pinned_bytes() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.set_props(
+		NodeId(3),
+		[Prop::ListAxis(Axis::Horizontal), Prop::ListLanes(0x0102)].map(PropChange::Set),
+	);
+	let bytes = writer.finish();
+	#[rustfmt::skip]
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		3, 3, 0, 0, 0,
+		0x69, 2, 0,     // ListAxis = Horizontal
+		0x6a, 2, 2, 1,  // ListLanes = 0x0102
+		0, 0,
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"SetProps { node: NodeId(3), props: [Set(ListAxis(Horizontal)), Set(ListLanes(258))] }"
+	]);
+}
+
+#[test]
 fn the_border_corner_opacity_and_hidden_props_have_the_pinned_bytes() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(
