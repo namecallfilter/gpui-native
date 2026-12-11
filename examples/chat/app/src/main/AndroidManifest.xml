@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+	<application
+		android:enableOnBackInvokedCallback="true"
+		android:icon="@mipmap/ic_launcher"
+		android:label="Chat"
+		android:supportsRtl="true"
+		android:theme="@style/Theme.Chat">
+		<!-- The library that GpuiActivity loads, libchat.so. -->
+		<meta-data
+			android:name="io.github.namecallfilter.gpui.library"
+			android:value="chat" />
+		<meta-data
+			android:name="io.github.namecallfilter.gpui.notification_icon"
+			android:resource="@drawable/ic_notification" />
+		<!-- A notification or a link opens the activity that the app has, and not another over it. -->
+		<activity
+			android:name="io.github.namecallfilter.gpui.GpuiActivity"
+			android:exported="true"
+			android:launchMode="singleTask">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<category android:name="android.intent.category.BROWSABLE" />
+				<data android:scheme="gpui-chat" />
+			</intent-filter>
+		</activity>
+	</application>
+</manifest>
