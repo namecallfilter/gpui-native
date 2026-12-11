@@ -618,13 +618,13 @@ class ScrollTest {
 		around.filterIsInstance<NestedScrollView>().elementAt(1).scrollY
 	}
 
-	/** The first view of [type] in or under [view], top to bottom. */
 	/** What [view] draws where it is, scrolled as it is. */
 	private fun drawnScrolled(view: View): Bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
 		// A view's parent moves the canvas back by how far the view scrolls before the view draws itself.
 		view.draw(Canvas(it).apply { translate(-view.scrollX.toFloat(), -view.scrollY.toFloat()) })
 	}
 
+	/** The first view of [type] in or under [view], top to bottom. */
 	private fun <V : View> find(view: View, type: Class<V>): V? {
 		if (type.isInstance(view)) return type.cast(view)
 		if (view !is ViewGroup) return null
