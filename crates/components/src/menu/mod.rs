@@ -20,12 +20,13 @@ use std::fmt;
 use std::rc::Rc;
 
 use gpui::native::{
-	AccessibleElement, AnchorAlign, AnchorSide, Animated, BackHandlingElement, RippleElement,
-	StyledExt, TransitionElement, WindowExt, overlay,
+	AccessibleElement, AnchorAlign, AnchorSide, Animated, BackHandlingElement, Overlay,
+	RippleElement, StyledExt, TransitionElement, WindowExt, overlay,
 };
 use gpui::prelude::*;
 use gpui::{
-	AnyElement, App, ClickEvent, ElementId, Hsla, ReadGlobal, SharedString, Svg, Window, div, px,
+	AnyElement, App, ClickEvent, ElementId, Hsla, Pixels, ReadGlobal, SharedString, Svg, Window,
+	div, px,
 };
 
 use crate::dialog::DismissHandler;
@@ -133,50 +134,60 @@ impl ParentElement for DropdownMenu {
 
 impl RenderOnce for DropdownMenu {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-		let theme = Theme::global(cx);
-		let scheme = theme.colors.scheme(window);
-		let safe_area = window.safe_area_insets();
-		// Compose measures a popup at most the height of the window's visible display frame, which
-		// leaves out the bars and the keyboard.
-		let room = window.viewport_size().height
-			- safe_area.top
-			- safe_area.bottom.max(window.keyboard_inset());
 		let on_click_outside = Rc::clone(&self.on_dismiss_request);
 		let on_back = self.on_dismiss_request;
-		overlay()
+		surface(self.id, None, self.children, window, cx)
 			.modal()
-			.anchor(AnchorSide::Bottom, AnchorAlign::Start)
-			.edge_margin(px(0.), px(VERTICAL_MARGIN))
-			.flex()
-			.flex_col()
-			.items_start()
-			.transition(Animated::Scale, theme.motion.fast_spatial)
-			.transition(Animated::Opacity, theme.motion.fast_effects)
-			.entrance(|style| style.scale(CLOSED_SCALE).opacity(0.))
-			.exit(|style| style.scale(CLOSED_SCALE).opacity(0.))
 			.on_click_outside(move |_, window, cx| {
 				on_click_outside(&DismissRequest::ClickOutside, window, cx);
 			})
 			.on_back(move |_, window, cx| on_back(&DismissRequest::Back, window, cx))
-			.child(
-				div()
-					.flex()
-					.flex_col()
-					.max_h(room)
-					.py(px(VERTICAL_PADDING))
-					.rounded(theme.shapes.extra_small)
-					.bg(scheme.surface_container)
-					.elevation(px(ELEVATION))
-					.child(
-						div()
-							.id(self.id)
-							.flex()
-							.flex_col()
-							.overflow_y_scroll()
-							.children(self.children),
-					),
-			)
 	}
+}
+
+/// The overlay of a menu of `children`, placed against the element it is declared in, and its
+/// surface, as wide as the widest child, or `width` wide if that is given, with the children in a
+/// column that scrolls, whose `id` keeps where it is scrolled to while it is shown.
+fn surface(
+	id: ElementId, width: Option<Pixels>, children: Vec<AnyElement>, window: &Window, cx: &App,
+) -> Overlay {
+	let theme = Theme::global(cx);
+	let scheme = theme.colors.scheme(window);
+	let safe_area = window.safe_area_insets();
+	// Compose measures a popup at most the height of the window's visible display frame, which
+	// leaves out the bars and the keyboard.
+	let room = window.viewport_size().height
+		- safe_area.top
+		- safe_area.bottom.max(window.keyboard_inset());
+	overlay()
+		.anchor(AnchorSide::Bottom, AnchorAlign::Start)
+		.edge_margin(px(0.), px(VERTICAL_MARGIN))
+		.flex()
+		.flex_col()
+		.items_start()
+		.transition(Animated::Scale, theme.motion.fast_spatial)
+		.transition(Animated::Opacity, theme.motion.fast_effects)
+		.entrance(|style| style.scale(CLOSED_SCALE).opacity(0.))
+		.exit(|style| style.scale(CLOSED_SCALE).opacity(0.))
+		.child(
+			div()
+				.flex()
+				.flex_col()
+				.when_some(width, Styled::w)
+				.max_h(room)
+				.py(px(VERTICAL_PADDING))
+				.rounded(theme.shapes.extra_small)
+				.bg(scheme.surface_container)
+				.elevation(px(ELEVATION))
+				.child(
+					div()
+						.id(id)
+						.flex()
+						.flex_col()
+						.overflow_y_scroll()
+						.children(children),
+				),
+		)
 }
 
 /// [Material Design dropdown menu](https://m3.material.io/components/menus/overview) item.
