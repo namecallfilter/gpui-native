@@ -5,6 +5,7 @@ use std::borrow::{Borrow, BorrowMut};
 use std::fmt::{self, Debug, Formatter};
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
+use std::panic::Location;
 
 use super::Effect;
 use crate::focus::FocusEvent;
@@ -328,8 +329,15 @@ impl<'app, T: 'static> Context<'app, T> {
 	///
 	/// The views it puts out of date and what a call made while the window is rendering does are
 	/// as for [`App::notify`].
+	#[track_caller]
 	pub fn notify(&mut self) {
-		self.app.notify(self.entity_id);
+		self.notify_at(Location::caller());
+	}
+
+	/// Does what [`notify`](Self::notify) does, as a call at `location` would.
+	pub(crate) fn notify_at(&mut self, location: &'static Location<'static>) {
+		let source = self.app.notifier.source(location);
+		self.app.notify_from(self.entity_id, source);
 	}
 
 	/// Emit an event of the specified type, which can be handled by other entities that have

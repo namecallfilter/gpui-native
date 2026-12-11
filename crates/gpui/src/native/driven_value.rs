@@ -299,6 +299,7 @@ impl DrivenValue {
 	///
 	/// Panics if `number` is not a finite number, or if the value is neither [`free`](Self::free)
 	/// nor [back-linked](Self::back), since the host alone moves any other.
+	#[track_caller]
 	pub fn set(&mut self, number: f32, cx: &mut Context<Self>) {
 		self.command(number);
 		self.number = number;

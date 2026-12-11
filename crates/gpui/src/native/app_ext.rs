@@ -12,12 +12,13 @@ use crate::native::system_method::{
 	HapticFeedback, OpenCustomTab, PerformHapticFeedback, PrefetchImage, ShowToast, ToastDuration,
 };
 use crate::native::window_controls::{ScreenOrientation, SetKeepScreenOn, SetScreenOrientation};
-use crate::native::{AppMethod, HostCall, HostItems, HostMethod, HostStream};
+use crate::native::{AppMethod, HostCall, HostItems, HostMethod, HostStream, ViewRender};
 use crate::{App, ImageSource, Task};
 
 /// What this engine adds to [`App`]: calls to and from its own Android code, Custom Tabs, haptic feedback,
 /// toasts, images that are loaded ahead, whether the screen stays on and which way up it is,
-/// picture-in-picture, the media session, and the files behind `content` URIs.
+/// picture-in-picture, the media session, the files behind `content` URIs, and which views the window
+/// rendered and why.
 pub trait AppExt: Sealed {
 	/// Calls `method` on Android's main thread, once the turn that this is called in ends. The
 	/// methods that an app calls are started in the order it called them.
@@ -167,6 +168,30 @@ pub trait AppExt: Sealed {
 	/// }
 	/// ```
 	fn open_content(&self, uri: &str) -> Task<io::Result<File>>;
+
+	/// The views that the window's last render rendered, in the order it rendered them, each with
+	/// why. It is empty until the window is first rendered, and a turn that renders nothing leaves it
+	/// as it was.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// use gpui::App;
+	/// use gpui::native::{AppExt, RenderCause};
+	///
+	/// /// The types of the views that the last render rendered because something notified them.
+	/// fn notified_views(cx: &App) -> Vec<&'static str> {
+	/// 	let renders = cx.last_renders().iter();
+	/// 	let notified = renders.filter(|render| matches!(render.cause, RenderCause::Notified(_)));
+	/// 	notified.map(|render| render.view_type).collect()
+	/// }
+	/// ```
+	fn last_renders(&self) -> &[ViewRender];
+
+	/// Logs each view as a render renders it, and why, from the next render on, if `log`, or stops
+	/// if not. Each is logged at the info level with the target `gpui::render`, which on Android is
+	/// a line of logcat with the tag `gpui`.
+	fn log_renders(&mut self, log: bool);
 }
 
 impl Sealed for App {}
@@ -244,5 +269,13 @@ impl AppExt for App {
 		let uri = uri.to_owned();
 		self.background_executor()
 			.spawn(async move { files.open(&uri) })
+	}
+
+	fn last_renders(&self) -> &[ViewRender] {
+		&self.renders
+	}
+
+	fn log_renders(&mut self, log: bool) {
+		self.log_renders = log;
 	}
 }

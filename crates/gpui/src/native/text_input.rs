@@ -89,6 +89,7 @@ impl TextInputState {
 	///
 	/// It puts the cursor at the end of the text, and the input ends what the keyboard is
 	/// composing if the text is not what it has.
+	#[track_caller]
 	pub fn set_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
 		let text = text.into();
 		if text != self.text {
@@ -106,6 +107,7 @@ impl TextInputState {
 	///
 	/// Panics if `selection` starts after it ends, ends past the text, or starts or ends between
 	/// the bytes of a character.
+	#[track_caller]
 	pub fn set_selection(&mut self, selection: Range<usize>, cx: &mut Context<Self>) {
 		let units = |byte: usize| {
 			let before = self.text.get(..byte).unwrap_or_else(|| {
@@ -131,6 +133,7 @@ impl TextInputState {
 	/// Sets the text as [`set_text`](Self::set_text) does, but whatever the user has typed in the
 	/// input, and even if it is the state's already, whose selection the input then has. The app
 	/// does not hear of what the user typed before the input has this text.
+	#[track_caller]
 	pub fn replace_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
 		self.set(text.into(), cx);
 		self.forced_at = self.sets;
@@ -138,6 +141,7 @@ impl TextInputState {
 
 	/// Makes `text` the state's, for the input to have at the end of the turn, with the cursor at
 	/// its end if it is not the state's already.
+	#[track_caller]
 	fn set(&mut self, text: SharedString, cx: &mut Context<Self>) {
 		if text != self.text {
 			let end = utf16_len(&text);

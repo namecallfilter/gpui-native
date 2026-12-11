@@ -17,6 +17,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::fmt::{self, Debug, Formatter};
 use std::mem;
+use std::panic::Location;
 use std::rc::Weak;
 use std::sync::Arc;
 use std::time::Duration;
@@ -35,7 +36,8 @@ use crate::listeners::ElementListener;
 use crate::native::{
 	ActivityState, AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, DismissAction,
 	DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod, HostRequests, LongPressEvent,
-	OpenUrl, RangeAction, RefreshEvent, Settled, TextReport, ValueIds,
+	Notifier, NotifySource, OpenUrl, RangeAction, RefreshEvent, Settled, TextReport, ValueIds,
+	ViewRender,
 };
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
@@ -212,9 +214,16 @@ pub struct App {
 	/// The entities that the views the window shows read in their last renders, which the app
 	/// observes.
 	read_entities: FxHashSet<EntityId>,
-	/// Those of `tracked_entities` that notified since the window was last rendered. The next
-	/// render is of the views that read or updated one of them when they were last rendered.
-	pub(crate) notified: FxHashSet<EntityId>,
+	/// Those of `tracked_entities` that notified since the window was last rendered, and what
+	/// notified each first. The next render is of the views that read or updated one of them when
+	/// they were last rendered.
+	pub(crate) notified: FxHashMap<EntityId, NotifySource>,
+	/// The effect whose handlers are running.
+	notifier: Notifier,
+	/// The views that the last render rendered, in the order it rendered them.
+	pub(crate) renders: Vec<ViewRender>,
+	/// Whether each view is logged as it is rendered.
+	pub(crate) log_renders: bool,
 	/// Whether the event being dispatched goes on to the listeners of the next element out.
 	pub(crate) propagate_event: bool,
 	pub(crate) keys: KeyDispatch,
@@ -246,6 +255,7 @@ enum Effect {
 	},
 	NotifyGlobalObservers {
 		global_type: TypeId,
+		global_name: &'static str,
 	},
 	Defer {
 		callback: Box<dyn FnOnce(&mut App) + 'static>,
@@ -295,7 +305,10 @@ impl App {
 			render_state: RenderState::UpToDate,
 			tracked_entities: FxHashSet::default(),
 			read_entities: FxHashSet::default(),
-			notified: FxHashSet::default(),
+			notified: FxHashMap::default(),
+			notifier: Notifier::default(),
+			renders: Vec::new(),
+			log_renders: false,
 			propagate_event: true,
 			keys: KeyDispatch::default(),
 			pending_effects: VecDeque::new(),
@@ -529,10 +542,16 @@ impl App {
 	/// A call made while the window is rendering tells no observer and is followed by no other
 	/// render. It reaches only the views that this render has yet to come to, so a view that
 	/// updates a view inside it while rendering shows that view as the update left it.
+	#[track_caller]
 	pub fn notify(&mut self, entity_id: EntityId) {
+		self.notify_from(entity_id, self.notifier.source(Location::caller()));
+	}
+
+	/// Does what [`notify`](Self::notify) does, with `source` as what notified the entity.
+	pub(crate) fn notify_from(&mut self, entity_id: EntityId, source: NotifySource) {
 		let reaches_a_view = self.tracked_entities.contains(&entity_id);
 		if reaches_a_view {
-			self.notified.insert(entity_id);
+			self.notified.entry(entity_id).or_insert(source);
 		}
 		if self.render_state == RenderState::Rendering {
 			return;
@@ -549,7 +568,9 @@ impl App {
 	/// Puts every view that the window shows out of date, so that the end of the turn renders
 	/// them all again. No observer is told.
 	pub fn refresh_windows(&mut self) {
-		self.notified.extend(&self.tracked_entities);
+		for &entity in &self.tracked_entities {
+			self.notified.entry(entity).or_insert(NotifySource::Refresh);
+		}
 		self.render_state = RenderState::Invalidated;
 	}
 
@@ -588,7 +609,7 @@ impl App {
 	#[track_caller]
 	pub fn global_mut<G: Global>(&mut self) -> &mut G {
 		let global_type = TypeId::of::<G>();
-		self.notify_global_observers(global_type);
+		self.notify_global_observers::<G>();
 		let global = self.globals_by_type.get_mut(&global_type);
 		let Some(global) = global.and_then(|global| global.downcast_mut()) else {
 			panic!("no state of type {} exists", type_name::<G>())
@@ -608,9 +629,9 @@ impl App {
 
 	/// Sets the value of the global of the given type.
 	pub fn set_global<G: Global>(&mut self, global: G) {
-		let global_type = TypeId::of::<G>();
-		self.notify_global_observers(global_type);
-		self.globals_by_type.insert(global_type, Box::new(global));
+		self.notify_global_observers::<G>();
+		self.globals_by_type
+			.insert(TypeId::of::<G>(), Box::new(global));
 	}
 
 	/// Remove the global of the given type from the app context. Its observers are told.
@@ -620,7 +641,7 @@ impl App {
 	/// Panics if a global for that type has not been assigned.
 	#[track_caller]
 	pub fn remove_global<G: Global>(&mut self) -> G {
-		self.notify_global_observers(TypeId::of::<G>());
+		self.notify_global_observers::<G>();
 		let Some(global) = self.take_global() else {
 			panic!("no global added for {}", type_name::<G>())
 		};
@@ -653,9 +674,8 @@ impl App {
 
 	/// Restore the global of the given type after it is moved to the stack.
 	fn end_global_lease<G: Global>(&mut self, global: Box<G>) {
-		let global_type = TypeId::of::<G>();
-		self.notify_global_observers(global_type);
-		self.globals_by_type.insert(global_type, global);
+		self.notify_global_observers::<G>();
+		self.globals_by_type.insert(TypeId::of::<G>(), global);
 	}
 
 	fn take_global<G: Global>(&mut self) -> Option<Box<G>> {
@@ -667,10 +687,14 @@ impl App {
 		)
 	}
 
-	fn notify_global_observers(&mut self, global_type: TypeId) {
+	fn notify_global_observers<G: Global>(&mut self) {
+		let global_type = TypeId::of::<G>();
 		if self.pending_global_notifications.insert(global_type) {
 			self.pending_effects
-				.push_back(Effect::NotifyGlobalObservers { global_type });
+				.push_back(Effect::NotifyGlobalObservers {
+					global_type,
+					global_name: type_name::<G>(),
+				});
 		}
 	}
 
@@ -1147,7 +1171,7 @@ impl App {
 			.with_presentation(|presentation, _| record(presentation.tree_mut()))
 			.expect("a host has views to tell of only once the app has opened its window");
 		if let Some(view) = view {
-			self.notify(view);
+			self.notify_from(view, NotifySource::Host);
 		}
 	}
 
@@ -1186,7 +1210,7 @@ impl App {
 	pub(crate) fn frame_drawn(&mut self, time: Duration) {
 		self.with_presentation(|presentation, cx| {
 			for view in presentation.window_mut().frame_drawn(time) {
-				cx.notify(view);
+				cx.notify_from(view, NotifySource::AnimationFrame);
 			}
 		})
 		.expect("a host draws frames for the app only once it has opened its window");
@@ -1274,6 +1298,7 @@ impl App {
 			match effect {
 				Effect::Notify { emitter } => {
 					self.pending_notifications.remove(&emitter);
+					self.notifier = Notifier::Observers(emitter);
 					self.observers
 						.clone()
 						.retain(emitter, |handler| handler(self));
@@ -1283,6 +1308,7 @@ impl App {
 					event_type,
 					event,
 				} => {
+					self.notifier = Notifier::Subscribers(emitter);
 					self.event_listeners
 						.clone()
 						.retain(emitter, |(stored_type, handler)| {
@@ -1293,14 +1319,19 @@ impl App {
 							}
 						});
 				}
-				Effect::NotifyGlobalObservers { global_type } => {
+				Effect::NotifyGlobalObservers {
+					global_type,
+					global_name,
+				} => {
 					self.pending_global_notifications.remove(&global_type);
+					self.notifier = Notifier::GlobalObservers(global_name);
 					self.global_observers
 						.clone()
 						.retain(global_type, |handler| handler(self));
 				}
 				Effect::Defer { callback } => callback(self),
 			}
+			self.notifier = Notifier::Code;
 		}
 		if self.has_pending_effects() {
 			log::warn!("a turn ran {EFFECTS_PER_TURN} effects and left the rest to the next turn");
@@ -1367,6 +1398,14 @@ impl App {
 	/// read it in its last render. A view that only updated it does not observe it.
 	pub(crate) fn is_observed(&self, entity: EntityId) -> bool {
 		self.read_entities.contains(&entity) || self.observers.has_subscribers(entity)
+	}
+
+	/// Records that the render in progress renders a view, and logs it if the app asked.
+	pub(crate) fn record_render(&mut self, render: ViewRender) {
+		if self.log_renders {
+			log::info!(target: "gpui::render", "{render}");
+		}
+		self.renders.push(render);
 	}
 
 	/// Makes `read` the entities that the views the window shows read in their last renders.

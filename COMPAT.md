@@ -274,6 +274,12 @@ features and font fallbacks.
   another id than before gets a new Android view. GPUI renders every view on each frame unless the app gives
   it to `AnyView::cached`, which this crate does not have, and a view that GPUI caches is not rendered again
   for an entity that it only read.
+- **Why a view rendered:** `AppExt::last_renders` gives the views that the window's last render rendered, in
+  order, each with its type name and a `RenderCause`: mounted, an inherited change, a focus change, or the
+  entities that notified it, each with a `NotifySource` that names where `notify` was called and the entity,
+  event emitter or global whose observer called it, or an animation frame, a refresh, the host or a list
+  change. `AppExt::log_renders(true)` logs each as it renders, at the info level with the target
+  `gpui::render`. GPUI has neither. `App::notify` and `Context::notify` are `#[track_caller]` for it.
 - **Elements with no view:** an element that only lays out what is in it has no Android view, and what is in it
   is in the view of the nearest element around it that has one. It gets a view once it is first given anything
   else, such as a background, an opacity, a listener, a focus handle, `display: none` or a prop that
