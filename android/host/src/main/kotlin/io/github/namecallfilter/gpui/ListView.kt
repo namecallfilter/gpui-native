@@ -318,7 +318,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	/** Runs [run] with [pinned] taken out of [manager]'s children, which are then only the slots that it lays out. */
 	private inline fun <T> unpinned(manager: LayoutManager, run: () -> T): T {
-		val slot = pinned ?: return run()
+		// What the layout manager runs here can call another of its methods that runs this.
+		val slot = pinned?.takeIf { it.parent != null } ?: return run()
 		manager.detachView(slot)
 		val result = run()
 		manager.attachView(slot)

@@ -1,6 +1,7 @@
 package io.github.namecallfilter.gpui.examples
 
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
@@ -95,6 +96,27 @@ class SectionsTest {
 			tap(texts(scenario) { true }.first { it.text == "Section 0" })
 
 			texts(scenario) { texts -> texts.any { it.text == "Tapped section 0" } }
+		}
+	}
+
+	@Test
+	fun anAccessibilityEventOfTheListTellsOfTheRowsUnderTheHeaderAtTheTop() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val (_, row) = started(scenario, lanes = 1)
+			scenario.onActivity { list(it).scrollBy(0, 5 * row) }
+			span(scenario, "Section 0")
+
+			val (event, slots) = onActivity(scenario) { activity ->
+				val list = list(activity)
+				@Suppress("DEPRECATION") // `AccessibilityEvent()` is API 30, and the tests run on API 29 too.
+				val event = AccessibilityEvent.obtain()
+				list.onInitializeAccessibilityEvent(event)
+				(event.fromIndex to event.toIndex) to slots(activity)
+			}
+
+			val (from, to) = event
+			assertTrue("the event tells of rows $from to $to, past the header", from > 0 && to > from)
+			assertEquals("the list has each of its slots once", slots.size, slots.toSet().size)
 		}
 	}
 
