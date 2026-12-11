@@ -29,19 +29,19 @@ android {
 	// `examples/`. Android draws the theme's window background before an example's first frame, and
 	// its scrollbars and, before Android 12, the glow at the end of a scroll in the theme's colors.
 	// The window is drawn under the system bars. So an example whose root is white takes a light
-	// theme with dark icons on the status bar, and `environment` and `gallery`, whose roots are light
-	// in light mode, one that is light, with dark icons, in light mode.
+	// theme with dark icons on the status bar, and `environment`, `gallery` and `scaffold`, whose
+	// roots are light in light mode, one that is light, with dark icons, in light mode.
 	val white = setOf("animation", "back", "background", "bars", "bridge", "canvas", "decoration", "drag", "effects", "elevation", "form", "fonts", "gestures", "icons", "images", "intents", "layout", "lifecycle", "locale", "measure", "morph", "navigation", "overflow", "overlay", "palette", "paragraphs", "presence", "primitives", "reflow", "ripple", "login", "shapes", "storage", "targets", "text", "transform", "values", "visibility", "hybrid", "webview")
 	flavorDimensions += "example"
 	productFlavors {
-		for (example in listOf("hello", "counter", "queue", "touch", "scroll", "list", "lanes", "sections", "pager", "tasks", "chat", "feed", "text", "images", "icons", "layout", "focus", "decoration", "accessibility", "video", "measure", "visibility", "input", "back", "canvas", "lifecycle", "environment", "transform", "fields", "ripple", "palette", "transition", "values", "overlay", "bars", "reflow", "gallery", "presence", "animation", "shapes", "morph", "drag", "targets", "elevation", "overflow", "form", "fonts", "bridge", "primitives", "intents", "background", "locale", "gestures", "effects", "desktop", "storage", "login", "navigation", "paragraphs", "hybrid", "webview")) {
+		for (example in listOf("hello", "counter", "queue", "touch", "scroll", "list", "lanes", "sections", "pager", "tasks", "chat", "feed", "text", "images", "icons", "layout", "focus", "decoration", "accessibility", "video", "measure", "visibility", "input", "back", "canvas", "lifecycle", "environment", "transform", "fields", "ripple", "palette", "transition", "values", "overlay", "bars", "reflow", "gallery", "presence", "animation", "shapes", "morph", "drag", "targets", "elevation", "overflow", "form", "fonts", "bridge", "primitives", "intents", "background", "locale", "gestures", "effects", "desktop", "storage", "login", "navigation", "paragraphs", "hybrid", "webview", "scaffold")) {
 			create(example) {
 				applicationId = "io.github.namecallfilter.gpui.$example"
 				manifestPlaceholders["library"] = example
 				manifestPlaceholders["label"] = example.replaceFirstChar(Char::uppercase)
 				manifestPlaceholders["theme"] = when (example) {
 					in white -> "@style/LightBars"
-					"environment", "gallery" -> "@style/LightBarsByDay"
+					"environment", "gallery", "scaffold" -> "@style/LightBarsByDay"
 					else -> "@android:style/Theme.DeviceDefault.NoActionBar"
 				}
 			}

@@ -168,6 +168,20 @@ impl Tab {
 		self
 	}
 
+	/// Has a click on this tab call `handler` after the tab's own `on_click`.
+	pub(crate) fn then_on_click(
+		mut self, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		let first = self.on_click.take();
+		self.on_click = Some(Box::new(move |event, window, cx| {
+			if let Some(first) = &first {
+				first(event, window, cx);
+			}
+			handler(event, window, cx);
+		}));
+		self
+	}
+
 	/// The tab's id, which its row keeps its state by.
 	pub(crate) fn id(&self) -> &ElementId {
 		&self.id

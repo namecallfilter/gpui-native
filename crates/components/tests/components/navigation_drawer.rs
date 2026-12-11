@@ -218,7 +218,7 @@ pub(super) fn node(ops: &[String], has: &[&str]) -> NodeId {
 }
 
 /// The number that `text` has right after `prefix`.
-fn id(text: &str, prefix: &str) -> u32 {
+pub(super) fn id(text: &str, prefix: &str) -> u32 {
 	let digits: String = text[prefix.len()..]
 		.chars()
 		.take_while(char::is_ascii_digit)
