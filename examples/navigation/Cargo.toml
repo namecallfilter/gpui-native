@@ -1,0 +1,24 @@
+[package]
+name = "navigation"
+version = "0.0.0"
+description = "A gpui-native app of tabs that each keep a stack of screens, opened by links and put back after process death."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+anyhow.workspace = true
+gpui = { package = "gpui-native", path = "../../crates/gpui" }
+gpui-native-components = { path = "../../crates/components" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui", features = ["test-support"] }
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

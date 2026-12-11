@@ -782,6 +782,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "navigation"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "gpui-native",
+ "gpui-native-components",
+ "gpui-native-wire",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -136,6 +136,9 @@ order of its own, past the buttons that are no stop, that shortcuts send and dis
 lightens what it hovers over in, `examples/storage` shows the app's directories and keeps a note in
 its preferences and a secret that the Keystore encrypts, `examples/login` is a sign-in form whose
 inputs a password manager can fill and whose buttons make a passkey and sign in with one,
+`examples/navigation` is three tabs that each keep a stack of screens while another is shown, which links
+open at a message, a reply or a contact with the screens under it, where a reply returns its text to its
+message, and which the app puts back as they were after Android killed its process,
 `examples/overflow`
 is children drawn past their parents
 and parents that cut them off: a shadow and a moved box past a parent and a grandparent, a red
