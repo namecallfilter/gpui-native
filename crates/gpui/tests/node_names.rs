@@ -3,7 +3,7 @@
 
 use std::any::type_name;
 
-use gpui::native::{AppExt, TestApp};
+use gpui::native::{AppExt, GroupFocusElement, TestApp};
 use gpui::prelude::*;
 use gpui::{Entity, Window, WindowOptions, div, red};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -78,4 +78,36 @@ fn a_test_app_names_no_nodes_until_it_is_asked() {
 	open(&mut app);
 
 	assert_eq!(names(&mut app), Vec::<String>::new());
+}
+
+/// A view that shows an item whose pill shows the focus of the item's group.
+struct Item;
+
+impl Render for Item {
+	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+		let pill = div()
+			.id("pill")
+			.group_focus("item", |style| style.bg(red()));
+		div()
+			.id("item")
+			.group("item")
+			.on_click(|_, _, _| {})
+			.child(pill)
+	}
+}
+
+#[test]
+fn a_node_that_shows_the_focus_of_a_node_inside_it_keeps_its_id_in_its_name() {
+	let mut app = TestApp::new();
+	app.update(|cx| cx.name_nodes(true));
+	app.update(|cx| {
+		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Item))
+			.expect("the app has no window yet");
+	});
+
+	let item = type_name::<Item>();
+	assert_eq!(names(&mut app), [
+		format!("{item} #item"),
+		format!("{item} #pill")
+	]);
 }

@@ -1447,9 +1447,8 @@ impl Commit<'_> {
 		if shown_inside == node.props.focus_shown_inside() {
 			return;
 		}
-		let kind = node.kind;
 		let props = node.props.clone().with_focus_shown_inside(shown_inside);
-		self.node(Some(id), kind, None, props);
+		self.update_props(id, props);
 	}
 
 	/// Has the host report events on `id` as `target` says, and the elements inside it find it as
@@ -1621,14 +1620,7 @@ impl Commit<'_> {
 			props = props.with_debug_name(debug_name(view, element_id.as_ref()));
 		}
 		if let Some(id) = existing {
-			let node = self.nodes.get_mut(id);
-			if node.props != props {
-				if let Some(changes) = props.changes_from(&node.props, self.default_props) {
-					self.values.create(props.values(), self.writer, self.cx);
-					self.writer.set_props(id, changes);
-				}
-				node.props = props;
-			}
+			self.update_props(id, props);
 			return id;
 		}
 
@@ -1656,6 +1648,18 @@ impl Commit<'_> {
 			self.writer.set_props(id, changes);
 		}
 		id
+	}
+
+	/// Gives the node `id` `props`, and sends the host what changed.
+	fn update_props(&mut self, id: NodeId, props: NodeProps) {
+		let node = self.nodes.get_mut(id);
+		if node.props != props {
+			if let Some(changes) = props.changes_from(&node.props, self.default_props) {
+				self.values.create(props.values(), self.writer, self.cx);
+				self.writer.set_props(id, changes);
+			}
+			node.props = props;
+		}
 	}
 
 	fn reconcile_children(
