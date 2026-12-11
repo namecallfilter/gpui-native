@@ -119,6 +119,7 @@ wire_enum! {
 		ListWanted = 51,
 		ListReveal = 52,
 		ListRefreshed = 53,
+		ListMove = 54,
 		CreateValue = 70,
 		DeleteValue = 71,
 		SetValue = 72,
@@ -261,6 +262,18 @@ pub enum Op<'batch> {
 		start: u32,
 		end: u32,
 	},
+	/// Moves the row at `from` of the list to `to`, with its node, and the rows between them one
+	/// place toward `from`, and makes `version` the list's version. The rows that the host wants
+	/// stay the same rows by number. Until the list has been where a
+	/// [`ListScrollTo`](Self::ListScrollTo) or a [`ListReveal`](Self::ListReveal) asked, the move
+	/// moves that row as a `ListSplice` that removes the row at `from`, and then one that inserts
+	/// a row at `to`, would.
+	ListMove {
+		node: NodeId,
+		version: u32,
+		from: u32,
+		to: u32,
+	},
 	/// Answers the pull of the list to refresh it that the host reported last: the app has handled
 	/// it, and the batch leaves the list's `ListRefreshing` as that left it. A host shows that the
 	/// list refreshes from such a pull until this op, and from then on while `ListRefreshing` says
@@ -397,6 +410,12 @@ impl<'batch> Op<'batch> {
 				at: RevealAt::read(reader)?,
 			},
 			OpCode::ListRefreshed => Self::ListRefreshed { node },
+			OpCode::ListMove => Self::ListMove {
+				node,
+				version: reader.u32()?,
+				from: reader.u32()?,
+				to: reader.u32()?,
+			},
 			OpCode::SetText => Self::SetText {
 				node,
 				base: reader.u32()?,

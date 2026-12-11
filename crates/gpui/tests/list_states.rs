@@ -7,7 +7,8 @@ use std::mem;
 
 use batches::batches;
 use gpui::native::{
-	AttachmentId, BatchSeq, Environment, HostEvent, ListElement, NodeId, RefreshEvent, TestApp,
+	AttachmentId, BatchSeq, Environment, HostEvent, ListElement, ListStateExt, NodeId,
+	RefreshEvent, TestApp,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -29,6 +30,7 @@ struct Log {
 	above: Option<ListState>,
 	hidden: bool,
 	lanes: u16,
+	animated: bool,
 	state: ListState,
 	asked_for: Vec<usize>,
 }
@@ -39,7 +41,9 @@ impl Render for Log {
 			log.asked_for.push(item);
 			format!("item {item}").into_any_element()
 		});
-		let log = list(self.state.clone(), render_item).lanes(self.lanes);
+		let log = list(self.state.clone(), render_item)
+			.lanes(self.lanes)
+			.when(self.animated, ListElement::animated);
 		let above = self.above.clone();
 		let above = above.map(|state| list(state, |_, _, _| "above".into_any_element()));
 		div()
@@ -55,6 +59,7 @@ fn open(app: &mut TestApp, state: &ListState) -> Entity<Log> {
 			above: None,
 			hidden: false,
 			lanes: 1,
+			animated: false,
 			state: state.clone(),
 			asked_for: Vec::new(),
 		});
@@ -163,6 +168,67 @@ fn a_splice_reaches_the_host_without_a_notification_and_the_rows_around_it_keep_
 		"SetProps { node: NodeId(4), props: [Set(Text(\"item 4\"))] }",
 		"ListRows { node: NodeId(1), start: 1, rows: [NodeId(5), NodeId(6), NodeId(7)] }",
 		"Delete { node: NodeId(3) }",
+	]]);
+}
+
+#[test]
+fn a_moved_item_keeps_its_node_and_the_rows_between_keep_theirs() {
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	let log = open(&mut app, &state);
+	app.list_range(LIST, 1, 0..3);
+	app.take_batches();
+	asked_for(&mut app, &log);
+
+	app.update(|_| state.move_item(0, 2));
+
+	assert_eq!(state.item_count(), 100);
+	assert_eq!(asked_for(&mut app, &log), [0, 1, 2]);
+	assert_eq!(
+		batches(&mut app),
+		[[
+			"ListMove { node: NodeId(1), version: 2, from: 0, to: 2 }",
+			"SetProps { node: NodeId(3), props: [Set(Text(\"item 0\"))] }",
+			"SetProps { node: NodeId(4), props: [Set(Text(\"item 1\"))] }",
+			"SetProps { node: NodeId(2), props: [Set(Text(\"item 2\"))] }",
+		]],
+		"the log renders each item by its number, so each node that moved shows another number"
+	);
+}
+
+#[test]
+fn a_move_that_brings_a_row_among_the_wanted_ones_gives_it_a_node_with_the_move() {
+	let mut app = TestApp::new();
+	let state = ListState::new(100, ListAlignment::Top, px(0.));
+	let log = open(&mut app, &state);
+	app.list_range(LIST, 1, 0..3);
+	app.take_batches();
+	asked_for(&mut app, &log);
+
+	app.update(|_| state.move_item(50, 1));
+
+	assert_eq!(
+		asked_for(&mut app, &log),
+		[0, 1, 2, 3],
+		"the host still wants rows 0 to 2, and has the node of the one that went from 2 to 3"
+	);
+	assert_eq!(list_ops(&mut app), [
+		"ListMove { node: NodeId(1), version: 2, from: 50, to: 1 }",
+		"ListRows { node: NodeId(1), start: 1, rows: [NodeId(5)] }",
+	]);
+}
+
+#[test]
+fn an_animated_list_tells_the_host_so() {
+	let mut app = TestApp::new();
+	let state = ListState::new(3, ListAlignment::Top, px(0.));
+	let log = open(&mut app, &state);
+	app.take_batches();
+
+	change(&mut app, &log, |log| log.animated = true);
+
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(ListAnimated(true))] }",
 	]]);
 }
 
@@ -467,6 +533,13 @@ fn a_list_aligned_to_its_bottom_in_more_than_one_lane_panics() {
 	let log = open(&mut app, &state);
 
 	change(&mut app, &log, |log| log.lanes = 2);
+}
+
+#[test]
+#[should_panic(expected = "a list of 3 items has no item 3 to move to 0")]
+fn a_move_of_an_item_that_the_list_does_not_have_panics() {
+	let state = ListState::new(3, ListAlignment::Top, px(0.));
+	state.move_item(3, 0);
 }
 
 #[test]

@@ -3,7 +3,7 @@ use std::ops::Range;
 
 use gpui_native_wire::{Axis, BatchWriter, ListAlignment, NodeId, RevealAt, RowIndices, Rows};
 
-use crate::element::{RowCount, Splice, row_count};
+use crate::element::{RowChange, RowCount, Splice, row_count};
 use crate::elements::{ScrollRequest, ScrollTop, Shown};
 use crate::native::NamedValues;
 use crate::node_props::ListProps;
@@ -25,10 +25,10 @@ pub(super) struct List {
 	/// Counts the batches that spliced the list and the times it was asked to scroll. A host
 	/// that tells of the list says which of them its list is as of.
 	version: u32,
-	/// The splices of the last batch that had any, in the order the host runs them, and the
-	/// version that the list had before them. A host whose list is as of that version has yet to
-	/// apply that batch, and tells of the list as it was before those splices.
-	spliced: Vec<Splice>,
+	/// The changes of the rows of the last batch that had any, in the order the host runs them,
+	/// and the version that the list had before them. A host whose list is as of that version has
+	/// yet to apply that batch, and tells of the list as it was before those changes.
+	spliced: Vec<RowChange>,
 	unspliced: u32,
 	/// The version that the list's last ask to scroll gave it, until a host says where the list
 	/// is. A host says nothing of where a list is until it has scrolled it as asked or the list is
@@ -79,7 +79,7 @@ impl List {
 			return false;
 		}
 		let spliced = self.unapplied(version).iter();
-		let wanted = spliced.fold(wanted, |wanted, &splice| wanted_after(&wanted, splice));
+		let wanted = spliced.fold(wanted, |wanted, &change| wanted_after(&wanted, change));
 		assert!(
 			wanted.end <= self.count,
 			"the host asked for rows {wanted:?} of a list that has {} rows",
@@ -123,7 +123,7 @@ impl List {
 			offset,
 		};
 		let spliced = self.unapplied(version).iter();
-		let first = spliced.fold(first, |first, &splice| first.after(splice));
+		let first = spliced.fold(first, |first, &change| first.after(change));
 		assert!(
 			first.row <= self.count,
 			"the host has the row {} in sight of a list that has {} rows",
@@ -136,8 +136,8 @@ impl List {
 		Some((shown.state(), event))
 	}
 
-	/// The splices that a host whose list is as of `version` has yet to run.
-	fn unapplied(&self, version: u32) -> &[Splice] {
+	/// The changes of the rows that a host whose list is as of `version` has yet to run.
+	fn unapplied(&self, version: u32) -> &[RowChange] {
 		if version == self.unspliced {
 			&self.spliced
 		} else {
@@ -149,7 +149,7 @@ impl List {
 	/// move that `named`, the list's link, does not name.
 	pub(super) fn has_changes(&self, named: &NamedValues) -> bool {
 		let changed =
-			|shown: &Shown| shown.has_splices() || shown.state().has_unnamed_values(named);
+			|shown: &Shown| shown.has_row_changes() || shown.state().has_unnamed_values(named);
 		self.shown.as_ref().is_some_and(changed)
 	}
 
@@ -175,13 +175,17 @@ impl List {
 		self.given_ahead = given.then_some(version);
 	}
 
-	/// Writes the op of each splice that brings the list `id` to the rows that `rows` says it
-	/// has, and adds the nodes of the rows that go to `removed`. Returns whether there were any.
+	/// Writes the op of each splice or move that brings the list `id` to the rows that `rows` says
+	/// it has, and adds the nodes of the rows that go to `removed`. Returns whether there were
+	/// any.
 	fn make_splices(
 		&mut self, id: NodeId, rows: RowCount, removed: &mut Vec<NodeId>, writer: &mut BatchWriter,
 	) -> bool {
-		let replaces_rows = |splice: &Splice| splice.removed != 0 || splice.inserted != 0;
-		let splices = match rows {
+		let changes_rows = |change: &RowChange| match *change {
+			RowChange::Splice(splice) => splice.removed != 0 || splice.inserted != 0,
+			RowChange::Move { from, to } => from != to,
+		};
+		let mut changes = match rows {
 			RowCount::Fixed { count, handle } => {
 				let count = row_count(count);
 				let asked = handle
@@ -190,16 +194,16 @@ impl List {
 				self.handle_request = asked.or(self.handle_request);
 				self.handle = handle;
 				let kept = count.min(self.count);
-				let last_rows = Splice {
+				let last_rows = RowChange::Splice(Splice {
 					start: kept,
 					removed: self.count - kept,
 					inserted: count - kept,
-				};
-				Vec::from_iter(replaces_rows(&last_rows).then_some(last_rows))
+				});
+				Vec::from_iter(changes_rows(&last_rows).then_some(last_rows))
 			}
 			RowCount::Tracked(state) => {
-				let mut splices = if let Some(shown) = &self.shown {
-					shown.take_splices()
+				if let Some(shown) = &self.shown {
+					shown.take_row_changes()
 				} else {
 					let all_rows = Splice {
 						start: 0,
@@ -207,30 +211,36 @@ impl List {
 						inserted: state.row_count(),
 					};
 					self.shown = Some(state.shown());
-					vec![all_rows]
-				};
-				splices.retain(replaces_rows);
-				splices
+					vec![RowChange::Splice(all_rows)]
+				}
 			}
 		};
-		if splices.is_empty() {
+		changes.retain(changes_rows);
+		if changes.is_empty() {
 			return false;
 		}
 		self.unspliced = self.version;
 		self.version = self.version.wrapping_add(1);
-		for &splice in &splices {
-			let Splice {
-				start,
-				removed: gone,
-				inserted,
-			} = splice;
-			self.count = self.count - gone + inserted;
-			self.wanted = wanted_after(&self.wanted, splice);
-			self.scroll_top = self.scroll_top.map(|top| top.after(splice));
-			removed.extend(self.rows.splice(start, gone, inserted));
-			writer.list_splice(id, self.version, start, gone, inserted);
+		for &change in &changes {
+			self.wanted = wanted_after(&self.wanted, change);
+			self.scroll_top = self.scroll_top.map(|top| top.after(change));
+			match change {
+				RowChange::Splice(Splice {
+					start,
+					removed: gone,
+					inserted,
+				}) => {
+					self.count = self.count - gone + inserted;
+					removed.extend(self.rows.splice(start, gone, inserted));
+					writer.list_splice(id, self.version, start, gone, inserted);
+				}
+				RowChange::Move { from, to } => {
+					self.rows.move_row(from, to);
+					writer.list_move(id, self.version, from, to);
+				}
+			}
 		}
-		self.spliced = splices;
+		self.spliced = changes;
 		true
 	}
 
@@ -386,16 +396,21 @@ pub(super) fn header_before(headers: RowIndices<'_>, wanted: Range<u32>) -> Opti
 	header.filter(|&header| header < wanted.start)
 }
 
-/// The rows that a host which wanted the rows `wanted` wants once it has run `splice`: those
-/// that come before the splice and, if the splice starts among them or right after them, as many
-/// of the rows it inserts as there were wanted rows. A list that shows the rows around a splice
-/// then has the nodes of the new ones in the batch that splices it, and shows no blank for them.
+/// The rows that a host which wanted the rows `wanted` wants once it has run `change`. Of a
+/// splice, those are the rows that come before it and, if the splice starts among them or right
+/// after them, as many of the rows it inserts as there were wanted rows. A list that shows the
+/// rows around a splice then has the nodes of the new ones in the batch that splices it, and shows
+/// no blank for them. A move leaves the same rows wanted by number, and a row that it brings among
+/// them gets its node in the batch that moves it.
 ///
-/// `ListView.splice` in the Android host makes the same of the rows it wants.
-fn wanted_after(wanted: &Range<u32>, splice: Splice) -> Range<u32> {
-	let Splice {
+/// `ListView.splice` and `ListView.move` in the Android host make the same of the rows it wants.
+fn wanted_after(wanted: &Range<u32>, change: RowChange) -> Range<u32> {
+	let RowChange::Splice(Splice {
 		start, inserted, ..
-	} = splice;
+	}) = change
+	else {
+		return wanted.clone();
+	};
 	let new = if (wanted.start..=wanted.end).contains(&start) {
 		inserted.min(wanted.end - wanted.start)
 	} else {

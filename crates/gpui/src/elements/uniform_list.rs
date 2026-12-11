@@ -221,6 +221,11 @@ impl ListElement for UniformList {
 		self.layout.paged = true;
 		self
 	}
+
+	fn animated(mut self) -> Self {
+		self.layout.animated = true;
+		self
+	}
 }
 
 impl Element for UniformList {

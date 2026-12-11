@@ -44,6 +44,16 @@ internal class ListTarget {
 	}
 
 	/**
+	 * Moves where a `ListScrollTo` or `ListReveal` op asked the list to be as a `ListMove` op of the
+	 * row at [from] to [to] says: as a [splice] that removes the row at [from] and then one that
+	 * inserts a row at [to] would.
+	 */
+	fun moveRow(from: Int, to: Int) {
+		splice(from, 1, 0)
+		splice(to, 0, 1)
+	}
+
+	/**
 	 * Runs a `ListScrollTo` op: the list is to be laid out with the top of [row] [offset] pixels above
 	 * its own, or at its end if [row] is the number of its rows.
 	 */

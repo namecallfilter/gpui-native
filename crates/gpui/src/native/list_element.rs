@@ -6,7 +6,7 @@ use crate::{App, Pixels, Window};
 /// What this engine adds to [`list`](crate::list) and [`uniform_list`](crate::uniform_list): which
 /// way the list lays its items out, in how many lanes, how long a blank is that the list shows for
 /// an item whose views have yet to come, whether the user can pull it to refresh it, which items
-/// head its sections, and whether it is a pager.
+/// head its sections, whether it is a pager, and whether it animates its items.
 pub trait ListElement: Sealed {
 	/// Have the list show a blank `height` tall, or `height` wide if the list is
 	/// [horizontal](Self::horizontal), for each item whose views have yet to come, until it has
@@ -99,6 +99,32 @@ pub trait ListElement: Sealed {
 	/// [lane](Self::lanes) or has [sticky headers](Self::sticky_headers).
 	#[must_use]
 	fn paged(self) -> Self;
+
+	/// Have the list animate its items as they come, go and move, as Android's
+	/// `DefaultItemAnimator` does: an item that a [splice](crate::ListState::splice) inserts, or
+	/// that a uniform list gains, fades in, one that goes fades out where it was, and the items
+	/// that a splice or a [move](ListStateExt::move_item) moves slide to their places, as do the
+	/// items after one whose length changes. The host runs the animations on Android's UI thread,
+	/// whether or not the app's thread is busy. An item that fades out takes no touch.
+	#[must_use]
+	fn animated(self) -> Self;
+}
+
+/// What this engine adds to [`ListState`](crate::ListState): moving an item.
+pub trait ListStateExt: Sealed {
+	/// Inform the list state that the item at `from` has moved to `to`, and the items between
+	/// them one place toward `from`.
+	///
+	/// The item keeps its views, as the items around it do, and a list that is
+	/// [animated](ListElement::animated) slides them to their places. A list keeps the items in
+	/// sight where they are, but the moved one. What the state says of where the list is
+	/// scrolled to, and where it was asked to scroll to, moves as a splice that removes the item
+	/// and then one that inserts it at `to` would move it.
+	///
+	/// # Panics
+	///
+	/// Panics if the list has no item at `from` or at `to`.
+	fn move_item(&self, from: usize, to: usize);
 }
 
 /// What an [`on_refresh`](ListElement::on_refresh) listener is told of a pull that refreshes a
@@ -107,8 +133,13 @@ pub trait ListElement: Sealed {
 pub struct RefreshEvent;
 
 /// How a list lays its items out, whether it shows that it refreshes, which items head its
-/// sections and whether it is a pager, as its [`ListElement`] methods set it.
+/// sections, whether it is a pager and whether it animates its items, as its [`ListElement`]
+/// methods set it.
 #[derive(Debug, Clone)]
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "each is set by a `ListElement` method of its own and sent as a wire prop that is a bool"
+)]
 pub(crate) struct ListLayout {
 	/// The length along the list of a blank item until the list has laid out an item, if not
 	/// the default.
@@ -119,6 +150,7 @@ pub(crate) struct ListLayout {
 	pub(crate) refreshing: bool,
 	pub(crate) sticky_headers: wire::RowIndicesBuf,
 	pub(crate) paged: bool,
+	pub(crate) animated: bool,
 }
 
 impl ListLayout {
@@ -164,6 +196,7 @@ impl Default for ListLayout {
 			refreshing: false,
 			sticky_headers: wire::RowIndicesBuf::default(),
 			paged: false,
+			animated: false,
 		}
 	}
 }

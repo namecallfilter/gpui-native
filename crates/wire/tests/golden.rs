@@ -248,7 +248,7 @@ fn the_grid_props_have_the_pinned_bytes() {
 }
 
 #[test]
-fn the_list_axis_lanes_staggered_refresh_and_paged_props_have_the_pinned_bytes() {
+fn the_list_axis_lanes_staggered_refresh_paged_and_animated_props_have_the_pinned_bytes() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(
 		NodeId(3),
@@ -259,6 +259,7 @@ fn the_list_axis_lanes_staggered_refresh_and_paged_props_have_the_pinned_bytes()
 			Prop::ListRefreshable(true),
 			Prop::ListRefreshing(true),
 			Prop::ListPaged(true),
+			Prop::ListAnimated(true),
 		]
 		.map(PropChange::Set),
 	);
@@ -272,12 +273,13 @@ fn the_list_axis_lanes_staggered_refresh_and_paged_props_have_the_pinned_bytes()
 		0x6c, 2, 1,     // ListRefreshable = true
 		0x6d, 2, 1,     // ListRefreshing = true
 		0x6f, 2, 1,     // ListPaged = true
+		0x70, 2, 1,     // ListAnimated = true
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"SetProps { node: NodeId(3), props: [Set(ListAxis(Horizontal)), Set(ListLanes(258)), \
 		 Set(ListStaggered(true)), Set(ListRefreshable(true)), Set(ListRefreshing(true)), \
-		 Set(ListPaged(true))] }"
+		 Set(ListPaged(true)), Set(ListAnimated(true))] }"
 	]);
 }
 
@@ -1642,6 +1644,19 @@ fn list_refreshed_is_its_code_and_the_node() {
 }
 
 #[test]
+fn list_move_is_its_code_the_node_the_version_and_the_rows() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.list_move(NodeId(9), 7, 0x0102, 3);
+	let bytes = writer.finish();
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		54, 9, 0, 0, 0, 7, 0, 0, 0, 2, 1, 0, 0, 3, 0, 0, 0
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"ListMove { node: NodeId(9), version: 7, from: 258, to: 3 }"
+	]);
+}
+
+#[test]
 fn set_text_is_its_code_the_node_the_base_whether_it_is_forced_the_text_and_the_selection() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_text(NodeId(9), 0x0102, true, "hé", TextRange {
@@ -1910,6 +1925,23 @@ fn a_splice_whose_removed_nodes_are_not_read_still_removes_them() {
 	let mut rows = rows([(1, 1), (2, 2), (3, 3)]);
 	drop(rows.splice(1, 2, 0));
 	assert_eq!(given(&rows), [(1, 3)]);
+}
+
+#[test]
+fn a_moved_row_keeps_its_node_and_the_rows_between_shift_toward_where_it_was() {
+	let mut rows = rows([(1, 1), (2, 2), (3, 3), (5, 5), (8, 8)]);
+	rows.move_row(2, 5);
+	assert_eq!(
+		given(&rows),
+		[(1, 1), (2, 3), (4, 5), (5, 2), (8, 8)],
+		"rows 3 to 5 moved up as row 2 went down to 5"
+	);
+	rows.move_row(5, 1);
+	assert_eq!(
+		given(&rows),
+		[(1, 2), (2, 1), (3, 3), (5, 5), (8, 8)],
+		"rows 1 to 4 moved down as row 5 went up to 1"
+	);
 }
 
 #[test]

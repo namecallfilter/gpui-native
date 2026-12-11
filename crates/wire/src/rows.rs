@@ -74,6 +74,20 @@ impl Rows {
 		self.given.drain(from..to).map(|(_, node)| node)
 	}
 
+	/// Moves the row at `from`, and its node if it has one, to `to`, and the rows between them one
+	/// place toward `from`, as a [`ListMove`](crate::Op::ListMove) op does.
+	pub fn move_row(&mut self, from: u32, to: u32) {
+		for (index, _) in &mut self.given {
+			*index = match *index {
+				row if row == from => to,
+				row if from < row && row <= to => row - 1,
+				row if to <= row && row < from => row + 1,
+				row => row,
+			};
+		}
+		self.given.sort_unstable_by_key(|&(index, _)| index);
+	}
+
 	/// Where the row at `index` is among those that have a node, or where it would be.
 	fn position(&self, index: u32) -> Result<usize, usize> {
 		self.given.binary_search_by_key(&index, |&(row, _)| row)

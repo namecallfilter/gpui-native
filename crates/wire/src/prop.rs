@@ -560,6 +560,10 @@ props! {
 	/// list's length along it to itself, and a swipe or a fling settles the list with one row
 	/// filling it. Only a list in one lane with no sticky headers reads it.
 	ListPaged = 623 => bool = false,
+	/// Whether a list animates its rows as they come, go and move: a row that a `ListSplice`
+	/// inserts fades in, one that it removes fades out where it was, though its node is gone, and
+	/// the rows that a splice or a `ListMove` moves slide to their places. Only a list reads it.
+	ListAnimated = 624 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

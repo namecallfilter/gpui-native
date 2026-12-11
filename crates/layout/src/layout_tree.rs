@@ -247,6 +247,13 @@ impl LayoutTree {
 					..
 				} => self.list_splice(node, start, removed, inserted)?,
 				Op::ListRows { node, start, rows } => self.list_rows(node, start, rows)?,
+				Op::ListMove { node, from, to, .. } => {
+					let list = self.nodes.list_mut(node)?;
+					if from >= list.count || to >= list.count {
+						return Err(ApplyError::RowsOutOfRange { node });
+					}
+					list.rows.move_row(from, to);
+				}
 				Op::ListScrollTo { node, row, .. } | Op::ListReveal { node, row, .. } => {
 					if row > self.nodes.list_mut(node)?.count {
 						return Err(ApplyError::RowsOutOfRange { node });

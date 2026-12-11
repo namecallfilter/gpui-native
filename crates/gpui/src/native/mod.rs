@@ -121,7 +121,7 @@ pub use intents::{
 pub use keyboard::KeyboardAvoidingElement;
 pub use keys::{KeyClaims, KeyId};
 pub(crate) use list_element::ListLayout;
-pub use list_element::{ListElement, RefreshEvent};
+pub use list_element::{ListElement, ListStateExt, RefreshEvent};
 pub use measured_element::MeasuredElement;
 pub use media_session::{MediaAction, MediaSession, PlaybackState};
 pub use memory_trims::{MemoryTrim, MemoryTrims};

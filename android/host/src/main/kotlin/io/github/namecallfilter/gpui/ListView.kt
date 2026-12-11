@@ -6,11 +6,13 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.os.Bundle
 import android.util.SparseArray
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
 import android.widget.EdgeEffect
 import androidx.core.view.ViewCompat
+import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
@@ -134,11 +136,24 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			}
 	}
 
+	/** Animates the rows while the list is [animated][animate]. */
+	private val animator = DefaultItemAnimator().apply {
+		// A row whose node comes in place of a blank or of another node shows it at once, and only its slot slides.
+		supportsChangeAnimations = false
+	}
+
+	/** The views of the rows that `ListMove` ops moved since the list was last laid out, which [keepRowInSight] passes over. */
+	private val moved = ArrayList<View>()
+
 	/** Lays the rows out in one lane, from either end: `GridLayoutManager` lays them out only from the start. */
 	private val line = object : LinearLayoutManager(context) {
 		override fun onLayoutChildren(recycler: Recycler, state: State) = layOut(this, recycler) {
 			super.onLayoutChildren(recycler, state)
 		}
+
+		// A predictive animation lays the rows out once more before a change, where they were, and [place] and [pin] lay
+		// them out where they are to be. Without it, a row that comes into sight fades in, and one that leaves it fades out.
+		override fun supportsPredictiveItemAnimations() = false
 
 		override fun onLayoutCompleted(state: State) {
 			super.onLayoutCompleted(state)
@@ -167,6 +182,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			super.onLayoutChildren(recycler, state)
 		}
 
+		// As in [line].
+		override fun supportsPredictiveItemAnimations() = false
+
 		override fun onLayoutCompleted(state: State) {
 			super.onLayoutCompleted(state)
 			laidOut()
@@ -194,6 +212,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			place()
 			super.onLayoutChildren(recycler, state)
 		}
+
+		// As in [line].
+		override fun supportsPredictiveItemAnimations() = false
 
 		override fun onLayoutCompleted(state: State) {
 			super.onLayoutCompleted(state)
@@ -227,6 +248,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 		override fun onViewRecycled(slot: Slot) {
 			val view = slot.itemView as RowView
+			if (view.leaving) return view.stopLeaving()
 			val row = view.getChildAt(0) ?: return
 			view.removeAllViews()
 			val index = rows.indexOfValue(row)
@@ -240,8 +262,6 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	init {
 		layoutManager = rowLayout
 		adapter = slots
-		// An animator keeps the view of a row that has gone in the list to fade it out, and by then
-		// the app has deleted the node.
 		itemAnimator = null
 		// `RecyclerView` keeps a slot that has just left, and one it expects to come, bound to its
 		// row and out of the list. Such a slot is not laid out with the rest, so it would come back
@@ -309,6 +329,14 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		this.paged = paged
 		pages.attachToRecyclerView(if (paged) this else null)
 		requestLayout()
+	}
+
+	/**
+	 * Has the list animate its rows if [animated]: a row that a splice inserts fades in, one that it removes fades out
+	 * where it was, and the rows that a splice or a move moves slide to their places.
+	 */
+	fun animate(animated: Boolean) {
+		itemAnimator = if (animated) animator else null
 	}
 
 	/** The last of [headers] up to [row], or -1 if none is. */
@@ -466,12 +494,49 @@ internal class ListView(context: Context, override val node: Int, private val ho
 			} else if (row >= start + removed) {
 				kept.append(row - removed + inserted, rows.valueAt(index))
 			} else {
-				detach(rows.valueAt(index))
+				remove(rows.valueAt(index))
 			}
 		}
 		rows = kept
 		slots.notifyItemRangeRemoved(start, removed)
 		slots.notifyItemRangeInserted(start, inserted)
+	}
+
+	/**
+	 * Takes [row], the view of a row that a splice removes, out of the slot that shows it, or, if the list animates its
+	 * rows, is in a window and lays that slot out, has the slot show it as it is while the list fades it out: its node
+	 * goes.
+	 */
+	private fun remove(row: View) {
+		val slot = row.parent as? RowView
+		if (itemAnimator == null || !isAttachedToWindow || slot == null || slot === pinned) return detach(row)
+		slot.leaving = true
+		host.keepRemovedRow(row)
+	}
+
+	/**
+	 * Runs a `ListMove` op, which gives the list [version]: the row at [from] goes to [to], with its node, and the rows
+	 * between them one place toward [from]. The list wants the same rows by number, as the app takes it to:
+	 * `wanted_after` in the engine's `tree/list.rs`. Where a `ListScrollTo` op asked the list to be moves as
+	 * [ListTarget.moveRow] says.
+	 */
+	fun move(version: Int, from: Int, to: Int) {
+		this.version = version
+		target.moveRow(from, to)
+		rows[from]?.let(moved::add)
+		val after = SparseArray<View>(rows.size())
+		for (index in 0 until rows.size()) {
+			val row = rows.keyAt(index)
+			val at = when (row) {
+				from -> to
+				in from + 1..to -> row - 1
+				in to until from -> row + 1
+				else -> row
+			}
+			after.put(at, rows.valueAt(index))
+		}
+		rows = after
+		slots.notifyItemMoved(from, to)
 	}
 
 	/**
@@ -523,7 +588,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * been scrolled since, where it is. A list at its start stays there, so a row that comes before
 	 * its first, or after its last if it is aligned to its bottom, comes in sight. Any other list
 	 * keeps where it is the first row in sight that shows its node, or the first in sight if none
-	 * does: a blank that gets its node, and the height of it, then moves no row that was shown.
+	 * does: a blank that gets its node, and the height of it, then moves no row that was shown. A row
+	 * that a `ListMove` op moved is passed over, so the rows around it stay where they are.
 	 * `LinearLayoutManager` on its own keeps the first row in sight where it is, or the last if it
 	 * lays its rows out from the end, blank or not.
 	 *
@@ -610,8 +676,9 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		var held: View? = null
 		for (index in 0 until rowLayout.childCount) {
 			val slot = rowLayout.getChildAt(index) as RowView
-			if (endOf(slot) <= 0 || startOf(slot) >= length) continue
-			if (slot.childCount > 0) {
+			val row = slot.getChildAt(0)
+			if (endOf(slot) <= 0 || startOf(slot) >= length || row in moved) continue
+			if (row != null && !slot.leaving) {
 				held = slot
 				break
 			}
@@ -621,6 +688,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	}
 
 	private fun laidOut() {
+		moved.clear()
 		laidOutLength = length
 		target.laidOut(count) { rows[it] != null }
 	}
@@ -685,7 +753,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		var length = 0
 		for (index in 0 until childCount) {
 			val slot = getChildAt(index) as RowView
-			if (slot !== pinned && slot.childCount > 0) {
+			if (slot !== pinned && slot.childCount > 0 && !slot.leaving) {
 				shown++
 				length += if (horizontal) slot.measuredWidth else slot.measuredHeight
 			}
@@ -710,6 +778,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		if (childCount == 0) return 0f
 		val first = rowLayout.findViewByPosition(0) ?: return Float.MAX_VALUE
 		return max(-startOf(first), 0) / resources.displayMetrics.density
+	}
+
+	override fun onDetachedFromWindow() {
+		// Ends the fades that run, which recycles their slots.
+		super.onDetachedFromWindow()
+		// A row removed since the list was last laid out has yet to start its fade, which only a layout starts.
+		for (index in 0 until childCount) (getChildAt(index) as RowView).takeIf { it.leaving }?.stopLeaving()
 	}
 
 	override fun stopScroll() {
@@ -842,15 +917,40 @@ internal class ListView(context: Context, override val node: Int, private val ho
 }
 
 /** What a list shows for one row: the view of the row's node or, until the app gives one, a blank. */
-internal class RowView(context: Context, private val list: ListView, private val host: GpuiView) : NodeContent(context) {
+internal class RowView(context: Context, private val list: ListView, private val host: GpuiView) :
+	NodeContent(context),
+	PassesTouches {
 	init {
 		clipChildren = false
 	}
+
+	/**
+	 * Whether the slot shows the view of a row that a splice removed, while the list fades it out. The row's node is
+	 * gone, so the slot is laid out no more, and takes no touch and is not shown to accessibility services.
+	 */
+	var leaving = false
+		set(leaving) {
+			field = leaving
+			importantForAccessibility = if (leaving) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+		}
+
+	/** Stops showing the view of the row that the slot shows while it is [leaving], and lets the host drop it. */
+	fun stopLeaving() {
+		val row = getChildAt(0)
+		removeAllViews()
+		leaving = false
+		host.endRemovedRow(row)
+	}
+
+	override fun takes(x: Float, y: Float) = !leaving
+
+	override fun dispatchTouchEvent(event: MotionEvent) = !leaving && super.dispatchTouchEvent(event)
 
 	override fun getChildVisibleRect(child: View, r: Rect, offset: Point?) =
 		inSight(super.getChildVisibleRect(child, r, offset), r)
 
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+		if (leaving) return setMeasuredDimension(measuredWidth, measuredHeight)
 		val horizontal = list.horizontal
 		val across = MeasureSpec.getSize(if (horizontal) heightMeasureSpec else widthMeasureSpec)
 		val alongSpec = if (horizontal) widthMeasureSpec else heightMeasureSpec
@@ -863,7 +963,7 @@ internal class RowView(context: Context, private val list: ListView, private val
 	}
 
 	override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-		getChildAt(0)?.let { host.place(it, width) }
+		if (!leaving) getChildAt(0)?.let { host.place(it, width) }
 	}
 
 	override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
