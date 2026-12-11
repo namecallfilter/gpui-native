@@ -22,10 +22,10 @@ private const val CARD = 128f
 /** The height in dp of the strip of cards. */
 private const val STRIP = 96f
 
-/** The margin in dp around a tile. */
+/** The margin in dp around a tile or a note. */
 private const val TILE_MARGIN = 4f
 
-/** The height in dp of each tile, by its number. */
+/** The height in dp of each tile, and each note, by its number. */
 private val TILE_HEIGHTS = floatArrayOf(40f, 60f, 80f, 100f)
 
 private const val LANES = 3
@@ -68,9 +68,24 @@ class LanesTest {
 		}
 	}
 
+	@Test
+	fun theStaggeredGridPutsEachNoteInTheLaneThatEndsNearestTheTop() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val width = onActivity(scenario) { masonry(it).width }
+			staggered(scenario, atStart(scenario, ::masonry), width, fromLeft = true)
+
+			scenario.onActivity { masonry(it).scrollBy(0, 20_000) }
+
+			val moved = shown(scenario, ::masonry) { it.first().index > 0 }
+			stacked(scenario, moved, width, fromLeft = true)
+			val views = onActivity(scenario) { masonry(it).childCount }
+			assertTrue("the staggered grid has $views views for its thousand notes", views < 40)
+		}
+	}
+
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
 	@Test
-	fun theStripAndTheGridStartAtTheRightInAnAppShownFromRightToLeft() = inArabic {
+	fun theListsStartAtTheRightInAnAppShownFromRightToLeft() = inArabic {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val card = dp(scenario, CARD)
 			val strip = atStart(scenario, ::strip)
@@ -80,6 +95,7 @@ class LanesTest {
 			}
 			val width = onActivity(scenario) { grid(it).width }
 			lines(scenario, atStart(scenario, ::grid), width, fromLeft = false)
+			staggered(scenario, atStart(scenario, ::masonry), width, fromLeft = false)
 		}
 	}
 
@@ -96,15 +112,24 @@ class LanesTest {
 	)
 
 	/** The list of cards, which is the first in the app's root. */
-	private fun strip(activity: GpuiActivity): RecyclerView = (grid(activity).parent as ViewGroup).getChildAt(0) as RecyclerView
+	private fun strip(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(0) as RecyclerView
 
-	/** The grid of tiles, which is the last in the app's root. */
-	private fun grid(activity: GpuiActivity): RecyclerView = list(activity) as RecyclerView
+	/** The grid of tiles, which is the second in the app's root. */
+	private fun grid(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(1) as RecyclerView
 
-	/** The slots in sight of the list that [which] finds, scrolled to its start: the app keeps where a test left it. */
+	/** The staggered grid of notes, which is the last in the app's root. */
+	private fun masonry(activity: GpuiActivity): RecyclerView = list(activity) as RecyclerView
+
+	/**
+	 * The slots in sight of the list that [which] finds, scrolled back to its start, which is at the right of a horizontal
+	 * list shown from right to left: the app keeps where a test left it.
+	 */
 	private fun atStart(scenario: ActivityScenario<GpuiActivity>, which: (GpuiActivity) -> RecyclerView): List<Slot> {
 		shown(scenario, which)
-		scenario.onActivity { which(it).scrollToPosition(0) }
+		scenario.onActivity {
+			val list = which(it)
+			list.scrollBy(if (list.layoutDirection == View.LAYOUT_DIRECTION_RTL) 3_000_000 else -3_000_000, -3_000_000)
+		}
 		return shown(scenario, which) { it.first().index == 0 }
 	}
 
@@ -184,6 +209,50 @@ class LanesTest {
 			}
 		}
 		lines.zipWithNext { above, below -> assertEquals("a line is under the one before", above[0].bottom, below[0].top) }
+	}
+
+	/**
+	 * Checks [stacked] of [slots] of the staggered grid at its start, and that from its first note on each note is in
+	 * the lane that ends nearest the top, or the first of those from the left, or the right if not [fromLeft].
+	 */
+	private fun staggered(scenario: ActivityScenario<GpuiActivity>, slots: List<Slot>, width: Int, fromLeft: Boolean) {
+		stacked(scenario, slots, width, fromLeft)
+		val lane = width / LANES
+		val ends = IntArray(LANES)
+		val first = slots.withIndex().takeWhile { (index, slot) -> slot.index == index }.map { it.value }
+		assertTrue("the staggered grid shows ${first.size} notes from its first", first.size >= 2 * LANES)
+		for (slot in first) {
+			val nearest = ends.indices.minBy { ends[it] }
+			val start = if (fromLeft) slot.left else width - slot.right
+			assertNear("where note ${slot.index} starts in lane $nearest", nearest * lane, start)
+			assertEquals("the top of note ${slot.index}", ends[nearest], slot.top)
+			ends[nearest] = slot.bottom
+		}
+	}
+
+	/**
+	 * Checks that [slots] of the staggered grid, [width] pixels wide, are each in a lane from the left, or the right if
+	 * not [fromLeft], show their own note at the top and are as tall as it and its margins, and that the slots in a lane
+	 * follow on from each other.
+	 */
+	private fun stacked(scenario: ActivityScenario<GpuiActivity>, slots: List<Slot>, width: Int, fromLeft: Boolean) {
+		val margin = dp(scenario, TILE_MARGIN)
+		val lane = width / LANES
+		for (slot in slots) {
+			val height = TILE_HEIGHTS[slot.index % TILE_HEIGHTS.size]
+			val start = if (fromLeft) slot.left else width - slot.right
+			assertEquals("Note ${slot.index}", slot.label)
+			assertNear("where note ${slot.index} starts in its lane", (start + lane / 2) / lane * lane, start)
+			assertNear("the width of note ${slot.index}'s lane", lane, slot.right - slot.left)
+			assertNear("the height of note ${slot.index}'s slot", dp(scenario, height + 2 * TILE_MARGIN), slot.bottom - slot.top)
+			assertNear("the top of note ${slot.index} in its slot", margin, slot.itemTop)
+			assertNear("the height of note ${slot.index}", dp(scenario, height), slot.itemHeight)
+		}
+		for (inLane in slots.groupBy { it.left }.values) {
+			inLane.zipWithNext { above, below ->
+				assertEquals("note ${below.index} follows note ${above.index} in its lane", above.bottom, below.top)
+			}
+		}
 	}
 
 	/** Asserts that [actual] is within a pixel of [expected], which rounding moves it by. */

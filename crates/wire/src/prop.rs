@@ -520,8 +520,13 @@ props! {
 	ListAxis = 617 => Axis = Axis::Vertical,
 	/// How many lanes a list lays its rows out in, side by side across it, which share its width,
 	/// or its height if it is horizontal, evenly. The rows fill a line of the lanes at a time, in
-	/// order, and each line is as long along the list as its longest row. Only a list reads it.
+	/// order, and each line is as long along the list as its longest row, unless the list is
+	/// staggered. Only a list reads it.
 	ListLanes = 618 => u16 = 1,
+	/// Whether a list in more than one lane puts each row in the lane that ends nearest its start,
+	/// right after the last row in it, rather than fill a line of the lanes at a time. Only a list
+	/// reads it.
+	ListStaggered = 619 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

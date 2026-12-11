@@ -118,6 +118,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::ListAlignment(_)
 		| Prop::RowHeightEstimate(_)
 		| Prop::ListLanes(_)
+		| Prop::ListStaggered(_)
 		| Prop::TextAlign(_)
 		| Prop::Underline(_)
 		| Prop::Strikethrough(_)

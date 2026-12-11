@@ -1004,13 +1004,17 @@ features and font fallbacks.
   the views of the items that the last one asked for. The
   function panics if it does not return an element for each item it is asked for.
 
-  Two ways to lay the items out are this engine's own, as GPUI has neither.
+  Three ways to lay the items out are this engine's own, as GPUI has none of them.
   `gpui::native::ListElement::horizontal` lays them out side by side and scrolls the list sideways, from
   where a line of text starts, so the first item is at the right in a right-to-left locale: each item is laid
   out in the list's height, which its style can take with `h_full`, and is as wide as what it shows, and the
   estimate and the blanks are widths. `ListElement::lanes(n)` lays the items out in `n` columns, or rows of a
   horizontal list, that share the list's width, or height, evenly: the items fill a line of the lanes at a
   time, in order, each at the start of its lane, and each line is as tall, or as wide, as its tallest item.
+  `ListElement::staggered` instead puts each item in the lane that ends nearest the start, right after the
+  last item in it, as a masonry grid does, so the lanes are not lined up. Android's `StaggeredGridLayoutManager`
+  lays such a list out, and may move items to other lanes when one before them changes its length, or when
+  the list is scrolled back to its start and its lanes do not start in line there.
   The host asks for the items in sight in every lane, and the list is first given as many in each. A list of
   more than one lane is laid out only from its start: one whose `ListState` aligns it to its bottom panics
   when it is rendered. `DrivenValue::list_offset` and `list_movement` follow a horizontal list along it.

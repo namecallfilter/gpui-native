@@ -29,7 +29,8 @@ pub trait ListElement: Sealed {
 	/// Have the list lay its items out in `lanes` columns, or rows if it is
 	/// [horizontal](Self::horizontal), which share its width, or its height, evenly. The items
 	/// fill a line of the lanes at a time, in order, each at the start of its lane, and each line
-	/// is as tall, or as wide, as its tallest item. The default is one lane.
+	/// is as tall, or as wide, as its tallest item, unless the list is
+	/// [staggered](Self::staggered). The default is one lane.
 	///
 	/// # Panics
 	///
@@ -38,6 +39,15 @@ pub trait ListElement: Sealed {
 	/// lanes out only from the start.
 	#[must_use]
 	fn lanes(self, lanes: u16) -> Self;
+
+	/// Have the list put each item in the lane that ends nearest its start, right after the last
+	/// item in that lane, rather than fill a line of its [lanes](Self::lanes) at a time: the lanes
+	/// are not lined up, and an item takes only its own length along its lane. Android may move
+	/// items to other lanes when one before them changes its length, or when the list is scrolled
+	/// back to its start and its lanes do not start in line there. A list in one lane is the same
+	/// either way.
+	#[must_use]
+	fn staggered(self) -> Self;
 }
 
 /// How a list lays its items out, as its [`ListElement`] methods set it.
@@ -48,6 +58,7 @@ pub(crate) struct ListLayout {
 	pub(crate) row_height_estimate: Option<Pixels>,
 	pub(crate) axis: wire::Axis,
 	pub(crate) lanes: u16,
+	pub(crate) staggered: bool,
 }
 
 impl ListLayout {
@@ -73,6 +84,7 @@ impl Default for ListLayout {
 			row_height_estimate: None,
 			axis: wire::Axis::Vertical,
 			lanes: 1,
+			staggered: false,
 		}
 	}
 }
