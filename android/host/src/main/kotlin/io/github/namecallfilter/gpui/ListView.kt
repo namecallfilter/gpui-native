@@ -348,8 +348,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	/**
 	 * The ways along which the user can drag the row that [slot] shows, as `ItemTouchHelper` flags: along the list, or
-	 * either way in more than one lane. A blank, a row that fades out and a header are not dragged, and no row is dragged
-	 * in their place, so a row stays in its section.
+	 * either way in more than one lane. A blank, a row that fades out and a header are not dragged.
 	 */
 	fun dragDirections(slot: ViewHolder): Int {
 		val view = slot.itemView as RowView
@@ -358,6 +357,13 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		val along = if (horizontal) ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT else ItemTouchHelper.UP or ItemTouchHelper.DOWN
 		return if (lanes > 1) ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT else along
 	}
+
+	/**
+	 * Whether the row dragged from [from] can take the place of the row that [target] shows: one that is dragged too, in
+	 * the same section, so the headers keep their places.
+	 */
+	fun dropsOver(from: Int, target: ViewHolder) =
+		dragDirections(target) != 0 && headerOf(from) == headerOf(target.bindingAdapterPosition)
 
 	/** The last of [headers] up to [row], or -1 if none is. */
 	private fun headerOf(row: Int): Int {

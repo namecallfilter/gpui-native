@@ -55,9 +55,11 @@ internal class ListReorder(private val list: ListView, private val report: (vers
 	var drag: Drag? = null
 		private set
 
+	/** The slot of the row that is lifted and follows the finger, if one is. */
+	private var lifted: RecyclerView.ViewHolder? = null
+
 	/** Whether a row is lifted and follows the finger. */
-	var dragging = false
-		private set
+	val dragging get() = lifted != null
 
 	private val helper = ItemTouchHelper(object : ItemTouchHelper.Callback() {
 		override fun getMovementFlags(list: RecyclerView, slot: RecyclerView.ViewHolder): Int {
@@ -65,11 +67,13 @@ internal class ListReorder(private val list: ListView, private val report: (vers
 			return makeMovementFlags(directions, 0)
 		}
 
+		override fun canDropOver(list: RecyclerView, slot: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder) =
+			this@ListReorder.list.dropsOver(slot.bindingAdapterPosition, target)
+
 		override fun onMove(list: RecyclerView, slot: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
 			val from = slot.bindingAdapterPosition
 			val to = target.bindingAdapterPosition
 			if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) return false
-			if (this@ListReorder.list.dragDirections(target) == 0) return false
 			this@ListReorder.list.moveRows(from, to)
 			drag = drag?.also { it.to = to } ?: Drag(this@ListReorder.list.version, from, to)
 			return true
@@ -80,14 +84,14 @@ internal class ListReorder(private val list: ListView, private val report: (vers
 		override fun onSelectedChanged(slot: RecyclerView.ViewHolder?, actionState: Int) {
 			super.onSelectedChanged(slot, actionState)
 			when {
-				actionState == ItemTouchHelper.ACTION_STATE_DRAG -> dragging = true
+				actionState == ItemTouchHelper.ACTION_STATE_DRAG -> lifted = slot
 				actionState == ItemTouchHelper.ACTION_STATE_IDLE && dragging -> dropped()
 			}
 		}
 	})
 
 	private fun dropped() {
-		dragging = false
+		lifted = null
 		val drag = drag ?: return
 		if (drag.from == drag.to) {
 			this.drag = null
@@ -100,7 +104,9 @@ internal class ListReorder(private val list: ListView, private val report: (vers
 	fun reorderable(reorderable: Boolean) {
 		helper.attachToRecyclerView(if (reorderable) list else null)
 		if (!reorderable) {
-			dragging = false
+			// The helper lets go of a row under the finger without putting it back down.
+			lifted?.let { ItemTouchHelper.Callback.getDefaultUIUtil().clearView(it.itemView) }
+			lifted = null
 			undo()
 		}
 	}
