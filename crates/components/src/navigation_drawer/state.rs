@@ -210,10 +210,11 @@ impl DrawerState {
 		}
 	}
 
-	/// Handles back: closes the drawer, and, if a gesture from the drawer's edge widened it,
-	/// narrows it back as it closes, as upstream does so that none of it is left in sight.
-	pub(super) fn backed(&mut self, cx: &mut Context<Self>) {
-		if self.back.read(cx).number() > 0. {
+	/// Handles back for a sheet at `edge`: closes the drawer, and, if a gesture from that edge
+	/// widened the sheet, narrows it back as it closes, as upstream does so that none of it is left
+	/// in sight.
+	pub(super) fn backed(&mut self, edge: Edge, cx: &mut Context<Self>) {
+		if self.back.read(cx).number() * edge.sign() > 0. {
 			let settle = Timing::spring(BACK_SETTLE_STIFFNESS, BACK_SETTLE_DAMPING_RATIO);
 			self.back
 				.update(cx, |back, cx| back.animate_to(0., settle, cx))

@@ -30,7 +30,7 @@ const OPEN: &str = "stiffness: 380.0, damping_ratio: 0.8 }";
 pub(super) const CLOSE: &str = "stiffness: 3800.0, damping_ratio: 1.0 }";
 
 /// The spring that moves a back value back to 0: Compose's default spring.
-const BACK_SETTLE: &str = "stiffness: 1500.0, damping_ratio: 1.0 }";
+pub(super) const BACK_SETTLE: &str = "stiffness: 1500.0, damping_ratio: 1.0 }";
 
 /// The pane title that accessibility services are told a drawer's sheet has.
 const PANE: &str = "PaneTitle(\"Navigation menu\")";
@@ -185,7 +185,7 @@ impl Showing {
 	}
 
 	/// The motion that `ops` start of `value`, as its target and its timing.
-	fn motion(ops: &[String], value: ValueId) -> Option<&str> {
+	pub(super) fn motion(ops: &[String], value: ValueId) -> Option<&str> {
 		let prefix = format!("AnimateValue {{ value: {value:?}, ");
 		ops.iter().find_map(|op| op.strip_prefix(&prefix))
 	}

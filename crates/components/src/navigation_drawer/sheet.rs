@@ -138,7 +138,7 @@ pub(crate) fn container(
 		})
 		.when_some(backed, |container, state| {
 			container
-				.on_back(move |_, _, cx| state.update(cx, DrawerState::backed))
+				.on_back(move |_, _, cx| state.update(cx, |state, cx| state.backed(edge, cx)))
 				.back_value(back)
 		})
 		.when_some(scale, |container, scale| {

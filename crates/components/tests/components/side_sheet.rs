@@ -1,12 +1,15 @@
 //! A modal side sheet waits hidden at the right edge in a layer that takes no input until it
 //! opens, and a standard one grows beside the content as it opens. A finger closes either by
-//! dragging it right, and a back gesture from the right edge widens it.
+//! dragging it right, and a back gesture from the right edge widens it and narrows it back as it
+//! closes it.
 
 use gpui::native::Settled;
 use gpui::{Bounds, point, px, size};
 use gpui_native_components::DrawerState;
 
-use crate::navigation_drawer::{CLOSE, HEIGHT, Kind, Showing, drag, node, props_of, values_of};
+use crate::navigation_drawer::{
+	BACK_SETTLE, CLOSE, HEIGHT, Kind, Showing, drag, node, props_of, values_of,
+};
 use crate::support;
 
 /// The pane title that accessibility services are told a side sheet has.
@@ -88,7 +91,8 @@ fn a_tap_on_the_scrim_and_back_close_an_open_modal_side_sheet() {
 }
 
 #[test]
-fn a_back_gesture_from_the_right_edge_widens_a_side_sheet_about_its_right_edge() {
+fn a_back_gesture_from_the_right_edge_widens_a_side_sheet_about_it_and_narrows_it_back_as_it_closes()
+ {
 	let mut shown = Showing::open(Kind::ModalSideSheet);
 	let opening = shown.command(DrawerState::open);
 	shown.settle(&opening, Settled::Completed);
@@ -110,9 +114,18 @@ fn a_back_gesture_from_the_right_edge_widens_a_side_sheet_about_its_right_edge()
 	] {
 		assert!(scaled.contains(prop), "{prop} is not in {scaled}");
 	}
+
+	let back = values_of(&opening, "Back")
+		.next()
+		.expect("an opening side sheet takes back");
+	shown.app.value_changed(back, -1.);
+	shown.app.settled_back(container);
+	let ops = support::ops(&mut shown.app);
+	assert!(shown.moves_to(&ops, "0.0", CLOSE), "{ops:#?}");
 	assert!(
-		values_of(&opening, "Back").next().is_some(),
-		"an opening side sheet takes back: {opening:#?}"
+		Showing::motion(&ops, back)
+			.is_some_and(|motion| motion.contains("target: 0.0, ") && motion.contains(BACK_SETTLE)),
+		"{ops:#?}"
 	);
 }
 
