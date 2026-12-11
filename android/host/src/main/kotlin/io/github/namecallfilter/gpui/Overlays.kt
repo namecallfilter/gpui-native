@@ -122,6 +122,21 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
 		return modal.takeIf { gpui.toChild(this, it, point) }
 	}
 
+	/**
+	 * Reports a touch that goes down at ([x], [y]) in [gpui] outside each overlay shown that is not modal: on none of its
+	 * children where they are drawn, or where an overlay above it takes the touch. The touch goes on to what it is on, as
+	 * Android goes on with a touch outside a window that watches for one.
+	 */
+	fun wentDown(x: Float, y: Float) {
+		point[0] = x
+		point[1] = y
+		val on = if (gpui.toChild(gpui, this, point)) childAt(point) else null
+		for (index in 0 until childCount) {
+			val overlay = getChildAt(index) as OverlayView
+			if (!overlay.modal && overlay !== on && overlay.visibility == VISIBLE) gpui.outsideClick(overlay.node)
+		}
+	}
+
 	/** The topmost modal overlay that is shown, if no overlay from it up is drawn at ([x], [y]) to take a touch there. */
 	private fun modalOutside(x: Float, y: Float): OverlayView? {
 		val modal = topmostModal() ?: return null
@@ -343,8 +358,9 @@ internal class Overlays(context: Context, private val gpui: GpuiView) :
  *
  * A touch on one of its children, anywhere in the child's bounds where they are drawn, is the overlay's, whether the
  * child paints there or takes it or not. A touch on none of them is outside it: a modal overlay takes it and reports a
- * click outside if it ends on none of them too, and one that is not modal lets it reach what is beneath. The pointer of
- * a mouse, a stylus or explore-by-touch that points without touching is taken where a touch is.
+ * click outside if it ends on none of them too, and one that is not modal lets it reach what is beneath, and [Overlays]
+ * reports it as it goes down. The pointer of a mouse, a stylus or explore-by-touch that points without touching is taken
+ * where a touch is.
  */
 internal class OverlayView(context: Context, override val node: Int, private val gpui: GpuiView) :
 	ViewGroup(context),

@@ -265,8 +265,8 @@ impl TestApp {
 		});
 	}
 
-	/// Touches the modal overlay `node` outside its children, as the host has it, which is as the
-	/// last batch reported applied left it.
+	/// Touches outside the overlay `node`, as the host has it, which is as the last batch reported
+	/// applied left it.
 	///
 	/// # Panics
 	///

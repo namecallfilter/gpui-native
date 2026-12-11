@@ -513,11 +513,13 @@ class OverlayTest {
 	}
 
 	@Test
-	fun aTouchBesideTheSnackbarReachesWhatIsBeneathItAndOneOnItDoesNot() {
+	fun aTouchBesideTheSnackbarReachesWhatIsBeneathItAndIsOutsideItAsItGoesDownAndOneOnItIsNeither() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
 			val beneath = line(scenario, "Beneath: ")
 			val count = beneath.removePrefix("Beneath: ").toInt()
+			val outside = line(scenario, OUTSIDE_SNACKBAR)
+			val outsides = outside.removePrefix(OUTSIDE_SNACKBAR).toInt()
 			scenario.onActivity { click(it, "Snackbar") }
 			val texts = texts(scenario) { texts -> texts.any { it.text == SNACKBAR } }
 			val snackbar = texts.first { it.text == SNACKBAR }
@@ -525,9 +527,14 @@ class OverlayTest {
 			assertTrue("the snackbar is below the count, at ${snackbar.bounds} and ${box.bounds}", snackbar.bounds.top > box.bounds.bottom)
 
 			tap(snackbar)
-			holds(scenario, "nothing beneath the snackbar took the touch") { activity -> elementOrNull(activity, beneath) != null }
-			tap(box)
-			await(scenario, "Beneath: ${count + 1}")
+			holds(scenario, "nothing beneath the snackbar took the touch, which was not outside it") { activity ->
+				elementOrNull(activity, beneath) != null && elementOrNull(activity, outside) != null
+			}
+			val down = SystemClock.uptimeMillis()
+			touch(box, MotionEvent.ACTION_DOWN, down)
+			await(scenario, "$OUTSIDE_SNACKBAR${outsides + 1}", beneath)
+			touch(box, MotionEvent.ACTION_UP, down)
+			await(scenario, "Beneath: ${count + 1}", "$OUTSIDE_SNACKBAR${outsides + 1}")
 		}
 	}
 
@@ -859,6 +866,7 @@ class OverlayTest {
 		const val SNACKBAR = "Snackbar message"
 		const val BOX_OVERLAY = "Box overlay"
 		const val PRESSED_BENEATH = "Pressed beneath: "
+		const val OUTSIDE_SNACKBAR = "Outside the snackbar: "
 		const val LIST_MENU_CLOSED = "List menu: closed"
 		const val LOW_MENU_ITEM = "Low menu item"
 

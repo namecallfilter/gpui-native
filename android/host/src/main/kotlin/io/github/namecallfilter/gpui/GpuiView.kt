@@ -853,6 +853,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	// that starts on it while it shows the app: a touch that no view takes is not seen to its end.
 	private fun dispatch(event: MotionEvent): Boolean {
 		if (root != null) reportPointer(event)
+		if (event.actionMasked == MotionEvent.ACTION_DOWN) overlays.wentDown(event.x, event.y)
 		taps.follow(event)
 		pinches.follow(event)
 		val handled = drags.watch(event) { super.dispatchTouchEvent(event) } || root != null
@@ -1044,7 +1045,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		if (parent.touchDelegate !is TouchTargets) parent.touchDelegate = TouchTargets(parent, this)
 	}
 
-	/** Tells the app that a touch went down and came up on the modal overlay [node] and on none of its children. */
+	/**
+	 * Tells the app that a touch went down and came up on the modal overlay [node] and on none of its children, or went
+	 * down outside the overlay [node] that is not modal.
+	 */
 	internal fun outsideClick(node: Int) = Bridge.nativeOutsideClick(applied, node)
 
 	/** Places each anchored overlay again: a view that scrolls has scrolled. */

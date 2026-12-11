@@ -199,7 +199,7 @@ impl EventTargets {
 	}
 
 	/// The listeners of the overlay `node`, which the host reported a touch outside of, if it has
-	/// any for that. A host reports it on any modal overlay, whatever its listeners.
+	/// any for that. A host reports it on any overlay, whatever its listeners.
 	pub(crate) fn clicked_outside(&self, node: NodeId) -> Option<&Listeners> {
 		self.listeners_with(node, |listeners| !listeners.click_outside.is_empty())
 	}
