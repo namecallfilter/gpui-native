@@ -40,7 +40,7 @@ type ExpandedChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 /// it as the app expands the menu, such as with the items that match what is typed. A tap on its
 /// [trailing icon](Self::trailing_icon) asks the app to expand or collapse the menu, a touch that
 /// goes down outside the menu or back asks the app to collapse it, and the touch goes on to what
-/// it is on.
+/// it is on. A touch on the trailing icon while the menu is shown asks only if it is a tap.
 ///
 /// The trailing icon is turned upside down while the menu is expanded. Accessibility services are
 /// told that what expands and collapses the menu, the field that is not editable or the trailing
@@ -130,15 +130,15 @@ impl Styled for ExposedDropdownMenu {
 }
 
 /// Whether the finger on the trailing icon of an editable field went down while the menu was
-/// expanded, which is also a touch outside the menu.
-struct DownWhileExpanded(bool);
+/// shown, which is also a touch outside the menu.
+struct DownWhileShown(bool);
 
 impl RenderOnce for ExposedDropdownMenu {
 	fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-		let (width, down_while_expanded) = window.with_id(self.id.clone(), |window| {
+		let (width, down_while_shown) = window.with_id(self.id.clone(), |window| {
 			(
 				window.use_keyed_state("width", cx, |_, _| LaidOutWidth(None)),
-				window.use_keyed_state("toggle", cx, |_, _| DownWhileExpanded(false)),
+				window.use_keyed_state("toggle", cx, |_, _| DownWhileShown(false)),
 			)
 		});
 		let scheme = Theme::global(cx).colors.scheme(window);
@@ -148,6 +148,7 @@ impl RenderOnce for ExposedDropdownMenu {
 			scheme.on_surface_variant.into()
 		};
 		let expanded = self.expanded;
+		let shown = expanded && !self.items.is_empty();
 		let editable = self.editable;
 		let change = self.on_expanded_change;
 		let toggles = (!self.disabled).then_some(&change);
@@ -165,7 +166,10 @@ impl RenderOnce for ExposedDropdownMenu {
 		}
 		if let Some(icon) = icon {
 			field = field.trailing_icon(if editable {
-				editable_toggle(expanded, toggles, &down_while_expanded, window)
+				toggle(expanded, toggles, window)
+					.when(toggles.is_some(), |toggle| {
+						keep_down(toggle, shown, &down_while_shown)
+					})
 					.size_full()
 					.flex()
 					.items_center()
@@ -176,7 +180,7 @@ impl RenderOnce for ExposedDropdownMenu {
 				icon.into_any_element()
 			});
 		}
-		let menu = (expanded && !self.items.is_empty()).then(|| {
+		let menu = shown.then(|| {
 			let items = self
 				.items
 				.into_iter()
@@ -187,8 +191,7 @@ impl RenderOnce for ExposedDropdownMenu {
 			let close = Rc::clone(&change);
 			if editable {
 				menu.on_click_outside(move |_, window, cx| {
-					let on_toggle =
-						down_while_expanded.update(cx, |down, _| mem::take(&mut down.0));
+					let on_toggle = down_while_shown.update(cx, |down, _| mem::take(&mut down.0));
 					if !on_toggle {
 						close(&false, window, cx);
 					}
@@ -216,25 +219,20 @@ impl RenderOnce for ExposedDropdownMenu {
 	}
 }
 
-/// The trailing icon's box of an editable field, which expands and collapses the menu, as
-/// [`toggle`] makes it, and keeps whether a finger went down on it while the menu was `expanded`
-/// in `down_while_expanded`.
-fn editable_toggle(
-	expanded: bool, change: Option<&ExpandedChange>,
-	down_while_expanded: &Entity<DownWhileExpanded>, window: &Window,
+/// Has `toggle`, the trailing icon's box of an editable field, keep whether a finger went down on
+/// it while the menu was `shown` in `down_while_shown`.
+fn keep_down(
+	toggle: Stateful<Div>, shown: bool, down_while_shown: &Entity<DownWhileShown>,
 ) -> Stateful<Div> {
-	let pressed = down_while_expanded.clone();
-	let clicked = down_while_expanded.clone();
-	let enabled = change.is_some();
-	toggle(expanded, change, window).when(enabled, |toggle| {
-		toggle
-			.on_mouse_down(MouseButton::Left, move |_, _, cx| {
-				pressed.update(cx, |down, _| down.0 = expanded);
-			})
-			.on_click(move |_: &ClickEvent, _, cx| {
-				clicked.update(cx, |down, _| down.0 = false);
-			})
-	})
+	let pressed = down_while_shown.clone();
+	let clicked = down_while_shown.clone();
+	toggle
+		.on_mouse_down(MouseButton::Left, move |_, _, cx| {
+			pressed.update(cx, |down, _| down.0 = shown);
+		})
+		.on_click(move |_: &ClickEvent, _, cx| {
+			clicked.update(cx, |down, _| down.0 = false);
+		})
 }
 
 /// An element that calls `change` for the menu to be collapsed if it is `expanded` and expanded

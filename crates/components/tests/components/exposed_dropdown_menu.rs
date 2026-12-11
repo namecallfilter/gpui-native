@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use gpui::native::{NodeId, Role, TestApp, TextInputState};
 use gpui::prelude::*;
-use gpui::{Entity, bounds, point, px, size, svg};
+use gpui::{App, Entity, bounds, point, px, size, svg};
 use gpui_native_components::{DropdownMenuItem, ExposedDropdownMenu, TextField};
 use gpui_native_wire::{AnchorSide, Length, PointerPhase, Prop, Rgba};
 
@@ -27,7 +27,9 @@ struct Shown {
 }
 
 impl Shown {
-	fn open(expanded: bool, menu: fn(ExposedDropdownMenu) -> ExposedDropdownMenu) -> Self {
+	fn open(
+		expanded: bool, menu: impl Fn(ExposedDropdownMenu) -> ExposedDropdownMenu + 'static,
+	) -> Self {
 		let mut app = TestApp::with_assets(Icons);
 		let state: Entity<TextInputState> = app.update(|cx| cx.new(TextInputState::new));
 		let expanded = Rc::new(Cell::new(expanded));
@@ -215,6 +217,27 @@ fn a_tap_on_the_trailing_icon_of_an_editable_field_expands_or_collapses_its_menu
 	expanded.app.pointer(Some(node), PointerPhase::Up, 24., 24.);
 	expanded.app.click(node);
 	assert_eq!(expanded.asked(), [false]);
+}
+
+#[test]
+fn a_touch_on_the_trailing_icon_while_no_menu_is_shown_keeps_none_shown_later_from_closing() {
+	let items = Rc::new(Cell::new(false));
+	let mut shown = Shown::open(true, {
+		let items = Rc::clone(&items);
+		move |menu| {
+			let items = items.get().then(flavors).into_iter().flatten();
+			menu.editable(true).items(items)
+		}
+	});
+	let node = shown.node(&Prop::AccessibilityLabel("Toggle dropdown menu"));
+	// The touch is taken from the icon, as by a scroll, so it makes no click.
+	shown.app.pointer(Some(node), PointerPhase::Down, 24., 24.);
+	items.set(true);
+	shown.app.update(App::refresh_windows);
+	shown.bytes = support::batch(&mut shown.app);
+	let overlay = shown.node(&Prop::AnchorSide(Some(AnchorSide::Bottom)));
+	shown.app.click_outside(overlay);
+	assert_eq!(shown.asked(), [false]);
 }
 
 #[test]
