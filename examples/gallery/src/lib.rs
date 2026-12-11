@@ -61,6 +61,7 @@ mod tabs;
 mod text_fields;
 mod toggle_buttons;
 mod toolbars;
+mod tooltips;
 mod top_app_bars;
 mod type_styles;
 
@@ -103,6 +104,7 @@ const SECTIONS: &[Section] = &[
 	fab_menus::SECTION,
 	menus::SECTION,
 	snackbars::SECTION,
+	tooltips::SECTION,
 	navigator::SECTION,
 ];
 
