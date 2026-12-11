@@ -61,7 +61,10 @@ internal class ListReorder(private val list: ListView, private val report: (vers
 	/** Whether a row is lifted and follows the finger. */
 	val dragging get() = lifted != null
 
-	private val helper = ItemTouchHelper(object : ItemTouchHelper.Callback() {
+	/** The helper that drags the rows while the list is reorderable. */
+	private var helper: ItemTouchHelper? = null
+
+	private val callback = object : ItemTouchHelper.Callback() {
 		override fun getMovementFlags(list: RecyclerView, slot: RecyclerView.ViewHolder): Int {
 			val directions = if (drag != null && !dragging) 0 else this@ListReorder.list.dragDirections(slot)
 			return makeMovementFlags(directions, 0)
@@ -88,7 +91,7 @@ internal class ListReorder(private val list: ListView, private val report: (vers
 				actionState == ItemTouchHelper.ACTION_STATE_IDLE && dragging -> dropped()
 			}
 		}
-	})
+	}
 
 	private fun dropped() {
 		lifted = null
@@ -102,13 +105,18 @@ internal class ListReorder(private val list: ListView, private val report: (vers
 
 	/** Lets the user drag the rows of the list if [reorderable], and otherwise undoes the drag the app has yet to answer. */
 	fun reorderable(reorderable: Boolean) {
-		helper.attachToRecyclerView(if (reorderable) list else null)
-		if (!reorderable) {
-			// The helper lets go of a row under the finger without putting it back down.
-			lifted?.let { ItemTouchHelper.Callback.getDefaultUIUtil().clearView(it.itemView) }
-			lifted = null
-			undo()
+		if (reorderable == (helper != null)) return
+		if (reorderable) {
+			helper = ItemTouchHelper(callback).also { it.attachToRecyclerView(list) }
+			return
 		}
+		// A detached helper lets go of a row under the finger without putting it back down, and would drag it again
+		// if attached again, so the next one is a new helper.
+		helper?.attachToRecyclerView(null)
+		helper = null
+		lifted?.let { ItemTouchHelper.Callback.getDefaultUIUtil().clearView(it.itemView) }
+		lifted = null
+		undo()
 	}
 
 	/** Whether a `ListMove` op of [from] to [to] that gives the list [version] answers the drag, which the list then shows already. */
