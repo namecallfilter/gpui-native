@@ -180,7 +180,8 @@ gpui {
 }
 ```
 
-A build that applies the plugin gets the Android Gradle plugin that the host is built with.
+A build that applies the plugin gets the Android Gradle plugin that the host is built with, and the Kotlin Gradle
+plugin that compiles the app's Kotlin against the host's dependencies.
 
 ## Testing an app
 

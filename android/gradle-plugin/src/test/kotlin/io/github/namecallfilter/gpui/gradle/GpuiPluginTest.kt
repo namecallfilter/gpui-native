@@ -132,8 +132,10 @@ class GpuiPluginTest {
 		val tools = TemporaryFolder()
 
 		/**
-		 * The stand-in for Cargo, which each build finds first on its `PATH`. Gradle runs `cargo` from there as
-		 * Windows does, which finds only an `.exe`, so it is a program of its own.
+		 * The stand-in for Cargo, in a directory that each build finds first on its `PATH`. On Windows, Gradle runs the
+		 * `cargo.exe` of the build's `PATH`, and elsewhere the `cargo` of the `PATH` that its daemon started with, the
+		 * real Cargo, which runs `cargo ndk` as the `cargo-ndk` of the build's `PATH`. So the stand-in is a program of its
+		 * own, under both names.
 		 */
 		private lateinit var fakeCargo: File
 
@@ -142,10 +144,13 @@ class GpuiPluginTest {
 		fun compileFakeCargo() {
 			val source = tools.newFile("fake-cargo.rs")
 			source.writeText(checkNotNull(GpuiPluginTest::class.java.getResource("/fake-cargo.rs")).readText())
-			val executable = tools.newFolder("bin").resolve(if (File.separatorChar == '\\') "cargo.exe" else "cargo")
-			val rustc = ProcessBuilder("rustc", "--edition", "2024", "-o", executable.path, source.path).inheritIO().start()
-			check(rustc.waitFor() == 0) { "rustc failed to compile the stand-in for Cargo" }
-			fakeCargo = executable
+			val bin = tools.newFolder("bin")
+			val executables = listOf("cargo", "cargo-ndk").map { bin.resolve(if (File.separatorChar == '\\') "$it.exe" else it) }
+			for (executable in executables) {
+				val rustc = ProcessBuilder("rustc", "--edition", "2024", "-o", executable.path, source.path).inheritIO().start()
+				check(rustc.waitFor() == 0) { "rustc failed to compile the stand-in for Cargo" }
+			}
+			fakeCargo = executables.first()
 		}
 	}
 }
