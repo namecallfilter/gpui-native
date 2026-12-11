@@ -30,22 +30,23 @@ use gpui::{
 };
 
 use super::{VerticalArrangement, WideNavigationRail, WideNavigationRailItem};
-use crate::bottom_sheet::{BACK_SETTLE_DAMPING_RATIO, BACK_SETTLE_STIFFNESS, eased_stops};
+use crate::bottom_sheet::{BACK_SETTLE_DAMPING_RATIO, BACK_SETTLE_STIFFNESS};
 use crate::dialog::{DismissHandler, SCRIM_OPACITY};
 use crate::expansion::Expansion;
+use crate::side_back::{BackDistances, BackScale};
 use crate::{DismissRequest, Theme};
 
 /// How fast a finger flings a rail that hides on collapse on to where it is going, in dp a second:
 /// `AnchoredDraggableMinFlingVelocity`.
 const VELOCITY_THRESHOLD: f32 = 125.;
 
-/// How much wider or narrower a rail is drawn at the end of a back gesture, in dp, or all of it
-/// where it is no wider: `PredictiveBackMaxScaleXDistance`.
-const PREDICTIVE_BACK_MAX_SCALE_X_DISTANCE: f32 = 24.;
-
-/// How much shorter a rail is drawn at the end of a back gesture, in dp, or all of it where it is
-/// no taller: `PredictiveBackMaxScaleYDistance`.
-const PREDICTIVE_BACK_MAX_SCALE_Y_DISTANCE: f32 = 48.;
+/// How much a back gesture scales an expanded rail: 24 dp wider or narrower,
+/// `PredictiveBackMaxScaleXDistance`, and 48 dp shorter, `PredictiveBackMaxScaleYDistance`.
+const BACK_DISTANCES: BackDistances = BackDistances {
+	grow: 24.,
+	shrink: 24.,
+	height: 48.,
+};
 
 /// [Material Design modal wide navigation rail](https://m3.material.io/components/navigation-rail/overview).
 ///
@@ -237,7 +238,7 @@ impl RenderOnce for ModalWideNavigationRail {
 				window,
 				cx,
 			);
-			let scale = size.and_then(BackScale::new);
+			let scale = size.and_then(|size| BackScale::new(size, BACK_DISTANCES));
 			let content = content.when_some(scale, |content, scale| {
 				content
 					.bind(&back, scale.content_scale_x())
@@ -437,78 +438,4 @@ impl Modal {
 			(self.on_collapse_request)(&DismissRequest::Drag, window, cx);
 		}
 	}
-}
-
-/// How a back gesture scales a rail laid out at a size, as upstream's
-/// `calculatePredictiveBackScaleX` and `calculatePredictiveBackScaleY` scale it about the middle of
-/// its left edge, and how the rail's layout in it keeps its proportions, scaled about the middle of
-/// its right edge, as upstream's does.
-#[derive(Clone, Copy)]
-struct BackScale {
-	/// How much of its width the rail gains at the end of a gesture from the left edge, and loses
-	/// at the end of one from the right.
-	width_change: f32,
-	/// How much of its height the rail loses at the end of the gesture.
-	height_loss: f32,
-}
-
-impl BackScale {
-	/// How a gesture scales a rail laid out at `size`, which has none while it has no width or no
-	/// height, as upstream's has none.
-	fn new(size: Size<Pixels>) -> Option<Self> {
-		let width = f32::from(size.width);
-		let height = f32::from(size.height);
-		(width > 0. && height > 0.).then(|| Self {
-			width_change: PREDICTIVE_BACK_MAX_SCALE_X_DISTANCE.min(width) / width,
-			height_loss: PREDICTIVE_BACK_MAX_SCALE_Y_DISTANCE.min(height) / height,
-		})
-	}
-
-	fn scale_x(self) -> Bound {
-		Bound::scale_x(sided_stops(move |eased| self.x(eased)))
-	}
-
-	/// How far right the rail is drawn, so that it scales about its left edge and not its middle.
-	fn translate_x(self) -> Bound {
-		Bound::translate_x(sided_stops(move |eased| {
-			relative((self.x(eased) - 1.) / 2.)
-		}))
-	}
-
-	fn scale_y(self) -> Bound {
-		Bound::scale_y(sided_stops(move |eased| self.y(eased)))
-	}
-
-	/// How wide the layout in the rail is drawn, so that it keeps its proportions in the scaled
-	/// rail.
-	fn content_scale_x(self) -> Bound {
-		Bound::scale_x(sided_stops(move |eased| self.content_x(eased)))
-	}
-
-	/// How far right the layout is drawn, so that it scales about its right edge.
-	fn content_translate_x(self) -> Bound {
-		Bound::translate_x(sided_stops(move |eased| {
-			relative((1. - self.content_x(eased)) / 2.)
-		}))
-	}
-
-	/// The rail's width scale at the gesture's eased progress, which is below 0 for a gesture from
-	/// the right edge.
-	fn x(self, eased: f32) -> f32 {
-		1. + self.width_change * eased
-	}
-
-	fn y(self, eased: f32) -> f32 {
-		1. - self.height_loss * eased.abs()
-	}
-
-	fn content_x(self, eased: f32) -> f32 {
-		self.y(eased) / self.x(eased)
-	}
-}
-
-/// Stops of a back value at which a prop is `prop` of the gesture's progress, eased as upstream's
-/// `PredictiveBack.transform` eases it, and below 0 for a gesture from the right edge.
-fn sided_stops<T>(prop: impl Fn(f32) -> T) -> impl Iterator<Item = (f32, T)> {
-	eased_stops(|eased| eased).map(move |(at, eased)| (at, prop(eased.copysign(at))))
 }

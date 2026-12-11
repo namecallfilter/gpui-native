@@ -22,16 +22,15 @@ use std::{fmt, iter, mem};
 
 use futures_channel::oneshot;
 use gpui::native::{
-	BackEvent, BackHandlingElement, Bound, CubicBezier, DrivenElement, DrivenValue, Settled, Timing,
+	BackEvent, BackHandlingElement, Bound, DrivenElement, DrivenValue, Settled, Timing,
 };
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, EntityId, Task, Window, div};
 
+use crate::motion::FAST_OUT_SLOW_IN;
+
 /// How long a push or a pop takes: Navigation 3's `DEFAULT_TRANSITION_DURATION_MILLISECOND`.
 const MOTION_DURATION: Duration = Duration::from_millis(700);
-
-/// The easing of a push and a pop: that of Compose's `tween`, `FastOutSlowInEasing`.
-const FAST_OUT_SLOW_IN: CubicBezier = CubicBezier::new(0.4, 0., 0.2, 1.);
 
 /// The scale of a screen that is dismissed all the way: the target scale of Navigation 3's
 /// predictive pop.
