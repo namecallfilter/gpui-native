@@ -8,9 +8,11 @@
 //! beside the circle and of lines beside the triangle, so it moves into each, into the triangle
 //! along an ease-in. "Star" swaps the triangle for a gold star, which does not match the square, so
 //! the square changes into it at once where the ease-in is halfway, about two thirds of the way
-//! between them, and "Triangle" swaps it back. "Block" blocks the app's thread for 2 seconds,
-//! through which both canvases move on. A line says how many times the app has woken from being
-//! blocked.
+//! between them, and "Triangle" swaps it back. A third canvas follows two values: it is as red as
+//! a shade that "Shade" moves to its most over 1.5 seconds, and back, and as blue as the shape is
+//! far from the circle, with a white dot in it as far right as the one and as far down as the
+//! other. "Block" blocks the app's thread for 2 seconds, through which the canvases move on. A line
+//! says how many times the app has woken from being blocked.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::Arc;
@@ -18,7 +20,8 @@ use std::thread;
 use std::time::Duration;
 
 use gpui::native::{
-	CubicBezier, DrawingStops, DrivenValue, ImageDrawing, Repeat, StrokeTrim, driven_canvas,
+	CubicBezier, DrawingStops, DrivenValue, ImageDrawing, Repeat, StrokeTrim, Timing,
+	driven_canvas, driven_canvas2,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -43,6 +46,9 @@ const GOLD: u32 = 0xff_cc00;
 
 /// The side of each canvas, in dp.
 const SIDE: f32 = 100.;
+
+/// How long "Shade" takes to move the shade.
+const SHADING: Duration = Duration::from_millis(1500);
 
 /// How long "Block" blocks the app's thread for, a moment after it is clicked.
 const BLOCKED: Duration = Duration::from_secs(2);
@@ -158,6 +164,36 @@ fn ring(bounds: Bounds<Pixels>, swept: f32, dot: &Arc<RenderImage>, window: &mut
 	window.paint_image_source(middle, corners, Arc::clone(dot), fit, grayscale);
 }
 
+/// Fills `bounds`, which are [`SIDE`] square, with `red` and `blue`, and draws a white dot 10 dp
+/// square in it, as far right of 5 dp in as `red` is far to its most, and as far down as `blue`
+/// is.
+fn mix(bounds: Bounds<Pixels>, red: u8, blue: u8, window: &mut Window) {
+	let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
+	let mut square = PathBuilder::fill();
+	square.add_polygon(
+		&[at(0., 0.), at(SIDE, 0.), at(SIDE, SIDE), at(0., SIDE)],
+		true,
+	);
+	let square = square.build().expect("the square has finite points");
+	window.paint_path(square, rgb(u32::from_be_bytes([0, red, 0, blue])));
+	let (x, y) = (
+		5. + 80. * f32::from(red) / 255.,
+		5. + 80. * f32::from(blue) / 255.,
+	);
+	let mut dot = PathBuilder::fill();
+	dot.add_polygon(
+		&[
+			at(x, y),
+			at(x + 10., y),
+			at(x + 10., y + 10.),
+			at(x, y + 10.),
+		],
+		true,
+	);
+	let dot = dot.build().expect("the dot has finite points");
+	window.paint_path(dot, white());
+}
+
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Morph {
@@ -165,6 +201,9 @@ pub struct Morph {
 	ring: Entity<DrivenValue>,
 	/// Where the shape is between the circle, at 0, and the triangle or the star, at 1.
 	morphed: Entity<DrivenValue>,
+	/// How red the third canvas is, from none at 0 to its most at 1.
+	shade: Entity<DrivenValue>,
+	shaded: bool,
 	starred: bool,
 	woken: u32,
 	/// The gold pixel in the ring's middle.
@@ -190,6 +229,14 @@ impl Render for Morph {
 		let star = cx.listener(|morph: &mut Self, _, _, cx| {
 			morph.starred = !morph.starred;
 			cx.notify();
+		});
+		let shade = cx.listener(|morph: &mut Self, _, _, cx| {
+			morph.shaded = !morph.shaded;
+			let target = if morph.shaded { 1. } else { 0. };
+			let timing = Timing::tween(SHADING, CubicBezier::LINEAR);
+			morph.shade.update(cx, |shade, cx| {
+				shade.animate_to(target, timing, cx).detach();
+			});
 		});
 		let block = cx.listener(|_: &mut Self, _, _, cx| {
 			let timers = cx.background_executor().clone();
@@ -233,8 +280,23 @@ impl Render for Morph {
 				)
 				.size(px(SIDE)),
 			)
+			.child(
+				driven_canvas2(
+					&self.shade,
+					&self.morphed,
+					|_| {
+						let part =
+							|| DrawingStops::new((0., 0), (1., u8::MAX), CubicBezier::LINEAR);
+						(part(), part())
+					},
+					|_, red, blue, _, _| (*red.stop, *blue.stop),
+					|bounds, (red, blue), window, _| mix(bounds, red, blue, window),
+				)
+				.size(px(SIDE)),
+			)
 			.child(format!("Woken: {}", self.woken))
 			.child(button("star", if self.starred { "Triangle" } else { "Star" }).on_click(star))
+			.child(button("shade", "Shade").on_click(shade))
 			.child(button("block", "Block").on_click(block))
 	}
 }
@@ -268,6 +330,8 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Morph>> {
 			ring: cx
 				.new(|cx| DrivenValue::looping(Duration::from_millis(1500), Repeat::Restart, cx)),
 			morphed: cx.new(|cx| DrivenValue::looping(Duration::from_secs(1), Repeat::Reverse, cx)),
+			shade: cx.new(|cx| DrivenValue::free(0., cx)),
+			shaded: false,
 			starred: false,
 			woken: 0,
 			dot: Arc::new(dot()),

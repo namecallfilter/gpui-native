@@ -10,6 +10,7 @@ import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 
 /**
  * Reads what each frame shows of the example's canvases, and whether it draws the ring again, as their looping values
@@ -65,6 +66,82 @@ class MorphTest {
 			)
 			assertTrue("the image stays in the ring's middle at each of its stages: $blocked", blocked.all { it.dot == GOLD })
 		}
+	}
+
+	/**
+	 * The third canvas is as red as the shade and as blue as the shape is far from the circle, with its dot as far right
+	 * as the one and as far down as the other, so a frame reads both values from it. The shade stands still until
+	 * "Shade" moves it, and the shape's value draws the canvas as it moves all the same.
+	 */
+	@Test
+	fun aCanvasBoundToTwoValuesFollowsTheSecondWhileTheFirstStandsStill() {
+		show { frames ->
+			last("Star")
+			val blocked = block(frames)
+			assertTrue("the canvas is as red as the shade in each frame, which stands still: $blocked", blocked.map { it.mixed.red }.toSet().size == 1)
+			assertTrue(
+				"the canvas is drawn as blue as three or more numbers of the shape's value while the app is blocked: $blocked",
+				blocked.map { it.mixed.blue }.toSet().size >= 3,
+			)
+			assertFollowsTheShape(blocked)
+		}
+	}
+
+	@Test
+	fun aCanvasBoundToTwoValuesFollowsBothAsTheyMoveWhileTheAppThreadIsBlocked() {
+		show { frames ->
+			last("Star")
+			val shaded = awaitFrame(frames) { true }.mixed.red == 0xff
+			now { click(it, "Shade") }
+			val blocked = block(frames)
+			val reds = blocked.map { it.mixed.red }
+			assertTrue(
+				"the canvas is drawn as red as three or more numbers of the shade on its way while the app is blocked: $blocked",
+				reds.toSet().size >= 3,
+			)
+			assertTrue(
+				"the canvas is drawn ${if (shaded) "less" else "more"} red in each frame as the shade moves: $blocked",
+				reds.zipWithNext().all { (before, after) -> if (shaded) after <= before else after >= before },
+			)
+			assertTrue(
+				"the canvas is drawn as blue as three or more numbers of the shape's value while the app is blocked: $blocked",
+				blocked.map { it.mixed.blue }.toSet().size >= 3,
+			)
+			assertFollowsTheShape(blocked)
+		}
+	}
+
+	/**
+	 * Blocks the app's thread, waits until it wakes, and returns the frames drawn while it was blocked, from a moment after
+	 * "Block" was clicked.
+	 */
+	private fun block(frames: List<Shown>): List<Shown> {
+		val woken = now(::woken)
+		val clicked = SystemClock.uptimeMillis()
+		now { click(it, "Block") }
+		await("the app woken once more") { now(::woken) == woken + 1 }
+		return now { frames.filter { it.woken == woken && it.time > clicked + 200 } }
+	}
+
+	/**
+	 * Checks that the third canvas is as blue in each of the [frames] as the shape is far from the circle, and its dot as
+	 * far right and down as it is red and blue.
+	 */
+	private fun assertFollowsTheShape(frames: List<Shown>) {
+		// The shape goes from the circle to the square in the first half of its way, along a line, so its red goes from
+		// all to none as twice the value does.
+		val circleToSquare = frames.filter { it.center.isColorBetween(RED, GREEN) }
+		assertTrue(
+			"the canvas is as blue as the shape is far from the circle: $circleToSquare",
+			circleToSquare.isNotEmpty() && circleToSquare.all { abs(it.mixed.blue - (255 - it.center.red) / 2) <= 25 },
+		)
+		assertTrue(
+			"the dot is as far right as the canvas is red and as far down as it is blue: $frames",
+			frames.all { frame ->
+				val (x, y) = frame.mixedDot ?: return@all false
+				abs(x - (10 + 80 * frame.mixed.red / 255f)) <= 3 && abs(y - (10 + 80 * frame.mixed.blue / 255f)) <= 3
+			},
+		)
 	}
 
 	@Test
@@ -136,6 +213,10 @@ class MorphTest {
 		val center: Int,
 		/** The color at (8, 8) dp in the shape's canvas, which the square covers and no other shape does. */
 		val corner: Int,
+		/** The color at (2, 2) dp in the canvas that follows two values, where its dot never is. */
+		val mixed: Int,
+		/** The middle of that canvas's white dot, in dp, or null if it draws none. */
+		val mixedDot: Pair<Float, Float>?,
 		val woken: Int,
 	)
 
@@ -149,7 +230,7 @@ class MorphTest {
 			await("the app's buttons") { now { activity -> activity.hasWindowFocus() && elementOrNull(activity, "Block") != null } }
 			val frames = ArrayList<Shown>()
 			now { activity ->
-				val (ring, shape) = canvases(activity)
+				val (ring, shape, mixed) = canvases(activity)
 				val woken = wokenLine(activity)
 				var ringBefore: Drawn? = null
 				shape.viewTreeObserver.addOnPreDrawListener {
@@ -157,6 +238,7 @@ class MorphTest {
 					val ringRedrawn = ring.isDirty
 					val ringDrawn = Drawn(ring)
 					val shapeDrawn = Drawn(shape)
+					val mixedDrawn = Drawn(mixed)
 					val ringKept = ringBefore?.sameAs(ringDrawn)
 					ringBefore = ringDrawn
 					frames.add(
@@ -169,6 +251,8 @@ class MorphTest {
 							dot = ringDrawn.at(50, 50),
 							center = shapeDrawn.at(50, 50),
 							corner = shapeDrawn.at(8, 8),
+							mixed = mixedDrawn.at(2, 2),
+							mixedDot = whiteMiddle(mixedDrawn),
 							woken = woken.text()!!.removePrefix("Woken: ").toInt(),
 						),
 					)
@@ -212,7 +296,27 @@ class MorphTest {
 		}
 	}
 
+	/** The middle of the white that [drawn] shows in a canvas [SIDE] dp square, read each 2 dp, or null if it shows none. */
+	private fun whiteMiddle(drawn: Drawn): Pair<Float, Float>? {
+		var count = 0
+		var x = 0
+		var y = 0
+		for (across in 0 until SIDE step 2) {
+			for (down in 0 until SIDE step 2) {
+				if (drawn.at(across, down) != Color.WHITE) continue
+				count++
+				x += across
+				y += down
+			}
+		}
+		return if (count == 0) null else x / count.toFloat() + 0.5f to y / count.toFloat() + 0.5f
+	}
+
 	private fun Int.channel(shift: Int): Int = (this shr shift) and 0xff
+
+	private val Int.red get() = channel(16)
+
+	private val Int.blue get() = channel(0)
 
 	/**
 	 * Whether this opaque color is on its way from [a] to [b]: each of its red, green and blue that differs between the
@@ -236,6 +340,9 @@ class MorphTest {
 
 		/** How many loops of the ring the redraw test reads. */
 		const val RING_LOOPS = 3
+
+		/** The side of each canvas, in dp. */
+		const val SIDE = 100
 
 		/** The shifts of a color's red, green and blue. */
 		val CHANNELS = listOf(16, 8, 0)

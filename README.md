@@ -111,7 +111,8 @@ render that takes it away, a star that the bar changes into at once, and a box t
 and narrow, whose canvas is drawn again at each width, `examples/morph` is a ring whose stroke
 sweeps around it and a shape that morphs from a circle into a square and on into a triangle, each on
 a looping value while the app is blocked, with a star in place of the triangle that the square
-changes into at once where the easing between them is halfway, `examples/targets` is boxes
+changes into at once where the easing between them is halfway, and a canvas that follows the shape's
+value and a shade that a button moves, `examples/targets` is boxes
 24 dp square that take touches in boxes 48 dp square around them: one with room for its box, two
 whose boxes overlap, one with a bar over part of its box, and one in a parent that cuts its box,
 `examples/elevation` is white boxes raised above a gray area, which cast shadows under them: one

@@ -91,7 +91,7 @@ pub use drawing::{
 	ImageDrawing, StrokeTrim, TextDrawing, Transform, TransformedDrawing, radial_gradient,
 };
 pub(crate) use driven_canvas::DrivenPaint;
-pub use driven_canvas::{DrawingStops, IntervalEnd, driven_canvas};
+pub use driven_canvas::{DrawingStops, IntervalEnd, driven_canvas, driven_canvas2};
 pub use driven_value::{Bound, DrivenElement, DrivenValue, Edge, Settled};
 pub(crate) use driven_value::{Command, ElementBinding, NamedValues, NodeBinding, ValueIds};
 pub(crate) use engine::Engine;

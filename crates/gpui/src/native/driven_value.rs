@@ -1,13 +1,14 @@
 //! Numbers that live on the host and move props without a render, which GPUI has no need of on a
 //! desktop, where the app thread draws every frame.
 
+use std::iter;
 use std::ops::RangeInclusive;
 use std::time::Duration;
 
 use futures_channel::oneshot;
 use gpui_native_wire::{
-	self as wire, Binding, DrawingsBuf, MappingBuf, PropChange, Repeat, StopsBuf, ValueId,
-	ValueIdsBuf, ValueSource,
+	self as wire, Binding, MappingBuf, PropChange, Repeat, StopsBuf, ValueId, ValueIdsBuf,
+	ValueSource,
 };
 use serde::{Deserialize, Serialize};
 
@@ -909,6 +910,7 @@ pub trait DrivenElement: InteractiveElement {
 		bindings.retain(|binding| binding.bound.prop != bound.prop);
 		bindings.push(ElementBinding {
 			value: value.clone(),
+			across: None,
 			bound,
 		});
 		self
@@ -969,17 +971,21 @@ pub trait DrivenElement: InteractiveElement {
 
 impl<E: InteractiveElement> DrivenElement for E {}
 
-/// A prop of an element and the value it follows, as the element is given it.
+/// A prop of an element and the value it follows, and the second value `across` that it follows
+/// if it follows two, as the element is given it.
 #[derive(Debug)]
 pub(crate) struct ElementBinding {
 	value: Entity<DrivenValue>,
+	across: Option<Entity<DrivenValue>>,
 	bound: Bound,
 }
 
-/// A prop of a node and the value it follows, as the tree keeps it.
+/// A prop of a node and the value it follows, and the second value `across` that it follows if it
+/// follows two, as the tree keeps it.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct NodeBinding {
 	value: Entity<DrivenValue>,
+	across: Option<Entity<DrivenValue>>,
 	id: ValueId,
 	mapping: MappingBuf,
 }
@@ -990,13 +996,17 @@ impl ElementBinding {
 		self.bound.prop == BoundProp::TextColor
 	}
 
-	/// The binding of a canvas's drawing to `value`, which moves it through `drawings`.
-	pub(crate) fn drawings(value: Entity<DrivenValue>, drawings: DrawingsBuf) -> Self {
+	/// The binding of a canvas's drawing to `value`, and to `across` if it follows two values,
+	/// which move it through `drawings`.
+	pub(crate) fn drawings(
+		value: Entity<DrivenValue>, across: Option<Entity<DrivenValue>>, drawings: MappingBuf,
+	) -> Self {
 		Self {
 			value,
+			across,
 			bound: Bound {
 				prop: BoundProp::Drawing,
-				mapping: MappingBuf::Drawings(drawings),
+				mapping: drawings,
 			},
 		}
 	}
@@ -1040,6 +1050,7 @@ impl ElementBinding {
 		let binding = NodeBinding {
 			id: cx.read_untracked(&self.value).id(),
 			value: self.value,
+			across: self.across,
 			mapping: self.bound.mapping,
 		};
 		debug_assert!(
@@ -1059,8 +1070,8 @@ impl ElementBinding {
 }
 
 impl NodeBinding {
-	pub(crate) fn value(&self) -> &Entity<DrivenValue> {
-		&self.value
+	pub(crate) fn values(&self) -> impl Iterator<Item = &Entity<DrivenValue>> {
+		iter::once(&self.value).chain(&self.across)
 	}
 
 	/// The entry of a `SetProps` that binds the prop.

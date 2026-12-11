@@ -719,7 +719,7 @@ impl NodeProps {
 	/// The driven values that the props follow, the node's scrolls move, it presses, it drags, it
 	/// pinches or its back gesture moves.
 	pub(crate) fn values(&self) -> impl Iterator<Item = &Entity<DrivenValue>> {
-		let bound = self.bindings.iter().map(NodeBinding::value);
+		let bound = self.bindings.iter().flat_map(NodeBinding::values);
 		bound
 			.chain(self.scroll_link.values())
 			.chain(self.presses.values())
