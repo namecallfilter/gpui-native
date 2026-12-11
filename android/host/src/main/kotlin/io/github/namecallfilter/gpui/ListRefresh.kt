@@ -68,19 +68,22 @@ internal class ListRefresh(private val list: RecyclerView, private val report: (
 	private var travel = 0f
 	private var settling: ValueAnimator? = null
 
+	/** Redraws the list as [spinner] turns. A drawable holds its callback only weakly, so this holds it. */
+	private val redraw = object : Drawable.Callback {
+		override fun invalidateDrawable(who: Drawable) = list.invalidate()
+
+		override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) {
+			list.postDelayed(what, `when` - SystemClock.uptimeMillis())
+		}
+
+		override fun unscheduleDrawable(who: Drawable, what: Runnable) {
+			list.removeCallbacks(what)
+		}
+	}
+
 	private val spinner = CircularProgressDrawable(list.context).apply {
 		setStyle(CircularProgressDrawable.DEFAULT)
-		callback = object : Drawable.Callback {
-			override fun invalidateDrawable(who: Drawable) = list.invalidate()
-
-			override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) {
-				list.postDelayed(what, `when` - SystemClock.uptimeMillis())
-			}
-
-			override fun unscheduleDrawable(who: Drawable, what: Runnable) {
-				list.removeCallbacks(what)
-			}
-		}
+		callback = redraw
 	}
 
 	private val circle = Paint(Paint.ANTI_ALIAS_FLAG).apply {

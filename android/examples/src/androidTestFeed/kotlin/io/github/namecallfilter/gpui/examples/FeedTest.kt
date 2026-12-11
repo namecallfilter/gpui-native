@@ -131,10 +131,10 @@ class FeedTest {
 			assertTrue("${rows[0].text} is newer than ${start.rows[0].text}", rows[0].number > start.rows[0].number)
 
 			pull(rows[0], (40 * density).toInt())
-			// The app hears of a pull before a tap that comes after it.
-			tap(start[NEW])
-
-			assertEquals(start.count + 2, shown(scenario) { it.count >= start.count + 2 }.count)
+			shown(scenario) { atRest(scenario) }
+			// A pull that the host told the app of would bring a post within a few frames.
+			SystemClock.sleep(500)
+			assertEquals("a short pull brings no post", start.count + 1, shown(scenario) { true }.count)
 		}
 	}
 
