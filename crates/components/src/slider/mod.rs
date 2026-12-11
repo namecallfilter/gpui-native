@@ -32,6 +32,10 @@ use gpui::{
 use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::{ColorScheme, Theme};
 
+mod range;
+
+pub use range::RangeSlider;
+
 /// The height of a slider's track, in dp.
 const TRACK_HEIGHT: f32 = 16.;
 
