@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<application
+		android:enableOnBackInvokedCallback="true"
+		android:label="Hello"
+		android:supportsRtl="true"
+		android:theme="@style/DayNight">
+		<!-- The library that GpuiActivity loads, libhello.so. -->
+		<meta-data
+			android:name="io.github.namecallfilter.gpui.library"
+			android:value="hello" />
+		<activity
+			android:name="io.github.namecallfilter.gpui.GpuiActivity"
+			android:exported="true">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity>
+	</application>
+</manifest>
