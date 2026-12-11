@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Прекидач за падајући мени</string>
 	<string name="gpui_search">Претрага</string>
 	<string name="gpui_suggestions_available">Предлози су у наставку</string>
+	<string name="gpui_date_picker_title">Изаберите датум</string>
+	<string name="gpui_date_picker_headline">Изабрани датум</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Активирајте да бисте променили годину</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Активирајте да бисте променили месец и датум</string>
+	<string name="gpui_date_picker_switch_to_next_month">Пређите на следећи месец</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Пређите на претходни месец</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Идите на годину: %1$s</string>
+	<string name="gpui_date_picker_headline_description">Актуелни избор: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Ништа</string>
+	<string name="gpui_date_picker_today_description">Данас</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Видљив бирач година</string>
+	<string name="gpui_date_input_title">Изаберите датум</string>
+	<string name="gpui_date_input_headline">Унети датум</string>
+	<string name="gpui_date_input_label">Датум</string>
+	<string name="gpui_date_input_headline_description">Унети датум: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Ништа</string>
+	<string name="gpui_date_input_invalid_not_allowed">Датум није дозвољен: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Датум не одговара очекиваном шаблону: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Датум је изван очекиваног опсега година %1$s–%2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Пређите на режим уноса у Календару</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Пређите на режим уноса текста</string>
 </resources>

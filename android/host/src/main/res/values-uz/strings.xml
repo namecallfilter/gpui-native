@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Pastga ochiluvchi menyuni koʻrsatish/yashirish</string>
 	<string name="gpui_search">Qidiruv</string>
 	<string name="gpui_suggestions_available">Takliflar quyida</string>
+	<string name="gpui_date_picker_title">Sanani tanlang</string>
+	<string name="gpui_date_picker_headline">Tanlangan sana</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Yilni tanlash uchun faollashtiring</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Oy va sanani tanlash uchun faollashtiring</string>
+	<string name="gpui_date_picker_switch_to_next_month">Keyingi oyga oʻzgartirish</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Avvalgi oyga oʻzgartirish</string>
+	<string name="gpui_date_picker_navigate_to_year_description">%1$s-yilga oʻtish</string>
+	<string name="gpui_date_picker_headline_description">Joriy tanlov: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Hech biri</string>
+	<string name="gpui_date_picker_today_description">Bugun</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Yil tanlagich ochiq</string>
+	<string name="gpui_date_input_title">Sanani tanlang</string>
+	<string name="gpui_date_input_headline">Kiritilgan sana</string>
+	<string name="gpui_date_input_label">Sana</string>
+	<string name="gpui_date_input_headline_description">Kiritilgan sana: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Hech biri</string>
+	<string name="gpui_date_input_invalid_not_allowed">Sana xato: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Sana mavjud namunaga mos kelmaydi: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Sana kutilgan yillar oraligʻida emas: %1$s – %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Taqvim kiritish rejimiga oʻtish</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Matn kiritish rejimiga oʻtish</string>
 </resources>

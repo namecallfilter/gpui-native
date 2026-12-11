@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Ашылмалы мәзірді жаю/жию</string>
 	<string name="gpui_search">Іздеу</string>
 	<string name="gpui_suggestions_available">Төмендегі ұсыныстар</string>
+	<string name="gpui_date_picker_title">Күн таңдау</string>
+	<string name="gpui_date_picker_headline">Таңдалған күн</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Жылды өзгерту үшін түртіңіз</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Ай мен күнді өзгерту үшін түртіңіз</string>
+	<string name="gpui_date_picker_switch_to_next_month">Келесі айға өзгерту</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Алдыңғы айға өзгерту</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Мына жылға өту: %1$s</string>
+	<string name="gpui_date_picker_headline_description">Қазіргі таңдау: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Ешқандай</string>
+	<string name="gpui_date_picker_today_description">Бүгін</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Көрсетілген жыл таңдағышы</string>
+	<string name="gpui_date_input_title">Күн таңдау</string>
+	<string name="gpui_date_input_headline">Деректер енгізілді</string>
+	<string name="gpui_date_input_label">Күні</string>
+	<string name="gpui_date_input_headline_description">Деректер енгізілді: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Ешқандай</string>
+	<string name="gpui_date_input_invalid_not_allowed">Деректер рұқсат етілмейді: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Деректер болжалды өрнекке сай келмейді: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Күтілетін жыл аралығы: %1$s–%2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Күнтізбенің енгізу режиміне ауысу</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Мәтін енгізу режиміне ауысу</string>
 </resources>

@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Perjungti išskleidžiamąjį meniu</string>
 	<string name="gpui_search">Paieška</string>
 	<string name="gpui_suggestions_available">Pasiūlymai pateikti toliau</string>
+	<string name="gpui_date_picker_title">Pasirinkite datą</string>
+	<string name="gpui_date_picker_headline">Pasirinkta data</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Suaktyvinkite, kad pakeistumėte metus</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Suaktyvinkite, kad pakeistumėte mėnesį ir datą</string>
+	<string name="gpui_date_picker_switch_to_next_month">Pakeisti į kitą mėnesį</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Pakeisti į ankstesnį mėnesį</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Eiti į %1$s m.</string>
+	<string name="gpui_date_picker_headline_description">Dabartinis pasirinkimas: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Nėra</string>
+	<string name="gpui_date_picker_today_description">Šiandien</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Rodomas metų parinkiklis</string>
+	<string name="gpui_date_input_title">Pasirinkite datą</string>
+	<string name="gpui_date_input_headline">Įvesta data</string>
+	<string name="gpui_date_input_label">Data</string>
+	<string name="gpui_date_input_headline_description">Įvesta data: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Nėra</string>
+	<string name="gpui_date_input_invalid_not_allowed">Data neleidžiama: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Data neatitinka numatyto šablono: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Data nepatenka į numatytų metų diapazoną: %1$s–%2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Perjungti į kalendoriaus įvesties režimą</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Perjungti į teksto įvesties režimą</string>
 </resources>

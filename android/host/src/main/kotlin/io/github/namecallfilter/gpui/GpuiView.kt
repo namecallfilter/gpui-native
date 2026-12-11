@@ -42,6 +42,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityEventCompat
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.time.LocalDate
+import java.time.temporal.WeekFields
 import java.util.BitSet
 import kotlin.math.max
 import org.json.JSONObject
@@ -523,6 +525,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 	/** Tells the app whether touch exploration is on each time it turns on or off while the view is in a window. */
 	private lateinit var touchExplorationWatch: AutoCloseable
 
+	/** Tells the app of today's date each time it may have changed while the view is in a window. */
+	private lateinit var dateWatch: AutoCloseable
+
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
 		scaleWatch = DurationScale.watch(context) {
@@ -532,6 +537,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 		timeoutsWatch = watchTimeouts()
 		touchExplorationWatch = watchTouchExploration()
+		dateWatch = watchDate(context, ::reportAndLayOut)
 		inWindows.add(0, this)
 		drivenValues.started = started
 		attachesAtLayout = true
@@ -589,7 +595,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Bridge.nativeAttach(
 				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
 				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl, locales,
-				hostStrings.toTypedArray(),
+				hostStrings.toTypedArray(), calendar.toTypedArray(), firstDayOfWeek, today,
 			)
 		}
 		if (hasWindowFocus()) Bridge.nativeWindowActive(true)
@@ -607,6 +613,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		scaleWatch.close()
 		timeoutsWatch.close()
 		touchExplorationWatch.close()
+		dateWatch.close()
 		// A view out of its window hears of no end to the keyboard's moves.
 		keyboardMoving = null
 		inWindows.remove(this)
@@ -703,7 +710,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			Bridge.nativeEnvironment(
 				width, height, density, fontScale, durationScale, interactiveTimeout, nonInteractiveTimeout,
 				touchExploration, top, right, bottom, left, keyboard, dialogWidth, dark, palette?.toIntArray(), rtl, locales,
-				hostStrings.toTypedArray(),
+				hostStrings.toTypedArray(), calendar.toTypedArray(), firstDayOfWeek, today,
 			)
 		}
 	}
@@ -753,6 +760,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		fun fromRight(inset: Int) = (x + width - (window.width - inset)).coerceIn(0, width).toFloat()
 		val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
 		val locales = configuration.locales.toLanguageTags()
+		val locale = configuration.locales[0]
 		return Environment(
 			width = width.toFloat(),
 			height = height.toFloat(),
@@ -773,6 +781,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			rtl = rtl,
 			locales = locales,
 			hostStrings = environment?.takeIf { it.locales == locales }?.hostStrings ?: hostStrings(resources),
+			calendar = environment?.takeIf { it.locales == locales }?.calendar ?: calendarNames(locale),
+			firstDayOfWeek = WeekFields.of(locale).firstDayOfWeek.value,
+			today = LocalDate.now().toEpochDay(),
 		)
 	}
 
@@ -3457,6 +3468,9 @@ private data class Environment(
 	val rtl: Boolean,
 	val locales: String,
 	val hostStrings: List<String>,
+	val calendar: List<String>,
+	val firstDayOfWeek: Int,
+	val today: Long,
 )
 
 /** The color that Android has for the `0xRRGGBBAA` bits of a wire color. */

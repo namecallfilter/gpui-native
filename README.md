@@ -104,7 +104,9 @@ and collapses a FAB menu of three items, which back and a click on an item colla
 line that says which item was clicked last, dropdown menus below the buttons that open them, one
 with icons, a disabled item and an item too long for one line, one of more items than fit, which
 scrolls, and one in a dialog, which back closes before the dialog, with lines that say which item
-was picked last and what was closed last, and a navigator of numbered screens that push, replace
+was picked last and what was closed last, a date picker that shows a calendar and one that shows
+the field that a date is typed in, each with a line that says the date it has selected, and a
+navigator of numbered screens that push, replace
 and pop one another and pop to the first, each with a count of its taps and a note, which a pop
 shows as they were,
 under buttons that give the app

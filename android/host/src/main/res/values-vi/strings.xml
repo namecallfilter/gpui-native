@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Bật/tắt trình đơn thả xuống</string>
 	<string name="gpui_search">Tìm kiếm</string>
 	<string name="gpui_suggestions_available">Các đề xuất ở bên dưới</string>
+	<string name="gpui_date_picker_title">Chọn ngày</string>
+	<string name="gpui_date_picker_headline">Ngày đã chọn</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Kích hoạt để thay đổi năm</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Kích hoạt để thay đổi ngày và tháng</string>
+	<string name="gpui_date_picker_switch_to_next_month">Chuyển sang tháng tiếp theo</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Chuyển về tháng trước</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Chuyển đến năm %1$s</string>
+	<string name="gpui_date_picker_headline_description">Lựa chọn hiện tại: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Không có</string>
+	<string name="gpui_date_picker_today_description">Hôm nay</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Bộ chọn năm hiển thị</string>
+	<string name="gpui_date_input_title">Chọn ngày</string>
+	<string name="gpui_date_input_headline">Ngày đã nhập</string>
+	<string name="gpui_date_input_label">Ngày</string>
+	<string name="gpui_date_input_headline_description">Ngày đã nhập: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Không có</string>
+	<string name="gpui_date_input_invalid_not_allowed">Ngày không được phép: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Ngày không khớp với định dạng dự kiến: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Ngày không thuộc phạm vi năm dự kiến %1$s – %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Chuyển sang chế độ nhập lịch</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Chuyển sang chế độ nhập văn bản</string>
 </resources>

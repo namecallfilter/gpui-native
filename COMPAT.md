@@ -206,7 +206,12 @@ features and font fallbacks.
   for the app in the system's settings from Android 13 on, before the system's own, and one that an app gives its
   Activity with `applyOverrideConfiguration`. Every view is rendered again when they change, and
   `gpui::native::ContextExt::observe_locales` registers a callback that runs before that, in which an app loads
-  its translations again. The engine translates and formats nothing of the app's. An app does that in Rust with a
+  its translations again. `gpui::native::WindowExt::host_calendar` is the host's `gpui::native::HostCalendar` in the
+  first of them: today in the user's time zone, the first day of the week, the names of the months and the days of the
+  week, the short date pattern, the best patterns for a month and for a date, and the zero digit, as `java.time` and
+  Android's `DateFormat` give them in the Gregorian calendar, which the components' date picker writes and reads
+  dates with. Every view is rendered again when it changes, with the locales and when the date, the clock or the time
+  zone changes. The engine translates and formats nothing of the app's. An app does that in Rust with a
   crate that takes the tags as they are, such as ICU4X's `icu`, whose `PluralRules` and formatters know each
   language's plurals, numbers and dates, or `fluent-bundle`, whose messages pick a plural themselves. Both bring
   their own data, where Android has its own on the device: an app that would not ship it calls Android's
@@ -510,7 +515,8 @@ features and font fallbacks.
   their translations, as Android resources whose names start with `gpui_`, which an app can replace with its own.
   `WindowExt::host_strings` gives the app more of them, Compose's and Material Components for Android's names for a
   sheet, a side sheet, a dialog, a snackbar, a rail, a drawer, a tooltip, a range slider's thumbs, an exposed dropdown
-  menu's toggle, a search bar's field and their parts, which the components take where the app gives no name.
+  menu's toggle, a search bar's field, a date picker's titles, buttons and errors, and their parts, which the components
+  take where the app gives no name.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use gpui_native_wire::Sides;
 
-use crate::native::{HostStrings, SystemPalette};
+use crate::native::{HostCalendar, HostStrings, SystemPalette};
 use crate::{Edges, InteractiveElement, Pixels, SharedString, Size, WindowAppearance, px, size};
 
 /// What a host tells the app of its view and the screen the view is on. The host tells it when it
@@ -49,13 +49,16 @@ pub struct Environment {
 	pub locales: Vec<SharedString>,
 	/// The strings that the host has in the first of those locales that they are translated to.
 	pub host_strings: Box<HostStrings>,
+	/// Today, and how the first of those locales names and writes dates.
+	pub host_calendar: Box<HostCalendar>,
 }
 
 impl Default for Environment {
 	/// The environment of a view that no host has told of: empty, at one device pixel to the pixel,
 	/// with text at its size, animations at their own durations, UI that hides itself at its own
 	/// timeout, touch exploration off, nothing over it, dialogs preferred 320 dp wide, as on a
-	/// phone, light, with no system palette, from left to right, with no locales and with strings in English.
+	/// phone, light, with no system palette, from left to right, with no locales, with strings in English
+	/// and with the calendar of the United States on 1 January 1970.
 	fn default() -> Self {
 		Self {
 			viewport_size: size(px(0.), px(0.)),
@@ -73,6 +76,7 @@ impl Default for Environment {
 			layout_direction: LayoutDirection::LeftToRight,
 			locales: Vec::new(),
 			host_strings: Box::default(),
+			host_calendar: Box::default(),
 		}
 	}
 }

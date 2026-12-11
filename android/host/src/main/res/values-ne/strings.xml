@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">ड्रपडाउन मेनु टगल गर्नुहोस्</string>
 	<string name="gpui_search">खोज्नुहोस्</string>
 	<string name="gpui_suggestions_available">सुझावहरू तल दिइएका छन्</string>
+	<string name="gpui_date_picker_title">मिति चयन गर्नुहोस्</string>
+	<string name="gpui_date_picker_headline">चयन गरिएको मिति</string>
+	<string name="gpui_date_picker_switch_to_year_selection">साल परिवर्तन गर्न एक्टिभेट गर्नुहोस्</string>
+	<string name="gpui_date_picker_switch_to_day_selection">महिना र मिति परिवर्तन गर्न एक्टिभेट गर्नुहोस्</string>
+	<string name="gpui_date_picker_switch_to_next_month">हाल चयन गरिएको महिना परिवर्तन गरी आगामी महिना बनाउनुहोस्</string>
+	<string name="gpui_date_picker_switch_to_previous_month">हाल चयन गरिएको महिना परिवर्तन गरी अघिल्लो महिना बनाउनुहोस्</string>
+	<string name="gpui_date_picker_navigate_to_year_description">साल %1$s मा जानुहोस्</string>
+	<string name="gpui_date_picker_headline_description">हालको छनौट: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">कुनै पनि होइन</string>
+	<string name="gpui_date_picker_today_description">आज</string>
+	<string name="gpui_date_picker_year_picker_pane_title">डेट पिकर देखिएको छ</string>
+	<string name="gpui_date_input_title">मिति चयन गर्नुहोस्</string>
+	<string name="gpui_date_input_headline">हालिएको मिति</string>
+	<string name="gpui_date_input_label">मिति</string>
+	<string name="gpui_date_input_headline_description">हालिएको मिति: %1$s</string>
+	<string name="gpui_date_input_no_input_description">कुनै पनि होइन</string>
+	<string name="gpui_date_input_invalid_not_allowed">यो मिति हाल्न पाइँदैन: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">हालिएको मितिको प्याटर्न अपेक्षित प्याटर्नसँग मिल्दैन: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">हालिएको मिति सालको अपेक्षित दायरा (%1$s - %2$s) भित्र पर्दैन</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">पात्रोको इनपुट मोड प्रयोग गर्नुहोस्</string>
+	<string name="gpui_date_picker_switch_to_input_mode">टेक्स्ट इनपुट मोड प्रयोग गर्नुहोस्</string>
 </resources>

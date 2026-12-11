@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Ativar/desativar menu pendente</string>
 	<string name="gpui_search">Pesquisar</string>
 	<string name="gpui_suggestions_available">Sugestões abaixo</string>
+	<string name="gpui_date_picker_title">Selecione uma data</string>
+	<string name="gpui_date_picker_headline">Data selecionada</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Ativar para alterar ano</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Ativar para alterar mês e data</string>
+	<string name="gpui_date_picker_switch_to_next_month">Mudar para o mês seguinte</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Mudar para o mês anterior</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Navegar para o ano %1$s</string>
+	<string name="gpui_date_picker_headline_description">Seleção atual: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Nenhuma</string>
+	<string name="gpui_date_picker_today_description">Hoje</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Selecionador de ano visível</string>
+	<string name="gpui_date_input_title">Selecione uma data</string>
+	<string name="gpui_date_input_headline">Data introduzida</string>
+	<string name="gpui_date_input_label">Data</string>
+	<string name="gpui_date_input_headline_description">Data introduzida: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Nenhuma</string>
+	<string name="gpui_date_input_invalid_not_allowed">Data não permitida: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">A data não corresponde ao padrão esperado: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Data fora do intervalo de anos esperado: %1$s – %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Mudar para o método de introdução de calendário</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Mudar para o método de introdução de texto</string>
 </resources>

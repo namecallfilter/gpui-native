@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Comută meniul drop-down</string>
 	<string name="gpui_search">Caută</string>
 	<string name="gpui_suggestions_available">Sugestii mai jos</string>
+	<string name="gpui_date_picker_title">Selectează data</string>
+	<string name="gpui_date_picker_headline">Data selectată</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Activează ca să schimbi anul</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Activează ca să schimbi luna și ziua</string>
+	<string name="gpui_date_picker_switch_to_next_month">Treci la luna următoare</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Treci la luna anterioară</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Navighează la anul %1$s</string>
+	<string name="gpui_date_picker_headline_description">Opțiunea selectată: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Niciuna</string>
+	<string name="gpui_date_picker_today_description">Azi</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Selectorul de an este vizibil</string>
+	<string name="gpui_date_input_title">Selectează data</string>
+	<string name="gpui_date_input_headline">Data introdusă</string>
+	<string name="gpui_date_input_label">Dată</string>
+	<string name="gpui_date_input_headline_description">Data introdusă: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Niciuna</string>
+	<string name="gpui_date_input_invalid_not_allowed">Data nu este permisă: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Data nu corespunde modelului așteptat: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Data este în afara intervalului de ani %1$s – %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Comută la modul de introducere în calendar</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Comută la modul de introducere a textului</string>
 </resources>

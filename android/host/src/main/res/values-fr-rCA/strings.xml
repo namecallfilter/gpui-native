@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Ouvrir ou fermer le menu déroulant</string>
 	<string name="gpui_search">Recherche</string>
 	<string name="gpui_suggestions_available">Suggestions ci-dessous</string>
+	<string name="gpui_date_picker_title">Sélectionner une date</string>
+	<string name="gpui_date_picker_headline">Date sélectionnée</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Activer cet élément pour modifier l\'année</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Activer cet élément pour modifier le mois et la date</string>
+	<string name="gpui_date_picker_switch_to_next_month">Passer au mois suivant</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Passer au mois précédent</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Naviguez jusqu\'à l\'année %1$s</string>
+	<string name="gpui_date_picker_headline_description">Sélection actuelle : %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Aucune</string>
+	<string name="gpui_date_picker_today_description">Aujourd\'hui</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Sélecteur d\'année visible</string>
+	<string name="gpui_date_input_title">Sélectionner une date</string>
+	<string name="gpui_date_input_headline">Date entrée</string>
+	<string name="gpui_date_input_label">Date</string>
+	<string name="gpui_date_input_headline_description">Date entrée : %1$s</string>
+	<string name="gpui_date_input_no_input_description">Aucune</string>
+	<string name="gpui_date_input_invalid_not_allowed">Date non autorisée : %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">La date ne correspond pas au schéma prévu : %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Date non comprise dans la fourchette prévue des années %1$s à %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Passer au mode d\'entrée de l\'agenda</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Passer au mode d\'entrée de texte</string>
 </resources>

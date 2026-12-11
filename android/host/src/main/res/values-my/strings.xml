@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">ဆွဲချမီနူးကို ပြောင်းရန်</string>
 	<string name="gpui_search">ရှာရန်</string>
 	<string name="gpui_suggestions_available">အကြံပြုချက်များသည် အောက်တွင်ရှိသည်</string>
+	<string name="gpui_date_picker_title">ရက်စွဲရွေးရန်</string>
+	<string name="gpui_date_picker_headline">ရွေးထားသည့် ရက်စွဲ</string>
+	<string name="gpui_date_picker_switch_to_year_selection">ခုနှစ်ပြောင်းရန် စဖွင့်ပါ</string>
+	<string name="gpui_date_picker_switch_to_day_selection">လနှင့် ရက်စွဲပြောင်းရန် စဖွင့်ပါ</string>
+	<string name="gpui_date_picker_switch_to_next_month">နောက်လသို့ ပြောင်းရန်</string>
+	<string name="gpui_date_picker_switch_to_previous_month">ယခင်လသို့ ပြောင်းရန်</string>
+	<string name="gpui_date_picker_navigate_to_year_description">%1$s ခုနှစ်သို့ သွားရန်</string>
+	<string name="gpui_date_picker_headline_description">လက်ရှိ ရွေးချယ်မှု- %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">မရှိ</string>
+	<string name="gpui_date_picker_today_description">ယနေ့</string>
+	<string name="gpui_date_picker_year_picker_pane_title">ခုနှစ်ရွေးချယ်ရေးစနစ်ကို မြင်ရသည်</string>
+	<string name="gpui_date_input_title">ရက်စွဲရွေးရန်</string>
+	<string name="gpui_date_input_headline">ထည့်ထားသော ရက်စွဲ</string>
+	<string name="gpui_date_input_label">ရက်စွဲ</string>
+	<string name="gpui_date_input_headline_description">ထည့်ထားသော ရက်စွဲ- %1$s</string>
+	<string name="gpui_date_input_no_input_description">မရှိ</string>
+	<string name="gpui_date_input_invalid_not_allowed">ရက်စွဲကို ခွင့်ပြုမထားပါ- %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">ရက်စွဲသည် မျှော်မှန်းထားသော ပုံစံနှင့် မကိုက်ညီပါ- %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">ရက်စွဲသည် မျှော်မှန်းထားသော နှစ်အပိုင်းအခြား %1$s - %2$s တွင် မပါဝင်ပါ</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">ပြက္ခဒိန် လက်ကွက်ထည့်သွင်းနည်းသို့ ပြောင်းရန်</string>
+	<string name="gpui_date_picker_switch_to_input_mode">စာရိုက်နည်းသို့ ပြောင်းရန်</string>
 </resources>

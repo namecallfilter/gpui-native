@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">جمع کردن/ ازهم باز کردن منوِ کرکره‌ای</string>
 	<string name="gpui_search">جستجو</string>
 	<string name="gpui_suggestions_available">پیشنهادهای زیر</string>
+	<string name="gpui_date_picker_title">انتخاب تاریخ</string>
+	<string name="gpui_date_picker_headline">تاریخ انتخابی</string>
+	<string name="gpui_date_picker_switch_to_year_selection">برای تغییر سال، فعال کنید</string>
+	<string name="gpui_date_picker_switch_to_day_selection">برای تغییر ماه و تاریخ، فعال کنید</string>
+	<string name="gpui_date_picker_switch_to_next_month">تغییر به ماه بعدی</string>
+	<string name="gpui_date_picker_switch_to_previous_month">تغییر به ماه قبلی</string>
+	<string name="gpui_date_picker_navigate_to_year_description">‏پیمایش به سال %1$s</string>
+	<string name="gpui_date_picker_headline_description">‏انتخاب فعلی: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">هیچ‌کدام</string>
+	<string name="gpui_date_picker_today_description">امروز</string>
+	<string name="gpui_date_picker_year_picker_pane_title">انتخاب‌گر سال نمایان است</string>
+	<string name="gpui_date_input_title">انتخاب تاریخ</string>
+	<string name="gpui_date_input_headline">تاریخ واردشده</string>
+	<string name="gpui_date_input_label">تاریخ</string>
+	<string name="gpui_date_input_headline_description">‏تاریخ واردشده: %1$s</string>
+	<string name="gpui_date_input_no_input_description">هیچ‌کدام</string>
+	<string name="gpui_date_input_invalid_not_allowed">‏تاریخ مجاز نیست: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">‏تاریخ با الگوی موردانتظار مطابقت ندارد: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">‏تاریخ خارج از محدوده سال %1$s تا %2$s است</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">تعویض به حالت ورودی تقویم</string>
+	<string name="gpui_date_picker_switch_to_input_mode">رفتن به حالت ورودی نوشتاری</string>
 </resources>

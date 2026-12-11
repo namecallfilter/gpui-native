@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">전환 드롭다운 메뉴</string>
 	<string name="gpui_search">검색</string>
 	<string name="gpui_suggestions_available">아래의 추천 검색어</string>
+	<string name="gpui_date_picker_title">날짜 선택</string>
+	<string name="gpui_date_picker_headline">선택한 날짜</string>
+	<string name="gpui_date_picker_switch_to_year_selection">활성화하여 연도 변경</string>
+	<string name="gpui_date_picker_switch_to_day_selection">활성화하여 월 및 일자 변경</string>
+	<string name="gpui_date_picker_switch_to_next_month">다음 달로 변경</string>
+	<string name="gpui_date_picker_switch_to_previous_month">이전 달로 변경</string>
+	<string name="gpui_date_picker_navigate_to_year_description">%1$s년으로 이동</string>
+	<string name="gpui_date_picker_headline_description">현재 선택사항: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">없음</string>
+	<string name="gpui_date_picker_today_description">오늘</string>
+	<string name="gpui_date_picker_year_picker_pane_title">연도 선택 도구 표시</string>
+	<string name="gpui_date_input_title">날짜 선택</string>
+	<string name="gpui_date_input_headline">입력한 날짜</string>
+	<string name="gpui_date_input_label">날짜</string>
+	<string name="gpui_date_input_headline_description">입력한 날짜: %1$s</string>
+	<string name="gpui_date_input_no_input_description">없음</string>
+	<string name="gpui_date_input_invalid_not_allowed">데이터 허용 안 됨: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">데이터가 예상 패턴과 일치하지 않음: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">데이터가 예상 연도 범위(%1$s~%2$s)를 벗어남</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">캘린더 입력 모드로 전환</string>
+	<string name="gpui_date_picker_switch_to_input_mode">텍스트 입력 모드로 전환</string>
 </resources>

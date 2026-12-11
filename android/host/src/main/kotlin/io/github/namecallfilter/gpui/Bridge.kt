@@ -61,6 +61,9 @@ internal object Bridge {
 		rtl: Boolean,
 		locales: String,
 		hostStrings: Array<String>,
+		calendar: Array<String>,
+		firstDayOfWeek: Int,
+		today: Long,
 	): Int
 
 	@JvmStatic
@@ -244,8 +247,11 @@ internal object Bridge {
 	 *
 	 * The host shows the app from right to left if [rtl], and the app takes every x from there: [left] is then in from the
 	 * right edge. [locales] are the language tags of the user's locales, the one they like best first, with commas between
-	 * them, and [hostStrings] are in the user's language, as the function of that name reads them. A host whose density,
-	 * font scale, direction or locales change attaches again instead.
+	 * them, and [hostStrings] are in the user's language, as the function of that name reads them. [calendar] is how the
+	 * first of the locales names the months and the days and writes dates, as [calendarNames] reads it, [firstDayOfWeek]
+	 * the day its weeks start on, from 1 for Monday to 7 for Sunday, and [today] the user's date, as
+	 * `LocalDate.toEpochDay` counts it. A host whose density, font scale, direction or locales change attaches again
+	 * instead.
 	 *
 	 * Returns whether that pads a node differently, which the host's next [nativeLayout] does.
 	 */
@@ -270,6 +276,9 @@ internal object Bridge {
 		rtl: Boolean,
 		locales: String,
 		hostStrings: Array<String>,
+		calendar: Array<String>,
+		firstDayOfWeek: Int,
+		today: Long,
 	): Boolean
 
 	/**

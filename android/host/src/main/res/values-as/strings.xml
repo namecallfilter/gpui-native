@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">ড্ৰপডাউন মেনু ট’গল কৰক</string>
 	<string name="gpui_search">সন্ধান কৰক</string>
 	<string name="gpui_suggestions_available">তলত পৰামৰ্শ দেখুওৱা হৈছে</string>
+	<string name="gpui_date_picker_title">তাৰিখ বাছনি কৰক</string>
+	<string name="gpui_date_picker_headline">বাছনি কৰা তাৰিখ</string>
+	<string name="gpui_date_picker_switch_to_year_selection">বছৰটো সলনি কৰিবলৈ সক্ৰিয় কৰক</string>
+	<string name="gpui_date_picker_switch_to_day_selection">মাহ আৰু তাৰিখ সলনি কৰিবলৈ সক্ৰিয় কৰক</string>
+	<string name="gpui_date_picker_switch_to_next_month">পৰৱৰ্তী মাহলৈ সলনি কৰক</string>
+	<string name="gpui_date_picker_switch_to_previous_month">পূৰ্বৱৰ্তী মাহলৈ সলনি কৰক</string>
+	<string name="gpui_date_picker_navigate_to_year_description">বৰ্ষ %1$sলৈ নেভিগে’ট কৰক</string>
+	<string name="gpui_date_picker_headline_description">বৰ্তমানৰ বাছনি: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">নাই</string>
+	<string name="gpui_date_picker_today_description">আজি</string>
+	<string name="gpui_date_picker_year_picker_pane_title">বছৰ বাছনিকৰ্তা দৃশ্যমান</string>
+	<string name="gpui_date_input_title">তাৰিখ বাছনি কৰক</string>
+	<string name="gpui_date_input_headline">দিয়া তাৰিখ</string>
+	<string name="gpui_date_input_label">তাৰিখ</string>
+	<string name="gpui_date_input_headline_description">দিয়া তাৰিখ: %1$s</string>
+	<string name="gpui_date_input_no_input_description">নাই</string>
+	<string name="gpui_date_input_invalid_not_allowed">অনুমোদিত নোহোৱা তাৰিখ: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">তাৰিখটো এই প্ৰত্যাশিত আৰ্হিটোৰ সৈতে মিলা নাই: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">তাৰিখটো প্ৰত্যাশিত বছৰৰ পৰিসৰ %1$s - %2$sৰ বাহিৰৰ</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">কেলেণ্ডাৰ ইনপুট ম’ডলৈ সলনি কৰক</string>
+	<string name="gpui_date_picker_switch_to_input_mode">পাঠ ইনপুট ম’ডলৈ সলনি কৰক</string>
 </resources>

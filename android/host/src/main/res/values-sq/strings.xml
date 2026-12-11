@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Zgjero/palos menynë me lëshim poshtë</string>
 	<string name="gpui_search">Kërkimi</string>
 	<string name="gpui_suggestions_available">Sugjerimet më poshtë</string>
+	<string name="gpui_date_picker_title">Zgjidh datën</string>
+	<string name="gpui_date_picker_headline">Data e zgjedhur</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Aktivizoje për të ndryshuar vitin</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Aktivizoje për të ndryshuar muajin dhe datën</string>
+	<string name="gpui_date_picker_switch_to_next_month">Ndrysho te muaji i ardhshëm</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Ndrysho te muaji i kaluar</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Navigo në vitin %1$s</string>
+	<string name="gpui_date_picker_headline_description">Zgjedhja aktuale: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Asnjë</string>
+	<string name="gpui_date_picker_today_description">Sot</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Zgjedhësi i vitit i dukshëm</string>
+	<string name="gpui_date_input_title">Zgjidh datën</string>
+	<string name="gpui_date_input_headline">Data e futur</string>
+	<string name="gpui_date_input_label">Data</string>
+	<string name="gpui_date_input_headline_description">Data e futur: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Asnjë</string>
+	<string name="gpui_date_input_invalid_not_allowed">Data nuk lejohet: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Data nuk përputhet me motivin e pritur: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Data jashtë diapazonit të pritur të vitit %1$s - %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Kalo te modaliteti i \"Hyrjes së kalendarit\"</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Kalo te modaliteti i \"Hyrjes së tekstit\"</string>
 </resources>

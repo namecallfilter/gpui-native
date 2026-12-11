@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Legördülő menü átváltása</string>
 	<string name="gpui_search">Keresés</string>
 	<string name="gpui_suggestions_available">Javaslatok alább</string>
+	<string name="gpui_date_picker_title">Dátum kiválasztása</string>
+	<string name="gpui_date_picker_headline">Kiválasztott dátum</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Aktiválja az év módosításához</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Aktiválja a hónap és a dátum módosításához</string>
+	<string name="gpui_date_picker_switch_to_next_month">Váltás a következő hónapra</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Váltás az előző hónapra</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Navigálás a következő évhez: %1$s</string>
+	<string name="gpui_date_picker_headline_description">Jelenleg kiválasztva: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Nincs</string>
+	<string name="gpui_date_picker_today_description">Ma</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Látható az évválasztó</string>
+	<string name="gpui_date_input_title">Dátum kiválasztása</string>
+	<string name="gpui_date_input_headline">Megadott dátum</string>
+	<string name="gpui_date_input_label">Dátum</string>
+	<string name="gpui_date_input_headline_description">Megadott dátum: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Nincs</string>
+	<string name="gpui_date_input_invalid_not_allowed">Nem engedélyezett dátum: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">A dátum nem felel meg a várt formátumnak: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">A dátum a várt időtartományon (%1$s – %2$s) kívül esik</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Váltás naptárbeviteli módra</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Váltás szövegbeviteli módra</string>
 </resources>
