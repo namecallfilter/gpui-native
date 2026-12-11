@@ -3,14 +3,17 @@
 
 from __future__ import annotations
 
+from contextlib import redirect_stdout
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+import io
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -137,6 +140,9 @@ class FakeGitHub:
         if number in self.prs:
             pr = self.prs[number]
             self.prs[number] = mq.PullRequest(**{**pr.__dict__, "auto_merge_enabled_at": None})
+
+    def list_pr_comments(self, number: int) -> list[str]:
+        return [body for num, body in self.comments if num == number]
 
     def comment_pr(self, number: int, body: str) -> None:
         self.comments.append((number, body))
@@ -385,6 +391,30 @@ class PlanAndLandTest(unittest.TestCase):
         self.assertIn("crates/gpui/src/lib.rs", conflict_comment)
         self.assertTrue(any(sha == pr_stacked.head_sha and st == "pending" for sha, st, _ in gh.statuses))
 
+    def test_plan_posts_one_ejection_comment_per_head_and_reason(self) -> None:
+        pr = make_pr(5)
+        new_head = "f" * 40
+        gh = FakeGitHub(prs={5: pr})
+        # A failed `--disable-auto` leaves auto-merge on, so every run ejects the PR again.
+        gh.disable_auto_merge = gh.disabled_auto_merge.append
+        git = FakeGit(
+            pr_heads={5: pr.head_sha},
+            direct_conflicts={pr.head_sha: ["a.rs"], new_head: ["a.rs"]},
+        )
+
+        mq.run_plan(gh, git)
+        mq.run_plan(gh, git)
+        self.assertEqual(gh.disabled_auto_merge, [5, 5])
+        self.assertEqual(len(gh.comments), 1)
+
+        git.pr_heads[5] = new_head
+        mq.run_plan(gh, git)
+        self.assertEqual(len(gh.comments), 2)
+
+        git.direct_conflicts[new_head] = ["b.rs"]
+        mq.run_plan(gh, git)
+        self.assertEqual(len(gh.comments), 3)
+
     def test_plan_fast_path_skipped_when_ci_files_changed(self) -> None:
         pr = make_pr(10)
         gh = FakeGitHub(prs={10: pr})
@@ -609,6 +639,20 @@ class PlanAndLandTest(unittest.TestCase):
         )
         self.assertEqual(out2, "withdrawn")
         self.assertEqual(gh2.merged_prs, [])
+
+
+class GhCliClientTest(unittest.TestCase):
+    def test_disable_auto_merge_failure_logs_warning(self) -> None:
+        gh = mq.GhCliClient(repo="owner/repo", run_url="https://example.test/runs/1")
+        failed = subprocess.CompletedProcess(
+            args=[], returncode=1, stdout="", stderr="HTTP 403: Resource not accessible by integration"
+        )
+        out = io.StringIO()
+        with mock.patch.object(mq.subprocess, "run", return_value=failed), redirect_stdout(out):
+            gh.disable_auto_merge(7)
+        self.assertIn("::warning::", out.getvalue())
+        self.assertIn("#7", out.getvalue())
+        self.assertIn("HTTP 403", out.getvalue())
 
 
 class RealGitIntegrationTest(unittest.TestCase):

@@ -43,8 +43,9 @@ jobs:
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # `gh pr merge --disable-auto` needs contents: write; this job runs master's code only.
     permissions:
-      contents: read
+      contents: write
       pull-requests: write
       issues: write
       statuses: write
