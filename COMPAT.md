@@ -22,10 +22,11 @@ the ones named under [Absent](#absent), and the ones [UPSTREAM.md](UPSTREAM.md) 
   `overflow_y_scroll` and `track_scroll`. `img` with `ImageSource`, `Resource`, `SharedUri`, `Image`,
   `ImageFormat`, `RenderImage`, `ObjectFit` and `StyledImage`'s `grayscale`, `object_fit`, `with_loading` and
   `with_fallback` has GPUI's signatures, and what it shows is under [Different](#different), as is what `svg`
-  with `path` shows. `uniform_list`, `list`, `ListAlignment`, `ListOffset`,
+  with `path` shows. `uniform_list` with `UniformList::track_scroll`, `UniformListScrollHandle` with
+  `new` and `scroll_to_item`, `ScrollStrategy`, `list`, `ListAlignment`, `ListOffset`,
   `ListScrollEvent` and `ListState` with `new`, `reset`, `item_count`, `splice`, `set_scroll_handler`,
-  `logical_scroll_top` and `scroll_to` have GPUI's signatures, and what they do is under
-  [Different](#different).
+  `logical_scroll_top`, `scroll_to` and `scroll_to_reveal_item` have GPUI's signatures, and what they
+  do is under [Different](#different).
 - **Animations:** `Animation` with `new`, `repeat` and `with_easing`, `AnimationExt` with `with_animation`
   and `with_animations`, `AnimationElement` with `map_element`, and the easings `linear`, `quadratic`,
   `ease_in_out`, `ease_out_quint`, `bounce` and `pulsating_between`. When an animation's frames come is
@@ -1037,20 +1038,31 @@ features and font fallbacks.
   the list has no such items to replace.
 
   Android scrolls the list, so what a state says of where the list is comes from the host.
-  `logical_scroll_top` is the first item in sight and how far the list is scrolled into it when the host
-  last told, or what `scroll_to` asked for since, moved by each splice since as GPUI moves it. Of a list at
-  its start it is the first item, or the number of items for a list at its bottom. `scroll_to` is run by
-  the host with the next update of the screen, and an offset at an item that the list does not have is the
-  end of the list. The host keeps the list there until it has the views of that item or the list is
-  scrolled, and what it told of where the list was before is dropped. The scroll handler is called each
-  time the app comes to hear from the host where the list
-  is or which items are in sight, which is after a scroll and after anything else that moves the items, such
-  as a splice. It can splice the state and set another handler. Its event's `count` is the number of items
-  that the list has, and `is_scrolled` is false whenever the list is at its start, where GPUI keeps it true
-  for a list at its top that has been scrolled. A list that is laid out with no height is taken to be
-  scrolled, and is at its start when it has a height again. A list that starts to show a state is scrolled
-  to where the state is. Of lists that show one state, each is scrolled where the state is asked to scroll to, and the
-  state says where the one that the host told of last is.
+  `logical_scroll_top` is the first item in sight and how far the list is scrolled into it when the host last
+  told, or what `scroll_to` asked for since, moved by each splice since as GPUI moves it. Of a list at its
+  start it is the first item, or the number of items for a list at its bottom. `scroll_to` is run by the host
+  with the next update of the screen, and an offset at an item that the list does not have is the end of the
+  list. The host keeps the list there until it has the views of that item or the list is scrolled, and what
+  it told of where the list was before is dropped. `scroll_to_reveal_item` is run by the host in the same
+  way, once it has the views of the item, and moves the list as little as brings the item into full sight: an
+  item that comes before the ones in sight, is cut off at the list's start or is longer than the list comes
+  to its start, one that comes after them or is cut off at its end comes to its end, and one in full sight
+  stays where it is. An index past the last item reveals the last, and an item that a splice removes before
+  the host reveals it is the first that takes its place. Until the host tells where that took the list,
+  `logical_scroll_top` says where the list was, where GPUI reckons at once where the item will be. A list
+  that starts to show a state that was asked to reveal an item and has yet to hear where that took a list
+  reveals it. `UniformListScrollHandle::scroll_to_item` is run the same way for the uniform list that tracks
+  the handle, and puts an item that is not in full sight at the list's start, middle or end for `Top`,
+  `Center` and `Bottom`, as near there as its items go, from where a line of text starts along a horizontal
+  list. A handle that no list has taken an ask of yet keeps it for the first that is rendered tracking it.
+  The scroll handler is called each time the app comes to hear from the host where the list is or which items
+  are in sight, which is after a scroll and after anything else that moves the items, such as a splice. It
+  can splice the state and set another handler. Its event's `count` is the number of items that the list has,
+  and `is_scrolled` is false whenever the list is at its start, where GPUI keeps it true for a list at its
+  top that has been scrolled. A list that is laid out with no height is taken to be scrolled, and is at its
+  start when it has a height again. A list that starts to show a state is scrolled to where the state is. Of
+  lists that show one state, each is scrolled where the state is asked to scroll to, and the state says where
+  the one that the host told of last is.
 - **Units:** a `px` is a density-independent pixel (dp). A rem is always 16 dp. Text sizes are sent in sp, so
   text follows the system font scale and geometry does not.
 - **Default font:** `TextStyle::default()` names the family `sans-serif`, not `.SystemUIFont`.
@@ -1547,12 +1559,12 @@ Nothing below exists yet. Using it is a compile error, never a silent no-op.
   `get_render_image`, `remove_asset` and `to_image_data`, `drop_image` of `App` and `Window`,
   `Img::image_cache` and `extensions`, `LOADING_DELAY`, and `StatefulInteractiveElement` for an `img` with
   no id.
-- Lists: `UniformList`'s `track_scroll`, `with_sizing_behavior`, `with_horizontal_sizing_behavior`,
-  `with_width_from_item`, `with_decoration` and `y_flipped`, and with them `UniformListScrollHandle`,
-  `ScrollStrategy`, `UniformListDecoration`, `ListSizingBehavior` and `ListHorizontalSizingBehavior`.
+- Lists: `UniformList`'s `with_sizing_behavior`, `with_horizontal_sizing_behavior`,
+  `with_width_from_item`, `with_decoration` and `y_flipped`, `UniformListScrollHandle`'s other methods
+  and its field, and with them `UniformListScrollState`, `DeferredScrollToItem`, `ItemSize`,
+  `UniformListDecoration`, `ListSizingBehavior` and `ListHorizontalSizingBehavior`.
   `List::with_sizing_behavior`, and `ListState`'s `measure_all`, `splice_focusable`, `scroll_by`,
-  `scroll_to_reveal_item`, `bounds_for_item`, `viewport_bounds` and scrollbar methods, and with them
-  `ListMeasuringBehavior`.
+  `bounds_for_item`, `viewport_bounds` and scrollbar methods, and with them `ListMeasuringBehavior`.
 - Assets: the `Asset` trait with `App::fetch_asset` and `remove_asset` and `Window::use_asset` and
   `get_asset` and the image caches.
 - The clipboard's images: `ClipboardEntry::Image` and `ClipboardItem::new_image`.

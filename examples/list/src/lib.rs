@@ -1,19 +1,22 @@
-//! A gpui-native app that shows a long list: ten thousand rows, the row that was clicked last,
-//! and a button that leaves the list a handful of rows and gives it back the rest.
+//! A gpui-native app that shows a long list: ten thousand rows, the row that was clicked last, a
+//! button that leaves the list a handful of rows and gives it back the rest, and a button that
+//! brings row [`MIDDLE`] to the middle of the list.
 
 use std::ops::Range;
 
 use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
-	App, Application, Div, Result, Stateful, Window, WindowHandle, WindowOptions, div, rgb,
-	uniform_list, white,
+	App, Application, Div, Result, ScrollStrategy, Stateful, UniformListScrollHandle, Window,
+	WindowHandle, WindowOptions, div, rgb, uniform_list, white,
 };
 
 /// How many rows the list has when it is long.
 pub const MANY: usize = 10_000;
 /// How many rows the list has when it is short.
 pub const FEW: usize = 5;
+/// The row that the second button brings to the middle of the list, or the last row of a short list.
+pub const MIDDLE: usize = MANY / 2;
 
 fn main() {
 	Application::new().run(|cx| {
@@ -28,6 +31,7 @@ gpui::native::android_entry!(main);
 pub struct List {
 	rows: usize,
 	clicked: Option<usize>,
+	rows_handle: UniformListScrollHandle,
 }
 
 impl List {
@@ -59,6 +63,10 @@ impl Render for List {
 			list.rows = other;
 			cx.notify();
 		});
+		let middle = cx.listener(|list: &mut Self, _, _, _| {
+			list.rows_handle
+				.scroll_to_item(MIDDLE, ScrollStrategy::Center);
+		});
 		let rows = cx.processor(|list: &mut Self, rows, _, cx| list.render_rows(rows, cx));
 		div()
 			.flex()
@@ -69,17 +77,34 @@ impl Render for List {
 			.text_color(white())
 			.child(div().p_4().child(clicked))
 			.child(
-				div().flex().px_4().pb_4().child(
-					div()
-						.id("resize")
-						.p_4()
-						.bg(rgb(0x58_65f2))
-						.active(|style| style.bg(rgb(0x47_52c4)))
-						.on_click(resize)
-						.child(format!("Show {other} rows")),
-				),
+				div()
+					.flex()
+					.px_4()
+					.pb_4()
+					.child(
+						div()
+							.id("resize")
+							.p_4()
+							.bg(rgb(0x58_65f2))
+							.active(|style| style.bg(rgb(0x47_52c4)))
+							.on_click(resize)
+							.child(format!("Show {other} rows")),
+					)
+					.child(
+						div()
+							.id("middle")
+							.p_4()
+							.bg(rgb(0x58_65f2))
+							.active(|style| style.bg(rgb(0x47_52c4)))
+							.on_click(middle)
+							.child("Middle"),
+					),
 			)
-			.child(uniform_list("rows", self.rows, rows).flex_grow())
+			.child(
+				uniform_list("rows", self.rows, rows)
+					.track_scroll(self.rows_handle.clone())
+					.flex_grow(),
+			)
 	}
 }
 
@@ -93,6 +118,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<List>> {
 		cx.new(|_| List {
 			rows: MANY,
 			clicked: None,
+			rows_handle: UniformListScrollHandle::new(),
 		})
 	})
 }

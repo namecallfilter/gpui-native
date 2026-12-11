@@ -451,6 +451,21 @@ wire_enum! {
 }
 
 wire_enum! {
+	/// Where a `ListReveal` op has a list put the row that it brings into full sight.
+	pub enum RevealAt {
+		/// At the start of the list if the row comes before the rows in sight, is cut off at the
+		/// start or is longer than the list, and at the end otherwise.
+		Nearest = 0,
+		/// At the start of the list.
+		Start = 1,
+		/// In the middle of the list.
+		Center = 2,
+		/// At the end of the list.
+		End = 3,
+	}
+}
+
+wire_enum! {
 	/// Which side of its node the lines of a text are drawn against.
 	pub enum TextAlign {
 		/// The side its paragraph starts from: the left of text that is read left to right.

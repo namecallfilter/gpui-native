@@ -15,7 +15,8 @@ use crate::native::{DrivenPaint, ListLayout, Overlay, TextInput};
 use crate::util::FluentBuilder;
 use crate::{
 	AnyView, App, Bounds, Context, ElementId, ImageSource, ImageStyle, InteractiveText,
-	Interactivity, ListState, Overflow, Pixels, SharedString, StyledText, Window,
+	Interactivity, ListState, Overflow, Pixels, SharedString, StyledText, UniformListScrollHandle,
+	Window,
 };
 
 pub(crate) mod seal {
@@ -160,8 +161,12 @@ pub(crate) enum NodeElement {
 #[derive(Debug)]
 pub(crate) enum RowCount {
 	/// As many as the element says. The rows it gains or loses when it says another number are
-	/// its last.
-	Fixed(usize),
+	/// its last. The handle, if the element tracks one, says where the list is asked to scroll
+	/// to.
+	Fixed {
+		count: usize,
+		handle: Option<UniformListScrollHandle>,
+	},
 	/// As many as the state has, which says where rows come and go.
 	Tracked(ListState),
 }

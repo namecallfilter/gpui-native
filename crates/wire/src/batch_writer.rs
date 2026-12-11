@@ -3,7 +3,7 @@ use crate::batch::{Header, NodeId, NodeKind, OpCode, ValueId, WIRE_VERSION};
 use crate::prop::{self, PropChange};
 use crate::system_bar_icons::SystemBarIcons;
 use crate::timing::Timing;
-use crate::value::Value;
+use crate::value::{RevealAt, Value};
 use crate::value_source::ValueSource;
 
 /// Encodes a batch, one op per call, in the order the host must apply them.
@@ -147,6 +147,14 @@ impl BatchWriter {
 		for field in [start, end] {
 			self.bytes.extend_from_slice(&field.to_le_bytes());
 		}
+	}
+
+	pub fn list_reveal(&mut self, node: NodeId, version: u32, row: u32, at: RevealAt) {
+		self.op(OpCode::ListReveal, node.0);
+		for field in [version, row] {
+			self.bytes.extend_from_slice(&field.to_le_bytes());
+		}
+		at.write(&mut self.bytes);
 	}
 
 	/// # Panics

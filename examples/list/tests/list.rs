@@ -1,14 +1,16 @@
-//! The example gives the host the rows it asks for, says which row was clicked last, and its
-//! button changes how many rows the list has.
+//! The example gives the host the rows it asks for and says which row was clicked last, its first
+//! button changes how many rows the list has, and its second brings a row to the middle of the
+//! list.
 
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
-use list::{FEW, MANY};
+use list::{FEW, MANY, MIDDLE};
 
-// The root is node 0. Before the list come a text in an element, and a button with a text in an
-// element.
+// The root is node 0. Before the list come a text in an element, and two buttons with a text each
+// in an element.
 const RESIZE: NodeId = NodeId(4);
-const LIST: NodeId = NodeId(6);
+const TO_MIDDLE: NodeId = NodeId(6);
+const LIST: NodeId = NodeId(8);
 
 /// The node of the element of the `nth` row that the host was given, counted from 0: the rows
 /// are an element and a text each.
@@ -40,6 +42,9 @@ fn changes(app: &mut TestApp) -> Vec<String> {
 				Op::ListRows { start, rows, .. } => {
 					changes.push(format!("{} rows from {start}", rows.len()));
 				}
+				Op::ListReveal { row, at, .. } => {
+					changes.push(format!("row {row} revealed at {at:?}"));
+				}
 				_ => {}
 			}
 		}
@@ -54,6 +59,7 @@ fn the_list_gives_the_host_the_rows_it_asks_for_and_says_which_was_clicked() {
 	assert_eq!(changes(&mut app), [
 		"No row clicked yet".to_owned(),
 		format!("Show {FEW} rows"),
+		"Middle".to_owned(),
 		format!("0 rows out and {MANY} in at 0"),
 	]);
 
@@ -90,4 +96,21 @@ fn the_button_leaves_the_list_a_few_rows_and_gives_it_back_the_rest() {
 		grown,
 		"the list is given as many of its new rows as the host wanted rows"
 	);
+}
+
+#[test]
+fn the_second_button_brings_the_middle_row_or_the_last_of_a_short_list_to_the_middle() {
+	let mut app = TestApp::new();
+	app.update(list::open).expect("the app has no window yet");
+	app.take_batches();
+
+	app.click(TO_MIDDLE);
+	assert_eq!(changes(&mut app), [format!(
+		"row {MIDDLE} revealed at Center"
+	)]);
+
+	app.click(RESIZE);
+	app.take_batches();
+	app.click(TO_MIDDLE);
+	assert_eq!(changes(&mut app), [format!("row {FEW} revealed at Center")]);
 }

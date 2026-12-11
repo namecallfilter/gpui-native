@@ -1,7 +1,7 @@
 //! A list is laid out without its rows, and each row on its own.
 
 use gpui_native_layout::{ApplyError, LayoutTree};
-use gpui_native_wire::{Axis, Display, Length, NodeId, NodeKind, Position, Prop};
+use gpui_native_wire::{Axis, Display, Length, NodeId, NodeKind, Position, Prop, RevealAt};
 
 use crate::support::{
 	LINE, SCREEN, Write, apply, children, content_sizes, frames, no_text, set, text, try_apply,
@@ -193,7 +193,7 @@ fn a_node_that_shows_no_row_is_not_laid_out_as_one() {
 fn a_batch_that_would_break_a_list_is_refused() {
 	let node = NodeId;
 	let out_of_range = ApplyError::RowsOutOfRange { node: node(0) };
-	let cases: [(Write, ApplyError); 15] = [
+	let cases: [(Write, ApplyError); 16] = [
 		(
 			|writer| writer.list_rows(NodeId(1), 0, &[]),
 			ApplyError::NotAList {
@@ -253,6 +253,10 @@ fn a_batch_that_would_break_a_list_is_refused() {
 			out_of_range,
 		),
 		(
+			|writer| writer.list_reveal(NodeId(0), 1, 11, RevealAt::End),
+			out_of_range,
+		),
+		(
 			|writer| writer.list_rows(NodeId(0), 6, &[NodeId(1)]),
 			ApplyError::ChildHasParent {
 				parent: node(0),
@@ -285,12 +289,14 @@ fn a_batch_that_would_break_a_list_is_refused() {
 }
 
 #[test]
-fn a_list_is_scrolled_to_its_start_to_any_of_its_rows_and_to_its_end() {
+fn a_list_is_scrolled_to_its_start_to_any_of_its_rows_and_to_its_end_and_reveals_any_of_its_rows() {
 	apply(&mut list(10, 4), |writer| {
 		writer.list_scroll_to_start(NodeId(0), 1);
 		writer.list_scroll_to(NodeId(0), 2, 0, 5.);
 		writer.list_scroll_to(NodeId(0), 3, 9, 0.);
 		writer.list_scroll_to(NodeId(0), 4, 10, 0.);
+		writer.list_reveal(NodeId(0), 5, 0, RevealAt::Start);
+		writer.list_reveal(NodeId(0), 6, 10, RevealAt::Center);
 	});
 }
 

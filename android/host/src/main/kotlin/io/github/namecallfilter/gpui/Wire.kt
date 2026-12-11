@@ -31,6 +31,7 @@ internal object Wire {
 		const val ANIMATE_SCROLL_TO = 23
 		const val LIST_SCROLL_TO_START = 50
 		const val LIST_WANTED = 51
+		const val LIST_REVEAL = 52
 		const val CREATE_VALUE = 70
 		const val DELETE_VALUE = 71
 		const val SET_VALUE = 72
@@ -332,6 +333,13 @@ internal object Wire {
 	object ListAlignment {
 		const val TOP = 0
 		const val BOTTOM = 1
+	}
+
+	object RevealAt {
+		const val NEAREST = 0
+		const val START = 1
+		const val CENTER = 2
+		const val END = 3
 	}
 
 	object TextAlign {

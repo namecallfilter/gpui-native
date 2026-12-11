@@ -136,6 +136,10 @@ struct StateInner {
 	/// Where the host last said a list that shows this state is scrolled to, as each splice
 	/// since [left](ScrollTop::after) it. `None` for a list at its start.
 	scroll_top: Option<ScrollTop>,
+	/// The row that the state was last asked to reveal, as each splice since moved it, until a
+	/// host tells where a list that shows the state is or the state is asked to scroll elsewhere.
+	/// A list that starts to show the state meanwhile reveals it.
+	reveal: Option<u32>,
 	scroll_handler: Option<ScrollHandler>,
 	/// What each list that shows this state has yet to make of what was asked of the state.
 	/// Nothing is kept for a state that no list shows: a list that starts to show one takes all
@@ -163,6 +167,37 @@ pub(crate) enum ScrollRequest {
 	/// op says which asks a splice moves.
 	Start,
 	To(ScrollTop),
+	/// Bring the row `row` into full sight at `at`, unless it is in full sight already, where the
+	/// host lays it out: the app does not know how long the rows are. A `row` past the last row
+	/// stands for the last.
+	Reveal {
+		row: u32,
+		at: wire::RevealAt,
+	},
+}
+
+impl ScrollRequest {
+	/// Where the list is asked to scroll to once `splice` is made of it: a row that the list is
+	/// asked for moves as [`ScrollTop::after`] moves it.
+	fn after(self, splice: Splice) -> Self {
+		match self {
+			Self::Start => Self::Start,
+			Self::To(top) => Self::To(top.after(splice)),
+			Self::Reveal { row, at } => Self::Reveal {
+				row: row_after(row, splice),
+				at,
+			},
+		}
+	}
+}
+
+/// Where the row `row` is once `splice` is made, as [`ScrollTop::after`] moves it.
+fn row_after(row: u32, splice: Splice) -> u32 {
+	let top = ScrollTop {
+		row,
+		offset: Pixels::ZERO,
+	};
+	top.after(splice).row
 }
 
 impl StateInner {
@@ -272,6 +307,7 @@ impl ListState {
 			item_count: 0,
 			alignment,
 			scroll_top: None,
+			reveal: None,
 			scroll_handler: None,
 			lists: Vec::new(),
 			link: NamedValues::default(),
@@ -292,6 +328,7 @@ impl ListState {
 		self.splice(0..self.item_count(), element_count);
 		let mut state = self.0.borrow_mut();
 		state.scroll_top = None;
+		state.reveal = None;
 		state.each_list(|changes| changes.scroll = Some(ScrollRequest::Start));
 	}
 
@@ -329,11 +366,10 @@ impl ListState {
 			inserted: row_count(count),
 		};
 		state.scroll_top = state.scroll_top.map(|top| top.after(splice));
+		state.reveal = state.reveal.map(|row| row_after(row, splice));
 		state.each_list(|changes| {
 			changes.splices.push(splice);
-			if let Some(ScrollRequest::To(top)) = &mut changes.scroll {
-				*top = top.after(splice);
-			}
+			changes.scroll = changes.scroll.map(|scroll| scroll.after(splice));
 		});
 	}
 
@@ -368,7 +404,24 @@ impl ListState {
 			}
 		};
 		state.scroll_top = Some(top);
+		state.reveal = None;
 		state.each_list(|changes| changes.scroll = Some(ScrollRequest::To(top)));
+	}
+
+	/// Scroll the list to the given item, such that the item is fully visible.
+	///
+	/// The host scrolls each list that shows this state with the next update of the screen, as
+	/// little as that takes, once it has the views of the item: an item that comes before the
+	/// items in sight, is cut off at the list's start or is longer than the list comes to its
+	/// start, one that comes after them or is cut off at the end comes to its end, and one in full
+	/// sight stays where it is. An index past the last item reveals the last.
+	/// [`logical_scroll_top`](Self::logical_scroll_top) says where the list was until the host
+	/// tells where that took it.
+	pub fn scroll_to_reveal_item(&self, ix: usize) {
+		let mut state = self.0.borrow_mut();
+		let row = row_count(ix.min(state.item_count));
+		state.reveal = Some(row);
+		state.each_list(|changes| changes.scroll = Some(Self::reveal(row)));
 	}
 
 	/// Get the current scroll offset, in terms of the list's items.
@@ -425,13 +478,27 @@ impl ListState {
 		self.0.borrow().link != *named
 	}
 
+	/// Asks a list to reveal the row `row` as [`scroll_to_reveal_item`](Self::scroll_to_reveal_item)
+	/// does.
+	fn reveal(row: u32) -> ScrollRequest {
+		ScrollRequest::Reveal {
+			row,
+			at: wire::RevealAt::Nearest,
+		}
+	}
+
 	/// Keeps what is asked of this state from here on for a list that starts to show it, which
-	/// is asked to scroll to where the state is unless that is its start.
+	/// reveals the row that the state was asked to reveal, if a host has yet to tell where that
+	/// took a list, and is otherwise asked to scroll to where the state is unless that is its
+	/// start.
 	pub(crate) fn shown(self) -> Shown {
 		let mut state = self.0.borrow_mut();
 		let changes = Rc::new(RefCell::new(Changes {
 			splices: Vec::new(),
-			scroll: state.scroll_top.map(ScrollRequest::To),
+			scroll: state
+				.reveal
+				.map(Self::reveal)
+				.or(state.scroll_top.map(ScrollRequest::To)),
 		}));
 		state.lists.push(Rc::downgrade(&changes));
 		drop(state);
@@ -505,6 +572,7 @@ impl Shown {
 		let splices = changes.splices.iter();
 		let first = splices.fold(first, |first, &splice| first.after(splice));
 		let mut state = self.state.0.borrow_mut();
+		state.reveal = None;
 		state.scroll_top = (!at_start).then_some(first);
 		let start = index(first.row);
 		Some(ListScrollEvent {

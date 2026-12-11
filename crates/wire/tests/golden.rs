@@ -9,10 +9,11 @@ use gpui_native_wire::{
 	FrameLengthsBuf, FrameQuantity, Gradient, GradientKind, GridPlacement, GridStopsBuf, Header,
 	ImageLoad, ImageRect, InlineImage, Interval, Length, LineCap, LineJoin, LinearGradient,
 	LiveRegion, Mapping, MappingBuf, NodeId, NodeKind, ObjectFit, Op, OutlineBuf, Paint, Pinch,
-	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialGradient, Repeat, Rgba, Role,
-	Rows, Segment, Sides, SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons, TextLine, TextRange,
-	TextRangesBuf, TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform, Transition,
-	TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource, WIRE_VERSION,
+	PointerPhase, Position, Prop, PropChange, PropId, Quad, RadialGradient, Repeat, RevealAt, Rgba,
+	Role, Rows, Segment, Sides, SnapPointsBuf, StopsBuf, Stroke, SystemBarIcons, TextLine,
+	TextRange, TextRangesBuf, TextRun, TextRunsBuf, Timing, TimingKind, Toggled, Transform,
+	Transition, TransitionsBuf, TravelUnit, ValueId, ValueIdsBuf, ValueRange, ValueSource,
+	WIRE_VERSION,
 };
 
 const HEADER: Header = Header {
@@ -1536,6 +1537,19 @@ fn list_wanted_is_its_code_the_node_and_the_rows() {
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"ListWanted { node: NodeId(9), start: 258, end: 772 }"
+	]);
+}
+
+#[test]
+fn list_reveal_is_its_code_the_node_the_version_the_row_and_where() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.list_reveal(NodeId(9), 7, 0x0102, RevealAt::Center);
+	let bytes = writer.finish();
+	assert_eq!(bytes[HEADER_BYTES.len()..], [
+		52, 9, 0, 0, 0, 7, 0, 0, 0, 2, 1, 0, 0, 2
+	]);
+	assert_eq!(debug_ops(&bytes), [
+		"ListReveal { node: NodeId(9), version: 7, row: 258, at: Center }"
 	]);
 }
 

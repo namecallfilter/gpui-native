@@ -180,7 +180,8 @@ impl LayoutTree {
 	/// - `ListSplice` and `ListRows` name a list, and rows that the list has. A node that showed a
 	///   row which `ListSplice` removes, or which `ListRows` gives to another node, is let go.
 	///   Each node that `ListRows` gives a row to is one that could be made a child of the list.
-	/// - `ListScrollTo` names a list, and a row that the list has or the one after its last.
+	/// - `ListScrollTo` and `ListReveal` name a list, and a row that the list has or the one after
+	///   its last.
 	///   `ListScrollToStart` names a list.
 	/// - `CreateValue` names a value that does not exist, and the other value ops, each binding,
 	///   `ScrollValues`, `PressValues`, `Drag`, `DragAcross` and `Pinch` values that do.
@@ -244,7 +245,7 @@ impl LayoutTree {
 					..
 				} => self.list_splice(node, start, removed, inserted)?,
 				Op::ListRows { node, start, rows } => self.list_rows(node, start, rows)?,
-				Op::ListScrollTo { node, row, .. } => {
+				Op::ListScrollTo { node, row, .. } | Op::ListReveal { node, row, .. } => {
 					if row > self.nodes.list_mut(node)?.count {
 						return Err(ApplyError::RowsOutOfRange { node });
 					}

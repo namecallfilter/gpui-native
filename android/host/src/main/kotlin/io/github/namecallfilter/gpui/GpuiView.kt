@@ -1265,6 +1265,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				}
 				Wire.OpCode.LIST_SCROLL_TO_START -> (nodes[node] as ListView).scrollToStart(buffer.getInt())
 				Wire.OpCode.LIST_WANTED -> (nodes[node] as ListView).want(buffer.getInt(), buffer.getInt())
+				Wire.OpCode.LIST_REVEAL -> {
+					val version = buffer.getInt()
+					val row = buffer.getInt()
+					(nodes[node] as ListView).reveal(version, row, buffer.get().toInt())
+				}
 				Wire.OpCode.SET_TEXT -> {
 					val base = buffer.getInt()
 					val forced = buffer.get().toInt() != 0

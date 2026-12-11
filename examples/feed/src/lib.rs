@@ -1,5 +1,6 @@
 //! A gpui-native app that shows a feed: a few hundred posts with the newest at the top, a button
-//! that brings a new one and a button that hides the one at the top of those in sight.
+//! that brings a new one, a button that hides the one at the top of those in sight and a button
+//! that brings post [`REVEALED`] into full sight.
 
 use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
@@ -10,6 +11,8 @@ use gpui::{
 
 /// How many posts the feed starts with.
 pub const START: usize = 300;
+/// The post that the third button brings into full sight.
+pub const REVEALED: usize = 150;
 
 fn main() {
 	Application::new().run(|cx| {
@@ -49,6 +52,13 @@ impl Feed {
 		if top < self.posts.len() {
 			self.posts.remove(top);
 			self.list.splice(top..top + 1, 0);
+		}
+	}
+
+	/// Brings post [`REVEALED`] into full sight, unless it is hidden.
+	fn reveal(&self) {
+		if let Some(item) = self.posts.iter().position(|&post| post == REVEALED) {
+			self.list.scroll_to_reveal_item(item);
 		}
 	}
 
@@ -93,7 +103,8 @@ impl Render for Feed {
 					.px_4()
 					.pb_4()
 					.child(button("New", cx.listener(|feed, _, _, _| feed.bring_new())))
-					.child(button("Hide", cx.listener(|feed, _, _, _| feed.hide_top()))),
+					.child(button("Hide", cx.listener(|feed, _, _, _| feed.hide_top())))
+					.child(button("Reveal", cx.listener(|feed, _, _, _| feed.reveal()))),
 			)
 			.child(list(self.list.clone(), posts).flex_grow())
 	}

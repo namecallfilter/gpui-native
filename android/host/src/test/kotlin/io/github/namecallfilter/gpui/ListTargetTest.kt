@@ -149,4 +149,51 @@ class ListTargetTest {
 		assertFalse(target.asking)
 		assertNull(target.next(100))
 	}
+	@Test
+	fun aRowThatIsToBeRevealedMovesWithTheRowsThatComeAndGoBeforeItAndKeepsWhereItGoes() {
+		val target = ListTarget()
+		target.atStart = false
+		target.reveal(40, Wire.RevealAt.NEAREST)
+
+		target.splice(0, 0, 10)
+		assertEquals(ListTarget.Reveal(50, Wire.RevealAt.NEAREST, moving = false), target.next(110))
+		target.move(Wire.RevealAt.END)
+		target.splice(5, 5, 0)
+		assertEquals(ListTarget.Reveal(45, Wire.RevealAt.END, moving = true), target.next(105))
+		target.splice(40, 10, 1)
+		assertEquals(
+			"a row that goes is the first that takes its place",
+			ListTarget.Reveal(40, Wire.RevealAt.END, moving = true),
+			target.next(96),
+		)
+	}
+
+	@Test
+	fun aRowPastTheLastThatIsToBeRevealedIsTheLastAndAListWithNoRowsRevealsNone() {
+		val target = ListTarget()
+		target.atStart = false
+		target.reveal(100, Wire.RevealAt.START)
+
+		assertEquals(ListTarget.Reveal(99, Wire.RevealAt.START, moving = false), target.next(100))
+		assertNull(target.next(0))
+		target.laidOut(0) { false }
+		assertFalse(target.asking)
+	}
+
+	@Test
+	fun aListHasRevealedTheRowOnceTheRowShowsItsNodeOrItIsScrolled() {
+		val target = ListTarget()
+		target.atStart = false
+		target.reveal(40, Wire.RevealAt.CENTER)
+
+		target.laidOut(100) { false }
+		assertTrue("a blank is not as long as the row", target.asking)
+		target.laidOut(100) { it == 40 }
+		assertFalse(target.asking)
+		assertNull("the list stays where it is", target.next(100))
+
+		target.reveal(40, Wire.RevealAt.CENTER)
+		target.scrolled()
+		assertFalse(target.asking)
+	}
 }

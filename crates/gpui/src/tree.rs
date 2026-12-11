@@ -941,7 +941,7 @@ impl Commit<'_> {
 				layout,
 			} => {
 				let (alignment, link) = match &rows {
-					RowCount::Fixed(_) => (ListAlignment::Top, NamedValues::default()),
+					RowCount::Fixed { .. } => (ListAlignment::Top, NamedValues::default()),
 					RowCount::Tracked(state) => (state.alignment(), state.scroll_link()),
 				};
 				assert!(

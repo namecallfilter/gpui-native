@@ -27,6 +27,7 @@
 //! ListScrollTo = version:u32 row:u32 offset:f32
 //! ListScrollToStart = version:u32
 //! ListWanted  = start:u32 end:u32
+//! ListReveal  = version:u32 row:u32 at:u8      a `RevealAt` code
 //! SetText     = base:u32 forced:bool text:string
 //! SetSystemBarIcons = status:option navigation:option   each a `SystemBarIcons` code, or none for a bar the app has not set
 //! CreateValue = number:f32 source
@@ -159,7 +160,7 @@ pub use transition::{Transition, Transitions, TransitionsBuf};
 pub use value::{
 	AlignContent, AlignItems, AnchorAlign, AnchorSide, DefiniteLength, Display, Edge,
 	FlexDirection, FlexWrap, GridPlacement, ImageCachePolicy, ImeAction, InputType, Length,
-	ListAlignment, ObjectFit, Overflow, PointerEvents, Position, Rgba, TextAlign,
+	ListAlignment, ObjectFit, Overflow, PointerEvents, Position, RevealAt, Rgba, TextAlign,
 };
 pub use value_ids::{ValueIds, ValueIdsBuf};
 pub use value_source::{Axis, Repeat, ValueSource};

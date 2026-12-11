@@ -85,11 +85,42 @@ class FeedTest {
 		}
 	}
 
+	@Test
+	fun aPostFarDownComesToTheBottomOfTheFeedOneCutOffAtTheTopComesToTheTopAndOneInSightStays() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+
+			tap(start[REVEAL])
+			shown(scenario) { rows -> rows.any { it.text == POST } }
+			val (bottom, end) = onActivity(scenario) { slotOf(it).bottom to list(it).height }
+			assertEquals("the post comes in full sight at the bottom of the feed", end, bottom)
+
+			scenario.onActivity { activity -> list(activity).scrollBy(0, slotOf(activity).let { it.top + it.height / 2 }) }
+			shown(scenario) { true }
+			tap(start[REVEAL])
+			await("the post to come to the top") { onActivity(scenario) { slotOf(it).top == 0 } }
+
+			scenario.onActivity { list(it).scrollBy(0, -list(it).height / 3) }
+			val top = onActivity(scenario) { slotOf(it).top }
+			tap(start[REVEAL])
+			shown(scenario) { atRest(scenario) }
+			assertEquals("a post in full sight stays where it is", top, onActivity(scenario) { slotOf(it).top })
+		}
+	}
+
+	/** The view that the feed has for post [POST], which holds its views. */
+	private fun slotOf(activity: GpuiActivity): View {
+		val list = list(activity)
+		var view = textView(activity, POST)
+		while (view.parent !== list) view = view.parent as View
+		return view
+	}
+
 	/** How many posts the screen says the feed has. */
 	private val List<Text>.count: Int get() = this[0].text.removeSuffix(" posts").toInt()
 
 	/** The posts among the texts of the screen, which come after the count and the labels of the buttons. */
-	private val List<Text>.rows: List<Text> get() = drop(3)
+	private val List<Text>.rows: List<Text> get() = drop(4)
 
 	private val Text.number: Int get() = text.removePrefix("Post ").toInt()
 
@@ -99,10 +130,10 @@ class FeedTest {
 	 * it to.
 	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
-		texts(scenario) { it.size >= 3 }
+		texts(scenario) { it.size >= 4 }
 		scenario.onActivity { list(it).scrollBy(0, -3_000_000) }
 		return texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested && !list(it).canScrollVertically(-1) }) {
-			it.size > 3
+			it.size > 4
 		}
 	}
 
@@ -111,10 +142,14 @@ class FeedTest {
 	 * shown and none a blank, where the feed was last laid out.
 	 */
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> =
-		texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested }) { it.size > 3 && ready(it) }
+		texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested }) { it.size > 4 && ready(it) }
 
 	private companion object {
 		const val NEW = 1
 		const val HIDE = 2
+		const val REVEAL = 3
+
+		/** The post that the third button reveals. */
+		const val POST = "Post 150"
 	}
 }
