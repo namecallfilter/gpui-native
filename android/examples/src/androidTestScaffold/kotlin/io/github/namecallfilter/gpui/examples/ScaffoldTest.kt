@@ -3,9 +3,11 @@ package io.github.namecallfilter.gpui.examples
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.namecallfilter.gpui.GpuiActivity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,7 +30,14 @@ class ScaffoldTest {
 	@Test
 	fun aShortSwipeLetsTheMessageBackIntoItsRow() = show { scenario ->
 		val before = text(scenario, "Message 1").bounds
-		dragSlowly(text(scenario, "Message 1"), now { dp(it, 40) })
+		val dx = now { dp(it, 40) }
+		// The row takes the finger at its first move past touch slop.
+		val slop = now { ViewConfiguration.get(it).scaledTouchSlop }
+		val taken = (1..DRAG_STEPS).map { dx * it / DRAG_STEPS }.first { it > slop }
+		dragSlowly(text(scenario, "Message 1"), dx) {
+			val moved = text(scenario, "Message 1").bounds.left - before.left
+			assertEquals("the row follows the finger one to one", (dx - taken).toFloat(), moved.toFloat(), 2f)
+		}
 		await("message 1 to be back in its row") { text(scenario, "Message 1").bounds == before }
 		SystemClock.sleep(500)
 		assertTrue("message 1 is still in the inbox", texts(scenario) { true }.any { it.text == INBOX })
@@ -60,8 +69,8 @@ class ScaffoldTest {
 		}
 	}
 
-	/** Moves a finger from the middle of [from] [dx] pixels along, a little at a time, and lifts it at rest. */
-	private fun dragSlowly(from: Text, dx: Int) {
+	/** Moves a finger from the middle of [from] [dx] pixels along, a little at a time, runs [held], and lifts it at rest. */
+	private fun dragSlowly(from: Text, dx: Int, held: () -> Unit = {}) {
 		val down = SystemClock.uptimeMillis()
 		val at = { moved: Int -> Text("", Rect(from.bounds).apply { offset(moved, 0) }) }
 		touch(at(0), MotionEvent.ACTION_DOWN, down)
@@ -71,6 +80,7 @@ class ScaffoldTest {
 		}
 		SystemClock.sleep(150)
 		touch(at(dx), MotionEvent.ACTION_MOVE, down)
+		held()
 		touch(at(dx), MotionEvent.ACTION_UP, down)
 	}
 

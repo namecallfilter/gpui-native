@@ -109,7 +109,7 @@ fn a_box_drags_its_content_as_far_as_its_width_either_way_that_it_can_be_dismiss
 			"axis: Horizontal, value: {:?}, min: -1.0, max: 1.0",
 			both.offset
 		),
-		"travel_unit: OwnSize, travel: 1.0, snap_points: [-1.0, 0.0, 1.0]",
+		"travel_unit: OwnSize, travel: 2.0, snap_points: [-1.0, 0.0, 1.0]",
 		"stiffness: 1500.0, damping_ratio: 1.0 }",
 		"velocity_threshold: Some(125.0), positional_threshold: Some(56.0)",
 	] {
@@ -129,7 +129,8 @@ fn a_box_drags_its_content_as_far_as_its_width_either_way_that_it_can_be_dismiss
 	let end_to_start = Shown::open(false);
 	let drag = drag_of(&end_to_start.opened);
 	assert!(
-		drag.contains("min: -1.0, max: 0.0") && drag.contains("snap_points: [-1.0, 0.0]"),
+		drag.contains("min: -1.0, max: 0.0, travel_unit: OwnSize, travel: 1.0")
+			&& drag.contains("snap_points: [-1.0, 0.0]"),
 		"{drag}"
 	);
 }

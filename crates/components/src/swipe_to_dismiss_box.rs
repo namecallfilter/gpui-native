@@ -330,6 +330,7 @@ impl SwipeToDismissBox {
 		(min < max).then(|| {
 			Drag::new(Axis::Horizontal, offset)
 				.bounds(min..=max)
+				.travel(relative(max - min))
 				.snap_points(snap_points)
 				.settle(settle())
 				.velocity_threshold(VELOCITY_THRESHOLD)
