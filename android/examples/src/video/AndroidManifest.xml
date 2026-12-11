@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-	<!-- The app registers the factories of its native views and the methods of its player as it starts. -->
+	<!-- The app registers the factories of its own native views and how the plugin's players decode as it starts. -->
 	<application android:name="io.github.namecallfilter.gpui.examples.VideoApp">
 		<activity
 			android:name="io.github.namecallfilter.gpui.GpuiActivity"

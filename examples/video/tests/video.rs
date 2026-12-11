@@ -8,6 +8,7 @@ use std::collections::HashMap;
 
 use gpui::native::{HostEvent, HostRequest, NodeId, TestApp};
 use gpui_native_layout::{Frame, LayoutTree, Size};
+use gpui_native_video::NATIVE_VIEW;
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 use video::{LARGE, SMALL};
 
@@ -85,7 +86,7 @@ fn opened() -> (TestApp, Host) {
 fn the_video_is_as_wide_as_the_app_says_at_its_ratio_and_the_caption_as_large_as_it_measures() {
 	let (mut app, mut host) = opened();
 
-	assert_eq!(host.frame(&mut app, "player"), [0., 0., LARGE, 135.]);
+	assert_eq!(host.frame(&mut app, NATIVE_VIEW), [0., 0., LARGE, 135.]);
 	assert_eq!(
 		host.frame(&mut app, "caption"),
 		[16., 227., 152., 36.],
@@ -95,7 +96,7 @@ fn the_video_is_as_wide_as_the_app_says_at_its_ratio_and_the_caption_as_large_as
 
 	app.click(RESIZE);
 	assert_eq!(
-		host.frame(&mut app, "player"),
+		host.frame(&mut app, NATIVE_VIEW),
 		[0., 0., SMALL, 113.],
 		"112.5 dp is rounded to the pixel"
 	);
@@ -121,7 +122,7 @@ fn a_poster_is_as_wide_as_the_video_and_a_frame_takes_its_room_from_the_video() 
 
 	app.click(POSTER);
 	assert_eq!(
-		host.frame(&mut app, "player"),
+		host.frame(&mut app, NATIVE_VIEW),
 		[0., 0., LARGE, 135.],
 		"the frame is inside the size that the app gives the video"
 	);
@@ -130,8 +131,8 @@ fn a_poster_is_as_wide_as_the_video_and_a_frame_takes_its_room_from_the_video() 
 #[test]
 fn picture_in_picture_shows_the_video_alone_in_the_view_it_has_and_gives_it_back() {
 	let (mut app, mut host) = opened();
-	host.frame(&mut app, "player");
-	let player = host.views["player"];
+	host.frame(&mut app, NATIVE_VIEW);
+	let player = host.views[NATIVE_VIEW];
 	let changes = app
 		.take_host_requests()
 		.into_iter()
@@ -149,8 +150,8 @@ fn picture_in_picture_shows_the_video_alone_in_the_view_it_has_and_gives_it_back
 			request: changes,
 			value: shown.to_string(),
 		});
-		let frame = host.frame(&mut app, "player");
-		assert_eq!(host.views["player"], player, "the video keeps its view");
+		let frame = host.frame(&mut app, NATIVE_VIEW);
+		assert_eq!(host.views[NATIVE_VIEW], player, "the video keeps its view");
 		(frame, host.tree.frames().count())
 	};
 

@@ -496,6 +496,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-native-video"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-wire",
+ "serde",
+]
+
+[[package]]
 name = "gpui-native-webview"
 version = "0.0.0"
 dependencies = [
@@ -1484,6 +1493,7 @@ version = "0.0.0"
 dependencies = [
  "gpui-native",
  "gpui-native-layout",
+ "gpui-native-video",
  "gpui-native-wire",
  "serde",
 ]
