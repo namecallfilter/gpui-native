@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Zabaldu/Tolestu goitibeherako menua</string>
 	<string name="gpui_search">Bilatu</string>
 	<string name="gpui_suggestions_available">Iradokizunak daude behean</string>
+	<string name="gpui_date_picker_title">Hautatu data bat</string>
+	<string name="gpui_date_picker_headline">Hautatutako data</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Aktibatu hau urtea aldatzeko</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Aktibatu hau hilabetea eta data aldatzeko</string>
+	<string name="gpui_date_picker_switch_to_next_month">Aldatu hurrengo hilabetera</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Aldatu aurreko hilabetera</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Joan %1$s. urtera</string>
+	<string name="gpui_date_picker_headline_description">Oraingo hautapena: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Bat ere ez</string>
+	<string name="gpui_date_picker_today_description">Gaur</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Urte-hautatzailea ikusgai dago</string>
+	<string name="gpui_date_input_title">Hautatu data bat</string>
+	<string name="gpui_date_input_headline">Idatzitako data</string>
+	<string name="gpui_date_input_label">Data</string>
+	<string name="gpui_date_input_headline_description">Idatzitako data: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Bat ere ez</string>
+	<string name="gpui_date_input_invalid_not_allowed">Ez da onartzen data: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Data ez dator bat espero den ereduarekin: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Espero den urte tartetik (%1$s-%2$s) kanpo dago data</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Aldatu egutegiaren idazketa-metodora</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Aldatu testua idazteko modura</string>
 </resources>

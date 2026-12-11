@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">បិទ/បើកម៉ឺនុយ​ធ្លាក់​ចុះ</string>
 	<string name="gpui_search">ស្វែងរក</string>
 	<string name="gpui_suggestions_available">ការណែនាំខាងក្រោម</string>
+	<string name="gpui_date_picker_title">ជ្រើសរើស​កាលបរិច្ឆេទ</string>
+	<string name="gpui_date_picker_headline">កាលបរិច្ឆេទដែលបាន​ជ្រើសរើស</string>
+	<string name="gpui_date_picker_switch_to_year_selection">បើកដំណើរការ ដើម្បីប្ដូរឆ្នាំ</string>
+	<string name="gpui_date_picker_switch_to_day_selection">បើកដំណើរការ ដើម្បីប្ដូរខែ និងកាលបរិច្ឆេទ</string>
+	<string name="gpui_date_picker_switch_to_next_month">ប្ដូរ​ទៅ​ខែបន្ទាប់</string>
+	<string name="gpui_date_picker_switch_to_previous_month">ប្ដូរ​ទៅ​ខែមុន</string>
+	<string name="gpui_date_picker_navigate_to_year_description">រុករកទៅកាន់ឆ្នាំ %1$s</string>
+	<string name="gpui_date_picker_headline_description">ការជ្រើសរើសបច្ចុប្បន្ន៖ %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">គ្មាន</string>
+	<string name="gpui_date_picker_today_description">ថ្ងៃនេះ</string>
+	<string name="gpui_date_picker_year_picker_pane_title">អាចមើលឃើញផ្ទាំងជ្រើសរើសឆ្នាំ</string>
+	<string name="gpui_date_input_title">ជ្រើសរើស​កាលបរិច្ឆេទ</string>
+	<string name="gpui_date_input_headline">កាលបរិច្ឆេទដែលបានបញ្ចូល</string>
+	<string name="gpui_date_input_label">កាលបរិច្ឆេទ</string>
+	<string name="gpui_date_input_headline_description">កាលបរិច្ឆេទដែលបានបញ្ចូល៖ %1$s</string>
+	<string name="gpui_date_input_no_input_description">គ្មាន</string>
+	<string name="gpui_date_input_invalid_not_allowed">កាលបរិច្ឆេទដែលមិនបានអនុញ្ញាត៖ %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">កាលបរិច្ឆេទមិនត្រូវគ្នានឹងលំនាំដែលរំពឹងទុកទេ៖ %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">កាលបរិច្ឆេទដែលស្ថិតនៅក្រៅចន្លោះឆ្នាំដែលរំពឹងទុក %1$s - %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">ប្ដូរទៅ​មុខងារបញ្ចូល​ប្រតិទិន</string>
+	<string name="gpui_date_picker_switch_to_input_mode">ប្ដូរទៅ​មុខងារបញ្ចូល​អក្សរ</string>
 </resources>

@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Togol menu lungsur</string>
 	<string name="gpui_search">Carian</string>
 	<string name="gpui_suggestions_available">Cadangan di bawah</string>
+	<string name="gpui_date_picker_title">Pilih tarikh</string>
+	<string name="gpui_date_picker_headline">Tarikh dipilih</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Aktifkan untuk menukar tahun</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Aktifkan untuk menukar bulan dan tarikh</string>
+	<string name="gpui_date_picker_switch_to_next_month">Tukar kepada bulan seterusnya</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Tukar kepada bulan sebelumnya</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Navigasi ke tahun %1$s</string>
+	<string name="gpui_date_picker_headline_description">Pilihan semasa: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Tiada</string>
+	<string name="gpui_date_picker_today_description">Hari ini</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Pemilih tahun kelihatan</string>
+	<string name="gpui_date_input_title">Pilih tarikh</string>
+	<string name="gpui_date_input_headline">Tarikh yang dimasukkan</string>
+	<string name="gpui_date_input_label">Tarikh</string>
+	<string name="gpui_date_input_headline_description">Tarikh yang dimasukkan: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Tiada</string>
+	<string name="gpui_date_input_invalid_not_allowed">Tarikh yang tidak dibenarkan: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Tarikh tidak sepadan dengan corak yang dijangkakan: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Tarikh di luar julat tahun yang dijangkakan %1$s - %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Beralih kepada mod input kalendar</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Beralih kepada mod input teks</string>
 </resources>

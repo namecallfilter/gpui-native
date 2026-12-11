@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">ड्रॉपडाउन मेन्यू टॉगल करें</string>
 	<string name="gpui_search">खोजें</string>
 	<string name="gpui_suggestions_available">सुझाव यहां मौजूद हैं</string>
+	<string name="gpui_date_picker_title">तारीख चुनें</string>
+	<string name="gpui_date_picker_headline">चुनी गई तारीख</string>
+	<string name="gpui_date_picker_switch_to_year_selection">साल बदलने के लिए चालू करें</string>
+	<string name="gpui_date_picker_switch_to_day_selection">महीना और तारीख बदलने के लिए चालू करें</string>
+	<string name="gpui_date_picker_switch_to_next_month">अगले महीने पर सेट करें</string>
+	<string name="gpui_date_picker_switch_to_previous_month">पिछले महीने पर सेट करें</string>
+	<string name="gpui_date_picker_navigate_to_year_description">साल %1$s पर जाएं</string>
+	<string name="gpui_date_picker_headline_description">फ़िलहाल, यह तारीख चुनी गई है: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">कोई नहीं</string>
+	<string name="gpui_date_picker_today_description">आज</string>
+	<string name="gpui_date_picker_year_picker_pane_title">साल चुनने का विकल्प दिख रहा है</string>
+	<string name="gpui_date_input_title">तारीख चुनें</string>
+	<string name="gpui_date_input_headline">डाली गई तारीख</string>
+	<string name="gpui_date_input_label">तारीख</string>
+	<string name="gpui_date_input_headline_description">डाली गई तारीख: %1$s</string>
+	<string name="gpui_date_input_no_input_description">कोई नहीं</string>
+	<string name="gpui_date_input_invalid_not_allowed">यह तारीख सही नहीं है: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">तारीख सही फ़ॉर्मैट में नहीं डाली गई है: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">तारीख को साल की सही रेंज में नहीं डाला गया है %1$s - %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">कैलेंडर इनपुट मोड पर स्विच करें</string>
+	<string name="gpui_date_picker_switch_to_input_mode">टेक्स्ट इनपुट मोड पर स्विच करें</string>
 </resources>

@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Показать или скрыть раскрывающееся меню</string>
 	<string name="gpui_search">Строка поиска</string>
 	<string name="gpui_suggestions_available">Подсказки показаны ниже</string>
+	<string name="gpui_date_picker_title">Выберите дату</string>
+	<string name="gpui_date_picker_headline">Выбранная дата</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Включите, чтобы изменить год</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Включите, чтобы изменить месяц и дату</string>
+	<string name="gpui_date_picker_switch_to_next_month">Перейти к следующему месяцу</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Перейти к предыдущему месяцу</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Переход к %1$s году</string>
+	<string name="gpui_date_picker_headline_description">Текущий выбор: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Нет</string>
+	<string name="gpui_date_picker_today_description">Сегодня</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Отображаемый выбор года</string>
+	<string name="gpui_date_input_title">Выберите дату</string>
+	<string name="gpui_date_input_headline">Введенная дата</string>
+	<string name="gpui_date_input_label">Дата</string>
+	<string name="gpui_date_input_headline_description">Введенная дата: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Нет</string>
+	<string name="gpui_date_input_invalid_not_allowed">Недопустимая дата: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Дата не соответствует допустимому шаблону: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Дата не входит в допустимый диапазон: %1$s–%2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Перейти в режим выбора даты</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Перейти в режим ввода текста</string>
 </resources>

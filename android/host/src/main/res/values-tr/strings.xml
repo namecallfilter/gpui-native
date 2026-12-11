@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Açılır menüyü açın/kapatın</string>
 	<string name="gpui_search">Arama</string>
 	<string name="gpui_suggestions_available">Önerileri aşağıda bulabilirsiniz</string>
+	<string name="gpui_date_picker_title">Tarih seç</string>
+	<string name="gpui_date_picker_headline">Seçilen tarih</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Yılı değiştirmek için etkinleştirin</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Ayı ve günü değiştirmek için etkinleştirin</string>
+	<string name="gpui_date_picker_switch_to_next_month">Sonraki aya değiştir</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Önceki aya değiştir</string>
+	<string name="gpui_date_picker_navigate_to_year_description">%1$s yılına gidin</string>
+	<string name="gpui_date_picker_headline_description">Geçerli seçim: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Yok</string>
+	<string name="gpui_date_picker_today_description">Bugün</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Yıl seçici görünür durumda</string>
+	<string name="gpui_date_input_title">Tarih seç</string>
+	<string name="gpui_date_input_headline">Girilen tarih</string>
+	<string name="gpui_date_input_label">Tarih</string>
+	<string name="gpui_date_input_headline_description">Girilen tarih: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Yok</string>
+	<string name="gpui_date_input_invalid_not_allowed">Tarihe izin verilmiyor: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Tarih, istenen biçimle eşleşmiyor: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Tarih, istenen %1$s-%2$s yıl aralığının dışında</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Takvim giriş moduna geç</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Metin giriş moduna geç</string>
 </resources>

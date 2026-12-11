@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Attiva/disattiva menu a discesa</string>
 	<string name="gpui_search">Cerca</string>
 	<string name="gpui_suggestions_available">Suggerimenti sotto</string>
+	<string name="gpui_date_picker_title">Seleziona data</string>
+	<string name="gpui_date_picker_headline">Data selezionata</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Attiva per cambiare anno</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Attiva per cambiare mese e giorno</string>
+	<string name="gpui_date_picker_switch_to_next_month">Passa al mese successivo</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Passa al mese precedente</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Vai all\'anno %1$s</string>
+	<string name="gpui_date_picker_headline_description">Selezione attuale: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Nessuna selezione</string>
+	<string name="gpui_date_picker_today_description">Oggi</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Selettore dell\'anno visibile</string>
+	<string name="gpui_date_input_title">Seleziona data</string>
+	<string name="gpui_date_input_headline">Data inserita</string>
+	<string name="gpui_date_input_label">Data</string>
+	<string name="gpui_date_input_headline_description">Data inserita: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Nessuna selezione</string>
+	<string name="gpui_date_input_invalid_not_allowed">Data non consentita: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">La data non corrisponde al pattern previsto: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">La data non rientra nell\'intervallo di anni previsto (%1$s-%2$s)</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Passa alla modalità di immissione calendario</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Passa alla modalità di immissione testo</string>
 </resources>

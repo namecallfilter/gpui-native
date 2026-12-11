@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Унадаг цэсийг асаах/унтраах</string>
 	<string name="gpui_search">Хайх</string>
 	<string name="gpui_suggestions_available">Доорх зөвлөмжүүд</string>
+	<string name="gpui_date_picker_title">Огноо сонгох</string>
+	<string name="gpui_date_picker_headline">Сонгосон огноо</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Оныг өөрчлөхийн тулд идэвхжүүлнэ үү</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Сар, огноог өөрчлөхийн тулд идэвхжүүлнэ үү</string>
+	<string name="gpui_date_picker_switch_to_next_month">Дараагийн сар луу өөрчлөх</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Өмнөх сар луу өөрчлөх</string>
+	<string name="gpui_date_picker_navigate_to_year_description">%1$s он руу шилжих</string>
+	<string name="gpui_date_picker_headline_description">Одоогийн сонголт: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Байхгүй</string>
+	<string name="gpui_date_picker_today_description">Өнөөдөр</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Он сонгогч харагдаж байна</string>
+	<string name="gpui_date_input_title">Огноо сонгох</string>
+	<string name="gpui_date_input_headline">Оруулсан огноо</string>
+	<string name="gpui_date_input_label">Огноо</string>
+	<string name="gpui_date_input_headline_description">Оруулсан огноо: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Байхгүй</string>
+	<string name="gpui_date_input_invalid_not_allowed">Зөвшөөрөөгүй огноо: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Огноо нь тооцоолсон хээтэй таарахгүй байна: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Тооцоолсон оны %1$s - %2$s мужаас гарсан огноо</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Календарийн орох горим руу сэлгэх</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Текст оруулах горим руу сэлгэх</string>
 </resources>

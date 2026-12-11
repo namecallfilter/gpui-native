@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">ສະ​ຫຼັບເມນູແບບເລື່ອນລົງ</string>
 	<string name="gpui_search">ຊອກຫາ</string>
 	<string name="gpui_suggestions_available">ມີຄຳແນະນຳຢູ່ຂ້າງລຸ່ມ</string>
+	<string name="gpui_date_picker_title">ເລືອກວັນທີ</string>
+	<string name="gpui_date_picker_headline">ວັນທີທີ່ເລືອກໄວ້</string>
+	<string name="gpui_date_picker_switch_to_year_selection">ເປີດນຳໃຊ້ເພື່ອປ່ຽນປີ</string>
+	<string name="gpui_date_picker_switch_to_day_selection">ເປີດນຳໃຊ້ເພື່ອປ່ຽນເດືອນ ແລະ ວັນທີ</string>
+	<string name="gpui_date_picker_switch_to_next_month">ປ່ຽນເປັນເດືອນຕໍ່ໄປ</string>
+	<string name="gpui_date_picker_switch_to_previous_month">ປ່ຽນເປັນເດືອນກ່ອນໜ້າ</string>
+	<string name="gpui_date_picker_navigate_to_year_description">ນຳທາງໄປຫາປີ %1$s</string>
+	<string name="gpui_date_picker_headline_description">ການເລືອກປັດຈຸບັນ: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">ບໍ່ມີ</string>
+	<string name="gpui_date_picker_today_description">ມື້ນີ້</string>
+	<string name="gpui_date_picker_year_picker_pane_title">ສະແດງຕົວເລືອກປີ</string>
+	<string name="gpui_date_input_title">ເລືອກວັນທີ</string>
+	<string name="gpui_date_input_headline">ລະບຸວັນທີແລ້ວ</string>
+	<string name="gpui_date_input_label">ວັນທີ</string>
+	<string name="gpui_date_input_headline_description">ລະບຸວັນທີແລ້ວ: %1$s</string>
+	<string name="gpui_date_input_no_input_description">ບໍ່ມີ</string>
+	<string name="gpui_date_input_invalid_not_allowed">ບໍ່ອະນຸຍາດໃຫ້ໃຊ້ວັນທີ: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">ວັນທີບໍ່ກົງກັບຮູບແບບທີ່ຄາດໄວ້: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">ວັນທີຢູ່ນອກໄລຍະປີທີ່ຄາດໄວ້ %1$s - %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">ສະຫຼັບໄປໃຊ້ໂໝດປ້ອນຂໍ້ມູນປະຕິທິນ</string>
+	<string name="gpui_date_picker_switch_to_input_mode">ສະຫຼັບໄປໃຊ້ໂໝດປ້ອນຂໍ້ຄວາມ</string>
 </resources>

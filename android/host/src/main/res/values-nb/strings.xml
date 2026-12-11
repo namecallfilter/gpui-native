@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Slå rullegardinmeny av/på</string>
 	<string name="gpui_search">Søk</string>
 	<string name="gpui_suggestions_available">Du finner forslag nedenfor</string>
+	<string name="gpui_date_picker_title">Velg dato</string>
+	<string name="gpui_date_picker_headline">Valgt dato</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Aktiver for å endre år</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Aktiver for å endre måned og dato</string>
+	<string name="gpui_date_picker_switch_to_next_month">Bytt til neste måned</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Bytt til forrige måned</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Gå til år %1$s</string>
+	<string name="gpui_date_picker_headline_description">Valgt: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Ingen</string>
+	<string name="gpui_date_picker_today_description">I dag</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Årsvelgeren er synlig</string>
+	<string name="gpui_date_input_title">Velg dato</string>
+	<string name="gpui_date_input_headline">Angitt dato</string>
+	<string name="gpui_date_input_label">Dato</string>
+	<string name="gpui_date_input_headline_description">Angitt dato: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Ingen</string>
+	<string name="gpui_date_input_invalid_not_allowed">Datoen er ikke tillatt: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Datoen matcher ikke det forventede mønsteret: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Datoen er utenfor det forventede årsintervallet %1$s–%2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Bytt til kalendermodus for inndata</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Bytt til tekstmodus for inndata</string>
 </resources>

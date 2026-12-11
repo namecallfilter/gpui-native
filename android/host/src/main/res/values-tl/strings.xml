@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">I-toggle ang dropdown menu</string>
 	<string name="gpui_search">Maghanap</string>
 	<string name="gpui_suggestions_available">Mga suhestyon sa ibaba</string>
+	<string name="gpui_date_picker_title">Pumili ng petsa</string>
+	<string name="gpui_date_picker_headline">Piniling petsa</string>
+	<string name="gpui_date_picker_switch_to_year_selection">I-activate para baguhin ang taon</string>
+	<string name="gpui_date_picker_switch_to_day_selection">I-activate para baguhin ang buwan at petsa</string>
+	<string name="gpui_date_picker_switch_to_next_month">Lumipat sa susunod na buwan</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Lumipat sa nakaraang buwan</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Mag-navigate papunta sa taong %1$s</string>
+	<string name="gpui_date_picker_headline_description">Kasalukuyang napili: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Wala</string>
+	<string name="gpui_date_picker_today_description">Ngayon</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Nakikita ang picker ng taon</string>
+	<string name="gpui_date_input_title">Pumili ng petsa</string>
+	<string name="gpui_date_input_headline">Inilagay na petsa</string>
+	<string name="gpui_date_input_label">Petsa</string>
+	<string name="gpui_date_input_headline_description">Inilagay na petsa: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Wala</string>
+	<string name="gpui_date_input_invalid_not_allowed">Hindi pinapayagan ang petsa: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Hindi tumutugma ang petsa sa inaasahang pattern: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Wala ang petsa sa inaasahang hanay ng taon na %1$s - %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Lumipat sa pamamaraan ng pag-input ng kalendaryo</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Lumipat sa pamamaraan ng pag-input ng text</string>
 </resources>

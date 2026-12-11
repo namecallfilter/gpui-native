@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">החלפת המצב של התפריט הנפתח</string>
 	<string name="gpui_search">חיפוש</string>
 	<string name="gpui_suggestions_available">הצעות מופיעות למטה</string>
+	<string name="gpui_date_picker_title">בחירת תאריך</string>
+	<string name="gpui_date_picker_headline">התאריך הנבחר</string>
+	<string name="gpui_date_picker_switch_to_year_selection">צריך להפעיל כדי לשנות את השנה</string>
+	<string name="gpui_date_picker_switch_to_day_selection">צריך להפעיל כדי לשנות את החודש והיום</string>
+	<string name="gpui_date_picker_switch_to_next_month">מעבר לחודש הבא</string>
+	<string name="gpui_date_picker_switch_to_previous_month">מעבר לחודש הקודם</string>
+	<string name="gpui_date_picker_navigate_to_year_description">‏ניווט לשנת %1$s</string>
+	<string name="gpui_date_picker_headline_description">‏הבחירה הנוכחית: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">ללא</string>
+	<string name="gpui_date_picker_today_description">היום</string>
+	<string name="gpui_date_picker_year_picker_pane_title">בורר השנה גלוי</string>
+	<string name="gpui_date_input_title">בחירת תאריך</string>
+	<string name="gpui_date_input_headline">התאריך שהוזן</string>
+	<string name="gpui_date_input_label">תאריך</string>
+	<string name="gpui_date_input_headline_description">‏התאריך שהוזן: %1$s</string>
+	<string name="gpui_date_input_no_input_description">ללא</string>
+	<string name="gpui_date_input_invalid_not_allowed">‏תאריך לא מורשה: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">‏התאריך לא תואם למבנה הצפוי: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">‏התאריך נמצא מחוץ לטווח השנים הצפוי %1$s - %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">מעבר לשיטת קלט של יומן</string>
+	<string name="gpui_date_picker_switch_to_input_mode">מעבר לשיטת קלט של טקסט</string>
 </resources>

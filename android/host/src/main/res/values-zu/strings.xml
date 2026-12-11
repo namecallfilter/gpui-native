@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Guqula imenyu yokwehlayo</string>
 	<string name="gpui_search">Sesha</string>
 	<string name="gpui_suggestions_available">Iziphakamiso ngezansi</string>
+	<string name="gpui_date_picker_title">Khetha usuku</string>
+	<string name="gpui_date_picker_headline">Usuku olukhethiwe</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Yenza kusebenze ukuze ushintshe unyaka</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Yenza kusebenze ukuze ushintshe inyanga nosuku</string>
+	<string name="gpui_date_picker_switch_to_next_month">Shintshela kunyanga elandelayo</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Shintshela kunyanga edlule</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Funa onyakeni %1$s</string>
+	<string name="gpui_date_picker_headline_description">Ukukhetha kwamanje: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Lutho</string>
+	<string name="gpui_date_picker_today_description">Namuhla</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Isikhethi sonyaka siyabonakala</string>
+	<string name="gpui_date_input_title">Khetha usuku</string>
+	<string name="gpui_date_input_headline">Usuku olufakiwe</string>
+	<string name="gpui_date_input_label">Usuku</string>
+	<string name="gpui_date_input_headline_description">Usuku olufakiwe: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Lutho</string>
+	<string name="gpui_date_input_invalid_not_allowed">Usuku aluvunyelwe: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Usuku alufani nephethini elindelekile: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Usuku lungaphandle kwebanga lonyaka elilindelekile %1$s - %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Shintshela kwimodi yokufaka yekhalenda</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Shintshela kwimodi yokufaka yombhalo</string>
 </resources>

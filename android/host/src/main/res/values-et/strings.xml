@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Rippmenüü lülitamine</string>
 	<string name="gpui_search">Otsing</string>
 	<string name="gpui_suggestions_available">Soovitused on allpool</string>
+	<string name="gpui_date_picker_title">Valige kuupäev</string>
+	<string name="gpui_date_picker_headline">Valitud kuupäev</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Aktiveerige aasta muutmiseks</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Aktiveerige kuu ja kuupäeva muutmiseks</string>
+	<string name="gpui_date_picker_switch_to_next_month">Vaheta järgmisele kuule</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Vaheta eelmisele kuule</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Liigu aasta %1$s juurde</string>
+	<string name="gpui_date_picker_headline_description">Praegune valik: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Puudub</string>
+	<string name="gpui_date_picker_today_description">Täna</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Aasta valija on nähtav</string>
+	<string name="gpui_date_input_title">Valige kuupäev</string>
+	<string name="gpui_date_input_headline">Sisestatud kuupäev</string>
+	<string name="gpui_date_input_label">Kuupäev</string>
+	<string name="gpui_date_input_headline_description">Sisestatud kuupäev: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Puudub</string>
+	<string name="gpui_date_input_invalid_not_allowed">Kuupäev pole lubatud: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Kuupäev ei ühti eeldatud mustriga: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Kuupäev on väljaspool eeldatud aastavahemikku %1$s–%2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Lülitu kalendrisisestusrežiimile</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Lülitu tekstisisestusrežiimile</string>
 </resources>

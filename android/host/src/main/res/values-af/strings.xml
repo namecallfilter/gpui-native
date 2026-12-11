@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Wissel aftrekkieslys</string>
 	<string name="gpui_search">Soek</string>
 	<string name="gpui_suggestions_available">Voorstelle hieronder</string>
+	<string name="gpui_date_picker_title">Kies datum</string>
+	<string name="gpui_date_picker_headline">Gekose datum</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Aktiveer om die jaar te verander</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Aktiveer om maand en datum te verander</string>
+	<string name="gpui_date_picker_switch_to_next_month">Verander na volgende maand</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Verander na vorige maand</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Gaan na jaar %1$s</string>
+	<string name="gpui_date_picker_headline_description">Huidige keuse: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Geen</string>
+	<string name="gpui_date_picker_today_description">Vandag</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Jaarkieser sigbaar</string>
+	<string name="gpui_date_input_title">Kies datum</string>
+	<string name="gpui_date_input_headline">Datum wat ingevoer is</string>
+	<string name="gpui_date_input_label">Datum</string>
+	<string name="gpui_date_input_headline_description">Datum wat ingevoer is: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Geen</string>
+	<string name="gpui_date_input_invalid_not_allowed">Datum word nie toegelaat nie: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Datum pas nie by die verwagte patroon nie: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Datum val buite verwagte jaardatumreeks %1$s-%2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Skakel oor na kalenderinvoermodus</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Skakel oor na teksinvoermodus</string>
 </resources>

@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">ଡ୍ରପଡାଉନ ମେନୁକୁ ଟୋଗଲ କରନ୍ତୁ</string>
 	<string name="gpui_search">ସର୍ଚ୍ଚ କରନ୍ତୁ</string>
 	<string name="gpui_suggestions_available">ପରାମର୍ଶ ତଳେ ଦିଆଯାଇଛି</string>
+	<string name="gpui_date_picker_title">ତାରିଖ ଚୟନ କରନ୍ତୁ</string>
+	<string name="gpui_date_picker_headline">ଚୟନିତ ତାରିଖ</string>
+	<string name="gpui_date_picker_switch_to_year_selection">ବର୍ଷ ପରିବର୍ତ୍ତନ କରିବାକୁ ସକ୍ରିୟ କରନ୍ତୁ</string>
+	<string name="gpui_date_picker_switch_to_day_selection">ମାସ ଏବଂ ତାରିଖ ପରିବର୍ତ୍ତନ କରିବାକୁ ସକ୍ରିୟ କରନ୍ତୁ</string>
+	<string name="gpui_date_picker_switch_to_next_month">ପରବର୍ତ୍ତୀ ମାସକୁ ପରିବର୍ତ୍ତନ କରନ୍ତୁ</string>
+	<string name="gpui_date_picker_switch_to_previous_month">ପୂର୍ବବର୍ତ୍ତୀ ମାସକୁ ପରିବର୍ତ୍ତନ କରନ୍ତୁ</string>
+	<string name="gpui_date_picker_navigate_to_year_description">%1$s ବର୍ଷକୁ ନାଭିଗେଟ କରନ୍ତୁ</string>
+	<string name="gpui_date_picker_headline_description">ବର୍ତ୍ତମାନର ଚୟନ: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">କିଛି ନାହିଁ</string>
+	<string name="gpui_date_picker_today_description">ଆଜି</string>
+	<string name="gpui_date_picker_year_picker_pane_title">ବର୍ଷ ପିକର ଦେଖାଯାଉଛି</string>
+	<string name="gpui_date_input_title">ତାରିଖ ଚୟନ କରନ୍ତୁ</string>
+	<string name="gpui_date_input_headline">ଲେଖାଯାଇଥିବା ତାରିଖ</string>
+	<string name="gpui_date_input_label">ତାରିଖ</string>
+	<string name="gpui_date_input_headline_description">ଲେଖାଯାଇଥିବା ତାରିଖ: %1$s</string>
+	<string name="gpui_date_input_no_input_description">କିଛି ନାହିଁ</string>
+	<string name="gpui_date_input_invalid_not_allowed">ତାରିଖକୁ ଅନୁମତି ଦିଆଯାଇନାହିଁ: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">ଆଶା କରାଯାଉଥିବା ପାଟର୍ନ ସହ ତାରିଖ ମେଳ ହେଉନାହିଁ: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">ତାରିଖଟି ଆଶା କରାଯାଉଥିବା ବର୍ଷ ରେଞ୍ଜ %1$s - %2$sରୁ ବାହାରେ ଅଛି</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">କେଲେଣ୍ଡର ଇନପୁଟ ମୋଡକୁ ସୁଇଚ କରନ୍ତୁ</string>
+	<string name="gpui_date_picker_switch_to_input_mode">ଟେକ୍ସଟ ଇନପୁଟ ମୋଡକୁ ସୁଇଚ କରନ୍ତୁ</string>
 </resources>

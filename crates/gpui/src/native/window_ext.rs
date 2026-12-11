@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use crate::element::seal::Sealed;
-use crate::native::{HostStrings, LayoutDirection, SystemBarIcons, SystemPalette};
+use crate::native::{HostCalendar, HostStrings, LayoutDirection, SystemBarIcons, SystemPalette};
 use crate::{Edges, Pixels, SharedString, Window};
 
 /// What this engine adds to [`Window`]: the Activity that shows it, the icons of the system bars,
@@ -152,6 +152,14 @@ pub trait WindowExt: Sealed {
 	/// Every view is rendered again when they change, as they do with the [`locales`](Self::locales).
 	#[must_use]
 	fn host_strings(&self) -> &HostStrings;
+
+	/// Today where the user is, and how their locale names the months and the days of the week
+	/// and writes dates.
+	///
+	/// Every view is rendered again when it changes: with the [`locales`](Self::locales), and when
+	/// the date, the time or the time zone changes.
+	#[must_use]
+	fn host_calendar(&self) -> &HostCalendar;
 }
 
 /// What UI that hides itself after a while shows, which picks the user's timeouts that it stays
@@ -243,5 +251,9 @@ impl WindowExt for Window {
 
 	fn host_strings(&self) -> &HostStrings {
 		&self.environment().host_strings
+	}
+
+	fn host_calendar(&self) -> &HostCalendar {
+		&self.environment().host_calendar
 	}
 }

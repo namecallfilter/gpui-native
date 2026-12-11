@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Uključivanje/isključivanje padajućeg menija</string>
 	<string name="gpui_search">Pretraživanje</string>
 	<string name="gpui_suggestions_available">Prijedlozi su u nastavku</string>
+	<string name="gpui_date_picker_title">Odabir datuma</string>
+	<string name="gpui_date_picker_headline">Odabrani datum</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Aktivirajte da promijenite godinu</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Aktivirajte da promijenite mjesec i datum</string>
+	<string name="gpui_date_picker_switch_to_next_month">Promjena na sljedeći mjesec</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Promjena na prethodni mjesec</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Odlazak na %1$s. godinu</string>
+	<string name="gpui_date_picker_headline_description">Trenutni odabir: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Ništa</string>
+	<string name="gpui_date_picker_today_description">Danas</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Birač godine je vidljiv</string>
+	<string name="gpui_date_input_title">Odabir datuma</string>
+	<string name="gpui_date_input_headline">Unesen je datum</string>
+	<string name="gpui_date_input_label">Datum</string>
+	<string name="gpui_date_input_headline_description">Unesen je datum: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Ništa</string>
+	<string name="gpui_date_input_invalid_not_allowed">Datum nije dozvoljen: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Datumi se ne podudaraju s očekivanim obrascem: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Datum je izvan očekivanog raspona %1$s – %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Prebacivanje na način rada unosa kalendara</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Prebacivanje na način rada unosa teksta</string>
 </resources>

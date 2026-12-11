@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">கீழ்த்தோன்றல் மெனுவை நிலைமாற்றும்</string>
 	<string name="gpui_search">தேடல்</string>
 	<string name="gpui_suggestions_available">பரிந்துரைகள் கீழே கிடைக்கும்</string>
+	<string name="gpui_date_picker_title">தேதியைத் தேர்வுசெய்க</string>
+	<string name="gpui_date_picker_headline">தேர்ந்தெடுக்கப்பட்ட தேதி</string>
+	<string name="gpui_date_picker_switch_to_year_selection">ஆண்டை மாற்ற செயல்படுத்தும்</string>
+	<string name="gpui_date_picker_switch_to_day_selection">மாதத்தையும் தேதியையும் மாற்ற செயல்படுத்தும்</string>
+	<string name="gpui_date_picker_switch_to_next_month">அடுத்த மாதத்திற்கு மாற்று</string>
+	<string name="gpui_date_picker_switch_to_previous_month">முந்தைய மாதத்திற்கு மாற்று</string>
+	<string name="gpui_date_picker_navigate_to_year_description">%1$sக்குச் செல்லும்</string>
+	<string name="gpui_date_picker_headline_description">தற்போதைய தேர்வு: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">ஏதுமில்லை</string>
+	<string name="gpui_date_picker_today_description">இன்று</string>
+	<string name="gpui_date_picker_year_picker_pane_title">ஆண்டைத் தேர்வுசெய்யும் விருப்பம் காட்டப்படுகிறது</string>
+	<string name="gpui_date_input_title">தேதியைத் தேர்வுசெய்க</string>
+	<string name="gpui_date_input_headline">உள்ளிட்ட தேதி</string>
+	<string name="gpui_date_input_label">தேதி</string>
+	<string name="gpui_date_input_headline_description">உள்ளிட்ட தேதி: %1$s</string>
+	<string name="gpui_date_input_no_input_description">ஏதுமில்லை</string>
+	<string name="gpui_date_input_invalid_not_allowed">இந்தத் தேதி அனுமதிக்கப்படவில்லை: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">எதிர்பார்க்கப்படும் பேட்டர்னுடன் தேதி பொருந்தவில்லை: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">இந்தத் தேதி %1$s - %2$s ஆண்டு வரம்பிற்குள் இல்லை</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">கேலெண்டர் உள்ளீட்டு முறைக்கு மாற்று</string>
+	<string name="gpui_date_picker_switch_to_input_mode">எழுத்து உள்ளீட்டு முறைக்கு மாற்று</string>
 </resources>

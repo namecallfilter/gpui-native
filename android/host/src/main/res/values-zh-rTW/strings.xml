@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">切換鈕下拉式選單</string>
 	<string name="gpui_search">搜尋</string>
 	<string name="gpui_suggestions_available">建議如下</string>
+	<string name="gpui_date_picker_title">選取日期</string>
+	<string name="gpui_date_picker_headline">所選日期</string>
+	<string name="gpui_date_picker_switch_to_year_selection">啟用即可變更年份</string>
+	<string name="gpui_date_picker_switch_to_day_selection">啟用即可變更月份和日期</string>
+	<string name="gpui_date_picker_switch_to_next_month">改成下個月</string>
+	<string name="gpui_date_picker_switch_to_previous_month">改成上個月</string>
+	<string name="gpui_date_picker_navigate_to_year_description">前往 %1$s 年</string>
+	<string name="gpui_date_picker_headline_description">目前選項：%1$s</string>
+	<string name="gpui_date_picker_no_selection_description">無</string>
+	<string name="gpui_date_picker_today_description">今天</string>
+	<string name="gpui_date_picker_year_picker_pane_title">顯示年份挑選器</string>
+	<string name="gpui_date_input_title">選取日期</string>
+	<string name="gpui_date_input_headline">輸入的日期</string>
+	<string name="gpui_date_input_label">日期</string>
+	<string name="gpui_date_input_headline_description">輸入的日期：%1$s</string>
+	<string name="gpui_date_input_no_input_description">無</string>
+	<string name="gpui_date_input_invalid_not_allowed">不允許的日期：%1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">日期格式不符：%1$s</string>
+	<string name="gpui_date_input_invalid_year_range">日期超出預期的年份範圍：%1$s - %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">切換至日曆輸入模式</string>
+	<string name="gpui_date_picker_switch_to_input_mode">切換至文字輸入模式</string>
 </resources>

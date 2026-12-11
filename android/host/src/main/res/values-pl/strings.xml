@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">Pokaż lub ukryj menu</string>
 	<string name="gpui_search">Szukaj</string>
 	<string name="gpui_suggestions_available">Sugestie znajdziesz poniżej</string>
+	<string name="gpui_date_picker_title">Wybierz datę</string>
+	<string name="gpui_date_picker_headline">Wybrana data</string>
+	<string name="gpui_date_picker_switch_to_year_selection">Aktywuj, aby zmienić rok</string>
+	<string name="gpui_date_picker_switch_to_day_selection">Aktywuj, aby zmienić miesiąc i datę</string>
+	<string name="gpui_date_picker_switch_to_next_month">Zmień na następny miesiąc</string>
+	<string name="gpui_date_picker_switch_to_previous_month">Zmień na poprzedni miesiąc</string>
+	<string name="gpui_date_picker_navigate_to_year_description">Przejdź do roku %1$s</string>
+	<string name="gpui_date_picker_headline_description">Obecnie wybrane: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">Brak</string>
+	<string name="gpui_date_picker_today_description">Dzisiaj</string>
+	<string name="gpui_date_picker_year_picker_pane_title">Widoczny selektor roku</string>
+	<string name="gpui_date_input_title">Wybierz datę</string>
+	<string name="gpui_date_input_headline">Wprowadzono datę</string>
+	<string name="gpui_date_input_label">Data</string>
+	<string name="gpui_date_input_headline_description">Wprowadzono datę: %1$s</string>
+	<string name="gpui_date_input_no_input_description">Brak</string>
+	<string name="gpui_date_input_invalid_not_allowed">Data jest niedozwolona: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">Data nie pasuje do oczekiwanego wzorca: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">Data jest poza oczekiwanym zakresem lat %1$s–%2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">Włącz tryb wprowadzania danych kalendarzowych</string>
+	<string name="gpui_date_picker_switch_to_input_mode">Przełącz na tryb wprowadzania tekstu</string>
 </resources>

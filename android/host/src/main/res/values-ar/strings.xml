@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">توسيع القائمة المنسدلة أو تصغيرها</string>
 	<string name="gpui_search">شريط بحث</string>
 	<string name="gpui_suggestions_available">إليك الاقتراحات</string>
+	<string name="gpui_date_picker_title">اختيار تاريخ</string>
+	<string name="gpui_date_picker_headline">التاريخ المحدَّد</string>
+	<string name="gpui_date_picker_switch_to_year_selection">يمكنك تفعيل الخيار لتغيير السنة</string>
+	<string name="gpui_date_picker_switch_to_day_selection">يمكنك تفعيل الخيار لتغيير الشهر والتاريخ</string>
+	<string name="gpui_date_picker_switch_to_next_month">التغيير إلى الشهر التالي</string>
+	<string name="gpui_date_picker_switch_to_previous_month">التغيير إلى الشهر السابق</string>
+	<string name="gpui_date_picker_navigate_to_year_description">‏الانتقال إلى سنة %1$s</string>
+	<string name="gpui_date_picker_headline_description">‏الاختيار الحالي: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">بدون تاريخ</string>
+	<string name="gpui_date_picker_today_description">اليوم</string>
+	<string name="gpui_date_picker_year_picker_pane_title">أداة اختيار السنوات مرئية</string>
+	<string name="gpui_date_input_title">اختيار تاريخ</string>
+	<string name="gpui_date_input_headline">التاريخ الذي تم إدخاله</string>
+	<string name="gpui_date_input_label">التاريخ</string>
+	<string name="gpui_date_input_headline_description">‏التاريخ الذي تم إدخاله: %1$s</string>
+	<string name="gpui_date_input_no_input_description">بدون تاريخ</string>
+	<string name="gpui_date_input_invalid_not_allowed">‏التاريخ غير مسموح به: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">‏لا يتوافق التاريخ مع النمط المتوقَّع: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">‏التاريخ خارج نطاق السنوات المتوقَّع: ‎%1$s - %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">التبديل إلى وضع \"الإدخال في التقويم\"</string>
+	<string name="gpui_date_picker_switch_to_input_mode">التبديل إلى \"وضع إدخال النص\"</string>
 </resources>

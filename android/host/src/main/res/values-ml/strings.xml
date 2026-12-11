@@ -41,4 +41,25 @@
 	<string name="gpui_toggle_dropdown_menu">ഡ്രോപ്പ്ഡൗൺ മെനു ടോഗിൾ ചെയ്യുക</string>
 	<string name="gpui_search">തിരയുക</string>
 	<string name="gpui_suggestions_available">നിദ്ദേശങ്ങൾ ചുവടെയുണ്ട്</string>
+	<string name="gpui_date_picker_title">തീയതി തിരഞ്ഞെടുക്കുക</string>
+	<string name="gpui_date_picker_headline">തിരഞ്ഞെടുത്ത തീയതി</string>
+	<string name="gpui_date_picker_switch_to_year_selection">വർഷം മാറ്റാൻ സജീവമാക്കുക</string>
+	<string name="gpui_date_picker_switch_to_day_selection">മാസവും തീയതിയും മാറ്റാൻ സജീവമാക്കുക</string>
+	<string name="gpui_date_picker_switch_to_next_month">അടുത്ത മാസത്തിലേക്ക് മാറ്റുക</string>
+	<string name="gpui_date_picker_switch_to_previous_month">മുമ്പത്തെ മാസത്തിലേക്ക് മാറ്റുക</string>
+	<string name="gpui_date_picker_navigate_to_year_description">%1$s എന്ന വർഷത്തിലേക്ക് പോകുക</string>
+	<string name="gpui_date_picker_headline_description">നിലവിലെ തിരഞ്ഞെടുപ്പ്: %1$s</string>
+	<string name="gpui_date_picker_no_selection_description">ഒന്നുമില്ല</string>
+	<string name="gpui_date_picker_today_description">ഇന്ന്</string>
+	<string name="gpui_date_picker_year_picker_pane_title">വർഷ പിക്കർ ദൃശ്യമാണ്</string>
+	<string name="gpui_date_input_title">തീയതി തിരഞ്ഞെടുക്കുക</string>
+	<string name="gpui_date_input_headline">നൽകിയ തീയതി</string>
+	<string name="gpui_date_input_label">തീയതി</string>
+	<string name="gpui_date_input_headline_description">നൽകിയ തീയതി: %1$s</string>
+	<string name="gpui_date_input_no_input_description">ഒന്നുമില്ല</string>
+	<string name="gpui_date_input_invalid_not_allowed">തീയതി അനുവദനീയമല്ല: %1$s</string>
+	<string name="gpui_date_input_invalid_for_pattern">പ്രതീക്ഷിച്ച പാറ്റേണുമായി തീയതി പൊരുത്തപ്പെടുന്നില്ല: %1$s</string>
+	<string name="gpui_date_input_invalid_year_range">പ്രതീക്ഷിക്കുന്ന കാലയളവിലെ വർഷമല്ല നൽകിയ തീയതിയുടേത് %1$s - %2$s</string>
+	<string name="gpui_date_picker_switch_to_calendar_mode">കലണ്ടർ ഇൻപുട്ട് മോഡിലേക്ക് മാറുക</string>
+	<string name="gpui_date_picker_switch_to_input_mode">ടെക്‌സ്‌റ്റ് ഇൻപുട്ട് മോഡിലേക്ക് മാറുക</string>
 </resources>
