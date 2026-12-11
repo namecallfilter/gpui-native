@@ -239,6 +239,7 @@ internal object Wire {
 		const val LIST_REFRESHABLE = 620
 		const val LIST_REFRESHING = 621
 		const val LIST_STICKY_HEADERS = 622
+		const val LIST_PAGED = 623
 	}
 
 	object LengthTag {
@@ -1377,6 +1378,7 @@ internal object Wire {
 		abstract fun listRefreshable(value: Boolean)
 		abstract fun listRefreshing(value: Boolean)
 		abstract fun listStickyHeaders(value: IntArray)
+		abstract fun listPaged(value: Boolean)
 
 		/** Reads the value of prop [id] from [buffer], which is little-endian, and passes it on. */
 		fun read(id: Int, buffer: ByteBuffer) {
@@ -1546,6 +1548,7 @@ internal object Wire {
 				PropId.LIST_REFRESHABLE -> listRefreshable(buffer.get().toInt() != 0)
 				PropId.LIST_REFRESHING -> listRefreshing(buffer.get().toInt() != 0)
 				PropId.LIST_STICKY_HEADERS -> listStickyHeaders(IntArray(buffer.getInt()) { buffer.getInt() })
+				PropId.LIST_PAGED -> listPaged(buffer.get().toInt() != 0)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1718,6 +1721,7 @@ internal object Wire {
 				PropId.LIST_REFRESHABLE -> listRefreshable(false)
 				PropId.LIST_REFRESHING -> listRefreshing(false)
 				PropId.LIST_STICKY_HEADERS -> listStickyHeaders(IntArray(0))
+				PropId.LIST_PAGED -> listPaged(false)
 				else -> throw IllegalArgumentException("unknown prop $id")
 			}
 		}
@@ -1889,6 +1893,7 @@ internal object Wire {
 			listRefreshable(false)
 			listRefreshing(false)
 			listStickyHeaders(IntArray(0))
+			listPaged(false)
 		}
 	}
 

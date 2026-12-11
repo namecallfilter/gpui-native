@@ -352,8 +352,11 @@ impl List {
 
 /// How many rows a list with `props` has in sight before any row is laid out if it fills a
 /// `window` that big: in each of its lanes, as many rows of the length it estimates as fill the
-/// window along it.
+/// window along it. A pager has one, as each of its rows fills it.
 pub(super) fn rows_in_sight(window: Size<Pixels>, props: ListProps) -> u32 {
+	if props.paged {
+		return 1;
+	}
 	let length = match props.axis {
 		Axis::Horizontal => window.width,
 		Axis::Vertical => window.height,

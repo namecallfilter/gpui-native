@@ -216,6 +216,11 @@ impl ListElement for UniformList {
 		self.layout.stick(items);
 		self
 	}
+
+	fn paged(mut self) -> Self {
+		self.layout.paged = true;
+		self
+	}
 }
 
 impl Element for UniformList {

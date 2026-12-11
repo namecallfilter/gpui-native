@@ -16,7 +16,8 @@ that says what the finger on it does, `examples/scroll` is rows that scroll and 
 starts at its last, gets more at either end and goes back to its last from wherever it is scrolled to,
 `examples/feed` is a feed of posts that gets new ones at its top, also when it is pulled down from there,
 and hides the one at the top of those in sight, `examples/sections` is a list in sections whose header
-stays at its top while the section is in sight, in one lane or three, `examples/text` is text in each of the styles that it or
+stays at its top while the section is in sight, in one lane or three, `examples/pager` is pages that a
+swipe goes through one at a time, side by side or one above another, `examples/text` is text in each of the styles that it or
 a part of it can be given and with images in the place of parts of it, `examples/images` is images at
 their own sizes and at the sizes and
 fits that their styles give them, an image with other elements in its place until it is loaded, an image

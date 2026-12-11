@@ -121,6 +121,8 @@ struct List {
 	rows: Rows,
 	/// Whether the list lays its rows out side by side, as its `ListAxis` prop says.
 	horizontal: bool,
+	/// Whether the list lays each of its rows out at the list's size, as its `ListPaged` prop says.
+	paged: bool,
 }
 
 /// What the tree keeps of an image.
@@ -484,8 +486,9 @@ impl LayoutTree {
 	/// `across` pixels long across the list: as wide as that if the list lays its rows out one
 	/// under another, and as tall as that if it lays them out side by side. The row and its
 	/// margins are that long across the list unless its style gives it a width, or a height, and
-	/// the row is as long along the list as its content. `measure` is called as for
-	/// [`compute`](Self::compute).
+	/// the row is as long along the list as its content. A row of a pager is laid out in the
+	/// list's length along it too, which its style can take with a size of 100%. `measure` is
+	/// called as for [`compute`](Self::compute).
 	///
 	/// The row's frame is inside its top and left margins, moved by its insets. Returns the length
 	/// that the row takes along the list, in whole pixels: that of its frame and of its margins at
@@ -501,19 +504,28 @@ impl LayoutTree {
 		let Place::RowOf(list) = self.nodes.live(row).place else {
 			panic!("a host lays out on its own only a node that shows a row");
 		};
-		let list = self.nodes.live(list).list.as_ref();
-		let horizontal = list
-			.expect("a node that shows a row is in a list")
-			.horizontal;
+		let list_node = self.nodes.live(list);
+		let &List {
+			horizontal, paged, ..
+		} = list_node
+			.list
+			.as_ref()
+			.expect("a node that shows a row is in a list");
+		let along = if paged {
+			let size = self.layout(list_node).size;
+			AvailableSpace::Definite(if horizontal { size.width } else { size.height })
+		} else {
+			AvailableSpace::MaxContent
+		};
 		let available = if horizontal {
 			taffy::Size {
-				width: AvailableSpace::MaxContent,
+				width: along,
 				height: AvailableSpace::Definite(across),
 			}
 		} else {
 			taffy::Size {
 				width: AvailableSpace::Definite(across),
-				height: AvailableSpace::MaxContent,
+				height: along,
 			}
 		};
 		self.laid_out.clear();
@@ -900,6 +912,11 @@ impl LayoutTree {
 				Effect::ListAxis(axis) => {
 					if let Some(list) = &mut node.list {
 						list.horizontal = axis == Axis::Horizontal;
+					}
+				}
+				Effect::ListPaged(paged) => {
+					if let Some(list) = &mut node.list {
+						list.paged = paged;
 					}
 				}
 			}

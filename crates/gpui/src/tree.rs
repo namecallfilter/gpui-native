@@ -1145,6 +1145,10 @@ impl Commit<'_> {
 			!sticky || (layout.axis == Axis::Vertical && !layout.staggered),
 			"a list with sticky headers is vertical and not staggered"
 		);
+		assert!(
+			!layout.paged || (layout.lanes == 1 && !sticky),
+			"a pager is in one lane and has no sticky headers"
+		);
 		let aligned = |props: NodeProps, _: &TextStyle| {
 			props
 				.with_list_alignment(alignment)

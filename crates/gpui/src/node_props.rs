@@ -272,6 +272,10 @@ struct InputProps {
 
 /// The props that only a list reads, but for its alignment.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "each is the value of a wire prop that is a bool"
+)]
 pub(crate) struct ListProps {
 	/// The length in dp along the list of a blank row, until the list has laid out a row.
 	pub(crate) row_height_estimate: f32,
@@ -280,6 +284,7 @@ pub(crate) struct ListProps {
 	pub(crate) staggered: bool,
 	pub(crate) refreshable: bool,
 	pub(crate) refreshing: bool,
+	pub(crate) paged: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -634,6 +639,7 @@ impl NodeProps {
 		self.list.staggered = layout.staggered;
 		self.list.refreshable = refreshable;
 		self.list.refreshing = layout.refreshing;
+		self.list.paged = layout.paged;
 		self.sticky_headers = layout.sticky_headers;
 		self
 	}
@@ -991,7 +997,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 165] {
+	fn props(&self) -> [Prop<'_>; 166] {
 		self.props_with_style(&self.style)
 	}
 
@@ -1004,7 +1010,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 165] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 166] {
 		let Self {
 			style: _,
 			text,
@@ -1214,6 +1220,7 @@ impl NodeProps {
 			Prop::ListRefreshable(list.refreshable),
 			Prop::ListRefreshing(list.refreshing),
 			Prop::ListStickyHeaders(sticky_headers.as_records()),
+			Prop::ListPaged(list.paged),
 		]
 	}
 }
@@ -1237,6 +1244,7 @@ impl Default for NodeProps {
 				staggered: false,
 				refreshable: false,
 				refreshing: false,
+				paged: false,
 			},
 			image: ImageProps {
 				source: ImageLocation::default(),
