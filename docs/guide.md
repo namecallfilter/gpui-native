@@ -365,8 +365,8 @@ views, list rows or overlays. `cargo run -p gpui-native-preview --example counte
 ### On a device
 
 The tag is also the view's tag and its accessibility node's resource name, so instrumented tests find the same element
-with Espresso's `withTagValue(is("add-one"))` or UI Automator's `By.res("add-one")`. The template's
-`app/src/androidTest` and `examples/counter`'s tests do both. Run them with `./gradlew connectedDebugAndroidTest`.
+with UI Automator's `By.res("add-one")` or `View.findViewWithTag("add-one")`. The template's `app/src/androidTest` uses
+`By.res`, and `examples/counter`'s tests use both. Run them with `./gradlew connectedDebugAndroidTest`.
 
 ### Crashes
 
