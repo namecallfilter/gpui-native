@@ -60,6 +60,8 @@ pub(super) struct List {
 	/// takes it from the handle then, so that another list that tracks the handle is not given
 	/// rows ahead for it.
 	handle_request: Option<ScrollRequest>,
+	/// Whether the app handled a pull of the list to refresh it that the host has not been answered.
+	pub(super) refreshed: bool,
 }
 
 impl List {

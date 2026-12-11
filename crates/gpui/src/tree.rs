@@ -13,7 +13,8 @@ use std::{iter, mem, vec};
 use canvas::Canvas;
 use collections::FxHashSet;
 use gpui_native_wire::{
-	AnimatedValues, BatchWriter, DisplayListBuf, ImageLoad, ListAlignment, NodeId, NodeKind, Rows,
+	AnimatedValues, Axis, BatchWriter, DisplayListBuf, ImageLoad, ListAlignment, NodeId, NodeKind,
+	Rows,
 };
 use inherited_text::InheritedText;
 use list::List;
@@ -28,8 +29,8 @@ use crate::elements::TextClicks;
 use crate::event_targets::{EventTarget, EventTargets};
 use crate::listeners::Listeners;
 use crate::native::{
-	Accessibility, DrivenValue, ElementBinding, FrameHandle, InputNode, NamedValues, NodeBinding,
-	Overlay as OverlayElement, TextInputState, Timing,
+	Accessibility, DrivenValue, ElementBinding, FrameHandle, InputNode, ListLayout, NamedValues,
+	NodeBinding, Overlay as OverlayElement, TextInputState, Timing,
 };
 use crate::node_props::NodeProps;
 use crate::tab_order::TabOrder;
@@ -644,6 +645,36 @@ impl Tree {
 		}
 	}
 
+	/// Records that the app handled a pull of the list `node` to refresh it, which the next batch
+	/// answers. A list that is gone has no view to answer.
+	pub(crate) fn list_refreshed(&mut self, node: NodeId) {
+		let slot = self.nodes.slots.get_mut(slot_index(node));
+		if let Some(list) = slot
+			.and_then(Option::as_mut)
+			.and_then(|node| node.list.as_mut())
+		{
+			list.refreshed = true;
+		}
+	}
+
+	/// Whether the app handled a pull of a list to refresh it that the host has not been answered.
+	pub(crate) fn has_refreshes_to_answer(&self) -> bool {
+		let mut lists = self.nodes.lists.iter();
+		lists.any(|&id| self.nodes.get(id).list().refreshed)
+	}
+
+	/// Writes the op that answers each pull of a list to refresh it that the app handled.
+	pub(crate) fn answer_refreshes(&mut self, writer: &mut BatchWriter) {
+		let Nodes { slots, lists, .. } = &mut self.nodes;
+		for &id in &*lists {
+			let node = slots[slot_index(id)].as_mut();
+			let list = node.expect("a list is in the tree").list_mut();
+			if mem::take(&mut list.refreshed) {
+				writer.list_refreshed(id);
+			}
+		}
+	}
+
 	fn scroll_handles(&self) -> impl Iterator<Item = (NodeId, &ScrollHandle)> {
 		let handle = |&id: &NodeId| {
 			let scroll = self.nodes.get(id).scroll.as_ref();
@@ -940,21 +971,8 @@ impl Commit<'_> {
 				render,
 				layout,
 			} => {
-				let (alignment, link) = match &rows {
-					RowCount::Fixed { .. } => (ListAlignment::Top, NamedValues::default()),
-					RowCount::Tracked(state) => (state.alignment(), state.scroll_link()),
-				};
-				assert!(
-					layout.lanes == 1 || alignment == ListAlignment::Top,
-					"a list aligned to its bottom has one lane"
-				);
-				let aligned = |props: NodeProps, _: &TextStyle| {
-					props
-						.with_list_alignment(alignment)
-						.with_list_layout(layout)
-						.with_scroll_link(link)
-				};
-				let made = self.interactive(existing, kind, interactivity, aligned, text, around);
+				let made =
+					self.reconcile_list(existing, interactivity, &rows, layout, text, around);
 				Made {
 					held: Held::Rows(rows, render),
 					..made
@@ -1081,6 +1099,40 @@ impl Commit<'_> {
 			held: Held::Children(replacement.into_iter().collect()),
 			..made
 		}
+	}
+
+	/// Does what [`reconcile`](Self::reconcile) does for a list, which has `rows`, but leaves
+	/// what it holds to the caller.
+	///
+	/// # Panics
+	///
+	/// Panics if the list has more than one lane and is aligned to its bottom, or refreshes and
+	/// is horizontal.
+	fn reconcile_list<'update>(
+		&mut self, existing: Option<NodeId>, interactivity: Interactivity, rows: &RowCount,
+		layout: ListLayout, text: Cow<'update, InheritedText>, around: Around<'update>,
+	) -> Made<'update> {
+		let (alignment, link) = match rows {
+			RowCount::Fixed { .. } => (ListAlignment::Top, NamedValues::default()),
+			RowCount::Tracked(state) => (state.alignment(), state.scroll_link()),
+		};
+		assert!(
+			layout.lanes == 1 || alignment == ListAlignment::Top,
+			"a list aligned to its bottom has one lane"
+		);
+		let refreshable = interactivity.listeners.refresh.is_some();
+		assert!(
+			layout.axis == Axis::Vertical || !(refreshable || layout.refreshing),
+			"a list that refreshes is vertical"
+		);
+		let aligned = |props: NodeProps, _: &TextStyle| {
+			props
+				.with_list_alignment(alignment)
+				.with_list_layout(layout, refreshable)
+				.with_scroll_link(link)
+		};
+		let kind = NodeKind::List;
+		self.interactive(existing, kind, interactivity, aligned, text, around)
 	}
 
 	/// Does what [`reconcile`](Self::reconcile) does for a canvas, which is drawn once its size is

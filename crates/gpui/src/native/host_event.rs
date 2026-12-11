@@ -81,6 +81,15 @@ pub enum HostEvent {
 		node: NodeId,
 		range: u32,
 	},
+	/// The user let go of a pull of the list `node` far enough down to refresh it when `seq` was the
+	/// last batch the host had applied, or 0 if it had applied none. Only a list whose
+	/// `ListRefreshable` prop is set is pulled, and the host shows that it refreshes until a
+	/// `ListRefreshed` op answers the pull.
+	ListRefresh {
+		attachment: AttachmentId,
+		seq: BatchSeq,
+		node: NodeId,
+	},
 	/// A touch went down and came up on the modal overlay `node` and on none of its children when
 	/// `seq` was the last batch the host had applied, or 0 if it had applied none. A host reports
 	/// it on any modal overlay, whatever its listeners.

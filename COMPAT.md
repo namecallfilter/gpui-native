@@ -1032,6 +1032,15 @@ features and font fallbacks.
   more than one lane is laid out only from its start: one whose `ListState` aligns it to its bottom panics
   when it is rendered. `DrivenValue::list_offset` and `list_movement` follow a horizontal list along it.
 
+  Pull to refresh is this engine's own as well. `ListElement::on_refresh(listener)` lets the user pull a
+  vertical list down from its top: the host runs the pull on Android's UI thread, as the list's scroll past
+  its top in place of its stretch, so it keeps up with the finger while the app's thread is busy. A pull
+  that the user lets go of far enough down brings down the spinner of Android's `SwipeRefreshLayout`, in its
+  circle and colors, and the listener is called with a `RefreshEvent`. The spinner stays until the app has
+  handled the call, and then while `ListElement::refreshing(true)` says the list refreshes, which shows it
+  without a pull as well. A list that shows it is not pulled again. A horizontal list that refreshes panics
+  when it is rendered. Accessibility services are offered no action that refreshes a list.
+
   `list` takes its items from a `ListState`, and its function renders one item. A `splice` takes the views of
   the items it replaces and leaves those of the items around it. The view that renders the list is rendered
   again at the end of the turn that spliced the state, whether or not it was notified. New items that come

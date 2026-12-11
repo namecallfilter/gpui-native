@@ -166,6 +166,11 @@ impl Engine {
 			} => self.on_views(attachment, seq, |app, shown| {
 				app.text_click(node, index(range), shown);
 			}),
+			HostEvent::ListRefresh {
+				attachment,
+				seq,
+				node,
+			} => self.on_views(attachment, seq, |app, shown| app.list_refresh(node, shown)),
 			HostEvent::Hover {
 				attachment,
 				seq,

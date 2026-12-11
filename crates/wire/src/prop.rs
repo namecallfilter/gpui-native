@@ -536,6 +536,14 @@ props! {
 	/// right after the last row in it, rather than fill a line of the lanes at a time. Only a list
 	/// reads it.
 	ListStaggered = 619 => bool = false,
+	/// Whether the user can pull a list down from its top to refresh it, which the host reports
+	/// as it lets go. The list then shows that it refreshes until the
+	/// [`ListRefreshed`](crate::Op::ListRefreshed) op that answers the pull, and is not pulled
+	/// again while it shows that. Only a vertical list reads it.
+	ListRefreshable = 620 => bool = false,
+	/// Whether a list shows at its top that it refreshes, as it does from a pull until the pull
+	/// is answered. Only a vertical list reads it.
+	ListRefreshing = 621 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

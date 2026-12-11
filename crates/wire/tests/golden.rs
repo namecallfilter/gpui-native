@@ -248,7 +248,7 @@ fn the_grid_props_have_the_pinned_bytes() {
 }
 
 #[test]
-fn the_list_axis_lanes_and_staggered_props_have_the_pinned_bytes() {
+fn the_list_axis_lanes_staggered_and_refresh_props_have_the_pinned_bytes() {
 	let mut writer = BatchWriter::new(Vec::new(), HEADER);
 	writer.set_props(
 		NodeId(3),
@@ -256,6 +256,8 @@ fn the_list_axis_lanes_and_staggered_props_have_the_pinned_bytes() {
 			Prop::ListAxis(Axis::Horizontal),
 			Prop::ListLanes(0x0102),
 			Prop::ListStaggered(true),
+			Prop::ListRefreshable(true),
+			Prop::ListRefreshing(true),
 		]
 		.map(PropChange::Set),
 	);
@@ -266,11 +268,13 @@ fn the_list_axis_lanes_and_staggered_props_have_the_pinned_bytes() {
 		0x69, 2, 0,     // ListAxis = Horizontal
 		0x6a, 2, 2, 1,  // ListLanes = 0x0102
 		0x6b, 2, 1,     // ListStaggered = true
+		0x6c, 2, 1,     // ListRefreshable = true
+		0x6d, 2, 1,     // ListRefreshing = true
 		0, 0,
 	]);
 	assert_eq!(debug_ops(&bytes), [
 		"SetProps { node: NodeId(3), props: [Set(ListAxis(Horizontal)), Set(ListLanes(258)), \
-		 Set(ListStaggered(true))] }"
+		 Set(ListStaggered(true)), Set(ListRefreshable(true)), Set(ListRefreshing(true))] }"
 	]);
 }
 
@@ -1584,6 +1588,15 @@ fn list_reveal_is_its_code_the_node_the_version_the_row_and_where() {
 	assert_eq!(debug_ops(&bytes), [
 		"ListReveal { node: NodeId(9), version: 7, row: 258, at: Center }"
 	]);
+}
+
+#[test]
+fn list_refreshed_is_its_code_and_the_node() {
+	let mut writer = BatchWriter::new(Vec::new(), HEADER);
+	writer.list_refreshed(NodeId(9));
+	let bytes = writer.finish();
+	assert_eq!(bytes[HEADER_BYTES.len()..], [53, 9, 0, 0, 0]);
+	assert_eq!(debug_ops(&bytes), ["ListRefreshed { node: NodeId(9) }"]);
 }
 
 #[test]

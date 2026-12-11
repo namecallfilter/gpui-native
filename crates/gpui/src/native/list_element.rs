@@ -1,11 +1,11 @@
 use gpui_native_wire as wire;
 
-use crate::Pixels;
 use crate::element::seal::Sealed;
+use crate::{App, Pixels, Window};
 
 /// What this engine adds to [`list`](crate::list) and [`uniform_list`](crate::uniform_list): which
-/// way the list lays its items out, in how many lanes, and how long a blank is that the list shows
-/// for an item whose views have yet to come.
+/// way the list lays its items out, in how many lanes, how long a blank is that the list shows for
+/// an item whose views have yet to come, and whether the user can pull it to refresh it.
 pub trait ListElement: Sealed {
 	/// Have the list show a blank `height` tall, or `height` wide if the list is
 	/// [horizontal](Self::horizontal), for each item whose views have yet to come, until it has
@@ -48,9 +48,37 @@ pub trait ListElement: Sealed {
 	/// either way.
 	#[must_use]
 	fn staggered(self) -> Self;
+
+	/// Let the user pull the list down from its top to refresh it. When the user lets go of a pull
+	/// far enough down, the list shows at its top that it refreshes, and `listener` is called. It
+	/// shows that until the app has handled the call, and then for as long as the list is
+	/// [refreshing](Self::refreshing). A list that shows it is not pulled again.
+	///
+	/// # Panics
+	///
+	/// When the list is rendered, panics if it is [horizontal](Self::horizontal): the host pulls
+	/// only a vertical list to refresh it.
+	#[must_use]
+	fn on_refresh(self, listener: impl Fn(&RefreshEvent, &mut Window, &mut App) + 'static) -> Self;
+
+	/// Have the list show at its top that it refreshes while `refreshing`, as it does from a pull
+	/// to [refresh](Self::on_refresh) it until the app has handled the pull. The default is
+	/// false.
+	///
+	/// # Panics
+	///
+	/// When the list is rendered, panics if it is refreshing and [horizontal](Self::horizontal).
+	#[must_use]
+	fn refreshing(self, refreshing: bool) -> Self;
 }
 
-/// How a list lays its items out, as its [`ListElement`] methods set it.
+/// What an [`on_refresh`](ListElement::on_refresh) listener is told of a pull that refreshes a
+/// list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RefreshEvent;
+
+/// How a list lays its items out and whether it shows that it refreshes, as its [`ListElement`]
+/// methods set it.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ListLayout {
 	/// The length along the list of a blank item until the list has laid out an item, if not
@@ -59,6 +87,7 @@ pub(crate) struct ListLayout {
 	pub(crate) axis: wire::Axis,
 	pub(crate) lanes: u16,
 	pub(crate) staggered: bool,
+	pub(crate) refreshing: bool,
 }
 
 impl ListLayout {
@@ -85,6 +114,7 @@ impl Default for ListLayout {
 			axis: wire::Axis::Vertical,
 			lanes: 1,
 			staggered: false,
+			refreshing: false,
 		}
 	}
 }

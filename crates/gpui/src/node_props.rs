@@ -278,6 +278,8 @@ pub(crate) struct ListProps {
 	pub(crate) axis: wire::Axis,
 	pub(crate) lanes: u16,
 	pub(crate) staggered: bool,
+	pub(crate) refreshable: bool,
+	pub(crate) refreshing: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -611,14 +613,17 @@ impl NodeProps {
 		self
 	}
 
-	/// These props for a list that lays its rows out as `layout` says.
-	pub(crate) fn with_list_layout(mut self, layout: ListLayout) -> Self {
+	/// These props for a list that lays its rows out and shows that it refreshes as `layout` says,
+	/// and that the user can pull to refresh if `refreshable`.
+	pub(crate) fn with_list_layout(mut self, layout: ListLayout, refreshable: bool) -> Self {
 		if let Some(estimate) = layout.row_height_estimate {
 			self.list.row_height_estimate = estimate.into();
 		}
 		self.list.axis = layout.axis;
 		self.list.lanes = layout.lanes;
 		self.list.staggered = layout.staggered;
+		self.list.refreshable = refreshable;
+		self.list.refreshing = layout.refreshing;
 		self
 	}
 
@@ -957,7 +962,7 @@ impl NodeProps {
 		})
 	}
 
-	fn props(&self) -> [Prop<'_>; 161] {
+	fn props(&self) -> [Prop<'_>; 163] {
 		self.props_with_style(&self.style)
 	}
 
@@ -970,7 +975,7 @@ impl NodeProps {
 		clippy::large_stack_arrays,
 		reason = "a render compares the props of each node, which an allocation for each would slow"
 	)]
-	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 161] {
+	fn props_with_style<'props>(&'props self, style: &'props StyleProps) -> [Prop<'props>; 163] {
 		let Self {
 			style: _,
 			text,
@@ -1175,6 +1180,8 @@ impl NodeProps {
 			Prop::ListAxis(list.axis),
 			Prop::ListLanes(list.lanes),
 			Prop::ListStaggered(list.staggered),
+			Prop::ListRefreshable(list.refreshable),
+			Prop::ListRefreshing(list.refreshing),
 		]
 	}
 }
@@ -1196,6 +1203,8 @@ impl Default for NodeProps {
 				axis: wire::Axis::Vertical,
 				lanes: 1,
 				staggered: false,
+				refreshable: false,
+				refreshing: false,
 			},
 			image: ImageProps {
 				source: ImageLocation::default(),

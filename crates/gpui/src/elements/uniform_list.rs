@@ -11,7 +11,8 @@ use gpui_native_wire as wire;
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, index, row_count};
 use crate::elements::ScrollRequest;
-use crate::native::{ListElement, ListLayout};
+use crate::listeners::ElementListener;
+use crate::native::{ListElement, ListLayout, RefreshEvent};
 use crate::{
 	AnyElement, App, Element, ElementId, InteractiveElement, Interactivity, IntoElement, Pixels,
 	StyleRefinement, Styled, Window,
@@ -196,6 +197,18 @@ impl ListElement for UniformList {
 
 	fn staggered(mut self) -> Self {
 		self.layout.staggered = true;
+		self
+	}
+
+	fn on_refresh(
+		mut self, listener: impl Fn(&RefreshEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.interactivity.listeners.refresh = Some(Box::new(ElementListener::new(listener)));
+		self
+	}
+
+	fn refreshing(mut self, refreshing: bool) -> Self {
+		self.layout.refreshing = refreshing;
 		self
 	}
 }

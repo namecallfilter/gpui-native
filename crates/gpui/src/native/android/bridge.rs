@@ -393,6 +393,22 @@ pub fn native_text_click<'local>(
 	});
 }
 
+/// Tells the app that the user let go of a pull of the list `node` far enough down to refresh it
+/// when `seq` was the last batch applied.
+#[jni_mangle("io.github.namecallfilter.gpui.Bridge")]
+pub fn native_list_refresh<'local>(
+	_env: EnvUnowned<'local>, _class: JClass<'local>, seq: jint, node: jint,
+) {
+	MAIN_THREAD.with_borrow_mut(|main| {
+		let attachment = main.attached().id;
+		main.send(HostEvent::ListRefresh {
+			attachment,
+			seq: BatchSeq(seq.cast_unsigned()),
+			node: NodeId(node.cast_unsigned()),
+		});
+	});
+}
+
 fn click_source(code: jint) -> ClickSource {
 	u8::try_from(code)
 		.ok()

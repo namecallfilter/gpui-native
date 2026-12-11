@@ -301,6 +301,18 @@ fn a_list_is_scrolled_to_its_start_to_any_of_its_rows_and_to_its_end_and_reveals
 }
 
 #[test]
+fn a_pull_is_answered_of_a_list_and_of_no_other_node() {
+	apply(&mut list(10, 4), |writer| writer.list_refreshed(NodeId(0)));
+	assert_eq!(
+		try_apply(&mut list(10, 4), |writer| writer.list_refreshed(NodeId(1))),
+		Err(ApplyError::NotAList {
+			node: NodeId(1),
+			kind: NodeKind::Container,
+		})
+	);
+}
+
+#[test]
 fn a_node_whose_row_goes_is_deleted_in_the_same_batch() {
 	let let_go: [(Write, u32); 4] = [
 		(|writer| writer.list_splice(NodeId(0), 2, 4, 1, 0), 1),

@@ -1270,6 +1270,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 					val row = buffer.getInt()
 					(nodes[node] as ListView).reveal(version, row, buffer.get().toInt())
 				}
+				Wire.OpCode.LIST_REFRESHED -> (nodes[node] as ListView).refresh.refreshed()
 				Wire.OpCode.SET_TEXT -> {
 					val base = buffer.getInt()
 					val forced = buffer.get().toInt() != 0
@@ -1859,6 +1860,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			is TextInputView -> view.measure(if (widthMode == MeasureSpec.UNSPECIFIED) Float.POSITIVE_INFINITY else width)
 			else -> throw IllegalArgumentException("node $node is not measured")
 		}
+
+	/** Tells the app that the user let go of a pull of the list [node] far enough down to refresh it. */
+	internal fun pulledToRefresh(node: Int) = Bridge.nativeListRefresh(applied, node)
 
 	/** Moves the values that the scrolls of [node] move, now that it has scrolled by [dx] and [dy] pixels. */
 	internal fun scrolled(node: Int, dx: Int, dy: Int) {
@@ -3035,6 +3039,14 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun listStaggered(value: Boolean) {
 			(view as? ListView)?.stagger(value)
+		}
+
+		override fun listRefreshable(value: Boolean) {
+			(view as? ListView)?.refreshable(value)
+		}
+
+		override fun listRefreshing(value: Boolean) {
+			(view as? ListView)?.refresh?.refreshing(value)
 		}
 
 		override fun imageSource(value: String) {
