@@ -140,10 +140,13 @@ features and font fallbacks.
 - **`Element` is sealed.** Its only method is `into_any`, and app code cannot implement it. `AnyElement` has
   no methods. Compose with `RenderOnce` and views instead of writing an element.
 - **One window.** The host Activity is the window, so `open_window` returns an error once the app has one,
-  and `WindowOptions` has no fields. A new Activity's view takes the app from the view that has it, and the app
-  renders for it. The Activity that lost the app takes it back once it is started and no started Activity's view
-  has it: when the other Activity stops, as back closes it, or when the first one starts again. Of two Activities
-  started at once, as in split screen, the one whose view took the app last has it.
+  and `WindowOptions` has no fields. A process can hold several `GpuiView`s, in one Activity or in several, and the
+  app shows in one at a time: a view takes it from the view that has it at its first layout in a window, the app
+  renders for it, and the other is left empty. A view that lost the app takes it back once its Activity is started
+  and no view in a started Activity has it: when the other view's Activity stops, as back closes it, when the other
+  view leaves its window, as a fragment or a Compose destination that holds it is removed, or when its own Activity
+  starts again. Of the views that can take it back, as of two Activities started at once in split screen, the one
+  that had the app last takes it. The host keeps no view that has left its window.
 - **The window's environment:** `viewport_size` is the size of the host's view, `scale_factor` the density of
   its screen, and `appearance` is `Dark` while the system is in dark mode and `Light` otherwise, never
   vibrant. `rem_size` is always 16 px and cannot be set. The host tells the app of them as it attaches and
@@ -1203,7 +1206,9 @@ features and font fallbacks.
     and shows no view for an empty name.
   - The host calls the factory with the Activity's `Context` when it makes the element's view: when the
     element is first shown, again in each new Activity, and for a row of a list that comes back after the list
-    let go of it. A row that the list keeps while it is out of sight keeps its view, which leaves the window
+    let go of it. `GpuiActivity` is a `ComponentActivity`, so the view finds the Activity's lifecycle, saved state
+    and view models through its window, and can be a Jetpack Compose `ComposeView`, as `examples/hybrid`'s is. An
+    Activity of the app's own needs to be one too for that. A row that the list keeps while it is out of sight keeps its view, which leaves the window
     and comes back to it. An element given another name gets the view of that name's factory. The view
     belongs to the host from then on, so what the app keeps across views, such as the player of a video, it
     keeps outside of them, and a view takes it when it is attached to a window, as `examples/video` does.

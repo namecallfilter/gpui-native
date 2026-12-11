@@ -1,9 +1,11 @@
 package io.github.namecallfilter.gpui
 
 import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.media.session.MediaSession
+import android.os.Bundle
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -35,10 +37,51 @@ object GpuiHost {
 	private val streams = ConcurrentHashMap<String, (JSONObject) -> Flow<Any?>>()
 
 	/**
-	 * The parent of the work in each Activity that a view for the app was made in, until the Activity is destroyed. The
-	 * last is the one that showed the app last. It belongs to the main thread.
+	 * Each Activity that a view for the app was made in, until it is destroyed. The last is the one that showed the app
+	 * last. It belongs to the main thread.
 	 */
-	private val activities = LinkedHashMap<Activity, Job>()
+	private val activities = LinkedHashMap<Activity, ShownActivity>()
+
+	/** Whether [lifecycle] hears of the app's Activities, which it does once the host first starts. */
+	private var watchingActivities = false
+
+	/**
+	 * Follows the Activities that views for the app were made in. One callback for the process, and not one for each view,
+	 * so that a view that leaves its window is not kept until its Activity is destroyed.
+	 */
+	private val lifecycle = object : Application.ActivityLifecycleCallbacks {
+		override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
+			if (activity in activities) SavedState.app.restore(savedInstanceState?.getString(SavedState.KEY))
+		}
+
+		override fun onActivityStarted(activity: Activity) = started(activity, true)
+
+		override fun onActivityStopped(activity: Activity) = started(activity, false)
+
+		override fun onActivityResumed(activity: Activity) = resumed(activity, true)
+
+		override fun onActivityPaused(activity: Activity) = resumed(activity, false)
+
+		override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {
+			if (activity in activities) SavedState.app.kept?.let { outState.putString(SavedState.KEY, it) }
+		}
+
+		override fun onActivityDestroyed(activity: Activity) = destroyed(activity)
+
+		override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+		private fun started(activity: Activity, started: Boolean) {
+			val shown = activities[activity] ?: return
+			shown.started = started
+			GpuiView.activityStarted(activity, started)
+		}
+
+		private fun resumed(activity: Activity, resumed: Boolean) {
+			val shown = activities[activity] ?: return
+			shown.resumed = resumed
+			GpuiView.activityResumed(activity, resumed)
+		}
+	}
 
 	/**
 	 * Registers [method] as what `App::call_host` calls for a Rust `HostMethod` named [name].
@@ -76,10 +119,10 @@ object GpuiHost {
 	 * stream that lets it through fails with the Rust `HostError::NoActivity`.
 	 */
 	suspend fun <T> withActivity(block: suspend (Activity) -> T): T = withContext(Dispatchers.Main.immediate) {
-		val alive = activities.values.lastOrNull() ?: throw NoActivityException()
+		val alive = activities.values.lastOrNull()?.work ?: throw NoActivityException()
 		// A child of the Activity's job, and not of the caller's, which goes on when the Activity is destroyed. It finds the
 		// Activity rather than capture it, as a callback that outlives the work holds on to what the work captured.
-		val work = async(alive) { block(activities.entries.first { it.value === alive }.key) }
+		val work = async(alive) { block(activities.entries.first { it.value.work === alive }.key) }
 		try {
 			work.await()
 		} catch (e: CancellationException) {
@@ -165,6 +208,9 @@ object GpuiHost {
 	internal fun start(context: Context) {
 		Fonts.readAssets(context.assets)
 		SystemServices.start(context)
+		if (watchingActivities) return
+		watchingActivities = true
+		(context.applicationContext as Application).registerActivityLifecycleCallbacks(lifecycle)
 	}
 
 	internal fun method(name: String) = methods[name]
@@ -176,15 +222,31 @@ object GpuiHost {
 	 * gives its window what the app asked for.
 	 */
 	internal fun shows(activity: Activity) {
-		val alive = activities.remove(activity) ?: SupervisorJob()
-		activities[activity] = alive
+		activities[activity] = activities.remove(activity) ?: ShownActivity()
 		WindowControls.giveTo(activity)
 	}
 
 	/** Cancels the work in [activity], and lets go of it. */
 	internal fun destroyed(activity: Activity) {
-		activities.remove(activity)?.cancel()
+		activities.remove(activity)?.work?.cancel()
 	}
+
+	/** Whether [activity] is started, as the host last heard. One it has not heard of is taken to be. */
+	internal fun started(activity: Activity) = activities[activity]?.started ?: true
+
+	/** Whether [activity] is resumed, as the host last heard. One it has not heard of is taken to be paused. */
+	internal fun resumed(activity: Activity) = activities[activity]?.resumed ?: false
+}
+
+/**
+ * An Activity that a view for the app was made in. The host hears of its lifecycle from when it starts, so one that was
+ * resumed before then is taken to be paused until it is next resumed.
+ */
+private class ShownActivity {
+	/** The parent of the work in the Activity, until it is destroyed. */
+	val work: Job = SupervisorJob()
+	var started = true
+	var resumed = false
 }
 
 /**

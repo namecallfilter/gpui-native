@@ -1,6 +1,5 @@
 package io.github.namecallfilter.gpui
 
-import android.app.Activity
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
@@ -9,9 +8,13 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
 
 /**
  * Shows the app of the Rust library that the manifest names, as [GpuiView.load] says.
+ *
+ * It is a [ComponentActivity], whose lifecycle, saved state and view models a view that the app's Android code makes for
+ * a `native_view` finds through the window, as a Jetpack Compose `ComposeView` does.
  *
  * In an app that is debuggable or profileable from the shell, the boolean extra [PERFORMANCE_OVERLAY] of the intent
  * that starts it, or of a new intent to it, shows or hides [GpuiView.performanceOverlay]:
@@ -21,7 +24,7 @@ import android.view.WindowManager
  *     --ez io.github.namecallfilter.gpui.PERFORMANCE_OVERLAY true
  * ```
  */
-open class GpuiActivity : Activity() {
+open class GpuiActivity : ComponentActivity() {
 	private lateinit var view: GpuiView
 
 	override fun onCreate(savedInstanceState: Bundle?) {
