@@ -79,7 +79,7 @@ jobs:
               '## How to revert',
             ].filter(heading => !lines.includes(heading));
             if (missing.length > 0) {
-              errors.push(`PR description is missing required sections: ${missing.map(h => `"${h}"`).join(', ')}. Copy .github/PULL_REQUEST_TEMPLATE.md into the PR body and fill in every section.`);
+              errors.push(`PR description is missing required sections: ${missing.map(h => `"${h}"`).join(', ')}. Copy .github/pull_request_template.md into the PR body and fill in every section.`);
             }
             const riskStart = lines.indexOf('## Risk Tier');
             if (riskStart !== -1) {
@@ -87,7 +87,7 @@ jobs:
               const riskEnd = rest.findIndex(line => line.startsWith('## '));
               const riskLines = riskEnd === -1 ? rest : rest.slice(0, riskEnd);
               if (!riskLines.some(line => /^[-*] \[[xX]\] \**(Low|Medium|High)\b/.test(line))) {
-                errors.push('"## Risk Tier" has no checked box. Mark Low, Medium, or High with "- [x]" as in .github/PULL_REQUEST_TEMPLATE.md.');
+                errors.push('"## Risk Tier" has no checked box. Mark Low, Medium, or High with "- [x]" as in .github/pull_request_template.md.');
               }
             }
             if (errors.length > 0) {
