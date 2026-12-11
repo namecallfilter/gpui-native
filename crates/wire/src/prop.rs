@@ -556,6 +556,10 @@ props! {
 	/// the middle of a section wants its header as well, and is given a node for it with them.
 	/// Only a vertical list that is not staggered reads it.
 	ListStickyHeaders = 622 => RowIndices<'text> = RowIndices::NONE,
+	/// Whether a list is a pager: each of its rows is laid out in the list's size and has the
+	/// list's length along it to itself, and a swipe or a fling settles the list with one row
+	/// filling it. Only a list in one lane with no sticky headers reads it.
+	ListPaged = 623 => bool = false,
 }
 
 pub(crate) const END: u16 = 0;

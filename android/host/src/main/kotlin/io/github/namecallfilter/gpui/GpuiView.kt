@@ -3030,6 +3030,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			(view as? ListView)?.stick(value)
 		}
 
+		override fun listPaged(value: Boolean) {
+			(view as? ListView)?.page(value)
+		}
+
 		override fun imageSource(value: String) {
 			(view as? ImageNodeView)?.source(value)
 		}

@@ -13,6 +13,7 @@ import android.widget.EdgeEffect
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import kotlin.math.max
@@ -113,6 +114,15 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	 * while the header's own slot is not laid out there or past it. The layout manager lays the rows out without it.
 	 */
 	private var pinned: RowView? = null
+
+	/** Settles a pager with one row filling it once it is let go of or flung. */
+	private val pages = PagerSnapHelper()
+
+	/** Whether the list is a pager, each of whose rows is as long as the list. */
+	private var paged = false
+
+	/** The length along the list of each of its rows if it is a pager, which is the list's own. */
+	val pageLength: Int? get() = if (!paged) null else if (horizontal) width else height
 
 	/** Gives a vertical list that the user can pull to refresh the edge effect of [refresh] at its top. */
 	private val edges = object : EdgeEffectFactory() {
@@ -290,6 +300,14 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	fun stick(headers: IntArray) {
 		this.headers = headers
 		releaseUnwanted()
+		requestLayout()
+	}
+
+	/** Has the list settle with one row filling it if [paged], each row as long as the list. */
+	fun page(paged: Boolean) {
+		if (this.paged == paged) return
+		this.paged = paged
+		pages.attachToRecyclerView(if (paged) this else null)
 		requestLayout()
 	}
 
@@ -560,6 +578,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	/** How long [row] is along the list: as long as its node lays out, or a blank is until it has one. */
 	private fun lengthOf(row: Int): Int {
+		pageLength?.let { return it }
 		val node = rows[row] as NodeView? ?: return blankLength()
 		return host.layoutRow(node.node, (if (horizontal) height else width) / lanes)
 	}
@@ -691,6 +710,14 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		if (childCount == 0) return 0f
 		val first = rowLayout.findViewByPosition(0) ?: return Float.MAX_VALUE
 		return max(-startOf(first), 0) / resources.displayMetrics.density
+	}
+
+	override fun stopScroll() {
+		super.stopScroll()
+		// A pager's `PagerSnapHelper` starts to settle it as `stopScroll` has it go idle, and `stopScroll` then cuts that
+		// short and leaves it settling, so the next touch would only stop it. The helper has seen no scroll since, so it
+		// leaves the pager idle the second time.
+		if (scrollState != SCROLL_STATE_IDLE) super.stopScroll()
 	}
 
 	override fun onScrollStateChanged(state: Int) {
@@ -831,7 +858,7 @@ internal class RowView(context: Context, private val list: ListView, private val
 		val laidOut = if (row == null) list.blankLength() else host.layoutRow((row as NodeView).node, across)
 		// `GridLayoutManager` measures the slots of a line of lanes again, each as long as the longest of them, and the
 		// row stays at the start of its slot.
-		val along = if (MeasureSpec.getMode(alongSpec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(alongSpec) else laidOut
+		val along = list.pageLength ?: if (MeasureSpec.getMode(alongSpec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(alongSpec) else laidOut
 		if (horizontal) setMeasuredDimension(along, across) else setMeasuredDimension(across, along)
 	}
 

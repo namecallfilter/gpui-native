@@ -29,6 +29,10 @@ const NO_BATCHES: [[&str; 0]; 0] = [];
 
 /// Shows a list that is node 1 unless it is hidden, and keeps the rows that the list was asked
 /// to render.
+#[expect(
+	clippy::struct_excessive_bools,
+	reason = "each is a way to render the list that a test turns on"
+)]
 struct Feed {
 	hidden: bool,
 	rows: usize,
@@ -36,6 +40,7 @@ struct Feed {
 	horizontal: bool,
 	lanes: u16,
 	staggered: bool,
+	paged: bool,
 	sticky: Vec<usize>,
 	handle: UniformListScrollHandle,
 	label: &'static str,
@@ -56,6 +61,7 @@ impl Render for Feed {
 			.when(self.horizontal, ListElement::horizontal)
 			.lanes(self.lanes)
 			.when(self.staggered, ListElement::staggered)
+			.when(self.paged, ListElement::paged)
 			.sticky_headers(self.sticky.iter().copied())
 			.track_scroll(self.handle.clone());
 		div().children((!self.hidden).then_some(list))
@@ -97,6 +103,7 @@ fn open(
 			horizontal: false,
 			lanes: 1,
 			staggered: false,
+			paged: false,
 			sticky: Vec::new(),
 			handle: UniformListScrollHandle::new(),
 			label: "row",
@@ -209,6 +216,53 @@ fn a_staggered_list_tells_the_host_to_stagger_its_lanes() {
 	assert_eq!(batches(&mut app), [[
 		"SetProps { node: NodeId(1), props: [Set(ListLanes(2)), Set(ListStaggered(true))] }",
 	]]);
+}
+
+#[test]
+fn a_pager_tells_the_host_to_lay_each_row_out_at_the_size_of_the_list() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 0, texts);
+	app.take_batches();
+
+	change(&mut app, &feed, |feed| feed.paged = true);
+
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(ListPaged(true))] }",
+	]]);
+}
+
+#[test]
+fn a_new_pager_is_given_twice_the_one_row_that_fills_it() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 0, texts);
+	change(&mut app, &feed, |feed| feed.paged = true);
+	asked_for(&mut app, &feed);
+
+	change(&mut app, &feed, |feed| feed.rows = 100);
+
+	assert_eq!(asked_for(&mut app, &feed), ["0..2"]);
+}
+
+#[test]
+#[should_panic = "a pager is in one lane and has no sticky headers"]
+fn a_pager_in_lanes_panics() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	change(&mut app, &feed, |feed| {
+		feed.paged = true;
+		feed.lanes = 2;
+	});
+}
+
+#[test]
+#[should_panic = "a pager is in one lane and has no sticky headers"]
+fn a_pager_with_sticky_headers_panics() {
+	let mut app = TestApp::new();
+	let feed = open(&mut app, 100, texts);
+	change(&mut app, &feed, |feed| {
+		feed.paged = true;
+		feed.sticky = vec![0];
+	});
 }
 
 #[test]

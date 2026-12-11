@@ -5,8 +5,8 @@ use crate::{App, Pixels, Window};
 
 /// What this engine adds to [`list`](crate::list) and [`uniform_list`](crate::uniform_list): which
 /// way the list lays its items out, in how many lanes, how long a blank is that the list shows for
-/// an item whose views have yet to come, whether the user can pull it to refresh it, and which
-/// items head its sections.
+/// an item whose views have yet to come, whether the user can pull it to refresh it, which items
+/// head its sections, and whether it is a pager.
 pub trait ListElement: Sealed {
 	/// Have the list show a blank `height` tall, or `height` wide if the list is
 	/// [horizontal](Self::horizontal), for each item whose views have yet to come, until it has
@@ -85,6 +85,20 @@ pub trait ListElement: Sealed {
 	/// sticky headers and is [horizontal](Self::horizontal) or [staggered](Self::staggered).
 	#[must_use]
 	fn sticky_headers(self, items: impl IntoIterator<Item = usize>) -> Self;
+
+	/// Make the list a pager: each item is laid out in the size of the list, which its style can
+	/// take with `size_full`, and has the list's length along it to itself, at its start, however
+	/// long the item is. A swipe or a fling settles the list with one item filling it. A
+	/// fling goes on to the next or the previous item, the way the finger went, and a swipe that
+	/// is let go of slowly settles on the item that fills more of the list. The host settles the
+	/// list as it scrolls it, whether or not the app's thread is busy.
+	///
+	/// # Panics
+	///
+	/// When the list is rendered, panics if it is a pager and is in more than one
+	/// [lane](Self::lanes) or has [sticky headers](Self::sticky_headers).
+	#[must_use]
+	fn paged(self) -> Self;
 }
 
 /// What an [`on_refresh`](ListElement::on_refresh) listener is told of a pull that refreshes a
@@ -92,8 +106,8 @@ pub trait ListElement: Sealed {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RefreshEvent;
 
-/// How a list lays its items out, whether it shows that it refreshes and which items head its
-/// sections, as its [`ListElement`] methods set it.
+/// How a list lays its items out, whether it shows that it refreshes, which items head its
+/// sections and whether it is a pager, as its [`ListElement`] methods set it.
 #[derive(Debug, Clone)]
 pub(crate) struct ListLayout {
 	/// The length along the list of a blank item until the list has laid out an item, if not
@@ -104,6 +118,7 @@ pub(crate) struct ListLayout {
 	pub(crate) staggered: bool,
 	pub(crate) refreshing: bool,
 	pub(crate) sticky_headers: wire::RowIndicesBuf,
+	pub(crate) paged: bool,
 }
 
 impl ListLayout {
@@ -148,6 +163,7 @@ impl Default for ListLayout {
 			staggered: false,
 			refreshing: false,
 			sticky_headers: wire::RowIndicesBuf::default(),
+			paged: false,
 		}
 	}
 }

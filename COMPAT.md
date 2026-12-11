@@ -1076,6 +1076,17 @@ features and font fallbacks.
   all of its lanes. A horizontal or staggered list with sticky headers panics when it is rendered, and so do
   headers that are not in ascending order.
 
+  Pagers are this engine's own as well. `ListElement::paged` makes a list, vertical or `horizontal`, a pager:
+  each item is laid out in the list's size, which its style can take with `size_full`, and has the list's
+  length to itself, at its start, however long it is. A swipe or a fling that the user lets go of settles
+  the list with one item filling it, as Android's `PagerSnapHelper` settles it: a
+  fling goes on to the next item or back to the one before, and a slow swipe settles on the item that fills
+  more of the list. The host settles it on Android's UI thread, so a swipe settles while the app's thread is
+  busy. The page in sight is the start of the `visible_range` that the list's `ListState` tells its scroll
+  handler. `scroll_to`, `scroll_to_reveal_item` and `scroll_to_item` move a pager at once, with no animation,
+  and there is no event of its own for a new page. A pager in more than one lane or with sticky headers
+  panics when it is rendered.
+
   `list` takes its items from a `ListState`, and its function renders one item. A `splice` takes the views of
   the items it replaces and leaves those of the items around it. The view that renders the list is rendered
   again at the end of the turn that spliced the state, whether or not it was notified. New items that come

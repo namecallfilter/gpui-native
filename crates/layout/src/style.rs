@@ -24,6 +24,8 @@ pub(crate) enum Effect {
 	BorderOverlay(bool),
 	/// The prop says which way a list lays its rows out.
 	ListAxis(wire::Axis),
+	/// The prop says whether a list lays each of its rows out at the list's size.
+	ListPaged(bool),
 }
 
 /// Sets `prop` in `style` if it is a layout prop, and says which kind of prop it is.
@@ -103,6 +105,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		Prop::AvoidKeyboard(avoids) => return Effect::Keyboard(avoids),
 		Prop::BorderOverlay(overlays) => return Effect::BorderOverlay(overlays),
 		Prop::ListAxis(axis) => return Effect::ListAxis(axis),
+		Prop::ListPaged(paged) => return Effect::ListPaged(paged),
 		Prop::Background(_)
 		| Prop::BackgroundGradient(_)
 		| Prop::ClipShape(_)

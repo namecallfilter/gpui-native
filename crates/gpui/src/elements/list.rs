@@ -112,6 +112,11 @@ impl ListElement for List {
 		self.layout.stick(items);
 		self
 	}
+
+	fn paged(mut self) -> Self {
+		self.layout.paged = true;
+		self
+	}
 }
 
 impl Element for List {

@@ -110,6 +110,38 @@ fn a_row_of_a_horizontal_list_is_laid_out_in_the_height_it_is_given_and_takes_it
 }
 
 #[test]
+fn a_row_of_a_pager_can_take_the_size_of_the_list_either_way_it_lays_its_rows_out() {
+	let mut tree = list(100, 0);
+	let page = [
+		Prop::Width(Length::Fraction(1.)),
+		Prop::Height(Length::Fraction(1.)),
+	];
+	apply(&mut tree, |writer| {
+		set(writer, 0, [Prop::ListPaged(true)]);
+		set(writer, 1, page);
+	});
+	tree.compute(SCREEN, no_text);
+
+	tree.compute_row(NodeId(1), 400., no_text);
+	assert_eq!(
+		frames(&tree),
+		[[0., 0., 400., 800.]],
+		"a page of a vertical pager takes the list's height"
+	);
+
+	apply(&mut tree, |writer| {
+		set(writer, 0, [Prop::ListAxis(Axis::Horizontal)]);
+	});
+	tree.compute(SCREEN, no_text);
+	tree.compute_row(NodeId(1), 800., no_text);
+	assert_eq!(
+		frames(&tree),
+		[[0., 0., 400., 800.]],
+		"a page of a horizontal pager takes the list's width"
+	);
+}
+
+#[test]
 fn a_row_that_is_not_displayed_or_that_its_margins_outweigh_takes_no_room_in_the_list() {
 	let mut tree = list(100, 0);
 	apply(&mut tree, |writer| {

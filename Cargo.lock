@@ -897,6 +897,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pager"
+version = "0.0.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-wire",
+]
+
+[[package]]
 name = "palette"
 version = "0.0.0"
 dependencies = [
