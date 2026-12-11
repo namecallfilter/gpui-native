@@ -16,7 +16,9 @@
 
 //! The shapes between two polygons.
 
-use gpui::{Bounds, PathBuilder, Pixels};
+use std::iter;
+
+use gpui::{Bounds, PathBuilder, Pixels, Point, point};
 
 use super::cubic::Cubic;
 use super::feature_mapping::feature_mapper;
@@ -86,6 +88,35 @@ impl Morph {
 	/// shape in particular.
 	pub fn add_to(&self, progress: f32, builder: &mut PathBuilder, bounds: Bounds<Pixels>) {
 		add_outline(self.as_cubics(progress), builder, bounds);
+	}
+
+	/// Adds the outline at `progress` to `builder` twice over, the second time from where the
+	/// first ends, as one open shape, turned around the middle of the square from (0, 0) to (1, 1)
+	/// so that it starts straight above it, as Compose's `toPath` does, with each of its points
+	/// then put where `at` says. A stroke trimmed to a part of it can start anywhere along the
+	/// outline and go on past where the outline starts.
+	pub(crate) fn add_twice_to(
+		&self, progress: f32, builder: &mut PathBuilder, at: impl Fn(Point<f32>) -> Point<Pixels>,
+	) {
+		let mut cubics = self.as_cubics(progress).chain(self.as_cubics(progress));
+		let Some(first) = cubics.next() else {
+			return;
+		};
+		let middle = point(0.5, 0.5);
+		let start = first.anchor0 - middle;
+		let (sin, cos) = (-start.x.atan2(-start.y)).sin_cos();
+		let at = |vertex: Point<f32>| {
+			let from_middle = vertex - middle;
+			at(middle
+				+ point(
+					from_middle.x * cos - from_middle.y * sin,
+					from_middle.x * sin + from_middle.y * cos,
+				))
+		};
+		builder.move_to(at(first.anchor0));
+		for cubic in iter::once(first).chain(cubics) {
+			builder.cubic_bezier_to(at(cubic.anchor1), at(cubic.control0), at(cubic.control1));
+		}
 	}
 
 	/// The outline at `progress`, whose last curve ends exactly where the first starts.

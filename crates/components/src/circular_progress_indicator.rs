@@ -25,9 +25,9 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Bounds, Div, ElementId, Entity, LineCap, Path, PathBuilder, PathStyle, Pixels, ReadGlobal,
-	Refineable, Rgba, SharedString, Stateful, StrokeOptions, StyleRefinement, Window, canvas, div,
-	point, px,
+	App, Bounds, Context, Div, ElementId, Entity, LineCap, Path, PathBuilder, PathStyle, Pixels,
+	ReadGlobal, Refineable, Rgba, SharedString, Stateful, StrokeOptions, StyleRefinement, Window,
+	canvas, div, point, px,
 };
 
 use crate::{Theme, progress};
@@ -137,9 +137,7 @@ impl RenderOnce for CircularProgressIndicator {
 			progress::told(accessibility, self.label, self.progress)
 		});
 		let Some(progress) = self.progress else {
-			let turning = window.use_keyed_state(self.id, cx, |_, cx| {
-				Turning(cx.new(|cx| DrivenValue::looping(PERIOD, Repeat::Restart, cx)))
-			});
+			let turning = window.use_keyed_state(self.id, cx, |_, cx| Turning(cx.new(turning)));
 			return indeterminate(root, &turning.read(cx).0, indicator);
 		};
 		determinate(root, progress, indicator, track)
@@ -172,25 +170,40 @@ fn determinate(root: Stateful<Div>, progress: f32, indicator: Rgba, track: Rgba)
 	)
 }
 
+/// A value that turns an indeterminate indicator and grows and shrinks it, which the host runs
+/// over and over.
+pub(crate) fn turning(cx: &mut Context<DrivenValue>) -> DrivenValue {
+	DrivenValue::looping(PERIOD, Repeat::Restart, cx)
+}
+
+/// How much of the way around an indeterminate indicator goes as [`turning`]'s value grows and
+/// shrinks it.
+pub(crate) fn sweeps() -> DrawingStops<f32> {
+	DrawingStops::new((0., LEAST_SWEEP), (0.5, MOST_SWEEP), CubicBezier::LINEAR)
+		.then((1., LEAST_SWEEP), SHRINKING)
+}
+
+/// How [`turning`]'s value turns an indeterminate indicator that starts at its top. Compose's
+/// starts at the right of the circle, a quarter turn on from the top.
+pub(crate) fn turns() -> Bound {
+	Bound::rotate(TURNS.map(|(at, degrees)| (at, degrees + 90.)))
+}
+
 /// `root` with a canvas that strokes in `indicator` as much of the way around its circle as
 /// `turning` has it grown, turned as `turning` has it.
 fn indeterminate(
 	root: Stateful<Div>, turning: &Entity<DrivenValue>, indicator: Rgba,
 ) -> Stateful<Div> {
-	let sweeps = DrawingStops::new((0., LEAST_SWEEP), (0.5, MOST_SWEEP), CubicBezier::LINEAR)
-		.then((1., LEAST_SWEEP), SHRINKING);
 	let canvas = driven_canvas(
 		turning,
-		|_| sweeps,
+		|_| sweeps(),
 		|_, end, _, _| *end.stop,
 		move |bounds, sweep, window, _| window.paint_path(arc(bounds, 0., sweep), indicator),
 	);
-	// Compose's indicator starts at the right of the circle, a quarter turn on from the top.
-	let turns = TURNS.map(|(at, degrees)| (at, degrees + 90.));
 	root.child(
 		div()
 			.size_full()
-			.bind(turning, Bound::rotate(turns))
+			.bind(turning, turns())
 			.child(canvas.size_full()),
 	)
 }

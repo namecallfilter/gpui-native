@@ -73,13 +73,17 @@ internal fun inBaseline(
  * What each canvas of the chosen set draws, once there are [count] of them, each laid out and drawn over the middle of
  * the dp [x] dp in from its left and [y] dp in from its top. It reads them [now], as [choose] does.
  */
-internal fun awaitDrawn(count: Int, x: Int, y: Int = x): List<Drawn> {
+internal fun awaitDrawn(count: Int, x: Int, y: Int = x): List<Drawn> =
+	awaitDrawn(count) { Color.alpha(it.at(x, y)) == 0xff }
+
+/** What each canvas of the chosen set draws, once there are [count] of them, each laid out and [drawn]. */
+internal fun awaitDrawn(count: Int, drawn: (Drawn) -> Boolean): List<Drawn> {
 	val deadline = SystemClock.uptimeMillis() + 10_000
 	while (true) {
-		val drawn = now { activity ->
+		val shown = now { activity ->
 			canvases(activity).takeIf { it.size == count && it.all { canvas -> canvas.isLaidOut } }?.map(::Drawn)
 		}
-		if (drawn != null && drawn.all { Color.alpha(it.at(x, y)) == 0xff }) return drawn
+		if (shown != null && shown.all(drawn)) return shown
 		check(SystemClock.uptimeMillis() < deadline) { "the gallery does not draw its $count canvases" }
 		SystemClock.sleep(50)
 	}
