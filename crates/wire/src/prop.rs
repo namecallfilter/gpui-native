@@ -140,7 +140,8 @@ props! {
 	/// ellipsis where it is cut. Such a text has one line, unless it is broken into lines and
 	/// `LineClamp` gives it more.
 	TextEllipsis = 25 => bool = false,
-	/// How many lines of a text are shown, if not all of them.
+	/// How many lines of a text are shown, if not all of them. A text input of several lines
+	/// grows with its text to that many, and scrolls its text past them.
 	LineClamp = 26 => Option<u32> = None,
 	Underline = 27 => bool = false,
 	Strikethrough = 28 => bool = false,

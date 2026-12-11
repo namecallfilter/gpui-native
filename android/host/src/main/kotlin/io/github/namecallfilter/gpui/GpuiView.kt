@@ -1274,7 +1274,9 @@ class GpuiView(context: Context) : ViewGroup(context) {
 				Wire.OpCode.SET_TEXT -> {
 					val base = buffer.getInt()
 					val forced = buffer.get().toInt() != 0
-					(nodes[node] as TextInputView).set(base, forced, Wire.readString(buffer))
+					val text = Wire.readString(buffer)
+					val selection = if (buffer.get().toInt() != 0) Wire.readTextRange(buffer) else null
+					(nodes[node] as TextInputView).set(base, forced, text, selection)
 				}
 				// The id of a value op is the value's.
 				Wire.OpCode.CREATE_VALUE -> drivenValues.create(node, buffer)
@@ -1917,12 +1919,16 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 	/**
 	 * Tells the app that the user edited the text of the text input [node] to [text], whose revision
-	 * is [revision], and lays the nodes out again.
+	 * is [revision], with [start] to [end] selected, and lays the nodes out again.
 	 */
-	internal fun textEdited(node: Int, revision: Int, text: String) {
-		Bridge.nativeTextChanged(applied, node, revision, text)
+	internal fun textEdited(node: Int, revision: Int, text: String, start: Int, end: Int) {
+		Bridge.nativeTextChanged(applied, node, revision, text, start, end)
 		requestLayout()
 	}
+
+	/** Tells the app that the user selected [start] to [end] of the text of the text input [node], whose revision is [revision]. */
+	internal fun textSelected(node: Int, revision: Int, start: Int, end: Int) =
+		Bridge.nativeSelectionChanged(applied, node, revision, start, end)
 
 	/** Tells the app that the user submitted [text], whose revision is [revision], in the text input [node]. */
 	internal fun textSubmitted(node: Int, revision: Int, text: String) = Bridge.nativeSubmit(applied, node, revision, text)
@@ -2830,7 +2836,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun lineClamp(value: Int?) {
-			(view as? TextNodeView)?.lineClamp(value)
+			when (val view = view) {
+				is TextNodeView -> view.lineClamp(value)
+				is TextInputView -> view.lineClamp(value)
+			}
 		}
 
 		override fun underline(value: Boolean) {

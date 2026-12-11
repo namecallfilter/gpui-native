@@ -99,9 +99,10 @@ impl EventQueue {
 
 	/// `message`, unless it reports a [`State`] that other reports of the same state follow at
 	/// once: then the last of them. An app that is behind is told where the pointer or a
-	/// scrolled node is, which rows of a list are wanted, what a text input has, the frame a node
-	/// is laid out in, the size a canvas is laid out at, the host's environment and where a driven
-	/// value is, and not each place, row, text, frame, size, environment or number that has been.
+	/// scrolled node is, which rows of a list are wanted, what a text input has and what of it is
+	/// selected, the frame a node is laid out in, the size a canvas is laid out at, the host's
+	/// environment and where a driven value is, and not each place, row, text, selection, frame,
+	/// size, environment or number that has been.
 	/// No other message is ever skipped.
 	fn latest(&mut self, mut message: Message) -> Message {
 		while let Some(state) = State::reported_by(&message) {
@@ -137,6 +138,8 @@ enum State {
 	ListScroll(AttachmentId, NodeId),
 	/// The text of a text input.
 	Text(AttachmentId, NodeId),
+	/// What is selected of the text of a text input that the user does not change.
+	Selection(AttachmentId, NodeId),
 	/// The frame a node is laid out in.
 	Layout(AttachmentId, NodeId),
 	/// The size a canvas is laid out at.
@@ -166,6 +169,9 @@ impl State {
 			Message::Host(HostEvent::TextChanged {
 				attachment, node, ..
 			}) => Some(Self::Text(attachment, node)),
+			Message::Host(HostEvent::SelectionChanged {
+				attachment, node, ..
+			}) => Some(Self::Selection(attachment, node)),
 			Message::Host(HostEvent::Layout {
 				attachment, node, ..
 			}) => Some(Self::Layout(attachment, node)),

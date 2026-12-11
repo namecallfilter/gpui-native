@@ -13,7 +13,7 @@ use crate::key_dispatch::OfferedKey;
 use crate::native::attachment::Attachment;
 use crate::native::{
 	ActivityState, AttachmentId, BackEvent, BatchSeq, ClickSource, DoubleTapEvent, Host, HostEvent,
-	LongPressEvent, NodeId, TextReport, TraceSection, app_method,
+	LongPressEvent, NodeId, TextChange, TextReport, TraceSection, app_method,
 };
 use crate::tree::ListScrolled;
 use crate::{App, AssetSource, Bounds, ForegroundExecutor, TextSystem, point, px, size};
@@ -340,12 +340,29 @@ impl Engine {
 				node,
 				revision,
 				text,
+				selection,
 			} => {
 				let report = TextReport {
 					seq,
 					revision,
-					text,
-					submitted: false,
+					change: TextChange::Edited {
+						text,
+						selection: selection.into(),
+					},
+				};
+				self.told_by(attachment, |app| app.text_reported(node, report));
+			}
+			HostEvent::SelectionChanged {
+				attachment,
+				seq,
+				node,
+				revision,
+				selection,
+			} => {
+				let report = TextReport {
+					seq,
+					revision,
+					change: TextChange::Selected(selection.into()),
 				};
 				self.told_by(attachment, |app| app.text_reported(node, report));
 			}
@@ -359,8 +376,7 @@ impl Engine {
 				let report = TextReport {
 					seq,
 					revision,
-					text,
-					submitted: true,
+					change: TextChange::Submitted(text),
 				};
 				self.told_by(attachment, |app| app.text_reported(node, report));
 			}

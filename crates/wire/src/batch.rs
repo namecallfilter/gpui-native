@@ -5,6 +5,7 @@ use crate::decode_error::{DecodeError, DecodeErrorKind};
 use crate::prop::Props;
 use crate::reader::Reader;
 use crate::system_bar_icons::SystemBarIcons;
+use crate::text_runs::TextRange;
 use crate::timing::Timing;
 use crate::value::{RevealAt, wire_enum};
 use crate::value_source::ValueSource;
@@ -269,13 +270,15 @@ pub enum Op<'batch> {
 		node: NodeId,
 	},
 	/// Gives the text input the text `text`, unless the text's revision on the host is not
-	/// `base` and the set is not `forced`. The text's revision is `base` once it is set. A
-	/// command, like `Focus`.
+	/// `base` and the set is not `forced`. The text's revision is `base` once it is set. Then
+	/// `selection` is selected of the text, or, with none, the cursor goes to the end of a text
+	/// that the set changed. A command, like `Focus`.
 	SetText {
 		node: NodeId,
 		base: u32,
 		forced: bool,
 		text: &'batch str,
+		selection: Option<TextRange>,
 	},
 	/// Has the node, which the batch creates, start its props that `from` gives values from those,
 	/// and move to its own as its transitions move them: its entrance. Each is a prop that is drawn
@@ -400,6 +403,7 @@ impl<'batch> Op<'batch> {
 				base: reader.u32()?,
 				forced: bool::read(reader)?,
 				text: reader.str()?,
+				selection: Option::read(reader)?,
 			},
 			OpCode::Enter => Self::Enter {
 				node,

@@ -1,10 +1,11 @@
 //! A gpui-native app with text inputs: a message that the keyboard's send key sends and clears, a
-//! password whose action key moves on to the notes, notes of several lines, and at the bottom, above
-//! the keyboard while it is up, a button that focuses the message and one that starts over, whatever
-//! the user has typed. A line counts the edits of the message that the app heard. The lines of text
-//! and the inputs scroll where they do not fit above the buttons. An input lightens while it has
-//! focus out of touch mode, as after a key. The message's input is outlined in red while the message
-//! is too long.
+//! password whose action key moves on to the notes, notes that grow to four lines and scroll past
+//! them, and at the bottom, above the keyboard while it is up, a button that focuses the message,
+//! one that puts a smiley in the place of what is selected of the message, and one that starts
+//! over, whatever the user has typed. A line counts the edits of the message that the app heard.
+//! The lines of text and the inputs scroll where they do not fit above the buttons. An input
+//! lightens while it has focus out of touch mode, as after a key. The message's input is outlined
+//! in red while the message is too long.
 
 use gpui::native::{
 	ImeAction, InputType, KeyboardAvoidingElement, SafeAreaElement, TextInputEvent, TextInputState,
@@ -27,6 +28,9 @@ gpui::native::android_entry!(main);
 /// The most characters a message has before its input is outlined as too long.
 const MESSAGE_LIMIT: usize = 20;
 
+/// What the insert button puts in the place of what is selected of the message.
+const SMILEY: &str = ":)";
+
 /// The app's one screen.
 pub struct Form {
 	message: Entity<TextInputState>,
@@ -46,6 +50,16 @@ impl Render for Form {
 		let notes = self.notes.read(cx).text().lines().count();
 		let focus_message = cx.listener(|form: &mut Self, _: &ClickEvent, window, cx| {
 			form.message.read(cx).focus_handle().focus(window);
+		});
+		let insert_smiley = cx.listener(|form: &mut Self, _: &ClickEvent, _, cx| {
+			form.message.update(cx, |message, cx| {
+				let selected = message.selection();
+				let cursor = selected.start + SMILEY.len();
+				let mut text = message.text().to_string();
+				text.replace_range(selected, SMILEY);
+				message.set_text(text, cx);
+				message.set_selection(cursor..cursor, cx);
+			});
 		});
 		let start_over = cx.listener(|form: &mut Self, _: &ClickEvent, window, cx| {
 			for input in [&form.message, &form.password, &form.notes] {
@@ -107,6 +121,7 @@ impl Render for Form {
 						text_input(&self.notes)
 							.hint("Notes")
 							.multi_line()
+							.max_lines(4)
 							.mt_2()
 							.p_2()
 							.bg(rgb(0x2b_2d31))
@@ -117,6 +132,11 @@ impl Render for Form {
 				button("focus-message", "Focus message")
 					.mt_4()
 					.on_click(focus_message),
+			)
+			.child(
+				button("insert-smiley", "Insert :)")
+					.mt_2()
+					.on_click(insert_smiley),
 			)
 			.child(
 				button("start-over", "Start over")

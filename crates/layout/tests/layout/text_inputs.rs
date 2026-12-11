@@ -50,7 +50,7 @@ fn a_text_input_is_measured_again_once_its_text_is_set_or_edited() {
 	tree.compute(SCREEN, text(10.));
 
 	apply(&mut tree, |writer| {
-		writer.set_text(NodeId(1), 0, false, "longer");
+		writer.set_text(NodeId(1), 0, false, "longer", None);
 	});
 	tree.compute(SCREEN, text(20.));
 	assert_eq!(
@@ -82,7 +82,9 @@ fn a_text_input_is_measured_again_once_its_hint_lines_or_input_type_change() {
 #[test]
 fn only_a_text_input_is_given_a_text_to_edit_and_it_has_no_children() {
 	let mut tree = input();
-	let refused = try_apply(&mut tree, |writer| writer.set_text(NodeId(0), 0, true, ""));
+	let refused = try_apply(&mut tree, |writer| {
+		writer.set_text(NodeId(0), 0, true, "", None);
+	});
 	assert_eq!(
 		refused,
 		Err(ApplyError::NotATextInput {

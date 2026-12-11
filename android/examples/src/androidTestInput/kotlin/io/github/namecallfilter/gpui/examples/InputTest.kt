@@ -123,6 +123,48 @@ class InputTest {
 	}
 
 	@Test
+	fun theNotesGrowWithTheirLinesToFourAndScrollPastThem() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			val padding = onActivity(scenario) { (8 * it.resources.displayMetrics.density).roundToInt() }
+			type(scenario, NOTES, "1\n2\n3\n4")
+			texts(scenario, { inputs(it).size == INPUTS }) { texts ->
+				texts.size == TEXTS &&
+					texts[3].text == "Notes: 4 lines" &&
+					texts[STATUS + 2].bounds.height() == 4 * texts[1].bounds.height() + 2 * padding
+			}
+
+			// The notes keep the height of four lines, and scroll to the cursor on the last.
+			type(scenario, NOTES, "\n5\n6")
+			texts(scenario, { inputs(it).size == INPUTS && inputs(it)[NOTES].scrollY > 0 }) { texts ->
+				texts.size == TEXTS &&
+					texts[3].text == "Notes: 6 lines" &&
+					texts[STATUS + 2].bounds.height() == 4 * texts[1].bounds.height() + 2 * padding
+			}
+		}
+	}
+
+	@Test
+	fun insertingPutsASmileyInThePlaceOfWhatTheUserSelectedAndTheCursorAfterIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario, MESSAGE)
+			type(scenario, MESSAGE, "hello")
+			status(scenario, "Message: hello")
+
+			// The host tells the app of the selection before it tells of the click.
+			scenario.onActivity {
+				inputs(it)[MESSAGE].setSelection(1, 3)
+				click(it, "Insert :)")
+			}
+			status(scenario, "Message: h:)lo") {
+				val message = inputs(it)[MESSAGE]
+				message.text.toString() == "h:)lo" && message.selectionStart == 3 && message.selectionEnd == 3
+			}
+		}
+	}
+
+	@Test
 	fun anInputShowsItsFocusOnlyOutOfTouchMode() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			startOver(scenario)
@@ -541,6 +583,6 @@ class InputTest {
 		const val LONG = "A message that is much too long to fit on one line of the narrowest of screens"
 
 		/** The lines of status, the inputs, which show their text or their hint, and the buttons. */
-		const val TEXTS = 10
+		const val TEXTS = 11
 	}
 }

@@ -150,7 +150,7 @@ pub use test_app::TestApp;
 pub use text_input::{
 	AutofillHint, ImeAction, InputType, TextInput, TextInputEvent, TextInputState, text_input,
 };
-pub(crate) use text_input::{InputNode, TextReport};
+pub(crate) use text_input::{InputNode, TextChange, TextReport};
 pub use touch_target::TouchTargetElement;
 pub(crate) use trace_section::TraceSection;
 pub(crate) use transition::seal::Transitioned;
