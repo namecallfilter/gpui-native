@@ -119,7 +119,7 @@ the components crate.
 - `cx.background_spawn(future)` runs a `Send` future on the background executor. That is a pool with one thread per
   core, plus one thread for timers. Use it for CPU work and await the `Task` it returns from `cx.spawn`.
 - Dropping a `Task` cancels it. Keep it in a field, or `detach()` / `detach_and_log_err(cx)` it.
-- Don't block the pool or the app thread on I/O.
+- Don't block the pool or the app thread on I/O. [networking.md](networking.md) shows how to run Tokio beside the engine.
 
 ## Lists
 
@@ -373,5 +373,5 @@ with UI Automator's `By.res("add-one")` or `View.findViewWithTag("add-one")`. Th
 A Rust panic on any thread is logged, passed to `GpuiHost.onPanic` as a `RustPanic`, and then aborts the process. By
 default `onPanic` hands the panic to the thread's uncaught-exception handler, so Crashlytics, Sentry and similar
 reporters record it as a crash. Set `GpuiHost.onPanic` in `Application.onCreate` to report it some other way. In a
-release build, each frame is an offset into your library, which the NDK's `llvm-symbolizer` turns back into a name
-([README.md](../README.md#crash-reports)).
+release build, each frame is an offset into your library. [release.md](release.md#symbolizing-a-rustpanic) shows how to
+turn offsets back into names.

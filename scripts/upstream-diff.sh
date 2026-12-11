@@ -3,14 +3,15 @@ set -euo pipefail
 
 # Prints upstream zed-industries/gpui commits that touch files adapted in UPSTREAM.md.
 # Usage: bash scripts/upstream-diff.sh <from_ref> [to_ref]
-# Example: bash scripts/upstream-diff.sh gpui-v0.2.2 origin/main
+# Example: bash scripts/upstream-diff.sh bec81195 v0.3.0
+# Upstream has no tag for GPUI 0.2.2, which is bec81195; its first tag is v0.3.0.
 
 from_ref="${1:-}"
 to_ref="${2:-origin/main}"
 
 if [[ -z "$from_ref" ]]; then
 	echo "Usage: bash scripts/upstream-diff.sh <from_ref> [to_ref]" >&2
-	echo "Example: bash scripts/upstream-diff.sh 0.2.2 origin/main" >&2
+	echo "Example: bash scripts/upstream-diff.sh bec81195 v0.3.0" >&2
 	exit 2
 fi
 
