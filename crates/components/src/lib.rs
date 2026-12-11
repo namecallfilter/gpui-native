@@ -120,6 +120,7 @@ mod split_button;
 mod state;
 mod switch;
 mod tab;
+mod tab_navigator;
 mod tab_row;
 mod text_field;
 mod theme;
@@ -166,6 +167,7 @@ pub use snackbar::{
 pub use split_button::SplitButton;
 pub use switch::Switch;
 pub use tab::Tab;
+pub use tab_navigator::TabNavigator;
 pub use tab_row::TabRow;
 pub use text_field::TextField;
 pub use theme::{Colors, Theme};
