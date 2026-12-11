@@ -2953,7 +2953,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		 * Changes what the node's view tells accessibility services, and tells them that it changed in
 		 * the way [changeType], an `AccessibilityEvent.CONTENT_CHANGE_TYPE_`, says, or that its state did
 		 * if that is [NodeAccessibility.ownState] and the change is one of it. A view has a
-		 * [NodeAccessibility] only while it tells them something or is clickable.
+		 * [NodeAccessibility] only while it tells them something, is clickable or has a test tag.
 		 */
 		private inline fun described(
 			changeType: Int = AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED,
@@ -2963,7 +2963,7 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			val accessibility = view.accessibility ?: spareAccessibility
 			val ownState = accessibility.ownState
 			change(accessibility)
-			if (accessibility.isEmpty) {
+			if (!accessibility.isUsed) {
 				if (accessibility === spareAccessibility) return
 				view.accessibility = null
 				spareAccessibility = accessibility
