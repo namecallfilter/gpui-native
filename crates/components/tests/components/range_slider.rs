@@ -94,7 +94,7 @@ fn drawn(
 	support::open(&mut app, move || slider().into_any_element());
 	let bytes = added(&mut app);
 	let [start_value, end_value] = thumbs(&bytes);
-	let end_number = range.start() + range.end() - end;
+	let end_number = range.end() - end;
 	let canvases = canvases(&bytes);
 	for &canvas in &canvases {
 		app.canvas_size(canvas, 400., 44.);
@@ -359,27 +359,28 @@ fn a_range_slider_takes_values_past_its_range_as_its_ends_a_start_above_its_end_
 
 #[test]
 fn a_finger_moves_the_thumb_on_its_side_of_the_middle_between_them_no_further_than_the_other() {
-	let bytes = shown(|| div().w(px(400.)).child(price(20.0..=80.)));
+	let bytes = shown(|| div().w(px(400.)).child(price(25.0..=100.)));
 	let [start, end] = thumbs(&bytes);
 	let declared = drags(&bytes);
 	let [(start_touch, start_drag), (end_touch, end_drag)] = &declared[..] else {
 		panic!("a range slider declares a drag for each thumb: {declared:?}");
 	};
-	// Each touch takes half of the 396 dp of the track. The end thumb's value runs from the end of
-	// the range, the right end of the track, up to where the start thumb is.
+	// The start thumb's touch takes the 396 dp of the track up to the middle between the thumbs,
+	// and the end thumb's the rest. The end thumb's value runs from the end of the range, the
+	// right end of the track, up to where the start thumb is.
 	let frames = support::node_frames(&[&bytes], 0., []);
-	assert_eq!(frames[start_touch], [0., 0., 198., 48.]);
-	assert_eq!(frames[end_touch], [198., 0., 198., 48.]);
+	assert_eq!(frames[start_touch], [0., 0., 248., 48.]);
+	assert_eq!(frames[end_touch], [248., 0., 148., 48.]);
 	for (drag, value, expected) in [
 		(
 			start_drag,
 			start,
-			"min: 0.0, max: 80.0, travel_unit: OwnSize, travel: 1.6, snap_points: []",
+			"min: 0.0, max: 100.0, travel_unit: OwnSize, travel: 1.6, snap_points: []",
 		),
 		(
 			end_drag,
 			end,
-			"min: 0.0, max: 80.0, travel_unit: OwnSize, travel: -1.6, snap_points: []",
+			"min: 0.0, max: 75.0, travel_unit: OwnSize, travel: -2.0, snap_points: []",
 		),
 	] {
 		let expected = format!("kind: Position, axis: Horizontal, value: {value:?}, {expected}");
@@ -400,6 +401,21 @@ fn a_finger_moves_the_thumb_on_its_side_of_the_middle_between_them_no_further_th
 			"{drag} does not have {expected}"
 		);
 	}
+}
+
+#[test]
+fn a_range_slider_with_stops_takes_touches_on_a_range_of_decimals() {
+	let bytes = shown(|| {
+		RangeSlider::new("zoom", 0.2..=0.8)
+			.range(0.2..=0.8)
+			.steps(2)
+			.on_change(|_, _, _| {})
+	});
+	assert_eq!(
+		drags(&bytes).len(),
+		2,
+		"a range slider declares a drag for each thumb"
+	);
 }
 
 #[test]

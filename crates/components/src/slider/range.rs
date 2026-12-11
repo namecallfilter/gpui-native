@@ -40,10 +40,10 @@ const NEAR: f32 = 1e-4;
 /// the other part of the track.
 ///
 /// A finger that drags along a range slider, or that taps it, moves the thumb nearer to where it
-/// came down, or the one on that side of two thumbs together, to where the finger is, or to the stop nearest to it, as far as the other thumb, and
-/// the slider calls [`RangeSlider::on_change`] with each range it moves to. A thumb follows the
-/// finger while it drags, whatever value the app keeps, and goes to the app's value when the
-/// finger lifts.
+/// came down, or the one on that side of two thumbs together, to where the finger is, or to the
+/// stop nearest to it, as far as the other thumb, and the slider calls [`RangeSlider::on_change`]
+/// with each range it moves to. A thumb follows the finger while it drags, whatever value the app
+/// keeps, and goes to the app's value when the finger lifts.
 ///
 /// Accessibility services are told that each thumb of a range slider with
 /// [`RangeSlider::on_change`] is a slider, labelled "Range start" and "Range end" in the user's
@@ -165,13 +165,14 @@ enum Thumb {
 
 impl Thumb {
 	/// The number of this thumb's driven value with the thumb at `value` of `track`, and the
-	/// thumb's value at the number `value`: the value itself for the start thumb, and the value
-	/// mirrored in the range for the end thumb, whose drag runs from the track's end so that the
-	/// start thumb can bound it.
+	/// thumb's value at the number `value`: the value itself for the start thumb, and how far the
+	/// value is below the range's end for the end thumb, whose drag runs from the track's end so
+	/// that the start thumb can bound it. The end of the range is 0 for the end thumb exactly,
+	/// which a value mirrored about the middle of the range is not in `f32`.
 	fn number(self, track: Track, value: f32) -> f32 {
 		match self {
 			Self::Start => value,
-			Self::End => track.start + track.end - value,
+			Self::End => track.end - value,
 		}
 	}
 }
@@ -332,8 +333,8 @@ fn services(
 /// middle between the thumbs, and the end thumb's from there to the end.
 ///
 /// A position drag puts its value at the start of its bounds at its element's start, so the end
-/// thumb's runs on its mirrored number from the track's end, bounded by the start thumb, and each
-/// drag's travel is the length of the track that its bounds take up.
+/// thumb's runs on its number from the track's end, bounded by the start thumb, and each drag's
+/// travel is the length of the track that its bounds take up.
 fn touches(
 	track: Track, at: RangeInclusive<f32>, values: [&Entity<DrivenValue>; 2],
 	presses: [&Entity<DrivenValue>; 2],
@@ -376,7 +377,7 @@ fn touches(
 				.map(|value| Thumb::End.number(track, value))
 				.filter(|number| *number <= farthest);
 			let drag = thumb_drag(end_value, track, steps)
-				.bounds(track.start..=farthest)
+				.bounds(0.0..=farthest)
 				.travel(relative(-(1. - from) / (1. - middle)))
 				.presses(end_press);
 			touch.drag(drag)
