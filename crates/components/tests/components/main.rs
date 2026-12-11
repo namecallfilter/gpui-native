@@ -22,6 +22,7 @@ mod loading_indicator;
 mod menu;
 mod navigator;
 mod radio_button;
+mod route;
 mod short_navigation_bar;
 mod slider;
 mod snackbar;

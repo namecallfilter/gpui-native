@@ -3,10 +3,12 @@
 //! over it is in.
 //! The top screen takes back while a screen is under it, and a completed back gesture, which has
 //! moved the screen out already, only unmounts it.
+//! The navigator keeps the route of each screen, sets its stack at once, and returns a result to a
+//! screen that pushed another for one.
 
 use gpui::native::{HostEvent, NodeId, Settled, TestApp, ValueId};
 use gpui::prelude::*;
-use gpui::{Entity, Window, WindowOptions, div};
+use gpui::{AnyView, Entity, Task, Window, WindowOptions, div};
 use gpui_native_components::Navigator;
 use gpui_native_wire::{Batch, Header};
 
@@ -14,6 +16,14 @@ use crate::support;
 
 /// A screen that shows its name.
 struct Page(&'static str);
+
+/// A navigator whose routes are the names of its pages.
+type Pages = Navigator<&'static str>;
+
+/// The page named `name`.
+fn page(&name: &&'static str, cx: &mut Context<Pages>) -> AnyView {
+	cx.new(|_| Page(name)).into()
+}
 
 impl Render for Page {
 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
@@ -42,19 +52,24 @@ const SETTLE: &str = "source: Back { settle: Timing { kind: Spring, duration: 0.
 
 /// Opens a window that shows a navigator of a page named "First", and returns the navigator and
 /// that page's screen.
-fn open(app: &mut TestApp) -> (Entity<Navigator>, Shown) {
+fn open(app: &mut TestApp) -> (Entity<Pages>, Shown) {
 	let (navigator, ops) = opened(app);
 	(navigator, mounted(&ops))
 }
 
 /// Opens a window that shows a navigator of a page named "First", and returns the navigator and
 /// the ops that it sends the host.
-fn opened(app: &mut TestApp) -> (Entity<Navigator>, Vec<String>) {
+fn opened(app: &mut TestApp) -> (Entity<Pages>, Vec<String>) {
+	opened_with(app, page)
+}
+
+/// Opens a window that shows a navigator that makes the view of each route with `view`, with
+/// "First" at the bottom of its stack, and returns the navigator and the ops that it sends the host.
+fn opened_with(
+	app: &mut TestApp, view: impl Fn(&&'static str, &mut Context<Pages>) -> AnyView + 'static,
+) -> (Entity<Pages>, Vec<String>) {
 	let navigator = app.update(|cx| {
-		let navigator = cx.new(|cx| {
-			let first = cx.new(|_| Page("First"));
-			Navigator::new(first, cx)
-		});
+		let navigator = cx.new(|cx| Navigator::new("First", view, cx));
 		let root = navigator.clone();
 		cx.open_window(WindowOptions::default(), |_, _| root)
 			.expect("the app has no window yet");
@@ -65,25 +80,26 @@ fn opened(app: &mut TestApp) -> (Entity<Navigator>, Vec<String>) {
 
 /// Changes the navigator with `change`, and returns the ops that it sends the host.
 fn change(
-	app: &mut TestApp, navigator: &Entity<Navigator>,
-	change: impl FnOnce(&mut Navigator, &mut Context<Navigator>),
+	app: &mut TestApp, navigator: &Entity<Pages>,
+	change: impl FnOnce(&mut Pages, &mut Context<Pages>),
 ) -> Vec<String> {
 	app.update(|cx| navigator.update(cx, change));
 	support::ops(app)
 }
 
 /// Pushes a page named `name`, and returns its screen and the ops that the push sends the host.
-fn push(
-	app: &mut TestApp, navigator: &Entity<Navigator>, name: &'static str,
-) -> (Shown, Vec<String>) {
-	let ops = change(app, navigator, |navigator, cx| {
-		navigator.push(cx.new(|_| Page(name)), cx);
-	});
+fn push(app: &mut TestApp, navigator: &Entity<Pages>, name: &'static str) -> (Shown, Vec<String>) {
+	let ops = change(app, navigator, |navigator, cx| navigator.push(name, cx));
 	(mounted(&ops), ops)
 }
 
+/// Pushes a page named "Picker" for a number, and returns the task that finishes with it.
+fn push_for_number(app: &mut TestApp, navigator: &Entity<Pages>) -> Task<Option<u32>> {
+	app.update(|cx| navigator.update(cx, |navigator, cx| navigator.push_for_result("Picker", cx)))
+}
+
 /// Pushes a page named `name`, completes its motion, and returns its screen.
-fn pushed(app: &mut TestApp, navigator: &Entity<Navigator>, name: &'static str) -> Shown {
+fn pushed(app: &mut TestApp, navigator: &Entity<Pages>, name: &'static str) -> Shown {
 	let (shown, ops) = push(app, navigator, name);
 	complete(app, &ops);
 	support::ops(app);
@@ -94,14 +110,10 @@ fn pushed(app: &mut TestApp, navigator: &Entity<Navigator>, name: &'static str) 
 /// for what it showed before the push, and returns its screen and the header of the batch that
 /// pushes it, which the host acknowledges once it has applied it.
 fn push_unapplied(
-	app: &mut TestApp, navigator: &Entity<Navigator>, name: &'static str,
+	app: &mut TestApp, navigator: &Entity<Pages>, name: &'static str,
 ) -> (Shown, Header) {
 	app.hold_acknowledgements();
-	app.update(|cx| {
-		navigator.update(cx, |navigator, cx| {
-			navigator.push(cx.new(|_| Page(name)), cx);
-		});
-	});
+	app.update(|cx| navigator.update(cx, |navigator, cx| navigator.push(name, cx)));
 	let push = app.take_batches().pop().expect("a push sends a batch");
 	let push = Batch::parse(&push).expect("the engine writes well-formed batches");
 	let ops: Vec<String> = push.ops().map(|op| format!("{op:?}")).collect();
@@ -110,21 +122,32 @@ fn push_unapplied(
 
 /// The screen whose value `ops` create, and the node that they fade with it.
 fn mounted(ops: &[String]) -> Shown {
-	let value = ops
+	*all_mounted(ops)
+		.first()
+		.unwrap_or_else(|| panic!("no value is created: {ops:#?}"))
+}
+
+/// The screens whose values `ops` create, in the order that they create them, each with the node
+/// that they fade with its value.
+fn all_mounted(ops: &[String]) -> Vec<Shown> {
+	let values = ops
 		.iter()
-		.find_map(|op| op.strip_prefix("CreateValue { value: ValueId("))
-		.unwrap_or_else(|| panic!("no value is created: {ops:#?}"));
-	let value = ValueId(id(value));
-	let faded = bind(value, FADE);
-	let node = ops
-		.iter()
-		.filter(|op| op.contains(&faded))
-		.find_map(|op| op.strip_prefix("SetProps { node: NodeId("))
-		.unwrap_or_else(|| panic!("no node fades with {value:?}: {ops:#?}"));
-	Shown {
-		node: NodeId(id(node)),
-		value,
-	}
+		.filter_map(|op| op.strip_prefix("CreateValue { value: ValueId("));
+	values
+		.map(|value| {
+			let value = ValueId(id(value));
+			let faded = bind(value, FADE);
+			let node = ops
+				.iter()
+				.filter(|op| op.contains(&faded))
+				.find_map(|op| op.strip_prefix("SetProps { node: NodeId("))
+				.unwrap_or_else(|| panic!("no node fades with {value:?}: {ops:#?}"));
+			Shown {
+				node: NodeId(id(node)),
+				value,
+			}
+		})
+		.collect()
 }
 
 /// The id that `text` starts with.
@@ -293,19 +316,19 @@ fn each_screen_is_hidden_only_while_the_one_over_it_is_in() {
 #[test]
 fn a_view_on_the_stack_twice_takes_back_only_where_it_is_on_top() {
 	let mut app = TestApp::new();
-	let (navigator, _) = open(&mut app);
-	let page = app.update(|cx| cx.new(|_| Page("Again")));
-	let again = change(&mut app, &navigator, |navigator, cx| {
-		navigator.push(page.clone(), cx);
+	let again = app.update(|cx| cx.new(|_| Page("Again")));
+	let (navigator, _) = opened_with(&mut app, move |name, cx| {
+		if *name == "Again" {
+			again.clone().into()
+		} else {
+			page(name, cx)
+		}
 	});
-	let below = mounted(&again);
-	complete(&mut app, &again);
+	let (below, ops) = push(&mut app, &navigator, "Again");
+	complete(&mut app, &ops);
 	support::ops(&mut app);
 
-	let ops = change(&mut app, &navigator, |navigator, cx| {
-		navigator.push(page, cx);
-	});
-	let top = mounted(&ops);
+	let (top, ops) = push(&mut app, &navigator, "Again");
 	assert_ne!(top.node, below.node);
 	assert!(takes_back(&ops, top), "{ops:#?}");
 	assert!(
@@ -472,7 +495,7 @@ fn a_replace_covers_the_top_screen_and_unmounts_it_once_the_new_one_is_in() {
 	let second = pushed(&mut app, &navigator, "Second");
 
 	let ops = change(&mut app, &navigator, |navigator, cx| {
-		navigator.replace(cx.new(|_| Page("Third")), cx);
+		navigator.replace("Third", cx);
 	});
 	let third = mounted(&ops);
 	assert!(animates(&ops, third.value, "0.0"), "{ops:#?}");
@@ -505,7 +528,7 @@ fn a_pop_while_a_replace_moves_the_new_screen_in_unmounts_it_only_once_it_is_out
 	let (navigator, _) = open(&mut app);
 	pushed(&mut app, &navigator, "Second");
 	let replaced = change(&mut app, &navigator, |navigator, cx| {
-		navigator.replace(cx.new(|_| Page("Third")), cx);
+		navigator.replace("Third", cx);
 	});
 	let third = mounted(&replaced);
 
@@ -542,4 +565,144 @@ fn pop_to_root_unmounts_the_screens_between_at_once_and_moves_the_top_out() {
 
 	complete(&mut app, &ops);
 	assert!(deletes(&support::ops(&mut app), fourth.node));
+}
+
+#[test]
+fn the_routes_of_the_stack_are_listed_from_the_first_up() {
+	let mut app = TestApp::new();
+	let (navigator, _) = open(&mut app);
+	let routes = |app: &mut TestApp| {
+		app.update(|cx| navigator.read(cx).routes().copied().collect::<Vec<_>>())
+	};
+	pushed(&mut app, &navigator, "Second");
+	pushed(&mut app, &navigator, "Third");
+	assert_eq!(routes(&mut app), ["First", "Second", "Third"]);
+
+	change(&mut app, &navigator, |navigator, cx| {
+		navigator.replace("Fourth", cx);
+	});
+	assert_eq!(routes(&mut app), ["First", "Second", "Fourth"]);
+	change(&mut app, &navigator, Navigator::pop);
+	assert_eq!(routes(&mut app), ["First", "Second"]);
+}
+
+#[test]
+fn set_stack_keeps_the_screens_of_the_routes_that_both_stacks_start_with_and_shows_the_others_at_once()
+ {
+	let mut app = TestApp::new();
+	let (navigator, first) = open(&mut app);
+	let second = pushed(&mut app, &navigator, "Second");
+	let third = pushed(&mut app, &navigator, "Third");
+
+	let ops = change(&mut app, &navigator, |navigator, cx| {
+		navigator.set_stack(vec!["First", "Second", "Fourth", "Fifth"], cx);
+	});
+	assert!(deletes(&ops, third.node), "{ops:#?}");
+	assert!(
+		!deletes(&ops, first.node) && !deletes(&ops, second.node),
+		"{ops:#?}"
+	);
+	assert!(
+		!ops.iter().any(|op| op.starts_with("AnimateValue")),
+		"{ops:#?}"
+	);
+	let [fourth, fifth] = all_mounted(&ops)[..] else {
+		panic!("set_stack mounts two screens: {ops:#?}");
+	};
+	for shown in [fourth, fifth] {
+		assert!(
+			ops.iter().any(|op| op.starts_with(&format!(
+				"CreateValue {{ value: {:?}, number: 0.0, ",
+				shown.value
+			))),
+			"{ops:#?}"
+		);
+	}
+	assert!(takes_back(&ops, fifth), "{ops:#?}");
+	assert!(
+		props_of(&ops, fourth.node).contains(&bind(fifth.value, "HiddenAt(0.0)")),
+		"{ops:#?}"
+	);
+	assert_eq!(
+		app.update(|cx| navigator.read(cx).routes().copied().collect::<Vec<_>>()),
+		["First", "Second", "Fourth", "Fifth"]
+	);
+}
+
+#[test]
+fn set_stack_to_the_start_of_the_stack_unmounts_the_screens_over_it_at_once() {
+	let mut app = TestApp::new();
+	let (navigator, first) = open(&mut app);
+	let second = pushed(&mut app, &navigator, "Second");
+	let third = pushed(&mut app, &navigator, "Third");
+
+	let ops = change(&mut app, &navigator, |navigator, cx| {
+		navigator.set_stack(vec!["First"], cx);
+	});
+	assert!(
+		deletes(&ops, second.node) && deletes(&ops, third.node),
+		"{ops:#?}"
+	);
+	assert!(
+		!ops.iter().any(|op| op.starts_with("AnimateValue")),
+		"{ops:#?}"
+	);
+	let props = props_of(&ops, first.node);
+	assert!(props.contains("Reset(Hidden)"), "{props}");
+	assert!(!props.contains("Set(BackHandler"), "{props}");
+}
+
+#[test]
+fn a_screen_pushed_for_a_result_returns_what_it_is_popped_with() {
+	let mut app = TestApp::new();
+	let (navigator, _) = open(&mut app);
+	let picked = push_for_number(&mut app, &navigator);
+	support::ops(&mut app);
+
+	change(&mut app, &navigator, |navigator, cx| {
+		navigator.pop_with_result(7_u32, cx);
+	});
+	assert_eq!(app.block_on(picked), Some(7));
+	assert_eq!(
+		app.update(|cx| navigator.read(cx).routes().copied().collect::<Vec<_>>()),
+		["First"]
+	);
+}
+
+#[test]
+fn a_screen_pushed_for_a_result_returns_none_once_back_or_a_replace_takes_it_off_the_stack() {
+	let mut app = TestApp::new();
+	let (navigator, _) = open(&mut app);
+	let picked = push_for_number(&mut app, &navigator);
+	let screen = mounted(&support::ops(&mut app));
+	app.back(screen.node, false);
+	assert_eq!(app.block_on(picked), None);
+
+	let picked = push_for_number(&mut app, &navigator);
+	change(&mut app, &navigator, |navigator, cx| {
+		navigator.replace("Other", cx);
+	});
+	assert_eq!(app.block_on(picked), None);
+}
+
+#[test]
+fn a_pop_with_a_result_of_a_screen_pushed_for_none_only_pops_it() {
+	let mut app = TestApp::new();
+	let (navigator, _) = open(&mut app);
+	let second = pushed(&mut app, &navigator, "Second");
+	let ops = change(&mut app, &navigator, |navigator, cx| {
+		navigator.pop_with_result("unasked", cx);
+	});
+	assert!(animates(&ops, second.value, "1.0"), "{ops:#?}");
+}
+
+#[test]
+#[should_panic(expected = "the top screen was pushed for a result of another type than")]
+fn a_pop_with_a_result_of_another_type_than_the_screen_was_pushed_for_panics() {
+	let mut app = TestApp::new();
+	let (navigator, _) = open(&mut app);
+	let _picked = push_for_number(&mut app, &navigator);
+	change(&mut app, &navigator, |navigator, cx| {
+		navigator.pop_with_result("seven", cx);
+	});
 }

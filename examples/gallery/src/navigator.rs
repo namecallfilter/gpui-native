@@ -1,6 +1,7 @@
-//! A navigator of numbered screens. Each screen has buttons that push the next screen, replace it
-//! with the next, pop it and pop to the first, a button that counts its taps and a field, so that a
-//! screen that a pop shows again shows the taps and the text that it had.
+//! A navigator of numbered screens, whose routes are their numbers. Each screen has buttons that
+//! push the next screen, replace it with the next, pop it and pop to the first, a button that counts
+//! its taps and a field, so that a screen that a pop shows again shows the taps and the text that it
+//! had.
 
 use gpui::native::{TextInputState, text_input};
 use gpui::prelude::*;
@@ -16,8 +17,11 @@ pub(crate) const SECTION: Section = Section {
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	cx.new(|cx| {
-		let first = Screen::new(1, cx.weak_entity(), cx);
-		Navigator::new(first, cx)
+		Navigator::new(
+			1,
+			|&number, cx| Screen::new(number, cx.weak_entity(), cx).into(),
+			cx,
+		)
 	})
 	.into()
 }
@@ -25,13 +29,13 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 /// A screen of the navigator, which holds the navigator weakly, as the navigator holds the screen.
 struct Screen {
 	number: u32,
-	navigator: WeakEntity<Navigator>,
+	navigator: WeakEntity<Navigator<u32>>,
 	taps: u32,
 	note: Entity<TextInputState>,
 }
 
 impl Screen {
-	fn new(number: u32, navigator: WeakEntity<Navigator>, cx: &mut App) -> Entity<Self> {
+	fn new(number: u32, navigator: WeakEntity<Navigator<u32>>, cx: &mut App) -> Entity<Self> {
 		cx.new(|cx| Self {
 			number,
 			navigator,
@@ -43,7 +47,7 @@ impl Screen {
 	/// A listener that changes the navigator with `change`, which is given the next screen's
 	/// number.
 	fn navigate(
-		&self, change: impl Fn(&mut Navigator, u32, &mut Context<Navigator>) + 'static,
+		&self, change: impl Fn(&mut Navigator<u32>, u32, &mut Context<Navigator<u32>>) + 'static,
 	) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
 		let navigator = self.navigator.clone();
 		let next = self.number + 1;
@@ -73,20 +77,12 @@ impl Render for Screen {
 					.child(format!("Screen {number}")),
 			)
 			.child(
-				Button::filled("push", format!("Push screen {next}")).on_click(self.navigate(
-					|navigator, next, cx| {
-						let weak = cx.weak_entity();
-						navigator.push(Screen::new(next, weak, cx), cx);
-					},
-				)),
+				Button::filled("push", format!("Push screen {next}"))
+					.on_click(self.navigate(Navigator::push)),
 			)
 			.child(
-				Button::filled("replace", format!("Replace with screen {next}")).on_click(
-					self.navigate(|navigator, next, cx| {
-						let weak = cx.weak_entity();
-						navigator.replace(Screen::new(next, weak, cx), cx);
-					}),
-				),
+				Button::filled("replace", format!("Replace with screen {next}"))
+					.on_click(self.navigate(Navigator::replace)),
 			)
 			.child(
 				Button::filled("pop", format!("Pop screen {number}"))

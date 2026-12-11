@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 futures-channel.workspace = true
 gpui = { package = "gpui-native", path = "../gpui" }
+percent-encoding.workspace = true
 
 [dev-dependencies]
 gpui = { package = "gpui-native", path = "../gpui", features = ["test-support"] }
