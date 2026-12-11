@@ -357,9 +357,9 @@ internal class TextNodeView(
 	/** How far right of this view's left edge [layout] is drawn: text wider than the view goes past the edge it ends at. */
 	private fun drawnFrom(layout: Layout): Float = if (rtl) (width - layout.width).toFloat() else 0f
 
-	/** Where the text that [layout] draws ends in [content]: where its ellipsis cuts it, if it has one. */
+	/** Where the text that [layout] draws ends in [content]: where its ellipsis or line clamp cuts it, if it has one. */
 	private fun shownEnd(layout: Layout): Int {
-		val last = layout.lineCount - 1
+		val last = min(layout.lineCount, maxLines) - 1
 		return if (layout.getEllipsisCount(last) > 0) layout.getLineStart(last) + layout.getEllipsisStart(last) else layout.getLineEnd(last)
 	}
 
@@ -461,7 +461,11 @@ internal class TextNodeView(
 		fun moveTo(atStart: Boolean, x: Float, y: Float) {
 			val layout = layoutFor(width)
 			val offset = min(offsetAt(layout, x, y), shownEnd(layout))
-			if (atStart) start = min(offset, end - 1) else end = max(offset, start + 1)
+			if (atStart) {
+				start = min(offset, TextUtils.getOffsetBefore(content(), end))
+			} else {
+				end = max(offset, TextUtils.getOffsetAfter(content(), start))
+			}
 			mode?.invalidateContentRect()
 			invalidate()
 		}
