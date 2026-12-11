@@ -91,11 +91,14 @@ class TooltipsTest {
 
 	@Test
 	fun showingTheRichTooltipHidesThePlainOne() = show { scenario ->
-		tap(text(scenario, "Show the plain tooltip"))
+		// A mouse's hover shows the plain tooltip for as long as the mouse stays, so only the rich one hides it.
+		val add = button(scenario, "Add").bounds
+		hover(scenario, MotionEvent.ACTION_HOVER_ENTER, add.centerX(), add.centerY())
 		line(scenario, PLAIN_SHOWN)
 		longPress(scenario, button(scenario, "Search"), RICH_SHOWN)
 		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 		awaitHidden(scenario)
+		hover(scenario, MotionEvent.ACTION_HOVER_EXIT, add.centerX(), add.centerY())
 	}
 
 	@Test
