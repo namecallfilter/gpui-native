@@ -246,6 +246,25 @@ impl TestApp {
 		});
 	}
 
+	/// Pulls the list `node` far enough down to refresh it and lets go, as the host has it, which
+	/// is as the last batch reported applied left it.
+	///
+	/// # Panics
+	///
+	/// Panics if no host is attached, or the list has no refresh listener in the last batch
+	/// reported applied.
+	pub fn refresh_list(&mut self, node: NodeId) {
+		let attached = self
+			.attached
+			.as_ref()
+			.expect("a pull is of a list of the host that is attached");
+		self.send(HostEvent::ListRefresh {
+			attachment: attached.id,
+			seq: attached.applied,
+			node,
+		});
+	}
+
 	/// Touches the modal overlay `node` outside its children, as the host has it, which is as the
 	/// last batch reported applied left it.
 	///
@@ -914,6 +933,7 @@ impl TestApp {
 			| HostEvent::LongPress { .. }
 			| HostEvent::DoubleTap { .. }
 			| HostEvent::TextClick { .. }
+			| HostEvent::ListRefresh { .. }
 			| HostEvent::OutsideClick { .. }
 			| HostEvent::RangeAction { .. }
 			| HostEvent::DismissAction { .. }

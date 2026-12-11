@@ -14,7 +14,8 @@ use gpui_native_wire::{self as wire, ValueId};
 
 use crate::element::seal::Sealed;
 use crate::element::{ElementKind, NodeElement, RenderRows, RowCount, Splice, index, row_count};
-use crate::native::{DrivenValue, ListElement, ListLayout, NamedValues};
+use crate::listeners::ElementListener;
+use crate::native::{DrivenValue, ListElement, ListLayout, NamedValues, RefreshEvent};
 use crate::{
 	AnyElement, App, Element, ElementId, Entity, Interactivity, IntoElement, Pixels,
 	StyleRefinement, Styled, Window,
@@ -92,6 +93,18 @@ impl ListElement for List {
 
 	fn staggered(mut self) -> Self {
 		self.layout.staggered = true;
+		self
+	}
+
+	fn on_refresh(
+		mut self, listener: impl Fn(&RefreshEvent, &mut Window, &mut App) + 'static,
+	) -> Self {
+		self.interactivity.listeners.refresh = Some(Box::new(ElementListener::new(listener)));
+		self
+	}
+
+	fn refreshing(mut self, refreshing: bool) -> Self {
+		self.layout.refreshing = refreshing;
 		self
 	}
 }

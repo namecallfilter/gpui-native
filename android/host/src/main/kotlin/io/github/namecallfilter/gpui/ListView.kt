@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.util.SparseArray
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EdgeEffect
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -48,7 +49,10 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
-	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) { super.dispatchDraw(it) }
+	override fun dispatchDraw(canvas: Canvas) = dispatchDrawInBounds(canvas) {
+		super.dispatchDraw(it)
+		refresh.draw(it)
+	}
 
 	// Android's list tells accessibility services of itself, so it is given no [NodeAccessibility]
 	// delegate, and a click that a service makes on it is reported as one here.
@@ -96,6 +100,19 @@ internal class ListView(context: Context, override val node: Int, private val ho
 
 	/** Whether the list puts each row in the lane that ends nearest its start, rather than fill a line of its lanes at a time. */
 	private var staggered = false
+
+	/** The pull that refreshes the list, and what the list shows at its top while it refreshes. */
+	val refresh = ListRefresh(this) { host.pulledToRefresh(node) }
+
+	/** Gives a vertical list that the user can pull to refresh the edge effect of [refresh] at its top. */
+	private val edges = object : EdgeEffectFactory() {
+		override fun createEdgeEffect(view: RecyclerView, direction: Int): EdgeEffect =
+			if (direction == DIRECTION_TOP && refresh.state.refreshable && !horizontal) {
+				refresh.edge
+			} else {
+				super.createEdgeEffect(view, direction)
+			}
+	}
 
 	/** Lays the rows out in one lane, from either end: `GridLayoutManager` lays them out only from the start. */
 	private val line = object : LinearLayoutManager(context) {
@@ -182,6 +199,7 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		line.isItemPrefetchEnabled = false
 		grid.isItemPrefetchEnabled = false
 		masonry.isItemPrefetchEnabled = false
+		edgeEffectFactory = edges
 	}
 
 	/**
@@ -196,6 +214,14 @@ internal class ListView(context: Context, override val node: Int, private val ho
 	fun orient(axis: Int) {
 		horizontal = axis == Wire.Axis.HORIZONTAL
 		arrange()
+		edgeEffectFactory = edges
+	}
+
+	/** Lets the user pull the list to refresh it if [refreshable]. */
+	fun refreshable(refreshable: Boolean) {
+		refresh.state.refreshable = refreshable
+		// Setting the factory drops the edge effects that the list made with it before.
+		edgeEffectFactory = edges
 	}
 
 	/** Lays the rows out in [lanes] lanes, side by side across the list. */

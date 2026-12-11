@@ -1,8 +1,9 @@
 //! A gpui-native app that shows a feed: a few hundred posts with the newest at the top, a button
 //! that brings a new one, a button that hides the one at the top of those in sight and a button
-//! that brings post [`REVEALED`] into full sight.
+//! that brings post [`REVEALED`] into full sight. Pulling the feed down from its top brings a new
+//! one too.
 
-use gpui::native::SafeAreaElement;
+use gpui::native::{ListElement, RefreshEvent, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, App, Application, ClickEvent, ListAlignment, ListState, Result, Window,
@@ -106,7 +107,11 @@ impl Render for Feed {
 					.child(button("Hide", cx.listener(|feed, _, _, _| feed.hide_top())))
 					.child(button("Reveal", cx.listener(|feed, _, _, _| feed.reveal()))),
 			)
-			.child(list(self.list.clone(), posts).flex_grow())
+			.child(
+				list(self.list.clone(), posts)
+					.on_refresh(cx.listener(|feed, _: &RefreshEvent, _, _| feed.bring_new()))
+					.flex_grow(),
+			)
 	}
 }
 

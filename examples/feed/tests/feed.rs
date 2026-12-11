@@ -1,5 +1,6 @@
 //! The example's buttons bring a post before the ones the feed has, hide the one at the top of
-//! those in sight, and bring a post into full sight. The other posts stay the posts they were.
+//! those in sight, and bring a post into full sight, and a pull of the feed brings a post too. The
+//! other posts stay the posts they were.
 
 use feed::{REVEALED, START};
 use gpui::native::{NodeId, TestApp};
@@ -39,6 +40,7 @@ fn changes(app: &mut TestApp) -> Vec<String> {
 				Op::ListReveal { row, at, .. } => {
 					changes.push(format!("row {row} revealed at {at:?}"));
 				}
+				Op::ListRefreshed { .. } => changes.push("pull answered".to_owned()),
 				_ => {}
 			}
 		}
@@ -128,4 +130,21 @@ fn the_third_button_reveals_the_post_wherever_it_is() {
 		[format!("row {} revealed at Nearest", item + 1)],
 		"a new post comes before it"
 	);
+}
+
+#[test]
+fn a_pull_of_the_feed_brings_a_new_post_and_is_answered() {
+	let mut app = TestApp::new();
+	app.update(feed::open).expect("the app has no window yet");
+	app.list_range(LIST, 1, 0..2);
+	app.take_batches();
+
+	app.refresh_list(LIST);
+	assert_eq!(changes(&mut app), [
+		format!("{} posts", START + 1),
+		"0 rows out and 1 in at 0".to_owned(),
+		format!("Post {START}"),
+		"1 rows from 0".to_owned(),
+		"pull answered".to_owned(),
+	]);
 }

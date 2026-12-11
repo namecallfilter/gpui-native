@@ -6,6 +6,7 @@ use gpui_native_wire::{NodeId, PointerEvents};
 
 use crate::focus::Focusable;
 use crate::listeners::{ElementListener, KeyListeners, Listeners};
+use crate::native::RefreshEvent;
 use crate::{KeyContext, WeakFocusHandle};
 
 /// The nodes of one tree that the host reports events on: those with listeners; those that are
@@ -127,6 +128,19 @@ impl EventTargets {
 			.get(&node)
 			.and_then(|entry| entry.target.listeners.text_click.as_ref())
 			.expect("the host reported a tap on a range of a text that had no listener for it then")
+	}
+
+	/// The refresh listener of the list `node`, which the host reported a pull of.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has none. A host reports a pull only of the lists it was told the user can
+	/// pull, so that is a bug in the host.
+	pub(crate) fn pulled_to_refresh(&self, node: NodeId) -> &ElementListener<RefreshEvent> {
+		self.0
+			.get(&node)
+			.and_then(|entry| entry.target.listeners.refresh.as_deref())
+			.expect("the host reported a pull of a list that had no refresh listener then")
 	}
 
 	/// The listeners of `node`, which the host reported that a mouse hovers over, or no longer does.

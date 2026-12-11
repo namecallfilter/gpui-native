@@ -157,6 +157,10 @@ impl BatchWriter {
 		at.write(&mut self.bytes);
 	}
 
+	pub fn list_refreshed(&mut self, node: NodeId) {
+		self.op(OpCode::ListRefreshed, node.0);
+	}
+
 	/// # Panics
 	///
 	/// Panics if `text` is 4 GiB or longer.

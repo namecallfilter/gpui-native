@@ -888,6 +888,7 @@ impl Presentation {
 		if base == Base::LastBatch
 			&& cx.render_state == RenderState::UpToDate
 			&& !tree.has_scroll_requests()
+			&& !tree.has_refreshes_to_answer()
 			&& !tree.values_mut().has_changes(cx)
 			&& !window.focus.has_request()
 			&& !window.finishing_activity
@@ -930,6 +931,7 @@ impl Presentation {
 			shown = Some(EventTargets::default());
 		}
 		tree.take_scroll_requests(&mut writer);
+		tree.answer_refreshes(&mut writer);
 		tree.values_mut().write_changes(&mut writer, cx);
 		let requested = window.focus.take_request();
 		let tracked = tracking(window, tree);

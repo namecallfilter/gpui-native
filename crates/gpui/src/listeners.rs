@@ -3,7 +3,9 @@ use std::fmt::{self, Debug, Formatter};
 
 use gpui_native_wire::PointerEvents;
 
-use crate::native::{BackEvent, DismissAction, DoubleTapEvent, LongPressEvent, RangeAction};
+use crate::native::{
+	BackEvent, DismissAction, DoubleTapEvent, LongPressEvent, RangeAction, RefreshEvent,
+};
 use crate::{
 	Action, App, Bounds, ClickEvent, KeyDownEvent, KeyUpEvent, MouseDownEvent, MouseMoveEvent,
 	MouseUpEvent, Pixels, Window,
@@ -75,6 +77,8 @@ pub(crate) struct Listeners {
 	pub(crate) double_tap: Vec<ElementListener<DoubleTapEvent>>,
 	/// The one of an `InteractiveText` for a tap on one of its ranges, told the index of the range.
 	pub(crate) text_click: Option<ElementListener<usize>>,
+	/// The one of a list for a pull that refreshes it, boxed as only a list has one.
+	pub(crate) refresh: Option<Box<ElementListener<RefreshEvent>>>,
 	pub(crate) mouse_down: Vec<ElementListener<MouseDownEvent>>,
 	pub(crate) mouse_move: Vec<ElementListener<MouseMoveEvent>>,
 	pub(crate) mouse_up: Vec<ElementListener<MouseUpEvent>>,
@@ -100,6 +104,7 @@ impl Listeners {
 			long_press,
 			double_tap,
 			text_click,
+			refresh,
 			mouse_down,
 			mouse_move,
 			mouse_up,
@@ -116,6 +121,7 @@ impl Listeners {
 			&& long_press.is_empty()
 			&& double_tap.is_empty()
 			&& text_click.is_none()
+			&& refresh.is_none()
 			&& mouse_down.is_empty()
 			&& mouse_move.is_empty()
 			&& mouse_up.is_empty()

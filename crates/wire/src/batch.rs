@@ -117,6 +117,7 @@ wire_enum! {
 		ListScrollToStart = 50,
 		ListWanted = 51,
 		ListReveal = 52,
+		ListRefreshed = 53,
 		CreateValue = 70,
 		DeleteValue = 71,
 		SetValue = 72,
@@ -259,6 +260,14 @@ pub enum Op<'batch> {
 		start: u32,
 		end: u32,
 	},
+	/// Answers the pull of the list to refresh it that the host reported last: the app has handled
+	/// it, and the batch leaves the list's `ListRefreshing` as that left it. A host shows that the
+	/// list refreshes from such a pull until this op, and from then on while `ListRefreshing` says
+	/// so. A host that reported no pull, such as one that attached after the host that did, has
+	/// none to answer.
+	ListRefreshed {
+		node: NodeId,
+	},
 	/// Gives the text input the text `text`, unless the text's revision on the host is not
 	/// `base` and the set is not `forced`. The text's revision is `base` once it is set. A
 	/// command, like `Focus`.
@@ -385,6 +394,7 @@ impl<'batch> Op<'batch> {
 				row: reader.u32()?,
 				at: RevealAt::read(reader)?,
 			},
+			OpCode::ListRefreshed => Self::ListRefreshed { node },
 			OpCode::SetText => Self::SetText {
 				node,
 				base: reader.u32()?,

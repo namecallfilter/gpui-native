@@ -6,10 +6,12 @@ mod batches;
 use std::mem;
 
 use batches::batches;
-use gpui::native::{AttachmentId, BatchSeq, Environment, HostEvent, ListElement, NodeId, TestApp};
+use gpui::native::{
+	AttachmentId, BatchSeq, Environment, HostEvent, ListElement, NodeId, RefreshEvent, TestApp,
+};
 use gpui::prelude::*;
 use gpui::{
-	Entity, ListAlignment, ListOffset, ListState, Window, WindowOptions, div, list, px, size,
+	App, Entity, ListAlignment, ListOffset, ListState, Window, WindowOptions, div, list, px, size,
 };
 
 /// The list of every [`Log`].
@@ -486,4 +488,114 @@ fn a_state_of_more_items_than_a_number_can_count_panics() {
 fn a_state_of_more_items_than_a_host_can_count_panics() {
 	let state = ListState::new(0, ListAlignment::Top, px(0.));
 	state.splice(0..0, 1 << 31);
+}
+
+/// Shows a list of 100 items, node 1, that the user can pull to refresh, and counts the pulls.
+/// A pull has the list refresh if `starts` says so.
+struct Pulled {
+	state: ListState,
+	horizontal: bool,
+	refreshing: bool,
+	starts: bool,
+	pulls: usize,
+}
+
+impl Render for Pulled {
+	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let refresh = cx.listener(|pulled: &mut Self, _: &RefreshEvent, _, cx| {
+			pulled.pulls += 1;
+			if pulled.starts {
+				pulled.refreshing = true;
+				cx.notify();
+			}
+		});
+		let item = |item, _: &mut Window, _: &mut App| format!("item {item}").into_any_element();
+		let list = list(self.state.clone(), item)
+			.when(self.horizontal, ListElement::horizontal)
+			.on_refresh(refresh)
+			.refreshing(self.refreshing);
+		div().child(list)
+	}
+}
+
+/// Opens a window that shows a list that the user can pull to refresh, which starts to refresh
+/// when it is pulled if `starts`.
+fn open_pulled(app: &mut TestApp, starts: bool) -> Entity<Pulled> {
+	app.update(|cx| {
+		let pulled = cx.new(|_| Pulled {
+			state: ListState::new(100, ListAlignment::Top, px(0.)),
+			horizontal: false,
+			refreshing: false,
+			starts,
+			pulls: 0,
+		});
+		let root = pulled.clone();
+		cx.open_window(WindowOptions::default(), |_, _| root)
+			.expect("the app has no window yet");
+		pulled
+	})
+}
+
+#[test]
+fn a_list_with_a_refresh_listener_can_be_pulled_and_shows_while_it_refreshes() {
+	let mut app = TestApp::new();
+	let pulled = open_pulled(&mut app, false);
+
+	let opened = batches(&mut app).concat();
+	assert!(
+		opened
+			.contains(&"SetProps { node: NodeId(1), props: [Set(ListRefreshable(true))] }".into()),
+		"{opened:#?}"
+	);
+	app.update(|cx| {
+		pulled.update(cx, |pulled, cx| {
+			pulled.refreshing = true;
+			cx.notify();
+		});
+	});
+	assert_eq!(batches(&mut app), [[
+		"SetProps { node: NodeId(1), props: [Set(ListRefreshing(true))] }"
+	]]);
+}
+
+#[test]
+fn a_pull_calls_the_listener_and_is_answered_after_what_the_listener_changed() {
+	for (starts, answer) in [
+		(false, vec!["ListRefreshed { node: NodeId(1) }"]),
+		(true, vec![
+			"SetProps { node: NodeId(1), props: [Set(ListRefreshing(true))] }",
+			"ListRefreshed { node: NodeId(1) }",
+		]),
+	] {
+		let mut app = TestApp::new();
+		let pulled = open_pulled(&mut app, starts);
+		app.take_batches();
+
+		app.refresh_list(LIST);
+
+		assert_eq!(app.update(|cx| pulled.read(cx).pulls), 1);
+		assert_eq!(
+			batches(&mut app),
+			[answer],
+			"when the pull starts a refresh: {starts}"
+		);
+	}
+}
+
+#[test]
+#[should_panic = "a list that refreshes is vertical"]
+fn a_horizontal_list_with_a_refresh_listener_panics() {
+	let mut app = TestApp::new();
+	app.update(|cx| {
+		let pulled = cx.new(|_| Pulled {
+			state: ListState::new(1, ListAlignment::Top, px(0.)),
+			horizontal: true,
+			refreshing: false,
+			starts: false,
+			pulls: 0,
+		});
+		cx.open_window(WindowOptions::default(), |_, _| pulled)
+			.expect("the app has no window yet");
+	});
+	app.take_batches();
 }

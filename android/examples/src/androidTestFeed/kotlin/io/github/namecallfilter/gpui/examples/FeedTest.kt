@@ -1,5 +1,8 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -116,6 +119,25 @@ class FeedTest {
 		return view
 	}
 
+	@Test
+	fun aPullFarEnoughDownFromTheTopBringsANewPostAndAShortOneDoesNot() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			val start = started(scenario)
+			val density = onActivity(scenario) { it.resources.displayMetrics.density }
+
+			pull(start.rows[0], (240 * density).toInt())
+
+			val rows = shown(scenario) { it.count == start.count + 1 }.rows
+			assertTrue("${rows[0].text} is newer than ${start.rows[0].text}", rows[0].number > start.rows[0].number)
+
+			pull(rows[0], (40 * density).toInt())
+			shown(scenario) { atRest(scenario) }
+			// A pull that the host told the app of would bring a post within a few frames.
+			SystemClock.sleep(500)
+			assertEquals("a short pull brings no post", start.count + 1, shown(scenario) { true }.count)
+		}
+	}
+
 	/** How many posts the screen says the feed has. */
 	private val List<Text>.count: Int get() = this[0].text.removeSuffix(" posts").toInt()
 
@@ -143,6 +165,26 @@ class FeedTest {
 	 */
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> =
 		texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested }) { it.size > 4 && ready(it) }
+
+	/** Puts a finger down in the middle of [from], moves it [by] pixels down and lifts it. */
+	private fun pull(from: Text, by: Int) {
+		val down = SystemClock.uptimeMillis()
+		touch(from, MotionEvent.ACTION_DOWN, down)
+		val x = from.bounds.exactCenterX()
+		val y = from.bounds.exactCenterY()
+		val steps = 10
+		for (step in 1..steps) {
+			SystemClock.sleep(25)
+			val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x, y + by * step / steps, 0)
+			event.source = InputDevice.SOURCE_TOUCHSCREEN
+			inject(event)
+			event.recycle()
+		}
+		val up = MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y + by, 0)
+		up.source = InputDevice.SOURCE_TOUCHSCREEN
+		inject(up)
+		up.recycle()
+	}
 
 	private companion object {
 		const val NEW = 1

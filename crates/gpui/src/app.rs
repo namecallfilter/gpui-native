@@ -35,7 +35,7 @@ use crate::listeners::ElementListener;
 use crate::native::{
 	ActivityState, AppExt, AppMethods, BackEvent, Base, Clipboard, ContentFiles, DismissAction,
 	DoubleTapEvent, DragEnded, Environment, FrameIds, HostMethod, HostRequests, LongPressEvent,
-	OpenUrl, RangeAction, Settled, TextReport, ValueIds,
+	OpenUrl, RangeAction, RefreshEvent, Settled, TextReport, ValueIds,
 };
 use crate::subscription::SubscriberSet;
 use crate::svg_renderer::SvgRenderer;
@@ -921,6 +921,26 @@ impl App {
 			listener.call(&range, window, cx);
 		})
 		.expect("a host has views to tap only once the app has opened its window");
+	}
+
+	/// Runs the refresh listener of the list `node`, which the user pulled to refresh it, and records
+	/// that the app handled the pull, which the next batch answers.
+	///
+	/// `shown` is the event targets of what the host shows, or `None` if it shows the window as it
+	/// was last rendered.
+	///
+	/// # Panics
+	///
+	/// Panics if `node` has no refresh listener there, which is a bug in the host: it reports pulls
+	/// only of the lists it was told the user can pull.
+	pub(crate) fn list_refresh(&mut self, node: NodeId, shown: Option<&EventTargets>) {
+		self.with_presentation(|presentation, cx| {
+			let (window, rendered) = presentation.window_and_event_targets();
+			let listener = shown.unwrap_or(rendered).pulled_to_refresh(node);
+			listener.call(&RefreshEvent, window, cx);
+			presentation.tree_mut().list_refreshed(node);
+		})
+		.expect("a host has lists to pull only once the app has opened its window");
 	}
 
 	/// Runs the hover listeners of `node`, which a mouse starts to hover over if `hovered` and stops
