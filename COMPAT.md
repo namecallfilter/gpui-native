@@ -1332,6 +1332,22 @@ features and font fallbacks.
     it changes. A state too large for Android to take crashes the app as the Activity stops.
   - The host reads the state in `onActivityPostCreated`, so a `GpuiView` made after its Activity's `onCreate` restores
     nothing.
+- **Navigation**, which GPUI lacks, is the `Navigator` of `gpui-native-components`: a stack of screens, each the view
+  that a function of the app makes of a route, a value of the app's own such as a variant of an enum. It pushes,
+  pops, replaces and pops to the first with Navigation 3's motion, and the top screen takes back and the predictive
+  back gesture while the stack has more than one screen. `routes` lists the routes of the stack, and `set_stack` puts
+  a stack in place at once, with no motion, keeping the screens of the routes that both stacks start with as they
+  are.
+  - A deep link opens a stack: `Links` matches a URL against patterns such as `app://inbox/{id}`, by scheme, host and
+    path segments, and makes a route of the first that it matches, and `Route::stack` puts the route's parents, which
+    `Route::parent` names, under it, so that back goes through them. The app finds the route of each link that
+    `Intents` gives it.
+  - `push_for_result` pushes a screen and returns a task that finishes with what `pop_with_result` pops it with, or
+    `None` once anything else, such as back or a replace, takes it off the stack. A screen that the navigator made
+    again after process death returns its result to nothing.
+  - The app keeps the routes of its stacks with `SaveState` as they change, and gives them to `set_stack` once
+    `RestoredState` returns them. What a screen's views hold, such as a draft or how far a list is scrolled, is not
+    kept across process death unless the app keeps it in the route or with the state.
 - **Passkeys**, which GPUI lacks, are two methods of the host's own through Android's Credential Manager, which shows
   its sheet over the Activity that shows the app. `CreatePasskey` makes one from the JSON of WebAuthn's creation
   options and returns the JSON of its registration, or `None` if the user closed the sheet. `GetPasskey` signs in

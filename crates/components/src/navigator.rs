@@ -14,16 +14,18 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! A stack of screens that the app pushes and pops.
+//! A stack of screens, each the view of a route, that the app pushes and pops.
 
-use std::mem;
+use std::any::{self, Any};
 use std::time::Duration;
+use std::{fmt, iter, mem};
 
+use futures_channel::oneshot;
 use gpui::native::{
 	BackEvent, BackHandlingElement, Bound, CubicBezier, DrivenElement, DrivenValue, Settled, Timing,
 };
 use gpui::prelude::*;
-use gpui::{AnyView, Entity, EntityId, Task, Window, div};
+use gpui::{AnyView, App, Entity, EntityId, Task, Window, div};
 
 /// How long a push or a pop takes: Navigation 3's `DEFAULT_TRANSITION_DURATION_MILLISECOND`.
 const MOTION_DURATION: Duration = Duration::from_millis(700);
@@ -42,7 +44,17 @@ const SETTLE_STIFFNESS: f32 = 1600.;
 /// The damping ratio of the spring that settles a screen where a back gesture leaves it.
 const SETTLE_DAMPING_RATIO: f32 = 1.;
 
-/// A stack of screens, each a view, that the app pushes, pops, replaces and pops to the first.
+/// A stack of screens, each the view of a route, that the app pushes, pops, replaces, pops to the
+/// first and sets.
+///
+/// A route is a value of the app's own that names a screen, such as a variant of an enum. The
+/// navigator makes the view of each route that it is given with the function that it is made with,
+/// and keeps the route with the view. [`routes`](Self::routes) lists the routes of the stack, which
+/// an app keeps with [`SaveState`](gpui::native::SaveState) to give them back to
+/// [`set_stack`](Self::set_stack) in the process that Android starts again after it killed the
+/// app's. `set_stack` also opens a deep link, with the stack that
+/// [`Route::stack`](crate::Route::stack) makes of the route that [`Links`](crate::Links) finds for
+/// the link.
 ///
 /// The navigator shows the screen on top. The screens under it stay mounted, hidden, so that a pop
 /// shows the screen under the top as it was, with its state and how far it was scrolled. A hidden
@@ -64,6 +76,10 @@ const SETTLE_DAMPING_RATIO: f32 = 1.;
 /// A screen that moves out, of a pop or of a replace, still takes touches until it is unmounted. A
 /// change to the stack while it moves out unmounts it at once.
 ///
+/// A screen that [`push_for_result`](Self::push_for_result) pushes returns a result to the screen
+/// that pushed it when [`pop_with_result`](Self::pop_with_result) pops it, and none when anything
+/// else takes it off the stack, such as back.
+///
 /// A screen that pushes or pops holds the navigator with a [`WeakEntity`](gpui::WeakEntity), as
 /// the navigator holds the screen, so that neither keeps the other alive.
 ///
@@ -74,8 +90,14 @@ const SETTLE_DAMPING_RATIO: f32 = 1.;
 /// use gpui::{App, Entity, WeakEntity, Window, div};
 /// use gpui_native_components::Navigator;
 ///
+/// #[derive(PartialEq)]
+/// enum Page {
+/// 	Home,
+/// 	Details,
+/// }
+///
 /// struct Home {
-/// 	navigator: WeakEntity<Navigator>,
+/// 	navigator: WeakEntity<Navigator<Page>>,
 /// }
 ///
 /// impl Render for Home {
@@ -84,7 +106,7 @@ const SETTLE_DAMPING_RATIO: f32 = 1.;
 /// 		div().id("open").child("Open").on_click(move |_, _, cx| {
 /// 			// Nothing is pushed once the navigator is gone.
 /// 			let _ = navigator.update(cx, |navigator, cx| {
-/// 				navigator.push(cx.new(|_| Details), cx);
+/// 				navigator.push(Page::Details, cx);
 /// 			});
 /// 		})
 /// 	}
@@ -98,25 +120,69 @@ const SETTLE_DAMPING_RATIO: f32 = 1.;
 /// 	}
 /// }
 ///
-/// fn navigator(cx: &mut App) -> Entity<Navigator> {
+/// fn navigator(cx: &mut App) -> Entity<Navigator<Page>> {
 /// 	cx.new(|cx| {
-/// 		let navigator = cx.weak_entity();
-/// 		let home = cx.new(|_| Home { navigator });
-/// 		Navigator::new(home, cx)
+/// 		Navigator::new(
+/// 			Page::Home,
+/// 			|page, cx| match page {
+/// 				Page::Home => {
+/// 					let navigator = cx.weak_entity();
+/// 					cx.new(|_| Home { navigator }).into()
+/// 				}
+/// 				Page::Details => cx.new(|_| Details).into(),
+/// 			},
+/// 			cx,
+/// 		)
 /// 	})
 /// }
 /// ```
-#[derive(Debug)]
-pub struct Navigator {
+pub struct Navigator<R> {
+	view: ViewOf<R>,
 	/// The screens under the top, from the first up.
-	below: Vec<Screen>,
-	top: Screen,
+	below: Vec<Screen<R>>,
+	top: Screen<R>,
 	/// A screen that has left the stack, drawn until its motion ends.
 	going: Option<Going>,
 }
 
+/// Makes the view of a route.
+type ViewOf<R> = Box<dyn Fn(&R, &mut Context<Navigator<R>>) -> AnyView>;
+
+impl<R: fmt::Debug> fmt::Debug for Navigator<R> {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.debug_struct("Navigator")
+			.field("below", &self.below)
+			.field("top", &self.top)
+			.field("going", &self.going)
+			.finish_non_exhaustive()
+	}
+}
+
 #[derive(Debug)]
-struct Screen {
+struct Screen<R> {
+	route: R,
+	shown: Shown,
+	/// The `oneshot::Sender` of the result that the screen was pushed for, if it was.
+	result: Option<Box<dyn Any>>,
+}
+
+impl<R> Screen<R> {
+	/// A screen of `route` with `view`, shown, that was pushed for no result.
+	fn new(route: R, view: AnyView, cx: &mut App) -> Self {
+		Self {
+			route,
+			shown: Shown {
+				view,
+				dismissed: cx.new(|cx| DrivenValue::back(settle(), cx)),
+			},
+			result: None,
+		}
+	}
+}
+
+/// What the navigator draws of a screen.
+#[derive(Debug)]
+struct Shown {
 	view: AnyView,
 	/// How far the screen is dismissed.
 	dismissed: Entity<DrivenValue>,
@@ -125,40 +191,61 @@ struct Screen {
 #[derive(Debug)]
 enum Going {
 	/// A screen that a pop moves out, drawn above the stack.
-	Popped(Screen),
+	Popped(Shown),
 	/// A screen that a replace covered, drawn under the top while the top moves in.
-	Replaced(Screen),
+	Replaced(Shown),
 }
 
 impl Going {
-	fn screen(&self) -> &Screen {
+	fn shown(&self) -> &Shown {
 		match self {
-			Self::Popped(screen) | Self::Replaced(screen) => screen,
+			Self::Popped(shown) | Self::Replaced(shown) => shown,
 		}
 	}
 }
 
-impl Navigator {
-	/// A navigator that shows `first`, the screen at the bottom of its stack.
-	pub fn new(first: impl Into<AnyView>, cx: &mut Context<Self>) -> Self {
+impl<R: 'static> Navigator<R> {
+	/// A navigator that shows the screen of `first`, the route at the bottom of its stack, and makes
+	/// the view of each route with `view`.
+	pub fn new(
+		first: R, view: impl Fn(&R, &mut Context<Self>) -> AnyView + 'static,
+		cx: &mut Context<Self>,
+	) -> Self {
+		let shown = view(&first, cx);
 		Self {
+			view: Box::new(view),
 			below: Vec::new(),
-			top: Screen {
-				view: first.into(),
-				dismissed: cx.new(|cx| DrivenValue::back(settle(), cx)),
-			},
+			top: Screen::new(first, shown, cx),
 			going: None,
 		}
 	}
 
-	/// Puts `screen` on top of the stack and moves it in.
-	pub fn push(&mut self, screen: impl Into<AnyView>, cx: &mut Context<Self>) {
-		self.going = None;
-		let (screen, entered) = Self::enter(screen.into(), cx);
-		entered.detach();
-		let covered = mem::replace(&mut self.top, screen);
-		self.below.push(covered);
-		cx.notify();
+	/// The routes of the stack, from the first up to the one on top.
+	pub fn routes(&self) -> impl Iterator<Item = &R> {
+		self.below
+			.iter()
+			.chain(iter::once(&self.top))
+			.map(|screen| &screen.route)
+	}
+
+	/// Puts the screen of `route` on top of the stack and moves it in.
+	pub fn push(&mut self, route: R, cx: &mut Context<Self>) {
+		let screen = self.screen(route, cx);
+		self.push_screen(screen, cx);
+	}
+
+	/// Pushes the screen of `route`, as [`push`](Self::push) does, and returns a task that finishes
+	/// with the result that [`pop_with_result`](Self::pop_with_result) pops the screen with, or
+	/// with `None` once anything else takes the screen off the stack.
+	pub fn push_for_result<T: 'static>(
+		&mut self, route: R, cx: &mut Context<Self>,
+	) -> Task<Option<T>> {
+		let (result, returned) = oneshot::channel::<T>();
+		let mut screen = self.screen(route, cx);
+		screen.result = Some(Box::new(result));
+		self.push_screen(screen, cx);
+		cx.foreground_executor()
+			.spawn(async move { returned.await.ok() })
 	}
 
 	/// Moves the top screen out and then unmounts it, unless it is the only one, which stays.
@@ -167,16 +254,38 @@ impl Navigator {
 			return;
 		};
 		let top = mem::replace(&mut self.top, next);
-		self.leave(top, cx);
+		self.leave(top.shown, cx);
 	}
 
-	/// Puts `screen` on top of the stack in place of the top screen, which it covers as it moves
-	/// in, and which is unmounted once it is in.
-	pub fn replace(&mut self, screen: impl Into<AnyView>, cx: &mut Context<Self>) {
-		let (screen, entered) = Self::enter(screen.into(), cx);
+	/// Pops the top screen, as [`pop`](Self::pop) does, and returns `result` to the screen that
+	/// pushed it with [`push_for_result`](Self::push_for_result). A screen that was pushed
+	/// otherwise takes no result.
+	///
+	/// # Panics
+	///
+	/// Panics if the top screen was pushed for a result of another type than `T`.
+	pub fn pop_with_result<T: 'static>(&mut self, result: T, cx: &mut Context<Self>) {
+		if let Some(sender) = self.top.result.take() {
+			let sender = sender.downcast::<oneshot::Sender<T>>().unwrap_or_else(|_| {
+				panic!(
+					"the top screen was pushed for a result of another type than {}",
+					any::type_name::<T>()
+				)
+			});
+			// The screen that pushed this one may have dropped the task that waits for the result.
+			let _ = sender.send(result);
+		}
+		self.pop(cx);
+	}
+
+	/// Puts the screen of `route` on top of the stack in place of the top screen, which it covers
+	/// as it moves in, and which is unmounted once it is in.
+	pub fn replace(&mut self, route: R, cx: &mut Context<Self>) {
+		let screen = self.screen(route, cx);
+		let entered = Self::enter(&screen.shown, cx);
 		let covered = mem::replace(&mut self.top, screen);
-		Self::unmount_when_settled(entered, covered.dismissed.entity_id(), cx);
-		self.going = Some(Going::Replaced(covered));
+		Self::unmount_when_settled(entered, covered.shown.dismissed.entity_id(), cx);
+		self.going = Some(Going::Replaced(covered.shown));
 		cx.notify();
 	}
 
@@ -187,23 +296,72 @@ impl Navigator {
 		self.pop(cx);
 	}
 
-	/// A screen of `view`, dismissed, and the motion that moves it in.
-	fn enter(view: AnyView, cx: &mut Context<Self>) -> (Screen, Task<Settled>) {
-		let dismissed = cx.new(|cx| DrivenValue::back(settle(), cx));
-		let entered = dismissed.update(cx, |dismissed, cx| {
-			dismissed.set(1., cx);
-			dismissed.animate_to(0., motion(), cx)
-		});
-		(Screen { view, dismissed }, entered)
+	/// Puts the screens of `routes`, from the first up, in place of the stack at once, with no
+	/// motion. The screens of the routes that the stack and `routes` start with stay as they are,
+	/// and the other screens of the stack are unmounted.
+	///
+	/// # Panics
+	///
+	/// Panics if `routes` is empty.
+	pub fn set_stack(&mut self, routes: Vec<R>, cx: &mut Context<Self>)
+	where
+		R: PartialEq,
+	{
+		assert!(!routes.is_empty(), "a navigator's stack has a screen");
+		let kept = self
+			.routes()
+			.zip(&routes)
+			.take_while(|(shown, route)| shown == route)
+			.count();
+		let mut added = routes.into_iter().skip(kept);
+		if kept <= self.below.len() {
+			self.below.truncate(kept);
+			self.top = match added.next() {
+				Some(route) => self.screen(route, cx),
+				None => self
+					.below
+					.pop()
+					.expect("`routes` are the first `kept` routes of the stack, which are below"),
+			};
+		}
+		for route in added {
+			let screen = self.screen(route, cx);
+			self.below.push(mem::replace(&mut self.top, screen));
+		}
+		self.going = None;
+		cx.notify();
 	}
 
-	/// Moves `screen`, which has left the stack, out, and unmounts it once it is out.
-	fn leave(&mut self, screen: Screen, cx: &mut Context<Self>) {
-		let left = screen
+	/// A screen of `route`, shown, that was pushed for no result.
+	fn screen(&self, route: R, cx: &mut Context<Self>) -> Screen<R> {
+		let view = (self.view)(&route, cx);
+		Screen::new(route, view, cx)
+	}
+
+	/// Puts `screen` on top of the stack and moves it in.
+	fn push_screen(&mut self, screen: Screen<R>, cx: &mut Context<Self>) {
+		self.going = None;
+		Self::enter(&screen.shown, cx).detach();
+		let covered = mem::replace(&mut self.top, screen);
+		self.below.push(covered);
+		cx.notify();
+	}
+
+	/// Dismisses `shown` and returns the motion that moves it in.
+	fn enter(shown: &Shown, cx: &mut Context<Self>) -> Task<Settled> {
+		shown.dismissed.update(cx, |dismissed, cx| {
+			dismissed.set(1., cx);
+			dismissed.animate_to(0., motion(), cx)
+		})
+	}
+
+	/// Moves `shown`, a screen that has left the stack, out, and unmounts it once it is out.
+	fn leave(&mut self, shown: Shown, cx: &mut Context<Self>) {
+		let left = shown
 			.dismissed
 			.update(cx, |dismissed, cx| dismissed.animate_to(1., motion(), cx));
-		Self::unmount_when_settled(left, screen.dismissed.entity_id(), cx);
-		self.going = Some(Going::Popped(screen));
+		Self::unmount_when_settled(left, shown.dismissed.entity_id(), cx);
+		self.going = Some(Going::Popped(shown));
 		cx.notify();
 	}
 
@@ -217,7 +375,7 @@ impl Navigator {
 				if navigator
 					.going
 					.as_ref()
-					.is_some_and(|going| going.screen().dismissed.entity_id() == dismissed)
+					.is_some_and(|going| going.shown().dismissed.entity_id() == dismissed)
 				{
 					navigator.going = None;
 					cx.notify();
@@ -233,7 +391,7 @@ impl Navigator {
 	fn back(&mut self, dismissed: EntityId, event: BackEvent, cx: &mut Context<Self>) {
 		if !event.settled {
 			self.pop(cx);
-		} else if self.top.dismissed.entity_id() == dismissed {
+		} else if self.top.shown.dismissed.entity_id() == dismissed {
 			if let Some(next) = self.below.pop() {
 				self.top = next;
 				self.going = None;
@@ -241,16 +399,16 @@ impl Navigator {
 			}
 		} else {
 			self.below
-				.retain(|below| below.dismissed.entity_id() != dismissed);
+				.retain(|below| below.shown.dismissed.entity_id() != dismissed);
 			cx.notify();
 		}
 	}
 }
 
-impl Render for Navigator {
+impl<R: 'static> Render for Navigator<R> {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let top = &self.top;
-		let mut drawn: Vec<&Screen> = self.below.iter().collect();
+		let top = &self.top.shown;
+		let mut drawn: Vec<&Shown> = self.below.iter().map(|screen| &screen.shown).collect();
 		match &self.going {
 			Some(Going::Popped(popped)) => drawn.extend([top, popped]),
 			Some(Going::Replaced(covered)) => drawn.extend([covered, top]),
