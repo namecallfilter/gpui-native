@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">বিস্তাৰ কৰা আছে</string>
 	<string name="gpui_menu_collapsed">সংকোচন কৰা আছে</string>
 	<string name="gpui_toggle_dropdown_menu">ড্ৰপডাউন মেনু ট’গল কৰক</string>
+	<string name="gpui_search">সন্ধান কৰক</string>
+	<string name="gpui_suggestions_available">তলত পৰামৰ্শ দেখুওৱা হৈছে</string>
 </resources>

@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">S\'ha desplegat</string>
 	<string name="gpui_menu_collapsed">S\'ha replegat</string>
 	<string name="gpui_toggle_dropdown_menu">Commuta el menú desplegable</string>
+	<string name="gpui_search">Cerca</string>
+	<string name="gpui_suggestions_available">Suggeriments a continuació</string>
 </resources>

@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">ຂະຫຍາຍແລ້ວ</string>
 	<string name="gpui_menu_collapsed">ຫຍໍ້ລົງແລ້ວ</string>
 	<string name="gpui_toggle_dropdown_menu">ສະ​ຫຼັບເມນູແບບເລື່ອນລົງ</string>
+	<string name="gpui_search">ຊອກຫາ</string>
+	<string name="gpui_suggestions_available">ມີຄຳແນະນຳຢູ່ຂ້າງລຸ່ມ</string>
 </resources>

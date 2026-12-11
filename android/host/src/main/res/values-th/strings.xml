@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">ขยายแล้ว</string>
 	<string name="gpui_menu_collapsed">ยุบแล้ว</string>
 	<string name="gpui_toggle_dropdown_menu">เปิด/ปิดเมนูแบบเลื่อนลง</string>
+	<string name="gpui_search">ค้นหา</string>
+	<string name="gpui_suggestions_available">มีคำแนะนำที่ด้านล่าง</string>
 </resources>

@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Extins</string>
 	<string name="gpui_menu_collapsed">Restrâns</string>
 	<string name="gpui_toggle_dropdown_menu">Comută meniul drop-down</string>
+	<string name="gpui_search">Caută</string>
+	<string name="gpui_suggestions_available">Sugestii mai jos</string>
 </resources>

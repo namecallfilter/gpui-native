@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Imepanuliwa</string>
 	<string name="gpui_menu_collapsed">Imekunjwa</string>
 	<string name="gpui_toggle_dropdown_menu">Badilisha hali ya menyu kunjuzi</string>
+	<string name="gpui_search">Tafuta</string>
+	<string name="gpui_suggestions_available">Mapendekezo yaliyo hapa chini</string>
 </resources>

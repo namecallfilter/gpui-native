@@ -20,4 +20,6 @@ private val HOST_STRINGS = intArrayOf(
 	R.string.gpui_menu_expanded,
 	R.string.gpui_menu_collapsed,
 	R.string.gpui_toggle_dropdown_menu,
+	R.string.gpui_search,
+	R.string.gpui_suggestions_available,
 )

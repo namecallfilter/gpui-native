@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Naka-expand</string>
 	<string name="gpui_menu_collapsed">Naka-collapse</string>
 	<string name="gpui_toggle_dropdown_menu">I-toggle ang dropdown menu</string>
+	<string name="gpui_search">Maghanap</string>
+	<string name="gpui_suggestions_available">Mga suhestyon sa ibaba</string>
 </resources>

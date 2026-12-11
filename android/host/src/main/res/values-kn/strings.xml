@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">ವಿಸ್ತರಿಸಲಾಗಿದೆ</string>
 	<string name="gpui_menu_collapsed">ಕುಗ್ಗಿಸಲಾಗಿದೆ</string>
 	<string name="gpui_toggle_dropdown_menu">ಡ್ರಾಪ್‌ಡೌನ್ ಮೆನುವನ್ನು ಟಾಗಲ್ ಮಾಡಿ</string>
+	<string name="gpui_search">ಹುಡುಕಿ</string>
+	<string name="gpui_suggestions_available">ಸಲಹೆಗಳನ್ನು ಕೆಳಗೆ ನೀಡಲಾಗಿದೆ</string>
 </resources>

@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Développé</string>
 	<string name="gpui_menu_collapsed">Réduit</string>
 	<string name="gpui_toggle_dropdown_menu">Ouvrir ou fermer le menu déroulant</string>
+	<string name="gpui_search">Recherche</string>
+	<string name="gpui_suggestions_available">Suggestions ci-dessous</string>
 </resources>

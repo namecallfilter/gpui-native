@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">विस्तारित केला आहे</string>
 	<string name="gpui_menu_collapsed">कोलॅप्स केला आहे</string>
 	<string name="gpui_toggle_dropdown_menu">ड्रॉपडाउन मेनू टॉगल करा</string>
+	<string name="gpui_search">शोधा</string>
+	<string name="gpui_suggestions_available">सूचना खाली आहेत</string>
 </resources>

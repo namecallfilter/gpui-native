@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">ازهم باز شد</string>
 	<string name="gpui_menu_collapsed">جمع شد</string>
 	<string name="gpui_toggle_dropdown_menu">جمع کردن/ ازهم باز کردن منوِ کرکره‌ای</string>
+	<string name="gpui_search">جستجو</string>
+	<string name="gpui_suggestions_available">پیشنهادهای زیر</string>
 </resources>

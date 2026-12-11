@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Dikembangkan</string>
 	<string name="gpui_menu_collapsed">Dikuncupkan</string>
 	<string name="gpui_toggle_dropdown_menu">Togol menu lungsur</string>
+	<string name="gpui_search">Carian</string>
+	<string name="gpui_suggestions_available">Cadangan di bawah</string>
 </resources>

@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Развернуто</string>
 	<string name="gpui_menu_collapsed">Свернуто</string>
 	<string name="gpui_toggle_dropdown_menu">Показать или скрыть раскрывающееся меню</string>
+	<string name="gpui_search">Строка поиска</string>
+	<string name="gpui_suggestions_available">Подсказки показаны ниже</string>
 </resources>

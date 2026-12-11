@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Разгънато</string>
 	<string name="gpui_menu_collapsed">Свито</string>
 	<string name="gpui_toggle_dropdown_menu">Превключване на падащото меню</string>
+	<string name="gpui_search">Лента за търсене</string>
+	<string name="gpui_suggestions_available">Предложенията са по-долу</string>
 </resources>

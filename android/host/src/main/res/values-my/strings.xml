@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">ချဲ့ထားသည်</string>
 	<string name="gpui_menu_collapsed">ချုံ့ထားသည်</string>
 	<string name="gpui_toggle_dropdown_menu">ဆွဲချမီနူးကို ပြောင်းရန်</string>
+	<string name="gpui_search">ရှာရန်</string>
+	<string name="gpui_suggestions_available">အကြံပြုချက်များသည် အောက်တွင်ရှိသည်</string>
 </resources>

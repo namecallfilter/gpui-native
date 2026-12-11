@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Uitgevouwen</string>
 	<string name="gpui_menu_collapsed">Samengevouwen</string>
 	<string name="gpui_toggle_dropdown_menu">Dropdownmenu aan-/uitzetten</string>
+	<string name="gpui_search">Zoeken</string>
+	<string name="gpui_suggestions_available">Suggesties hieronder</string>
 </resources>

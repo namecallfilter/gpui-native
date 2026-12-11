@@ -527,7 +527,7 @@ fn notch(outline: Div, label: FrameHandle, minimized: bool, theme: &Theme) -> Di
 /// The box that `icon` is centered in, as wide as the least interactive size and as tall as the
 /// container, over the input's padding, so that a tap on it that the icon does not take focuses
 /// the input. A text in it is in `color`.
-fn icon_box(icon: AnyElement, color: Hsla) -> Div {
+pub(crate) fn icon_box(icon: AnyElement, color: Hsla) -> Div {
 	div()
 		.absolute()
 		.top_0()

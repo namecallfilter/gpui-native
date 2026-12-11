@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Kunwetshiwe</string>
 	<string name="gpui_menu_collapsed">Kugoqiwe</string>
 	<string name="gpui_toggle_dropdown_menu">Guqula imenyu yokwehlayo</string>
+	<string name="gpui_search">Sesha</string>
+	<string name="gpui_suggestions_available">Iziphakamiso ngezansi</string>
 </resources>

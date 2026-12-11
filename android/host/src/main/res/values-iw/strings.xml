@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">התפריט הנפתח מורחב</string>
 	<string name="gpui_menu_collapsed">התפריט הנפתח מכווץ</string>
 	<string name="gpui_toggle_dropdown_menu">החלפת המצב של התפריט הנפתח</string>
+	<string name="gpui_search">חיפוש</string>
+	<string name="gpui_suggestions_available">הצעות מופיעות למטה</string>
 </resources>

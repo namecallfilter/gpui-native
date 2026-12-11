@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Maximiert</string>
 	<string name="gpui_menu_collapsed">Minimiert</string>
 	<string name="gpui_toggle_dropdown_menu">Drop-down-Menü maximieren/minimieren</string>
+	<string name="gpui_search">Suche</string>
+	<string name="gpui_suggestions_available">Vorschläge unten</string>
 </resources>

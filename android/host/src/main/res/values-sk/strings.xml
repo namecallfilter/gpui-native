@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Rozbalené</string>
 	<string name="gpui_menu_collapsed">Zbalené</string>
 	<string name="gpui_toggle_dropdown_menu">Prepnutie rozbaľovacieho zoznamu</string>
+	<string name="gpui_search">Hľadať</string>
+	<string name="gpui_suggestions_available">Návrhy sú nižšie</string>
 </resources>

@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">एक्स्पान्ड गरिएको छ</string>
 	<string name="gpui_menu_collapsed">कोल्याप्स गरिएको छ</string>
 	<string name="gpui_toggle_dropdown_menu">ड्रपडाउन मेनु टगल गर्नुहोस्</string>
+	<string name="gpui_search">खोज्नुहोस्</string>
+	<string name="gpui_suggestions_available">सुझावहरू तल दिइएका छन्</string>
 </resources>

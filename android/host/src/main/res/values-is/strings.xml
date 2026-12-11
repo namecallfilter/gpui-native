@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Stækkað</string>
 	<string name="gpui_menu_collapsed">Minnkað</string>
 	<string name="gpui_toggle_dropdown_menu">Velja eða afvelja fellivalmynd</string>
+	<string name="gpui_search">Leit</string>
+	<string name="gpui_suggestions_available">Tillögur hér fyrir neðan</string>
 </resources>

@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">已展開</string>
 	<string name="gpui_menu_collapsed">已收合</string>
 	<string name="gpui_toggle_dropdown_menu">切換鈕下拉式選單</string>
+	<string name="gpui_search">搜尋</string>
+	<string name="gpui_suggestions_available">建議如下</string>
 </resources>

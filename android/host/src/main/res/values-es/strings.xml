@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Desplegado</string>
 	<string name="gpui_menu_collapsed">Contraído</string>
 	<string name="gpui_toggle_dropdown_menu">Mostrar/ocultar menú desplegable</string>
+	<string name="gpui_search">Buscar</string>
+	<string name="gpui_suggestions_available">Sugerencias a continuación</string>
 </resources>

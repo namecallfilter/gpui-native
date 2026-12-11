@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Prošireno</string>
 	<string name="gpui_menu_collapsed">Sažeto</string>
 	<string name="gpui_toggle_dropdown_menu">Prekidač za padajući izbornik</string>
+	<string name="gpui_search">Pretraživanje</string>
+	<string name="gpui_suggestions_available">Prijedlozi su u nastavku</string>
 </resources>

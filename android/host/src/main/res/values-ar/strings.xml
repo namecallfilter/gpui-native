@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">موسَّعة</string>
 	<string name="gpui_menu_collapsed">مصغَّرة</string>
 	<string name="gpui_toggle_dropdown_menu">توسيع القائمة المنسدلة أو تصغيرها</string>
+	<string name="gpui_search">شريط بحث</string>
+	<string name="gpui_suggestions_available">إليك الاقتراحات</string>
 </resources>

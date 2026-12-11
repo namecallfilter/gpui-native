@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Expandido</string>
 	<string name="gpui_menu_collapsed">Reduzido</string>
 	<string name="gpui_toggle_dropdown_menu">Ativar/desativar menu pendente</string>
+	<string name="gpui_search">Pesquisar</string>
+	<string name="gpui_suggestions_available">Sugestões abaixo</string>
 </resources>

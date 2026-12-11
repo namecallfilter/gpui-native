@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Zgjeruar</string>
 	<string name="gpui_menu_collapsed">Palosur</string>
 	<string name="gpui_toggle_dropdown_menu">Zgjero/palos menynë me lëshim poshtë</string>
+	<string name="gpui_search">Kërkimi</string>
+	<string name="gpui_suggestions_available">Sugjerimet më poshtë</string>
 </resources>

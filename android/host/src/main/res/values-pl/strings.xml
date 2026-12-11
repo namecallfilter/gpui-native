@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">Rozwinięte</string>
 	<string name="gpui_menu_collapsed">Zwinięte</string>
 	<string name="gpui_toggle_dropdown_menu">Pokaż lub ukryj menu</string>
+	<string name="gpui_search">Szukaj</string>
+	<string name="gpui_suggestions_available">Sugestie znajdziesz poniżej</string>
 </resources>

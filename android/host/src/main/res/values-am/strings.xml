@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">ተዘርግቷል</string>
 	<string name="gpui_menu_collapsed">ተሰብስቧል</string>
 	<string name="gpui_toggle_dropdown_menu">ተቆልቋይ ምናሌ ይቀያይሩ</string>
+	<string name="gpui_search">ፈልግ</string>
+	<string name="gpui_suggestions_available">የአስተያየት ጥቆማዎች ከታች</string>
 </resources>

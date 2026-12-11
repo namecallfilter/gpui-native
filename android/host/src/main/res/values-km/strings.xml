@@ -39,4 +39,6 @@
 	<string name="gpui_menu_expanded">បាន​ពង្រីក</string>
 	<string name="gpui_menu_collapsed">បាន​បង្រួម</string>
 	<string name="gpui_toggle_dropdown_menu">បិទ/បើកម៉ឺនុយ​ធ្លាក់​ចុះ</string>
+	<string name="gpui_search">ស្វែងរក</string>
+	<string name="gpui_suggestions_available">ការណែនាំខាងក្រោម</string>
 </resources>
