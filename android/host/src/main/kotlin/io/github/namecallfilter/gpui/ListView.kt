@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.util.SparseArray
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
 import android.widget.EdgeEffect
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.GridLayoutManager
@@ -146,6 +147,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		override fun computeVerticalScrollExtent(state: State) = unpinned(this) { super.computeVerticalScrollExtent(state) }
 
 		override fun computeVerticalScrollRange(state: State) = unpinned(this) { super.computeVerticalScrollRange(state) }
+
+		override fun onInitializeAccessibilityEvent(event: AccessibilityEvent) = unpinned(this) { super.onInitializeAccessibilityEvent(event) }
 	}
 
 	/** Lays the rows out in more than one lane, which the app gives only a list that starts at its first row. */
@@ -171,6 +174,8 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		override fun computeVerticalScrollExtent(state: State) = unpinned(this) { super.computeVerticalScrollExtent(state) }
 
 		override fun computeVerticalScrollRange(state: State) = unpinned(this) { super.computeVerticalScrollRange(state) }
+
+		override fun onInitializeAccessibilityEvent(event: AccessibilityEvent) = unpinned(this) { super.onInitializeAccessibilityEvent(event) }
 	}
 
 	/** Lays the rows out in more than one lane, each in the lane that ends nearest the start of the list. */
@@ -238,6 +243,12 @@ internal class ListView(context: Context, override val node: Int, private val ho
 		edgeEffectFactory = edges
 		grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
 			override fun getSpanSize(position: Int) = if (headers.binarySearch(position) >= 0) grid.spanCount else 1
+
+			// `SpanSizeLookup` would add up the span of every row before.
+			override fun getSpanIndex(position: Int, spanCount: Int): Int {
+				val header = headerOf(position)
+				return if (header == position) 0 else (position - header - 1) % spanCount
+			}
 		}
 	}
 

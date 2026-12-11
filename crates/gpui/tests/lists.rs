@@ -983,10 +983,18 @@ fn a_host_that_asks_for_rows_in_a_section_is_given_its_header_with_them_and_keep
 		"ListRows { node: NodeId(1), start: 60, rows: [NodeId(3), NodeId(4)] }",
 	]]);
 
+	app.list_range(LIST, 1, 61..63);
+	assert_eq!(
+		asked_for(&mut app, &feed),
+		["50..51", "60..63"],
+		"the header that the host holds is rendered once"
+	);
+	app.take_batches();
+
 	app.list_range(LIST, 1, 50..52);
 	assert_eq!(
 		asked_for(&mut app, &feed),
-		["50..52", "60..62"],
+		["50..52", "60..63"],
 		"a host that asks for rows from a header on is given no other header"
 	);
 }
