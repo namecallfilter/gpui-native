@@ -194,6 +194,7 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::AutofillHints(_)
 		| Prop::ClickableRanges(_)
 		| Prop::Selectable(_)
+		| Prop::TestTag(_)
 		| Prop::ReportsLayout(_)
 		| Prop::TrackedFrame(_)
 		| Prop::FrameLengths(_)

@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::mem;
 use std::ops::Range;
 use std::pin::Pin;
@@ -9,7 +10,8 @@ use std::time::Duration;
 use async_task::Runnable;
 use gpui_native_layout::LayoutTree;
 use gpui_native_wire::{
-	AttachmentId, Batch, BatchSeq, ClickSource, Header, ImageLoad, NodeId, PointerPhase, ValueId,
+	AttachmentId, Batch, BatchSeq, ClickSource, Header, ImageLoad, NodeId, Op, PointerPhase, Prop,
+	PropChange, PropId, ValueId,
 };
 
 use crate::executor::send_task;
@@ -53,6 +55,8 @@ struct Attached {
 	outstanding: Option<BatchSeq>,
 	/// The last batch reported applied, or 0 if there is none.
 	applied: BatchSeq,
+	/// The test tag of each node that has one.
+	tags: HashMap<NodeId, String>,
 }
 
 struct ChannelHost {
@@ -796,6 +800,25 @@ impl TestApp {
 		mem::take(&mut self.batches)
 	}
 
+	/// The node that has `tag` as its test tag, as
+	/// [`AccessibleElement::test_tag`](crate::native::AccessibleElement::test_tag) gives it, in the batches sent to
+	/// the attached host, if one has.
+	///
+	/// # Panics
+	///
+	/// Panics if more than one node has it.
+	#[must_use]
+	pub fn find_tag(&self, tag: &str) -> Option<NodeId> {
+		let tags = &self.attached.as_ref()?.tags;
+		let mut tagged = tags.iter().filter(|(_, given)| *given == tag);
+		let (&node, _) = tagged.next()?;
+		assert!(
+			tagged.next().is_none(),
+			"a test finds a node by a tag that no other node has, and more than one has {tag:?}"
+		);
+		Some(node)
+	}
+
 	/// Returns what the app asked of its Android code and answered it since the last call, oldest first.
 	/// The test answers, and calls the app's methods, with [`send`](Self::send).
 	pub fn take_host_requests(&mut self) -> Vec<HostRequest> {
@@ -871,6 +894,7 @@ impl TestApp {
 					last_seq: None,
 					outstanding: None,
 					applied: BatchSeq(0),
+					tags: HashMap::new(),
 				});
 			}
 			HostEvent::Detached { attachment } => {
@@ -950,6 +974,28 @@ impl TestApp {
 			.tree
 			.apply(&batch)
 			.expect("the engine's batches leave a well-formed tree");
+		for op in batch.ops() {
+			match op {
+				Op::SetProps { node, props } => {
+					for change in props {
+						match change {
+							PropChange::Set(Prop::TestTag(tag)) if !tag.is_empty() => {
+								attached.tags.insert(node, tag.to_owned());
+							}
+							PropChange::Set(Prop::TestTag(_))
+							| PropChange::Reset(PropId::TestTag) => {
+								attached.tags.remove(&node);
+							}
+							_ => {}
+						}
+					}
+				}
+				Op::Delete { node } => {
+					attached.tags.remove(&node);
+				}
+				_ => {}
+			}
+		}
 		attached.last_seq = Some(header.seq);
 		attached.outstanding = Some(header.seq);
 		header

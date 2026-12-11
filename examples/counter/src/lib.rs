@@ -1,7 +1,7 @@
 //! A gpui-native app with state: a count, the buttons that change it, and what made the last
-//! click on one.
+//! click on one. The count and the buttons have test tags, which its tests find them by.
 
-use gpui::native::{ClickSource, SafeAreaElement};
+use gpui::native::{AccessibleElement, ClickSource, SafeAreaElement};
 use gpui::prelude::*;
 use gpui::{
 	App, Application, ClickEvent, Div, Result, Stateful, Window, WindowHandle, WindowOptions, div,
@@ -51,6 +51,7 @@ impl Render for Counter {
 			.text_color(white())
 			.child(
 				div()
+					.test_tag("count")
 					.pb_4()
 					.text_xl()
 					.child(format!("Count: {}", self.count)),
@@ -64,6 +65,7 @@ impl Render for Counter {
 fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 	div()
 		.id(id)
+		.test_tag(id)
 		.p_4()
 		.bg(rgb(0x58_65f2))
 		.active(|style| style.bg(rgb(0x47_52c4)))

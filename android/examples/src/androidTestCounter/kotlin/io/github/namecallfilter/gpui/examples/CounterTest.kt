@@ -1,14 +1,19 @@
 package io.github.namecallfilter.gpui.examples
 
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import io.github.namecallfilter.gpui.GpuiActivity
 import io.github.namecallfilter.gpui.GpuiView
 import org.junit.Assert.assertEquals
@@ -184,6 +189,40 @@ class CounterTest {
 
 			tap(addOne)
 			showing(scenario, 3, "touch")
+		}
+	}
+
+	@Test
+	fun uiAutomatorFindsTheCountAndTheButtonsByTheirTestTags() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startingFromZero(scenario)
+			val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+			val count = { count: Int -> By.res("count").hasDescendant(By.text("Count: $count")) }
+			device.findObject(By.res("add-one")).click()
+			assertTrue("the count goes to 1", device.wait(Until.hasObject(count(1)), 10_000))
+			device.findObject(By.res("reset")).click()
+			assertTrue("the count goes back to 0", device.wait(Until.hasObject(count(0)), 10_000))
+		}
+	}
+
+	@Test
+	fun theViewWithAButtonsTagIsTheButtonAndAShotOfItsBoundsShowsIt() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startingFromZero(scenario)
+			val (bounds, density) = onActivity(scenario) { activity ->
+				val button = activity.window.decorView.findViewWithTag<View>("add-one")
+				val origin = IntArray(2).also(button::getLocationOnScreen)
+				Rect(origin[0], origin[1], origin[0] + button.width, origin[1] + button.height) to button.resources.displayMetrics.density
+			}
+			val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+			assertEquals(bounds, device.findObject(By.res("add-one")).visibleBounds)
+
+			val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+			val shot = Bitmap.createBitmap(screen, bounds.left, bounds.top, bounds.width(), bounds.height())
+			screen.recycle()
+			// The button's padding, inside its corner, shows its background.
+			val corner = (4 * density).toInt()
+			assertEquals(0xFF5865F2.toInt(), shot.getPixel(corner, corner))
 		}
 	}
 

@@ -2941,6 +2941,11 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun accessibilityHidden(value: Boolean) = described { it.hidden = value }
 
+		override fun testTag(value: String) {
+			view.tag = value.ifEmpty { null }
+			described { it.testTag = value }
+		}
+
 		/** What tells services nothing, for the next view that tells them something. */
 		private var spareAccessibility = NodeAccessibility(this@GpuiView)
 

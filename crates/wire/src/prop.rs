@@ -438,6 +438,9 @@ props! {
 	/// Whether a long press on a text node's text selects the word under the finger, with a handle
 	/// at each end of the selection that moves it and a menu that copies or shares it.
 	Selectable = 235 => bool = false,
+	/// The tag that tests find the node by. An Android host makes it the tag of the node's view and
+	/// the resource name of the view's accessibility node. An empty one is none.
+	TestTag = 236 => &'text str = "",
 	/// The name that the app's own code on the host registered the factory of a native view
 	/// node's view under. An empty one is no view.
 	NativeViewName = 500 => &'text str = "",

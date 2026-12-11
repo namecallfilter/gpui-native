@@ -495,6 +495,17 @@ features and font fallbacks.
   takes only a label, a live region and a pane title: Android's list tells services of itself. A range action
   or a dismiss, like a click, reaches the listeners of the views the host had when it was made: those of the
   element alone, from the first added, until one stops the propagation.
+- **Test tags**, which GPUI lacks: `AccessibleElement::test_tag` names an element for tests, in every build.
+  - A headless test runs the app in a `gpui::native::TestApp`, of the `test-support` feature, whose `find_tag` gives the
+    node that has the tag in the batches sent to the host, which the test can click or read the props of. A tag that
+    two nodes have is a bug of the test, and `find_tag` panics on it. Nothing is drawn without Android, so such a test
+    checks the batches and not pixels.
+  - On Android the tag is the tag of the element's view, which Espresso's `withTagValue` and `View.findViewWithTag`
+    match, and the resource name of the view's accessibility node, which UI Automator's `By.res` matches, as Compose's
+    `testTag` is with `testTagsAsResourceId`. A tag tells services nothing else of the element. A list is found by its
+    view's tag alone: Android's list tells services of itself, with no resource name.
+  - A shot of a tagged element for a golden image is the part of `UiAutomation.takeScreenshot` in the bounds that UI
+    Automator gives it, which shows the shadows and blurs that only the GPU draws, where `View.draw` leaves them out.
 - **Layout:** the host lays elements out after the render, so an element knows its bounds only if it asks.
   `gpui::native::MeasuredElement` gives every interactive element `on_layout`, whose listener the host's
   report of the element's frame reaches once it has laid the element out, and again whenever the frame

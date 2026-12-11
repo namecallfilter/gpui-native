@@ -168,6 +168,22 @@ alone, and `-Pabis=arm64-v8a` for a phone alone.
 23 or later, `cargo ndk --platform 23`, as the examples' build links it for their `minSdk`: the engine marks its
 turns in the system trace with Android's `ATrace_*`, which earlier platform libraries do not have.
 
+## Testing an app
+
+An element's `test_tag` names it for tests. A headless Rust test runs the app in a `gpui::native::TestApp`, of the
+`gpui-native` crate's `test-support` feature, and finds the element's node by its tag:
+
+```rust
+let mut app = TestApp::new();
+app.update(counter::open).expect("the app has no window yet");
+let add_one = app.find_tag("add-one").expect("a node is tagged add-one");
+app.click(add_one);
+```
+
+An instrumented test on Android finds the same element by its view's tag, with Espresso's `withTagValue(is("add-one"))`
+or `View.findViewWithTag`, or by the resource name of its accessibility node, with UI Automator's `By.res("add-one")`.
+`examples/counter`'s tests do both.
+
 ## License
 
 Apache-2.0. Parts of the API surface are adapted from GPUI, which is also Apache-2.0. The components crate
