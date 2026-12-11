@@ -1110,6 +1110,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "news"
+version = "0.1.0"
+dependencies = [
+ "gpui-native",
+ "gpui-native-wire",
+ "serde_json",
+]
+
+[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
