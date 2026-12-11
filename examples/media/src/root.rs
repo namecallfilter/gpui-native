@@ -8,8 +8,8 @@ use gpui::components::{
 };
 use gpui::material_symbols::{ARROW_BACK, DELETE};
 use gpui::native::{
-	BackHandlingElement, Bound, DrivenElement, DrivenValue, SafeAreaElement, Sides, StyledExt,
-	SystemBarIcons, WindowExt,
+	BackHandlingElement, Bound, ContextExt, DrivenElement, DrivenValue, SafeAreaElement, Sides,
+	StyledExt, SystemBarIcons, WindowExt,
 };
 use gpui::prelude::*;
 use gpui::{
@@ -110,15 +110,21 @@ pub struct Root {
 	show_page: Page,
 	queue: Page,
 	_session_changes: Subscription,
+	_activity_start: Subscription,
 }
 
 impl Root {
-	pub fn new(cx: &mut Context<Self>) -> Self {
+	pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
 		let session = cx.new(|cx| Session::new(ON_START, QUEUED_ON_START.to_vec(), cx));
 		let sheet = cx.new(|cx| DrivenValue::free(0., cx));
 		let now_playing = cx.new(|cx| NowPlaying::new(session.clone(), sheet.clone(), cx));
 		Self {
 			_session_changes: cx.observe(&session, |_, _, cx| cx.notify()),
+			_activity_start: cx.observe_activity_start(window, |root, window, cx| {
+				if !window.is_activity_started() {
+					root.session.update(cx, Session::pause_video);
+				}
+			}),
 			session,
 			now_playing,
 			sheet,

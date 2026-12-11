@@ -1,9 +1,11 @@
-//! The player plays the episode the user picks, moves through the queue from the screen, from the
-//! media session and as an episode ends, plays at the speed the user picks, opens from its
-//! mini-player and shows only the video in picture-in-picture.
+//! The player plays the episode the user picks from where they left it, moves through the queue
+//! from the screen, from the media session and as an episode ends, plays at the speed the user
+//! picks, opens from its mini-player, shows only the video in picture-in-picture and pauses a video
+//! that no one sees.
 
 use std::collections::HashMap;
-use std::iter;
+use std::time::Duration;
+use std::{iter, thread};
 
 use gpui::native::{Environment, HostEvent, HostRequest, NodeId, RequestId, TestApp};
 use gpui::{px, size};
@@ -13,6 +15,7 @@ use media::Assets;
 const PLAYBACK: &str = "io.github.namecallfilter.gpui.video.playback";
 const MEDIA_ACTIONS: &str = "gpui.media_actions";
 const PICTURE_IN_PICTURE_CHANGES: &str = "gpui.picture_in_picture_changes";
+const SEEK_TO: &str = "call io.github.namecallfilter.gpui.video.seek_to ";
 
 /// The app open in a phone's window, with what it has sent the host so far.
 struct Media {
@@ -225,6 +228,57 @@ fn the_queue_plays_on_from_the_mini_player_and_from_the_media_session() {
 }
 
 #[test]
+fn an_episode_plays_on_from_where_it_had_played_to() {
+	let mut media = Media::open();
+	media.tap_tag("episode-3");
+	media.requests();
+	media.stream_item(
+		PLAYBACK,
+		r#"{"playing":true,"ended":false,"position_millis":0,"duration_millis":60000}"#,
+	);
+	thread::sleep(Duration::from_millis(100));
+	media.tap_tag("episode-0");
+	media.requests();
+
+	media.tap_tag("episode-3");
+	let requests = media.requests();
+	let millis: u64 = requests
+		.iter()
+		.find_map(|request| request.strip_prefix(SEEK_TO))
+		.and_then(|arguments| arguments.split(r#""millis":"#).nth(1)?.strip_suffix('}'))
+		.unwrap_or_else(|| panic!("the episode is moved to where it was: {requests:#?}"))
+		.parse()
+		.unwrap();
+	assert!(millis >= 100, "it had played {millis} ms");
+}
+
+#[test]
+fn going_back_to_an_episode_takes_it_out_of_the_queue() {
+	let mut media = Media::open();
+	for episode in ["episode-3", "episode-0", "episode-3"] {
+		media.tap_tag(episode);
+	}
+	media.stream_item(MEDIA_ACTIONS, r#""skip_to_previous""#);
+	media.stream_item(MEDIA_ACTIONS, r#""skip_to_previous""#);
+	assert_eq!(
+		session_title(&media.requests()),
+		Some("Why coffee costs what it costs")
+	);
+
+	media.stream_item(MEDIA_ACTIONS, r#""skip_to_next""#);
+	assert_eq!(
+		session_title(&media.requests()),
+		Some("The island that never was")
+	);
+	media.stream_item(MEDIA_ACTIONS, r#""skip_to_next""#);
+	assert_eq!(
+		session_title(&media.requests()),
+		Some("Harbor Lights, live in one take"),
+		"the episode that was on is not queued again"
+	);
+}
+
+#[test]
 fn an_episode_that_ends_plays_the_next_in_the_queue() {
 	let mut media = Media::open();
 	media.tap_tag("episode-3");
@@ -317,4 +371,36 @@ fn picture_in_picture_shows_only_the_video() {
 
 	media.stream_item(PICTURE_IN_PICTURE_CHANGES, "false");
 	assert!(media.app.find_tag("mini-player").is_some());
+}
+
+#[test]
+fn a_video_pauses_once_the_app_is_out_of_sight_and_a_podcast_plays_on() {
+	let mut media = Media::open();
+	media.app.activity_started(true);
+	media.tap_tag("episode-3");
+	media.requests();
+	media.app.activity_started(false);
+	let requests = media.requests();
+	assert!(
+		!requests
+			.iter()
+			.any(|request| request.contains(".set_playing ")),
+		"{requests:#?}"
+	);
+
+	media.app.activity_started(true);
+	media.stream_item(MEDIA_ACTIONS, r#""skip_to_next""#);
+	assert_eq!(
+		session_title(&media.requests()),
+		Some("Harbor Lights, live in one take")
+	);
+	media.app.activity_started(false);
+	let requests = media.requests();
+	assert!(
+		requests.contains(
+			&r#"call io.github.namecallfilter.gpui.video.set_playing {"player":3,"playing":false}"#
+				.to_owned()
+		),
+		"{requests:#?}"
+	);
 }

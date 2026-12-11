@@ -281,6 +281,7 @@ impl Session {
 			self.seek_to(Duration::ZERO, cx);
 			return;
 		};
+		self.queue.retain(|queued| *queued != previous);
 		self.queue.insert(0, current);
 		self.open(previous, cx);
 	}
@@ -337,8 +338,20 @@ impl Session {
 		cx.notify();
 	}
 
+	/// Pauses the current episode if it is a video, which no one sees while the app is stopped, as
+	/// once the user closes its picture-in-picture window.
+	pub fn pause_video(&mut self, cx: &mut Context<Self>) {
+		if self
+			.current()
+			.is_some_and(|episode| episode.show().format == Format::Video)
+		{
+			self.set_playing(false, cx);
+		}
+	}
+
 	/// Opens a player of `episode` that plays it at once, from where the user left it.
 	fn open(&mut self, episode: EpisodeId, cx: &mut Context<Self>) {
+		self.note_progress();
 		let current = Current::open(episode, true, cx);
 		if let Progress::Started { position, .. } = self.progress(episode) {
 			tell(cx, current.player.seek_to(cx, position));
@@ -375,14 +388,7 @@ impl Session {
 		};
 		current.told = Some((playback, Instant::now()));
 		let ended = current.ended();
-		self.progress[episode.index()] = match (ended, playback.duration) {
-			(true, _) => Progress::Played,
-			(false, Some(duration)) if playback.position > Duration::ZERO => Progress::Started {
-				position: playback.position,
-				duration,
-			},
-			(false, _) => self.progress(episode),
-		};
+		self.note_progress();
 		if ended && !self.queue.is_empty() {
 			self.next(cx);
 			return;
@@ -390,6 +396,22 @@ impl Session {
 		self.publish(cx);
 		self.follow_playing(cx);
 		cx.notify();
+	}
+
+	/// Notes how far the user has got through the current episode, which the player tells only as
+	/// it starts, stops, seeks or ends.
+	fn note_progress(&mut self) {
+		let Some(current) = &self.current else {
+			return;
+		};
+		let position = current.position(self.speed);
+		self.progress[current.episode.index()] = match (current.ended(), current.duration()) {
+			(true, _) => Progress::Played,
+			(false, Some(duration)) if position > Duration::ZERO => {
+				Progress::Started { position, duration }
+			}
+			(false, _) => return,
+		};
 	}
 
 	/// Does what the user asked of the media session.

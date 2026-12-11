@@ -4,7 +4,8 @@ A podcast and video player in Material 3 Expressive. It browses a catalog of sho
 plays from a mini-player docked above the navigation bar that a tap or a drag opens into the now-playing sheet over a
 blurred backdrop of the show's artwork, with skip back and forward, a scrubber and a choice of speed. A video series
 plays in the sheet, full screen, or in picture-in-picture, which the app also enters as the user leaves it while a
-video plays. The app tells Android's media session what plays, so the buttons of the picture-in-picture window, of a
+video plays. A video pauses once no one sees it, as when the user closes its picture-in-picture window, while a podcast
+plays on. The app tells Android's media session what plays, so the buttons of the picture-in-picture window, of a
 headset and of other devices that control media play, pause, seek and move through the queue.
 
 It is laid out as `gpui-native new` makes an app: `src/lib.rs` is its Rust library, `tests/` its headless tests, and

@@ -42,5 +42,7 @@ gpui::native::android_entry!(main);
 /// Returns an error if the app already has a window.
 pub fn open(cx: &mut App) -> Result<WindowHandle<Root>> {
 	Theme::set(Theme::default(), cx);
-	cx.open_window(WindowOptions::default(), |_, cx| cx.new(Root::new))
+	cx.open_window(WindowOptions::default(), |window, cx| {
+		cx.new(|cx| Root::new(window, cx))
+	})
 }
