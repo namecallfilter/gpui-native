@@ -31,6 +31,7 @@ mod button_groups;
 mod button_sizes;
 mod buttons;
 mod cards;
+mod carousels;
 mod checkboxes;
 mod chips;
 mod colors;
@@ -91,6 +92,7 @@ const SECTIONS: &[Section] = &[
 	list_items::SECTION,
 	chips::SECTION,
 	cards::SECTION,
+	carousels::SECTION,
 	checkboxes::SECTION,
 	radio_buttons::SECTION,
 	switches::SECTION,

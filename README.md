@@ -82,7 +82,9 @@ half and all of the way and indeterminate, bare and contained, a divider across 
 one down a row, badges with no content, with a number and with a long one over icons and an icon
 button, list items of one, two and three lines, selectable, toggleable and disabled,
 each kind of chip, flat and elevated, selected or not and disabled, filled, elevated and
-outlined cards, clicked or not, disabled and of a size that the app gives them, checkboxes,
+outlined cards, clicked or not, disabled and of a size that the app gives them, a multi-browse
+and a centered hero carousel of ten items, which a fling moves on an item and a tap on an item
+opens, with a line that says which was opened last, checkboxes,
 checked or not and disabled, and one that a toggleable list item shows, radio buttons, a group
 that the app selects from, disabled ones, and ones that selectable list items show,
 switches, checked or not and disabled, and one that a toggleable list item shows, sliders, one
