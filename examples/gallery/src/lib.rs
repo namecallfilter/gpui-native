@@ -66,6 +66,7 @@ mod toolbars;
 mod tooltips;
 mod top_app_bars;
 mod type_styles;
+mod wavy_progress;
 
 /// The sets, in the row's order.
 const SECTIONS: &[Section] = &[
@@ -82,6 +83,7 @@ const SECTIONS: &[Section] = &[
 	fabs::SECTION,
 	progress::SECTION,
 	linear_progress::SECTION,
+	wavy_progress::SECTION,
 	loading::SECTION,
 	dividers::SECTION,
 	badges::SECTION,

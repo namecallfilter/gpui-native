@@ -73,7 +73,7 @@ of each kind, one with an icon and one disabled, whose arrow turns over while op
 buttons of each kind, one with an icon and one disabled, connected groups of toggle buttons to
 choose one of and any of, each kind of icon button, and disabled,
 a FAB and an extended FAB of each size, and an extended FAB whose text wraps, circular and
-linear progress indicators, of each kind from none
+linear progress indicators, straight and wavy, of each kind from none
 to all of the way, a quarter at a time, and an indeterminate one, loading indicators at none,
 half and all of the way and indeterminate, bare and contained, a divider across a column and
 one down a row, badges with no content, with a number and with a long one over icons and an icon

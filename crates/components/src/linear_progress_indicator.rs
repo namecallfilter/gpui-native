@@ -24,9 +24,9 @@ use gpui::native::{
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Bounds, Div, ElementId, Entity, LineCap, PathBuilder, PathStyle, Pixels, ReadGlobal,
-	Refineable, Rgba, SharedString, Stateful, StrokeOptions, StyleRefinement, Window, canvas, div,
-	point, px,
+	App, Bounds, Context, Div, ElementId, Entity, LineCap, PathBuilder, PathStyle, Pixels,
+	ReadGlobal, Refineable, Rgba, SharedString, Stateful, StrokeOptions, StyleRefinement, Window,
+	canvas, div, point, px,
 };
 
 use crate::{Theme, progress};
@@ -132,10 +132,7 @@ impl RenderOnce for LinearProgressIndicator {
 			progress::told(accessibility, self.label, self.progress)
 		});
 		let Some(progress) = self.progress else {
-			let crossing = window.use_keyed_state(self.id, cx, |_, cx| {
-				let period = Duration::from_millis(PERIOD.into());
-				Crossing(cx.new(|cx| DrivenValue::looping(period, Repeat::Restart, cx)))
-			});
+			let crossing = window.use_keyed_state(self.id, cx, |_, cx| Crossing(cx.new(crossing)));
 			return indeterminate(root, &crossing.read(cx).0, indicator, track);
 		};
 		determinate(root, progress, indicator, track)
@@ -172,17 +169,30 @@ fn determinate(root: Stateful<Div>, progress: f32, indicator: Rgba, track: Rgba)
 	)
 }
 
+/// A value that moves an indeterminate indicator's lines across it, which the host runs over and
+/// over.
+pub(crate) fn crossing(cx: &mut Context<DrivenValue>) -> DrivenValue {
+	DrivenValue::looping(Duration::from_millis(PERIOD.into()), Repeat::Restart, cx)
+}
+
+/// Where along an indeterminate indicator, from 0 to 1, the ends of its lines are as
+/// [`crossing`]'s value moves them: the first line's head and tail, and then the second line's, at
+/// a stop for each drawing.
+pub(crate) fn crossing_stops() -> DrawingStops<[f32; 4]> {
+	let steps = PERIOD / DRAWN_EVERY;
+	let at = |step: u16| (f32::from(step) / f32::from(steps), ends(step * DRAWN_EVERY));
+	let first = DrawingStops::new(at(0), at(1), CubicBezier::LINEAR);
+	(2..=steps).fold(first, |drawings, step| {
+		drawings.then(at(step), CubicBezier::LINEAR)
+	})
+}
+
 /// `root` with a canvas whose two lines in `indicator` cross it as `crossing` moves them, over a
 /// track in `track` around them.
 fn indeterminate(
 	root: Stateful<Div>, crossing: &Entity<DrivenValue>, indicator: Rgba, track: Rgba,
 ) -> Stateful<Div> {
-	let steps = PERIOD / DRAWN_EVERY;
-	let at = |step: u16| (f32::from(step) / f32::from(steps), ends(step * DRAWN_EVERY));
-	let first = DrawingStops::new(at(0), at(1), CubicBezier::LINEAR);
-	let drawings = (2..=steps).fold(first, |drawings, step| {
-		drawings.then(at(step), CubicBezier::LINEAR)
-	});
+	let drawings = crossing_stops();
 	root.child(
 		driven_canvas(
 			crossing,
