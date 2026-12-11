@@ -182,10 +182,10 @@ impl TooltipState {
 /// and a mouse that hovers over the anchor shows it until the mouse leaves, or for as long as it is
 /// persistent. A tooltip that is not persistent is also shown while an element in the anchor has
 /// keyboard focus, until focus leaves the anchor, and Escape dismisses a tooltip while focus is in
-/// the anchor or in the tooltip. While its state is visible, the tooltip is in a layer above the window's content,
-/// centered 4 dp above the anchor, or below it where there is no room above. It grows to its size
-/// and fades in as it appears, with the theme's fast spatial and fast effects motions, and shrinks
-/// and fades out as it goes.
+/// the anchor or in the tooltip. While its state is visible, the tooltip is in a layer above the
+/// window's content, centered 4 dp above the anchor, or below it where there is no room above. It
+/// grows to its size and fades in as it appears, with the theme's fast spatial and fast effects
+/// motions, and shrinks and fades out as it goes.
 ///
 /// The box is as big as its anchor unless the app's style or the box's parent makes it bigger, as a
 /// parent that stretches its children does, as a flex column does across it and a flex row down it
@@ -194,8 +194,9 @@ impl TooltipState {
 /// box is its own.
 ///
 /// A persistent tooltip takes all input while it is shown: a tap outside it or back dismisses it,
-/// and the tap goes to nothing else. Accessibility services are told the tooltip is a pane titled
-/// "Tooltip", in the user's language, and read it as it appears.
+/// and the tap goes to nothing else. Accessibility services are offered the anchor's long press
+/// labelled "Show tooltip", and told the tooltip is a pane titled "Tooltip", each in the user's
+/// language, and read it as it appears.
 #[derive(IntoElement)]
 #[must_use]
 pub struct TooltipBox {
@@ -259,6 +260,7 @@ impl RenderOnce for TooltipBox {
 			.justify_center()
 			.tab_stop(false)
 			.on_long_press(move |_, _, cx| pressed.update(cx, TooltipState::show))
+			.accessibility(|a| a.long_press_label(window.host_strings().show_tooltip.clone()))
 			.on_hover(move |hovering, _, cx| {
 				hovered.update(cx, |state, cx| {
 					if *hovering {

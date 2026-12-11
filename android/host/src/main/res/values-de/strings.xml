@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Navigationsstreifen</string>
 	<string name="gpui_navigation_menu">Navigationsmenü</string>
 	<string name="gpui_tooltip">Kurzinfo</string>
+	<string name="gpui_show_tooltip">Kurzinfo anzeigen</string>
 	<string name="gpui_range_start">Bereichsstart</string>
 	<string name="gpui_range_end">Bereichsende</string>
 	<string name="gpui_side_sheet">Seitenblatt</string>

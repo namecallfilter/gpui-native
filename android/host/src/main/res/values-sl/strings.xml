@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Črta za krmarjenje</string>
 	<string name="gpui_navigation_menu">Meni za krmarjenje</string>
 	<string name="gpui_tooltip">Opis orodja</string>
+	<string name="gpui_show_tooltip">Pokaži opis orodja</string>
 	<string name="gpui_range_start">Začetek razpona</string>
 	<string name="gpui_range_end">Konec razpona</string>
 	<string name="gpui_side_sheet">Stranski list</string>

@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Navigationsbjælke</string>
 	<string name="gpui_navigation_menu">Navigationsmenu</string>
 	<string name="gpui_tooltip">Værktøjstip</string>
+	<string name="gpui_show_tooltip">Se værktøjstip</string>
 	<string name="gpui_range_start">Startinterval</string>
 	<string name="gpui_range_end">Slutinterval</string>
 	<string name="gpui_side_sheet">Felt i siden</string>

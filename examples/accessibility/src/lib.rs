@@ -3,13 +3,14 @@
 //! some are, a slider that a service can set and step and that is told as muted or full at its
 //! ends, sample text that scrolls in a box that is a slider of the text's size unless a checkbox
 //! makes it a box that only scrolls, a choice of units, a storage line that tells its state, a
-//! section that expands into a pane that services tell of as it appears and goes, with a tip in it
-//! that services can dismiss, a button that would expand a confirmation but is disabled for now, an
-//! input of a name that services know by its label unless a checkbox takes it away, and that a
-//! checkbox focuses, which is in error while a name is required and there is none, not valid while
-//! it is too long and can be hidden as a password is, a backup line that is red and tells services
-//! why, a sync line that is in progress and tells services how far it is in its own words, a preview
-//! of a card that services do not see, and a status line that services read out when it changes.
+//! section that expands into a pane that services tell of as it appears and goes, by a button whose
+//! click services are told shows or hides the developer options, with a tip in it that services can
+//! dismiss, a button that would expand a confirmation but is disabled for now, an input of a name
+//! that services know by its label unless a checkbox takes it away, and that a checkbox focuses,
+//! which is in error while a name is required and there is none, not valid while it is too long and
+//! can be hidden as a password is, a backup line that is red and tells services why, a sync line
+//! that is in progress and tells services how far it is in its own words, a preview of a card that
+//! services do not see, and a status line that services read out when it changes.
 
 use std::ops::RangeInclusive;
 
@@ -176,7 +177,8 @@ impl Render for Settings {
 }
 
 impl Settings {
-	/// The button that expands the advanced section, and the section's pane while it is expanded.
+	/// The button that expands the advanced section, whose click services are told shows or hides
+	/// the developer options, and the section's pane while it is expanded.
 	fn advanced(&self, cx: &mut Context<Self>) -> Div {
 		let toggle = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
 			let (advanced, shown) = match settings.advanced {
@@ -196,8 +198,13 @@ impl Settings {
 			Advanced::Collapsed => None,
 			Advanced::Expanded { tip } => Some(tip),
 		};
+		let click = if tip.is_some() {
+			"Hide developer options"
+		} else {
+			"Show developer options"
+		};
 		let button = button("advanced", "Advanced")
-			.accessibility(|a| a.expanded(tip.is_some()))
+			.accessibility(|a| a.expanded(tip.is_some()).click_label(click))
 			.on_click(toggle);
 		div().pt_2().child(button).when_some(tip, |section, tip| {
 			section.child(

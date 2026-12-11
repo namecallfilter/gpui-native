@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Капталдагы өтүү тилкеси</string>
 	<string name="gpui_navigation_menu">Чабыттоо менюсу</string>
 	<string name="gpui_tooltip">Калкып чыгуучу кеңеш</string>
+	<string name="gpui_show_tooltip">Калкып чыгуучу кеңешти көрсөтүү</string>
 	<string name="gpui_range_start">Диапазондун башы</string>
 	<string name="gpui_range_end">Диапазондун аягы</string>
 	<string name="gpui_side_sheet">Капталдагы таблица</string>

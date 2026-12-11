@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">नेविगेशन रेल</string>
 	<string name="gpui_navigation_menu">नेविगेशन मेन्यू</string>
 	<string name="gpui_tooltip">टूलटिप</string>
+	<string name="gpui_show_tooltip">टूलटिप देखें</string>
 	<string name="gpui_range_start">रेंज की शुरुआत</string>
 	<string name="gpui_range_end">रेंज की सीमा</string>
 	<string name="gpui_side_sheet">साइड शीट</string>

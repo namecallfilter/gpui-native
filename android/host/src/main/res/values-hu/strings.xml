@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Navigációs sáv</string>
 	<string name="gpui_navigation_menu">Navigációs menü</string>
 	<string name="gpui_tooltip">Elemleírás</string>
+	<string name="gpui_show_tooltip">Elemleírás megjelenítése</string>
 	<string name="gpui_range_start">Tartomány kezdete</string>
 	<string name="gpui_range_end">Tartomány vége</string>
 	<string name="gpui_side_sheet">Oldalsáv</string>

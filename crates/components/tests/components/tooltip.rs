@@ -105,13 +105,14 @@ fn overlay(ops: &[String]) -> (NodeId, &str) {
 }
 
 #[test]
-fn a_box_centers_its_anchor_and_takes_the_long_presses_of_a_button_in_it_and_the_mouse_not_tab() {
+fn a_box_centers_its_anchor_and_takes_the_long_presses_of_a_button_in_it_as_show_tooltip() {
 	let tooltips = Tooltips::open();
 	assert!(
 		tooltips.opened.contains(
 			&"SetProps { node: NodeId(2), props: [Set(Display(Flex)), Set(Clickable(true)), \
 			  Set(AlignItems(Some(Center))), Set(JustifyContent(Some(Center))), \
-			  Set(LongPressable(true)), Set(TabStop(false)), Set(ReportsHover(true))] }"
+			  Set(LongPressable(true)), Set(TabStop(false)), Set(ReportsHover(true)), \
+			  Set(LongPressLabel(\"Show tooltip\"))] }"
 				.to_owned()
 		),
 		"{:#?}",
@@ -119,7 +120,8 @@ fn a_box_centers_its_anchor_and_takes_the_long_presses_of_a_button_in_it_and_the
 	);
 	assert!(
 		tooltips.opened.contains(
-			&"SetProps { node: NodeId(3), props: [Set(Clickable(true)), Set(LongPressable(true))] }"
+			&"SetProps { node: NodeId(3), props: [Set(Clickable(true)), Set(LongPressable(true)), \
+			  Set(LongPressLabel(\"Show tooltip\"))] }"
 				.to_owned()
 		),
 		"{:#?}",

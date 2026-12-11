@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">လမ်းကြောင်းပြဘား</string>
 	<string name="gpui_navigation_menu">လမ်းညွှန် မီနူး</string>
 	<string name="gpui_tooltip">အကြံပြုချက်အကွက်</string>
+	<string name="gpui_show_tooltip">အကြံပြုချက်ပြ ပေါ့အပ်ဝင်းဒိုး ပြရန်</string>
 	<string name="gpui_range_start">အပိုင်းအခြား အစ</string>
 	<string name="gpui_range_end">အပိုင်းအခြား အဆုံး</string>
 	<string name="gpui_side_sheet">အရန်စာမျက်နှာ</string>

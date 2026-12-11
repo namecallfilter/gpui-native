@@ -209,6 +209,8 @@ pub(crate) fn apply(style: &mut Style, prop: Prop<'_>, density: f32) -> Effect {
 		| Prop::InlineAt(_)
 		| Prop::DebugName(_)
 		| Prop::ScrollbarColor(_)
+		| Prop::ClickLabel(_)
+		| Prop::LongPressLabel(_)
 		| Prop::ReportsLayout(_)
 		| Prop::TrackedFrame(_)
 		| Prop::FrameLengths(_)

@@ -457,11 +457,11 @@ features and font fallbacks.
 - **Accessibility:** GPUI tells accessibility services nothing of an element. Here
   `gpui::native::AccessibleElement` gives every interactive element `accessibility`, which takes a label, a
   role, whether it is checked, selected, expanded or disabled, a range with its value, a state description, a
-  live region, a pane title, an error, whether it is hidden and whether it is a selectable group, and
-  `on_range_action`, which a service's set or step of that range reaches, and `on_dismiss_action`, which
-  a service's dismiss of the element reaches. A click that a service makes is a click whose `source` is
-  `ClickSource::Accessibility`. On Android each is what the element's view tells in
-  its `AccessibilityNodeInfo`:
+  live region, a pane title, an error, whether it is hidden, whether it is a selectable group, and the labels of
+  its click and its long press, and `on_range_action`, which a service's set or step of that range reaches, and
+  `on_dismiss_action`, which a service's dismiss of the element reaches. A click that a service makes is a click
+  whose `source` is `ClickSource::Accessibility`. On Android each is what the element's view tells in its
+  `AccessibilityNodeInfo`:
   - The label is the view's content description, which a service reads in place of the text in the element.
     A labelled text input that is not a password keeps exactly what it holds as its node's text, since a
     screen reader measures an edit box by its node's text to select all of it, move the cursor to its end
@@ -528,13 +528,19 @@ features and font fallbacks.
     scrolls, is a list or is a live region is not. They are one row where their middles are farther apart
     across than down, added up from each to the next, and one column otherwise. The group is important for
     accessibility but no stop for a screen reader.
+  - The labels of a click and of a long press are those of the node's `ACTION_CLICK` and `ACTION_LONG_CLICK`,
+    while it offers them, which a screen reader says in place of only that the node can be clicked or long
+    pressed, as Compose's `onClickLabel` and `onLongClickLabel` are told. A click target inside an element that
+    takes long presses, and that takes none itself, has that element's label for its long press, as its long
+    press goes to that element's listeners.
 
   What the host says of its own, which is quoted above, is in the user's language: its strings are Compose UI's, with
   their translations, as Android resources whose names start with `gpui_`, which an app can replace with its own.
   `WindowExt::host_strings` gives the app more of them, Compose's and Material Components for Android's names for a
-  sheet, a side sheet, a dialog, a snackbar, a rail, a drawer, a tooltip, a range slider's thumbs, an exposed dropdown
-  menu's toggle, a search bar's field, a date picker's titles, buttons and errors, and their parts, which the components
-  take where the app gives no name, and the words of a time picker, whose numbers the components put in place of `%1$d`.
+  sheet, a side sheet, a dialog, a snackbar, a rail, a drawer, a tooltip and its long press, a range slider's thumbs, an
+  exposed dropdown menu's toggle, a search bar's field, a date picker's titles, buttons and errors, and their parts,
+  which the components take where the app gives no name, and the words of a time picker, whose numbers the components
+  put in place of `%1$d`.
 
   An element that describes itself is important for accessibility, and Android decides for one that does not.
   Such an element is also one stop for a screen reader, which reads the texts in it with what it is. A list

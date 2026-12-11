@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Shina e shfletimit</string>
 	<string name="gpui_navigation_menu">Menyja e navigimit</string>
 	<string name="gpui_tooltip">Këshilla për veglën</string>
+	<string name="gpui_show_tooltip">Shfaq këshillat për veglën</string>
 	<string name="gpui_range_start">Fillimi i diapazonit</string>
 	<string name="gpui_range_end">Fundi i diapazonit</string>
 	<string name="gpui_side_sheet">Fleta anësore</string>

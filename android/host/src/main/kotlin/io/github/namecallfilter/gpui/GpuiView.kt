@@ -3013,6 +3013,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 			described { it.testTag = value }
 		}
 
+		override fun clickLabel(value: String) = described { it.clickLabel = value }
+
+		override fun longPressLabel(value: String) = described { it.longPressLabel = value }
+
 		override fun debugName(value: String) {
 			if (value.isEmpty()) debugNames.remove(node) else debugNames.put(node, value)
 		}
@@ -3028,7 +3032,8 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		 * Changes what the node's view tells accessibility services, and tells them that it changed in
 		 * the way [changeType], an `AccessibilityEvent.CONTENT_CHANGE_TYPE_`, says, or that its state did
 		 * if that is [NodeAccessibility.ownState] and the change is one of it. A view has a
-		 * [NodeAccessibility] only while it tells them something, is clickable or has a test tag.
+		 * [NodeAccessibility] only while it tells them something, is clickable, or has a test tag or a
+		 * label of an action.
 		 */
 		private inline fun described(
 			changeType: Int = AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED,

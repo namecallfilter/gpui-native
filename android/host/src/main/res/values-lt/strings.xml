@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Naršymo juosta</string>
 	<string name="gpui_navigation_menu">Naršymo meniu</string>
 	<string name="gpui_tooltip">Patarimas</string>
+	<string name="gpui_show_tooltip">Rodyti patarimą</string>
 	<string name="gpui_range_start">Diapazono pradžia</string>
 	<string name="gpui_range_end">Diapazono pabaiga</string>
 	<string name="gpui_side_sheet">Šoninis lapas</string>

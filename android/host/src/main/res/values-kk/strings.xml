@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Навигация жолағы</string>
 	<string name="gpui_navigation_menu">Навигация мәзірі</string>
 	<string name="gpui_tooltip">Қалқыма көмек</string>
+	<string name="gpui_show_tooltip">Қалқыма көмекті көрсету</string>
 	<string name="gpui_range_start">Аралықтың басы</string>
 	<string name="gpui_range_end">Аралықтың соңы</string>
 	<string name="gpui_side_sheet">Бүйірлік парақ</string>

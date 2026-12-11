@@ -33,6 +33,7 @@
 	<string name="gpui_navigation_rail">Navigatsiya paneli</string>
 	<string name="gpui_navigation_menu">Navigatsiya menyusi</string>
 	<string name="gpui_tooltip">Maslahat oynasi</string>
+	<string name="gpui_show_tooltip">Maslahat oynasini koʻrsatish</string>
 	<string name="gpui_range_start">Oraliq boshi</string>
 	<string name="gpui_range_end">Oraliq oxiri</string>
 	<string name="gpui_side_sheet">Yon varaq</string>

@@ -54,14 +54,18 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	/** The resource name of the view's node, which UI Automator's `By.res` matches, if it is not empty. */
 	var testTag = ""
 
+	/** The labels of the click and the long click that services are offered, if they are not empty. */
+	var clickLabel = ""
+	var longPressLabel = ""
+
 	/** Whether this tells services nothing that Android does not tell of a view. */
 	val isEmpty: Boolean
 		get() = !describes && !clickable && !adjustable && !dismissable && paneTitle.isEmpty() && !hidden &&
 			!selectableGroup && selected == null
 
-	/** Whether the view needs this as its delegate: while it tells services anything, or has a [testTag]. */
+	/** Whether the view needs this as its delegate: while it tells services anything, or has a [testTag] or a label of an action. */
 	val isUsed: Boolean
-		get() = !isEmpty || testTag.isNotEmpty()
+		get() = !isEmpty || testTag.isNotEmpty() || clickLabel.isNotEmpty() || longPressLabel.isNotEmpty()
 
 	private val describes: Boolean
 		get() = label.isNotEmpty() || role != null || toggled != null || expanded != null || disabled || range != null ||
@@ -163,6 +167,8 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			info.isClickable = false
 			info.removeAction(AccessibilityAction.ACTION_CLICK)
 		}
+		labelAction(info, AccessibilityAction.ACTION_CLICK, clickLabel)
+		labelAction(info, AccessibilityAction.ACTION_LONG_CLICK, longPressLabel)
 		if (selectableGroup) tellGroup(host, info)
 		selected?.let { tellItem(host, info, it) }
 		expanded?.let { expanded ->
@@ -298,6 +304,11 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	/** What an empty [input] tells in place of its hint: the label, then the hint. */
 	private fun inputHint(input: TextInputView): String =
 		listOfNotNull(label, input.hint?.toString()?.ifEmpty { null }).joinToString(", ")
+
+	/** Labels [action] with [text], if it is not empty and [info] offers the action: an action that is added again replaces it. */
+	private fun labelAction(info: AccessibilityNodeInfo, action: AccessibilityAction, text: String) {
+		if (text.isNotEmpty() && action in info.actionList) info.addAction(AccessibilityAction(action.id, text))
+	}
 
 	/** The delegate that [view] has of its own, which this tells services what it does beside. */
 	private fun own(view: View): AccessibilityDelegateCompat? = (view as? ScrollYView)?.scrollAccessibility
