@@ -59,7 +59,8 @@ internal class TextNodeView(
 	/** Reports a tap on the range of [clickableRanges] at this index. */
 	private val clicked: (range: Int) -> Unit,
 ) : View(context),
-	NodeView {
+	NodeView,
+	TextFont {
 	class InspectionCompanion : NodeInspection<TextNodeView>()
 
 	/**
@@ -114,9 +115,12 @@ internal class TextNodeView(
 
 	/** The images in [content], or in the last one until it is made again, which load while this view is in a window. */
 	private var images = emptyList<InlineImage>()
-	private var weight = 400f
-	private var italic = false
-	private var family = ""
+	override var weight = 400f
+		private set
+	override var italic = false
+		private set
+	override var family = ""
+		private set
 	private var lineHeight = 0f
 	private var alignment = Layout.Alignment.ALIGN_NORMAL
 	private var wrap = true
@@ -595,27 +599,6 @@ internal class TextNodeView(
 		}
 	}
 
-	/**
-	 * What draws [run] with what it has of another style than the text's own. Android shapes the
-	 * letters on each side of a change of font apart, so that only a run in another font is one.
-	 */
-	private fun span(run: Wire.TextRun): CharacterStyle =
-		if (run.fontFamily != null || run.fontWeight != null || run.fontItalic != null) RunFont(run) else RunPaint(run)
-
-	private class RunPaint(private val run: Wire.TextRun) : CharacterStyle() {
-		override fun updateDrawState(paint: TextPaint) = restyle(paint, run)
-	}
-
-	private inner class RunFont(private val run: Wire.TextRun) : MetricAffectingSpan() {
-		override fun updateMeasureState(paint: TextPaint) {
-			paint.typeface = typeface(run.fontFamily ?: family, run.fontWeight ?: weight, run.fontItalic ?: italic)
-		}
-
-		override fun updateDrawState(paint: TextPaint) {
-			updateMeasureState(paint)
-			restyle(paint, run)
-		}
-	}
 
 	/** Has the text drawn again in [families], which gained fonts, if it is in one of them, and returns whether it is. */
 	fun fontsAdded(families: Set<String>): Boolean {
@@ -665,7 +648,7 @@ internal class TextNodeView(
 				images.add(image)
 				taken += run.end - run.start - OBJECT_REPLACEMENT.length
 			}
-			spanned.setSpan(image ?: span(run), start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+			spanned.setSpan(image ?: runSpan(run, this), start, run.end - taken, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 		}
 		for (image in before) image.loaded?.detach()
 		this.images = images
@@ -770,6 +753,42 @@ internal fun typeface(family: String, weight: Float, italic: Boolean): Typeface 
 	val fontWeight = weight.toInt().coerceIn(1, 1000)
 	return Fonts.typeface(family, fontWeight, italic)
 		?: Typeface.create(Typeface.create(family, Typeface.NORMAL), fontWeight, italic)
+}
+
+/** The font of a text, which a run in another font keeps what it does not change of. */
+internal interface TextFont {
+	val family: String
+	val weight: Float
+	val italic: Boolean
+}
+
+/** A span that draws a run of a text in another style than the text's own. */
+internal interface RunStyle
+
+/**
+ * What draws [run] of a text in [font] with what it has of another style than the text's own. Android shapes the
+ * letters on each side of a change of font apart, so that only a run in another font is one.
+ */
+internal fun runSpan(run: Wire.TextRun, font: TextFont): CharacterStyle =
+	if (run.fontFamily != null || run.fontWeight != null || run.fontItalic != null) RunFont(run, font) else RunPaint(run)
+
+private class RunPaint(private val run: Wire.TextRun) :
+	CharacterStyle(),
+	RunStyle {
+	override fun updateDrawState(paint: TextPaint) = restyle(paint, run)
+}
+
+private class RunFont(private val run: Wire.TextRun, private val font: TextFont) :
+	MetricAffectingSpan(),
+	RunStyle {
+	override fun updateMeasureState(paint: TextPaint) {
+		paint.typeface = typeface(run.fontFamily ?: font.family, run.fontWeight ?: font.weight, run.fontItalic ?: font.italic)
+	}
+
+	override fun updateDrawState(paint: TextPaint) {
+		updateMeasureState(paint)
+		restyle(paint, run)
+	}
 }
 
 /** Gives [paint] what [run] has of another color and of other lines than the text's own. */

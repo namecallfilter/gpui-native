@@ -1,20 +1,23 @@
-//! A gpui-native app with text inputs: a message that the keyboard's send key sends and clears, a
-//! password whose action key moves on to the notes, notes that grow to four lines and scroll past
-//! them, and at the bottom, above the keyboard while it is up, a button that focuses the message,
-//! one that puts a smiley in the place of what is selected of the message, and one that starts
-//! over, whatever the user has typed. A line counts the edits of the message that the app heard.
-//! The lines of text and the inputs scroll where they do not fit above the buttons. An input
+//! A gpui-native app with text inputs: a message that the keyboard's send key sends and clears,
+//! with each mention of someone in it in bold, a password whose action key moves on to the notes,
+//! notes that grow to four lines and scroll past them, and beside them a phone number formatted as
+//! it is typed. At the bottom, above the keyboard while it is up, are a button that focuses the
+//! message, one that puts a smiley in the place of what is selected of the message, and one that
+//! starts over, whatever the user has typed. A line counts the edits of the message that the app
+//! heard. The lines of text and the inputs scroll where they do not fit above the buttons. An input
 //! lightens while it has focus out of touch mode, as after a key. The message's input is outlined
 //! in red while the message is too long.
 
+use std::ops::Range;
+
 use gpui::native::{
-	ImeAction, InputType, KeyboardAvoidingElement, SafeAreaElement, TextInputEvent, TextInputState,
-	text_input,
+	ImeAction, InputType, KeyboardAvoidingElement, SafeAreaElement, TextInput, TextInputEvent,
+	TextInputState, text_input,
 };
 use gpui::prelude::*;
 use gpui::{
-	App, Application, ClickEvent, Div, Entity, Result, Stateful, Subscription, Window,
-	WindowHandle, WindowOptions, div, px, rgb, white,
+	App, Application, ClickEvent, Div, Entity, FontWeight, HighlightStyle, Result, Stateful,
+	Subscription, Window, WindowHandle, WindowOptions, div, px, rgb, white,
 };
 
 fn main() {
@@ -31,11 +34,18 @@ const MESSAGE_LIMIT: usize = 20;
 /// What the insert button puts in the place of what is selected of the message.
 const SMILEY: &str = ":)";
 
+/// What the phone number is formatted to as the user types.
+const PHONE_MASK: &str = "(###) ###-####";
+
+/// The color of a mention of someone in the message.
+const MENTION: u32 = 0x8a_b4f8;
+
 /// The app's one screen.
 pub struct Form {
 	message: Entity<TextInputState>,
 	password: Entity<TextInputState>,
 	notes: Entity<TextInputState>,
+	phone: Entity<TextInputState>,
 	/// The messages sent, oldest first.
 	sent: Vec<String>,
 	/// How many edits of the message the app heard since it started over.
@@ -43,11 +53,35 @@ pub struct Form {
 	_subscription: Subscription,
 }
 
+impl Form {
+	/// The notes, with the phone number beside them.
+	fn notes_and_phone(&self) -> Div {
+		div()
+			.flex()
+			.items_start()
+			.gap_2()
+			.mt_2()
+			.child(
+				field(text_input(&self.notes).hint("Notes"))
+					.multi_line()
+					.max_lines(4)
+					.flex_1(),
+			)
+			.child(
+				field(text_input(&self.phone).hint("Phone"))
+					.input_type(InputType::Phone)
+					.mask(PHONE_MASK)
+					.flex_1(),
+			)
+	}
+}
+
 impl Render for Form {
 	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let message = self.message.read(cx).text();
 		let password = self.password.read(cx).text().chars().count();
 		let notes = self.notes.read(cx).text().lines().count();
+		let phone = self.phone.read(cx).text();
 		let focus_message = cx.listener(|form: &mut Self, _: &ClickEvent, window, cx| {
 			form.message.read(cx).focus_handle().focus(window);
 		});
@@ -62,7 +96,7 @@ impl Render for Form {
 			});
 		});
 		let start_over = cx.listener(|form: &mut Self, _: &ClickEvent, window, cx| {
-			for input in [&form.message, &form.password, &form.notes] {
+			for input in [&form.message, &form.password, &form.notes, &form.phone] {
 				input.update(cx, |input, cx| input.replace_text("", cx));
 			}
 			form.sent.clear();
@@ -90,7 +124,13 @@ impl Render for Form {
 					.child(format!("Sent: {}", self.sent.join(", ")))
 					.child(format!("Password: {password} characters"))
 					.child(format!("Notes: {notes} lines"))
-					.child(format!("Message edits: {}", self.edits))
+					.child(
+						div()
+							.flex()
+							.gap_4()
+							.child(format!("Message edits: {}", self.edits))
+							.child(format!("Phone: {phone}")),
+					)
 					.child(
 						div()
 							.mt_4()
@@ -98,35 +138,20 @@ impl Render for Form {
 							.when(message.chars().count() > MESSAGE_LIMIT, |outline| {
 								outline.bg(rgb(0xc2_3b3b))
 							})
-							.child(
+							.child(field(
 								text_input(&self.message)
 									.hint("Message")
-									.ime_action(ImeAction::Send)
-									.p_2()
-									.bg(rgb(0x2b_2d31))
-									.focus_visible(|style| style.bg(rgb(0x38_3a40))),
-							),
+									.highlights(mentions(message))
+									.ime_action(ImeAction::Send),
+							)),
 					)
 					.child(
-						text_input(&self.password)
-							.hint("Password")
+						field(text_input(&self.password).hint("Password"))
 							.input_type(InputType::Password)
 							.ime_action(ImeAction::Next)
-							.mt_2()
-							.p_2()
-							.bg(rgb(0x2b_2d31))
-							.focus_visible(|style| style.bg(rgb(0x38_3a40))),
+							.mt_2(),
 					)
-					.child(
-						text_input(&self.notes)
-							.hint("Notes")
-							.multi_line()
-							.max_lines(4)
-							.mt_2()
-							.p_2()
-							.bg(rgb(0x2b_2d31))
-							.focus_visible(|style| style.bg(rgb(0x38_3a40))),
-					),
+					.child(self.notes_and_phone()),
 			)
 			.child(
 				button("focus-message", "Focus message")
@@ -144,6 +169,33 @@ impl Render for Form {
 					.on_click(start_over),
 			)
 	}
+}
+
+/// Each word of `text` that mentions someone, as `@ada` does, in bold and in [`MENTION`].
+fn mentions(text: &str) -> Vec<(Range<usize>, HighlightStyle)> {
+	let mention = HighlightStyle {
+		color: Some(rgb(MENTION).into()),
+		font_weight: Some(FontWeight::BOLD),
+		..HighlightStyle::default()
+	};
+	let mut mentions = Vec::new();
+	let mut start = 0;
+	for word in text.split_inclusive(char::is_whitespace) {
+		let name = word.trim_end();
+		if name.len() > 1 && name.starts_with('@') {
+			mentions.push((start..start + name.len(), mention));
+		}
+		start += word.len();
+	}
+	mentions
+}
+
+/// `input` padded, on the form's background for an input, which lightens while it shows focus.
+fn field(input: TextInput) -> TextInput {
+	input
+		.p_2()
+		.bg(rgb(0x2b_2d31))
+		.focus_visible(|style| style.bg(rgb(0x38_3a40)))
 }
 
 fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
@@ -179,6 +231,7 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Form>> {
 				message,
 				password: cx.new(TextInputState::new),
 				notes: cx.new(TextInputState::new),
+				phone: cx.new(TextInputState::new),
 				sent: Vec::new(),
 				edits: 0,
 				_subscription: subscription,

@@ -4,7 +4,11 @@ import android.app.AlertDialog
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
+import android.text.Spanned
+import android.text.TextPaint
 import android.text.method.PasswordTransformationMethod
+import android.text.style.CharacterStyle
+import android.text.style.MetricAffectingSpan
 import android.view.Choreographer
 import android.view.Gravity
 import android.view.KeyEvent
@@ -141,6 +145,52 @@ class InputTest {
 					texts[3].text == "Notes: 6 lines" &&
 					texts[STATUS + 2].bounds.height() == 4 * texts[1].bounds.height() + 2 * padding
 			}
+		}
+	}
+
+	@Test
+	fun thePhoneNumberIsFormattedAsItIsTypedOnceTheKeyboardIsDoneComposingAndTheAppHearsOfItSo() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario, PHONE)
+			type(scenario, PHONE, "555")
+			status(scenario, "Phone: (555") { inputs(it)[PHONE].text.toString() == "(555" }
+
+			// What the keyboard composes is formatted once it is done.
+			scenario.onActivity { inputs(it)[PHONE].onCreateInputConnection(EditorInfo())!!.setComposingText("12", 1) }
+			status(scenario, "Phone: (55512") { inputs(it)[PHONE].text.toString() == "(55512" }
+			scenario.onActivity { inputs(it)[PHONE].onCreateInputConnection(EditorInfo())!!.finishComposingText() }
+			status(scenario, "Phone: (555) 12") { inputs(it)[PHONE].text.toString() == "(555) 12" }
+
+			// A letter takes no place of the mask, and the cursor stays after the last digit.
+			type(scenario, PHONE, "x345")
+			status(scenario, "Phone: (555) 123-45") {
+				val phone = inputs(it)[PHONE]
+				phone.text.toString() == "(555) 123-45" && phone.selectionStart == phone.text.length
+			}
+		}
+	}
+
+	@Test
+	fun aMentionInTheMessageIsDrawnInBoldAndInItsColor() {
+		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
+			startOver(scenario)
+			focus(scenario, MESSAGE)
+			type(scenario, MESSAGE, "hi @ada")
+			until(scenario, "the mention was drawn in bold and in its color") {
+				val message = inputs(it)[MESSAGE]
+				drawn(message.text, 4).run { color == MENTION && typeface?.weight == 700 } &&
+					drawn(message.text, 1).run { color == 0 && typeface == null }
+			}
+		}
+	}
+
+	/** The paint that the spans over the character [at] of [text] draw it with. */
+	private fun drawn(text: Spanned, at: Int): TextPaint = TextPaint().apply {
+		color = 0
+		for (span in text.getSpans(at, at + 1, CharacterStyle::class.java)) {
+			if (span is MetricAffectingSpan) span.updateMeasureState(this)
+			span.updateDrawState(this)
 		}
 	}
 
@@ -545,7 +595,7 @@ class InputTest {
 		return "the keyboard app $keyboard reports ${state.joinToString(" ")}"
 	}
 
-	/** The views of the inputs, top to bottom: the message, the password and the notes. */
+	/** The views of the inputs: the message, the password, the notes and the phone number beside them. */
 	private fun inputs(activity: GpuiActivity): List<EditText> {
 		val inputs = ArrayList<EditText>()
 		collectInputs(activity.findViewById(android.R.id.content), inputs)
@@ -567,22 +617,24 @@ class InputTest {
 		const val MESSAGE = 0
 		const val PASSWORD = 1
 		const val NOTES = 2
-		const val INPUTS = 3
+		const val PHONE = 3
+		const val INPUTS = 4
 
 		const val INPUT = 0xff2b2d31.toInt()
 		const val FOCUSED_INPUT = 0xff383a40.toInt()
 		const val OUTLINE = 0xffc23b3b.toInt()
+		const val MENTION = 0xff8ab4f8.toInt()
 
 		/** The lines that say what the app has of each input and how many edits of the message it heard. */
-		const val STATUS = 5
+		const val STATUS = 6
 
 		/** The lines of status of an app that is as it starts. */
-		val START = listOf("Message: ", "Sent: ", "Password: 0 characters", "Notes: 0 lines", "Message edits: 0")
+		val START = listOf("Message: ", "Sent: ", "Password: 0 characters", "Notes: 0 lines", "Message edits: 0", "Phone: ")
 
 		/** A message wider than the screen, which an input of one line does not wrap. */
 		const val LONG = "A message that is much too long to fit on one line of the narrowest of screens"
 
 		/** The lines of status, the inputs, which show their text or their hint, and the buttons. */
-		const val TEXTS = 11
+		const val TEXTS = 13
 	}
 }

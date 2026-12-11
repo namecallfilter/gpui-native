@@ -443,6 +443,10 @@ props! {
 	/// The tag that tests find the node by. An Android host makes it the tag of the node's view and
 	/// the resource name of the view's accessibility node. An empty one is none.
 	TestTag = 236 => &'text str = "",
+	/// The pattern that a text input formats its text to as the user types: each `#` a place for
+	/// a digit, each `A` one for a letter and each `*` one for either, and each other character
+	/// one of the pattern's own. An empty one formats nothing.
+	InputMask = 237 => &'text str = "",
 	/// What a developer knows the node by: the type of the view whose render made it and its
 	/// element's id, which an Android host shows in Android Studio's Layout Inspector. It is laid
 	/// out and drawn as nothing, so a node that has only this has no view of its own. An empty one is

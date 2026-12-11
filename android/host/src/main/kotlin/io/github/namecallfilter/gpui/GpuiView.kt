@@ -2860,7 +2860,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 		}
 
 		override fun textRuns(value: List<Wire.TextRun>) {
-			(view as? TextNodeView)?.runs(value)
+			when (val view = view) {
+				is TextNodeView -> view.runs(value)
+				is TextInputView -> view.runs(value)
+			}
 		}
 
 		override fun clickableRanges(value: List<Wire.TextRange>) {
@@ -3172,6 +3175,10 @@ class GpuiView(context: Context) : ViewGroup(context) {
 
 		override fun autofillHints(value: String) {
 			(view as? TextInputView)?.autofillHints(value)
+		}
+
+		override fun inputMask(value: String) {
+			(view as? TextInputView)?.mask(value)
 		}
 
 		override fun multiLine(value: Boolean) {

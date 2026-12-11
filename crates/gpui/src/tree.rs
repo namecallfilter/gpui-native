@@ -1057,12 +1057,15 @@ impl Commit<'_> {
 			}
 			NodeElement::TextInput(mut input) => {
 				let mut interactivity = mem::take(&mut input.interactivity);
-				let state = &input.state;
+				let state = input.state.read(self.cx);
 				interactivity
 					.tracked_focus_handle
-					.get_or_insert_with(|| state.read(self.cx).focus_handle().clone());
-				let shown =
-					|props: NodeProps, style: &TextStyle| props.with_text_input(&input, style);
+					.get_or_insert_with(|| state.focus_handle().clone());
+				let highlighted = StyledText::new(state.text().clone())
+					.with_highlights(mem::take(&mut input.highlights));
+				let shown = |props: NodeProps, style: &TextStyle| {
+					props.with_text_input(&input, highlighted, style)
+				};
 				let made = self.interactive(existing, kind, interactivity, shown, text, around);
 				Made {
 					held: Held::Input(input.state),
