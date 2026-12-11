@@ -1,0 +1,20 @@
+[package]
+name = "fixture_bars"
+version = "0.0.0"
+description = "Bars that fade and slide as the user scrolls, moved by driven values with no render from the app."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

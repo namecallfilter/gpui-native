@@ -1,6 +1,6 @@
 # Benchmarks
 
-Release builds of the examples, measured on a device against the same screens written in Jetpack Compose
+Release builds of the fixtures, measured on a device against the same screens written in Jetpack Compose
 (`android/compose`). `scripts/bench/bench.sh` builds and captures. `scripts/bench/analyze.py` turns a capture into
 Markdown tables.
 

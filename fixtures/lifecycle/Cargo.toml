@@ -1,0 +1,21 @@
+[package]
+name = "fixture_lifecycle"
+version = "0.0.0"
+description = "A gpui-native app whose scroll offsets, list, input text and focus a new Activity gets back, and which says when its Activity is resumed, paused, started and stopped and what memory Android asks it to free, and which keeps its note across the death of its process."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
+gpui-native-layout.workspace = true
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

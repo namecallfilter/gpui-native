@@ -47,7 +47,7 @@ coroutine. The same approach works with OkHttp, Ktor or Cronet. In a headless te
 These steps were checked by building for `aarch64-linux-android` with `cargo-ndk` 4.1.2 and NDK r30, against
 `reqwest` 0.13.5, `tokio` 1.54.1, `rustls-platform-verifier` 0.7.1 and `jni` 0.22.4. In the default release profile,
 this stack adds about 4.8 MiB to the stripped arm64 library: an app with it measured 8.33 MiB against 3.57 MiB for
-`examples/hello`. See [release.md](release.md) for how to shrink it.
+`fixtures/hello`. See [release.md](release.md) for how to shrink it.
 
 ### Dependencies
 

@@ -1,0 +1,21 @@
+[package]
+name = "fixture_decoration"
+version = "0.0.0"
+description = "Boxes that a gpui-native app draws with borders, rounded corners, shadows and opacity."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
+gpui-native-layout.workspace = true
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

@@ -2,7 +2,7 @@
 
 How to build an app with gpui-native, one task at a time. [README.md](../README.md) covers building the examples and
 starting an app, [COMPAT.md](../COMPAT.md) lists where the engine behaves differently from GPUI, and each section below
-names the example that shows the whole thing working.
+names the fixture that shows the whole thing working.
 
 ## How an app runs
 
@@ -135,19 +135,19 @@ the components crate.
 only for the rows in sight and a few around them. Rows can differ in height in either kind. `gpui::native::ListElement`
 adds the Android-specific behavior.
 
-| You want | Call | Example |
+| You want | Call | Fixture |
 | --- | --- | --- |
-| Rows of any height, with a state you splice | `list(state, render_item)` with `ListState::new(count, ListAlignment::Top, px(0.))` | `examples/feed` |
-| A log that starts at its last row | `ListAlignment::Bottom` | `examples/chat` |
-| Rows rendered from a range, with no state to keep in step | `uniform_list(id, count, \|range, window, cx\| ...)` | `examples/list` |
-| A sideways list | `.horizontal()` | `examples/lanes` |
-| A grid | `.lanes(n)` | `examples/lanes` |
-| A staggered grid | `.lanes(n).staggered()` | `examples/lanes` |
-| Sticky section headers | `.sticky_headers(items)` | `examples/sections` |
-| Pull to refresh | `.on_refresh(listener)`, `.refreshing(bool)` | `examples/feed` |
-| A pager | `.paged()` | `examples/pager` |
-| Rows that fade and slide as they change | `.animated()` | `examples/tasks` |
-| Drag to reorder | `.on_reorder(listener)` | `examples/tasks` |
+| Rows of any height, with a state you splice | `list(state, render_item)` with `ListState::new(count, ListAlignment::Top, px(0.))` | `fixtures/feed` |
+| A log that starts at its last row | `ListAlignment::Bottom` | `fixtures/chat` |
+| Rows rendered from a range, with no state to keep in step | `uniform_list(id, count, \|range, window, cx\| ...)` | `fixtures/list` |
+| A sideways list | `.horizontal()` | `fixtures/lanes` |
+| A grid | `.lanes(n)` | `fixtures/lanes` |
+| A staggered grid | `.lanes(n).staggered()` | `fixtures/lanes` |
+| Sticky section headers | `.sticky_headers(items)` | `fixtures/sections` |
+| Pull to refresh | `.on_refresh(listener)`, `.refreshing(bool)` | `fixtures/feed` |
+| A pager | `.paged()` | `fixtures/pager` |
+| Rows that fade and slide as they change | `.animated()` | `fixtures/tasks` |
+| Drag to reorder | `.on_reorder(listener)` | `fixtures/tasks` |
 
 Tell a `ListState` about each change to the data so the list keeps its views and scroll position: `splice(range, count)`
 for inserts and removes, `ListStateExt::move_item(from, to)` for a move, and `reset(count)` for anything else.
@@ -193,7 +193,7 @@ own data to match. These combinations panic when the list renders, because Andro
 - `.on_reorder(...)` on a `uniform_list`, which has no state to move items in.
 
 For tabs whose pages swipe, `gpui_native_components::TabPager` with a `PagerState` builds on the pager (see
-`examples/scaffold`).
+`fixtures/scaffold`).
 
 ## Navigation
 
@@ -210,7 +210,7 @@ For tabs whose pages swipe, `gpui_native_components::TabPager` with a `PagerStat
 - **Deep links**: implement `Route::parent` so `Route::stack` can build the screens under a route. `Links::new().link(
   "myapp://inbox/{id}", |link| ...)` maps a URL to a route, and `LinkParams::get("id")` reads a segment. Listen to the
   `Intents` stream and open each link's route with `TabNavigator::open` or `Navigator::set_stack(route.stack(), cx)`. Add
-  the URL scheme to `GpuiActivity`'s intent filter, as `android/examples/src/navigation/AndroidManifest.xml` does.
+  the URL scheme to `GpuiActivity`'s intent filter, as `android/fixtures/src/navigation/AndroidManifest.xml` does.
 - **Process death**: Android can kill a backgrounded app and start it again later. Save the routes with
   `cx.call_host(&SaveState { state: Some(&json) })` as they change, and read them back with `cx.call_host(&RestoredState)`
   at start. Android keeps this state in its own memory, so keep it to a few kilobytes: routes and drafts, not data.
@@ -233,7 +233,7 @@ fn follow_links(tabs: WeakEntity<TabNavigator<Page>>, links: Links<Page>, cx: &m
 }
 ```
 
-[`examples/navigation`](../examples/navigation/src/lib.rs) does all of this, including saving the stacks with an
+[`fixtures/navigation`](../fixtures/navigation/src/lib.rs) does all of this, including saving the stacks with an
 observer on the `TabNavigator` and checking a restored state before using it. Any app can send your app a link, so check
 a route built from one as you would user input.
 
@@ -270,8 +270,8 @@ GpuiView.registerNativeView("com.example.rating", object : NativeViewFactory<Rat
 - The element is as large as its style makes it. Along a length its style and parent leave open, it takes the size the
   view measures.
 - **Compose interop**: `GpuiView.registerNativeView("compose") { context -> ComposeView(context).apply { setContent { ... } } }`
-  embeds a composable. `GpuiActivity` gives it the lifecycle Compose needs. See `examples/hybrid` and
-  `android/examples/src/hybrid`, which also show moving the app between two `GpuiView`s in one Activity.
+  embeds a composable. `GpuiActivity` gives it the lifecycle Compose needs. See `fixtures/hybrid` and
+  `android/fixtures/src/hybrid`, which also show moving the app between two `GpuiView`s in one Activity.
 - **Plugins** package a native view, plus the methods and streams behind it, as a Rust crate with a matching Android
   library. [PLUGINS.md](../PLUGINS.md) covers writing one. The first-party ones are `gpui-native-webview`
   (`web_view(url)`) and `gpui-native-video` (`Player::open(cx, &Media { uri, looping, playing })`, then `player.view()`,
@@ -335,8 +335,8 @@ class App : Application() {
   `Failed` (the Kotlin exception), `Arguments` or `Value`.
 - `HostItems::next().await` reads a stream. No item is skipped, however far behind the app is.
 
-[`examples/bridge`](../examples/bridge/src/lib.rs) has a method, a stream and a call that needs the Activity, and
-`examples/background` is called from a worker and a broadcast receiver.
+[`fixtures/bridge`](../fixtures/bridge/src/lib.rs) has a method, a stream and a call that needs the Activity, and
+`fixtures/background` is called from a worker and a broadcast receiver.
 
 ## Testing
 
@@ -354,7 +354,7 @@ app.click(add_one);
 
 `TestApp` can also drive lists, text inputs, back and gestures (`refresh_list`, `reorder_list`, `edit_text`, `back` and
 others). For bridge calls, read what the app asked with `take_host_requests()`, then answer with
-`send(HostEvent::Reply { request, value })` or `HostEvent::StreamItem`. `examples/bridge/tests` shows both. The
+`send(HostEvent::Reply { request, value })` or `HostEvent::StreamItem`. `fixtures/bridge/tests` shows both. The
 template's `src/lib.rs` decodes text out of the batches with `gpui_native_wire::Batch::parse`.
 
 ### Desktop preview
@@ -374,7 +374,7 @@ views, list rows or overlays. `cargo run -p gpui-native-preview --example counte
 
 The tag is also the view's tag and its accessibility node's resource name, so instrumented tests find the same element
 with UI Automator's `By.res("add-one")` or `View.findViewWithTag("add-one")`. The template's `app/src/androidTest` uses
-`By.res`, and `examples/counter`'s tests use both. Run them with `./gradlew connectedDebugAndroidTest`.
+`By.res`, and `fixtures/counter`'s tests use both. Run them with `./gradlew connectedDebugAndroidTest`.
 
 ### Crashes
 

@@ -1,0 +1,20 @@
+[package]
+name = "fixture_overflow"
+version = "0.0.0"
+description = "Children drawn past their parents, and parents that cut them off, on a gpui-native host."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

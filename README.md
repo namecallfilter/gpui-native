@@ -177,22 +177,22 @@ library.
 | `gpui-native-webview`, `gpui-native-video` | `plugins/` | First-party plugins: a `WebView` and a Media3 player |
 
 `android/host` is the Kotlin host (`GpuiActivity`, `GpuiView`, `GpuiHost`), `android/gradle-plugin` the Gradle
-plugin, `android/examples` builds each example as an app with its device tests, and `android/compose` has the Compose
+plugin, `android/fixtures` builds each fixture as an app with its device tests, and `android/compose` has the Compose
 screens the benchmarks compare against.
 
-## Examples
+## Fixtures
 
-Each directory in `examples/` is an app whose `src/lib.rs` opens with what it shows. `android/examples` builds each as a
-flavor of its own:
+Each directory in `fixtures/` is a test app whose `src/lib.rs` opens with what it shows. `android/fixtures` builds each
+as a flavor of its own:
 
 ```sh
 cd android
-./gradlew :examples:installCounterDebug                # builds the counter's library and app, and installs it
-./gradlew :examples:installCounterDebug -Pabis=x86_64  # the same, for an emulator alone
-./gradlew :examples:connectedAndroidTest               # every example's device tests on the connected device
+./gradlew :fixtures:installCounterDebug                # builds the counter's library and app, and installs it
+./gradlew :fixtures:installCounterDebug -Pabis=x86_64  # the same, for an emulator alone
+./gradlew :fixtures:connectedAndroidTest               # every fixture's device tests on the connected device
 ```
 
-| Topic | Examples |
+| Topic | Fixtures |
 | --- | --- |
 | Start here | `hello`, `counter`, `queue`, `touch` |
 | Lists and scrolling | `list`, `chat`, `feed`, `sections`, `lanes`, `pager`, `tasks`, `scroll`, `form`, `bars` |
@@ -230,7 +230,7 @@ runs:
 ```sh
 bash .github/scripts/rust-checks.sh   # rustfmt, clippy for the host and for Android, rustdoc, cargo test
 bash .github/scripts/host-checks.sh   # the host's and the Gradle plugin's unit tests, Android lint
-cd android && ./gradlew :examples:connectedAndroidTest -Pabis=x86_64   # device tests, on an emulator
+cd android && ./gradlew :fixtures:connectedAndroidTest -Pabis=x86_64   # device tests, on an emulator
 ```
 
 ## License

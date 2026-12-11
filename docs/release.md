@@ -8,13 +8,13 @@ unwinding panics and no debug info.
 
 ## Where the size goes
 
-`examples/hello`'s release APK, built for `arm64-v8a` alone (`./gradlew -Pabis=arm64-v8a :examples:assembleHelloRelease`)
+`fixtures/hello`'s release APK, built for `arm64-v8a` alone (`./gradlew -Pabis=arm64-v8a :fixtures:assembleHelloRelease`)
 at commit `0e7d419e`:
 
 | Entry | Size |
 | --- | --- |
 | APK | 5.69 MiB |
-| `lib/arm64-v8a/libhello.so` | 3.57 MiB |
+| `lib/arm64-v8a/libfixture_hello.so` | 3.57 MiB |
 | `classes.dex` (after R8) | 1.28 MiB |
 | `resources.arsc` | 0.58 MiB |
 
@@ -24,16 +24,16 @@ stripped size, and only the download is compressed. [BENCHMARKS.md](../BENCHMARK
 it the library, at `b8499e29`. The library has grown since, so measure your own app rather than relying on either number.
 
 The library in the APK is stripped. When it has the NDK, Android Gradle plugin strips each library it packages,
-`llvm-strip --strip-unneeded` style: the APK's `libhello.so` is byte for byte the size of that command's output for
-Cargo's library, which is 5.12 MiB before stripping. You don't need `strip = true` in Cargo, and you want the unstripped
-copy to symbolize crashes.
+`llvm-strip --strip-unneeded` style: the APK's `libfixture_hello.so` is byte for byte the size of that command's
+output for Cargo's library, which is 5.12 MiB before stripping. You don't need `strip = true` in Cargo, and you want
+the unstripped copy to symbolize crashes.
 
 ## Cargo profile settings
 
-`examples/hello`, built for `aarch64-linux-android` with each setting in turn through `CARGO_PROFILE_RELEASE_*`, then
+`fixtures/hello`, built for `aarch64-linux-android` with each setting in turn through `CARGO_PROFILE_RELEASE_*`, then
 stripped like the APK's copy. "gzip -9" is a rough stand-in for download size.
 
-| Release profile | Stripped `libhello.so` | Change | gzip -9 |
+| Release profile | Stripped `libfixture_hello.so` | Change | gzip -9 |
 | --- | --- | --- | --- |
 | Default | 3.57 MiB | | 1.53 MiB |
 | `lto = "thin"` | 3.57 MiB | 0% | 1.53 MiB |
@@ -82,7 +82,7 @@ per ABI, alongside its `versionCode`.
 
 ## R8
 
-The examples' release build type sets `isMinifyEnabled = true` with no rules files of its own. The engine needs none:
+The fixtures' release build type sets `isMinifyEnabled = true` with no rules files of its own. The engine needs none:
 the host's consumer rules (`android/host/consumer-rules.pro`) keep `Bridge`, the `GpuiView` members that the library
 calls through JNI, `ResultFragment` and every class that implements `GpuiPlugin`. Add rules only for your own code that
 JNI or reflection reaches, such as a class with `external fun`s or the rustls verifier
@@ -129,7 +129,7 @@ The NDK must be r28 or later, which links libraries for devices with 16 KB pages
 
 Not built by default, not built in CI, and not run on a device by anyone so far. To try it, run
 `rustup target add armv7-linux-androideabi` and build with `-Pabis=arm64-v8a,armeabi-v7a`. At `0e7d419e`,
-`examples/hello`'s library builds for it: 2.66 MiB stripped in the default profile, and 2.12 MiB with fat LTO, one
+`fixtures/hello`'s library builds for it: 2.66 MiB stripped in the default profile, and 2.12 MiB with fat LTO, one
 codegen unit and `panic = "abort"`.
 
 - **It adds to 64-bit, never replaces it.** Google Play requires a 64-bit library for every app with native code

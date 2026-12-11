@@ -13,7 +13,7 @@ gpui-native-layout.workspace = true
 gpui-native-wire.workspace = true
 
 [dev-dependencies]
-counter = { path = "../../examples/counter" }
+counter = { package = "fixture_counter", path = "../../fixtures/counter" }
 resvg.workspace = true
 
 [lints]

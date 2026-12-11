@@ -1,0 +1,21 @@
+[package]
+name = "fixture_images"
+version = "0.0.0"
+description = "Images at their own sizes and at the sizes and fits a gpui-native app can give them."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+image.workspace = true
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,20 @@
+[package]
+name = "fixture_desktop"
+version = "0.0.0"
+description = "A gpui-native app for a tablet with a keyboard: a mail that Tab and the arrow keys go through and shortcuts act on."
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["test-support"] }
+gpui-native-wire.workspace = true
+
+[lints]
+workspace = true
