@@ -222,10 +222,8 @@ fn indeterminate(
 			// A piece of the track that Compose draws at only the other end of the interval is drawn
 			// here with no length, at the end of that piece nearer an end of the indicator, so that
 			// the drawings match and the piece grows from or shrinks into that end.
-			let pieces: [(f32, f32); 3] = array::from_fn(|index| {
-				track[index]
-					.or_else(|| neighbor[index].map(|piece| line.collapsed(piece)))
-					.unwrap_or_default()
+			let pieces: [Option<(f32, f32)>; 3] = array::from_fn(|index| {
+				track[index].or_else(|| neighbor[index].map(|piece| line.collapsed(piece)))
 			});
 			Crossed {
 				ends: *ends.stop,
@@ -235,7 +233,7 @@ fn indeterminate(
 		},
 		move |bounds, Crossed { ends, track, phase }, window, _| {
 			let line = Line::new(bounds);
-			for (from, to) in track {
+			for (from, to) in track.into_iter().flatten() {
 				line.trimmed(from, to, colors.track, window);
 			}
 			let [first_head, first_tail, second_head, second_tail] = ends;
@@ -260,8 +258,9 @@ struct Crossed {
 	/// Where along the indicator, from 0 to 1, the ends of its lines are: the first line's head
 	/// and tail, and then the second line's.
 	ends: [f32; 4],
-	/// Where each piece of the track starts and ends along the canvas, in dp.
-	track: [(f32, f32); 3],
+	/// Where each piece of the track that is drawn at either end of the cell starts and ends along
+	/// the canvas, in dp.
+	track: [Option<(f32, f32)>; 3],
 	/// The phase of the lines' waves.
 	phase: f32,
 }

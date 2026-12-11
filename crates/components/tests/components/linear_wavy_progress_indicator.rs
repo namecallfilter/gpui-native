@@ -412,11 +412,7 @@ fn an_indeterminate_indicator_moves_two_wavy_lines_across_a_track_around_them() 
 				.all(|corner| shape(corner) == shape(&corners[0])),
 			"the corners of cell {cell} match, so the host moves between them"
 		);
-		assert_eq!(
-			shape(&corners[0]).len(),
-			5,
-			"three pieces of track and two lines"
-		);
+		assert_eq!(lines(&corners[0]).len(), 2, "two lines");
 	}
 	// At 950 ms the lines' ends are where a straight indicator's are, and the track keeps 8 dp
 	// from them.
@@ -433,11 +429,24 @@ fn an_indeterminate_indicator_moves_two_wavy_lines_across_a_track_around_them() 
 		);
 	};
 	near(&lines(&crossing), &[(81.5319, 196.7693), (2., 17.3836)]);
-	near(&tracks(&crossing), &[
-		(204.7693, 238.),
-		(25.3836, 73.5319),
-		(0., 0.),
-	]);
+	near(&tracks(&crossing), &[(204.7693, 238.), (25.3836, 73.5319)]);
+}
+
+#[test]
+fn an_indeterminate_indicator_with_no_width_draws_no_track() {
+	let (_, drawn) = support::sent(
+		|| LinearWavyProgressIndicator::indeterminate("sync", "Syncing"),
+		(0., 10.),
+	);
+	let (_, grid) = grid(&drawn);
+	for cell in 0..grid.along_stops().numbers().count() - 1 {
+		for corner in corners(&grid, cell) {
+			assert!(
+				corner.iter().all(|mark| matches!(mark, Mark::Wave { .. })),
+				"{corner:?}"
+			);
+		}
+	}
 }
 
 #[test]
