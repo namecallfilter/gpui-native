@@ -219,7 +219,6 @@ impl BatchWriter {
 		self.bytes
 	}
 
-	/// Writes an op's code and the id of the node or the value it is on.
 	fn op(&mut self, code: OpCode, id: u32) {
 		code.write(&mut self.bytes);
 		self.bytes.extend_from_slice(&id.to_le_bytes());

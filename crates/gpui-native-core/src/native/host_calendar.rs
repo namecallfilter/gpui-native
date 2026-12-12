@@ -52,7 +52,6 @@ pub struct HostCalendar {
 	pub zero_digit: char,
 }
 
-/// The months' full names in English.
 const MONTHS: [&str; 12] = [
 	"January",
 	"February",
@@ -68,7 +67,6 @@ const MONTHS: [&str; 12] = [
 	"December",
 ];
 
-/// The days' full names in English, from Monday.
 const WEEKDAYS: [&str; 7] = [
 	"Monday",
 	"Tuesday",

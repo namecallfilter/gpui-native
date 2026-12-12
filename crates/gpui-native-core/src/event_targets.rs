@@ -343,7 +343,6 @@ impl EventTargets {
 		focusables
 	}
 
-	/// The listeners of `node`, if it is a target and `wanted` accepts them.
 	fn listeners_with(&self, node: NodeId, wanted: fn(&Listeners) -> bool) -> Option<&Listeners> {
 		let listeners = &self.0.get(&node)?.target.listeners;
 		wanted(listeners).then_some(listeners)

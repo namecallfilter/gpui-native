@@ -86,7 +86,6 @@ pub struct Window {
 	element_ids: Vec<Option<ElementId>>,
 }
 
-/// The frames that the window's views ask the host for, and the last one it drew.
 #[derive(Debug, Default)]
 struct AnimationFrames {
 	drawn: Option<DrawnFrame>,
@@ -139,7 +138,6 @@ impl AnimationFrames {
 		self.batched();
 	}
 
-	/// Records that the window made a batch, or found it had none to make.
 	fn batched(&mut self) {
 		if let Some(drawn) = &mut self.drawn {
 			drawn.new = false;

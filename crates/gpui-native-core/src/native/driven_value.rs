@@ -370,7 +370,6 @@ impl DrivenValue {
 		self.commands
 	}
 
-	/// Resolves the task of the animation `token`, unless it has resolved.
 	fn resolve(&mut self, token: u32, settled: Settled) {
 		if let Some(index) = self.tasks.iter().position(|&(waiting, _)| waiting == token) {
 			let (_, task) = self.tasks.swap_remove(index);
@@ -859,7 +858,6 @@ impl Bound {
 }
 
 impl BoundProp {
-	/// Whether `style` gives this prop a value.
 	fn is_set_in(self, style: &StyleRefinement) -> bool {
 		match self {
 			Self::Opacity => style.opacity.is_some(),

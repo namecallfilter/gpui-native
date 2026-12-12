@@ -1105,7 +1105,6 @@ impl Nodes {
 		self.0.get(slot_index(id))?.as_ref()
 	}
 
-	/// The node an op names.
 	fn get(&self, id: NodeId) -> Result<&Node, ApplyError> {
 		self.slot(id).ok_or(ApplyError::Missing { node: id })
 	}
@@ -1115,7 +1114,6 @@ impl Nodes {
 		slot.ok_or(ApplyError::Missing { node: id })
 	}
 
-	/// The list that an op names.
 	fn list_mut(&mut self, id: NodeId) -> Result<&mut List, ApplyError> {
 		let node = self.get_mut(id)?;
 		let kind = node.kind;
@@ -1124,7 +1122,6 @@ impl Nodes {
 			.ok_or(ApplyError::NotAList { node: id, kind })
 	}
 
-	/// A node the tree itself links to.
 	fn live(&self, id: NodeId) -> &Node {
 		self.slot(id)
 			.expect("the tree links only to nodes that exist")
@@ -1136,7 +1133,6 @@ impl Nodes {
 			.expect("the tree links only to nodes that exist")
 	}
 
-	/// The node that `id` is inside of, if it is inside one.
 	fn parent(&self, id: NodeId) -> Option<NodeId> {
 		match self.live(id).place {
 			Place::ChildOf(parent) | Place::RowOf(parent) | Place::OverlayOf(parent) => {
@@ -1155,8 +1151,6 @@ impl Nodes {
 		})
 	}
 
-	/// The root, overlay or node of a row that `id` is laid out in: the last node of
-	/// [`laid_out_with`](Self::laid_out_with).
 	fn laid_out_in(&self, id: NodeId) -> NodeId {
 		let mut top = id;
 		while let Place::ChildOf(parent) = self.live(top).place {
@@ -1292,13 +1286,11 @@ impl Nodes {
 		}
 	}
 
-	/// The children of `id` that its layout holds: all but the overlays.
 	fn held_by(&self, id: NodeId) -> impl Iterator<Item = NodeId> {
 		let children = self.live(id).children.iter().copied();
 		children.filter(|&child| !matches!(self.live(child).place, Place::OverlayOf(_)))
 	}
 
-	/// The node that `id` is inside of and that is itself nowhere, or `id` if it is nowhere.
 	fn top(&self, id: NodeId) -> NodeId {
 		let mut top = id;
 		while let Place::ChildOf(around) | Place::RowOf(around) | Place::OverlayOf(around) =
@@ -1309,7 +1301,6 @@ impl Nodes {
 		top
 	}
 
-	/// Gives `id` the place that `place` makes of `parent`, whose [`top`](Self::top) is `top`.
 	fn put(
 		&mut self, root: Option<NodeId>, top: NodeId, parent: NodeId, id: NodeId,
 		place: fn(NodeId) -> Place,
@@ -1385,7 +1376,6 @@ fn lay_out(
 	}
 }
 
-/// The size of an overlay: that of the space the tree is laid out in.
 const OVERLAY_SIZE: taffy::Size<Dimension> = taffy::Size {
 	width: Dimension::percent(1.),
 	height: Dimension::percent(1.),
@@ -1395,7 +1385,6 @@ fn slot_index(id: NodeId) -> usize {
 	usize::try_from(id.0).expect("a `u32` fits in `usize` on every supported target")
 }
 
-/// Has `id` be in `nodes` once if `listed`, and else not at all.
 fn list(nodes: &mut Vec<NodeId>, id: NodeId, listed: bool) {
 	let at = nodes.iter().position(|&node| node == id);
 	match (at, listed) {
@@ -1418,8 +1407,6 @@ fn constraint(space: AvailableSpace, decided: bool) -> Constraint {
 	}
 }
 
-/// The padding of a node that `padded` pads, with the `safe_area` added at each side it is padded
-/// by that at, and the `keyboard` at the bottom if it avoids that, where that is more.
 fn padding(padded: Padded, safe_area: Insets, keyboard: f32) -> Rect<LengthPercentage> {
 	let at = |side: Sides, inset: f32| {
 		if padded.safe_area.contains(side) {

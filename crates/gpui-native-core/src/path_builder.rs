@@ -551,7 +551,6 @@ fn is_finite(segment: &Segment) -> bool {
 		.all(|(x, y)| x.is_finite() && y.is_finite())
 }
 
-/// The points of `segment`, its end last.
 fn points(segment: Segment) -> [Option<(f32, f32)>; 3] {
 	match segment {
 		Segment::MoveTo { x, y } | Segment::LineTo { x, y } => [None, None, Some((x, y))],

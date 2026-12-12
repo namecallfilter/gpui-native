@@ -214,7 +214,6 @@ fn walk(nodes: &Nodes, id: NodeId, hidden: bool, found: &mut Vec<(NodeId, bool)>
 	}
 }
 
-/// Whether `handle` is tracked by the overlay `id` or by a node inside it, as `targets` have them.
 fn is_inside(handle: Option<&WeakFocusHandle>, id: NodeId, targets: &EventTargets) -> bool {
 	let node = handle.and_then(|handle| targets.node_tracking(handle));
 	node.is_some_and(|node| targets.within(node, id))

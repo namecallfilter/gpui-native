@@ -88,7 +88,6 @@ impl Rows {
 		self.given.sort_unstable_by_key(|&(index, _)| index);
 	}
 
-	/// Where the row at `index` is among those that have a node, or where it would be.
 	fn position(&self, index: u32) -> Result<usize, usize> {
 		self.given.binary_search_by_key(&index, |&(row, _)| row)
 	}

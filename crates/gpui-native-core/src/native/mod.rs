@@ -1,16 +1,20 @@
-//! What this engine has that GPUI does not: the boundary to the host that owns the native views,
-//! images in text, what elements tell accessibility services, views that the app makes itself,
-//! the frames the host lays elements out in, text inputs, the system's back, canvas drawing in
-//! transformed groups, with trimmed strokes, text and images, radial gradients, elements cut to a path, blurred
-//! elements, the colors of scrollbars, the Activity that shows the window, what covers the host's view and the system's colors, transforms
-//! that move, scale and turn where an element is drawn, transitions that the host runs, Android's
-//! ripple, boxes larger than an element that it takes touches in, numbers on the host that move props
-//! without a render, long presses and double taps, overlays, props that take their lengths from the frames of other
-//! elements, calls between the app and its own Android code, Custom Tabs, haptic feedback, toasts, whether the
-//! screen stays on and which way up it is, picture-in-picture, the media session, the user's calendar, and Android's
-//! permissions, pickers, share sheet, intents, notifications, the files behind `content` URIs, the
-//! app's own directories, preferences and secrets, passkeys, the state that it keeps for its next
-//! process, and its asks that the app free memory.
+//! Android-specific extensions and host integration beyond GPUI's cross-platform API.
+//!
+//! - **Host & bridge:** the [`Host`] boundary, [`android_entry!`], [`HostMethod`]/[`HostStream`]
+//!   calls to Kotlin, [`AppMethod`] callbacks from Kotlin, [`NativeView`] embeds, and `TestApp`
+//!   (with `test-support`).
+//! - **Elements & styling:** [`text_input`], [`overlay`], [`InlineImage`], [`InlineElement`],
+//!   [`ClippedElement`], [`StyledExt`] (blur, transforms, scrollbar colors), [`radial_gradient`],
+//!   [`AccessibleElement`], [`RippleElement`], [`TouchTargetElement`], [`FrameElement`] /
+//!   [`FrameHandle`], [`MeasuredElement`], and [`SafeAreaElement`] / [`KeyboardAvoidingElement`].
+//! - **Motion & gestures:** [`DrivenValue`], [`DrivenElement`], [`driven_canvas`] /
+//!   [`driven_canvas2`], [`TransitionElement`], [`Drag`], [`Pinch`], [`GestureElement`] (long press
+//!   and double tap), [`ScrollSnapElement`], [`ScrollHandleExt`], and [`BackHandlingElement`].
+//! - **Android platform & services:** [`ContextExt`] (Activity lifecycle), [`Environment`],
+//!   [`SystemPalette`], [`SystemBarIcons`], [`ScreenOrientation`], [`HapticFeedback`],
+//!   [`ToastDuration`], [`Intents`] (permissions, pickers, share), [`ContentFiles`],
+//!   notifications, [`MediaSession`], picture-in-picture, [`HostCalendar`], passkeys,
+//!   storage/preferences/secrets, [`SaveState`]/[`RestoredState`], and [`MemoryTrims`].
 
 mod accessibility;
 mod activity;

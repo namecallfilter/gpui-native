@@ -41,7 +41,6 @@ impl Values {
 		}
 	}
 
-	/// Checks that an op that names `value` names one that exists.
 	pub(crate) fn get(&self, value: ValueId) -> Result<(), ApplyError> {
 		self.value(value).map(|_| ())
 	}
@@ -124,7 +123,6 @@ impl Values {
 		Ok(())
 	}
 
-	/// Records that `node` is deleted, with its props that name a value.
 	pub(crate) fn forget(&mut self, node: NodeId) {
 		let Self { values, uses } = self;
 		for (_, value) in uses.remove(&node).into_iter().flatten() {
@@ -135,7 +133,6 @@ impl Values {
 		}
 	}
 
-	/// Checks that `value` exists and is free, as one that a finger moves is.
 	fn free(&self, value: ValueId) -> Result<(), ApplyError> {
 		match self.value(value)?.source {
 			ValueSource::Free => Ok(()),

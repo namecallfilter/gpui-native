@@ -70,9 +70,7 @@ impl ObjectFit {
 				}
 			}
 			ObjectFit::ScaleDown => {
-				// Check if the image is larger than the bounds in either dimension.
 				if image_size.width > bounds.size.width || image_size.height > bounds.size.height {
-					// If the image is larger, use the same logic as Contain to scale it down.
 					let new_size = if bounds_ratio > image_ratio {
 						size(
 							image_size.width * (bounds.size.height / image_size.height),
@@ -93,8 +91,6 @@ impl ObjectFit {
 						size: new_size,
 					}
 				} else {
-					// If the image is smaller than or equal to the container, display it at its original size,
-					// centered within the container.
 					let original_size = size(image_size.width, image_size.height);
 					Bounds {
 						origin: point(
@@ -144,7 +140,6 @@ pub struct Style {
 	/// Should the element be painted on screen?
 	pub visibility: Visibility,
 
-	// Overflow properties
 	/// How children overflowing their container should affect layout
 	#[refineable]
 	pub overflow: Point<Overflow>,
@@ -175,14 +170,12 @@ pub struct Style {
 	/// style property to limit the potential blast radius.
 	pub restrict_scroll_to_axis: bool,
 
-	// Position properties
 	/// What should the `position` value of this struct use as a base offset?
 	pub position: Position,
 	/// How should the position of this element be tweaked relative to the layout defined?
 	#[refineable]
 	pub inset: Edges<Length>,
 
-	// Size properties
 	/// Sets the initial size of the item
 	#[refineable]
 	pub size: Size<Length>,
@@ -195,7 +188,6 @@ pub struct Style {
 	/// Sets the preferred aspect ratio for the item. The ratio is calculated as width divided by height.
 	pub aspect_ratio: Option<f32>,
 
-	// Spacing Properties
 	/// How large should the margin be on each side?
 	#[refineable]
 	pub margin: Edges<Length>,
@@ -206,20 +198,18 @@ pub struct Style {
 	#[refineable]
 	pub border_widths: Edges<AbsoluteLength>,
 
-	// Alignment properties
-	/// How this node's children aligned in the cross/block axis?
+	/// How this node's children are aligned in the cross/block axis?
 	pub align_items: Option<AlignItems>,
-	/// How this node should be aligned in the cross/block axis. Falls back to the parents [`AlignItems`] if not set
+	/// How this node should be aligned in the cross/block axis. Falls back to the parent's [`AlignItems`] if not set
 	pub align_self: Option<AlignSelf>,
-	/// How should content contained within this item be aligned in the cross/block axis
+	/// How content contained within this item should be aligned in the cross/block axis
 	pub align_content: Option<AlignContent>,
-	/// How should contained within this item be aligned in the main/inline axis
+	/// How content contained within this item should be aligned in the main/inline axis
 	pub justify_content: Option<JustifyContent>,
 	/// How large should the gaps between items in a flex container be?
 	#[refineable]
 	pub gap: Size<DefiniteLength>,
 
-	// Flexbox properties
 	/// Which direction does the main axis flow in?
 	pub flex_direction: FlexDirection,
 	/// Should elements wrap, or stay in a single line?
@@ -603,12 +593,10 @@ impl Default for Style {
 			max_size: Size::auto(),
 			aspect_ratio: None,
 			gap: Size::default(),
-			// Alignment
 			align_items: None,
 			align_self: None,
 			align_content: None,
 			justify_content: None,
-			// Flexbox
 			flex_direction: FlexDirection::Row,
 			flex_wrap: FlexWrap::NoWrap,
 			flex_grow: 0.0,
@@ -880,14 +868,14 @@ pub enum AlignItems {
 ///
 /// [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/justify-items)
 pub type JustifyItems = AlignItems;
-/// Used to control how the specified nodes is aligned.
+/// Used to control how the specified node is aligned.
 /// Overrides the parent Node's `AlignItems` property.
 /// For Flexbox it controls alignment in the cross axis
 /// For Grid it controls alignment in the block axis
 ///
 /// [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/align-self)
 pub type AlignSelf = AlignItems;
-/// Used to control how the specified nodes is aligned.
+/// Used to control how the specified node is aligned.
 /// Overrides the parent Node's `JustifyItems` property.
 /// Does not apply to Flexbox, and will be ignored if specified on a flex child
 /// For Grid it controls alignment in the inline axis
@@ -939,9 +927,9 @@ pub enum AlignContent {
 /// [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/justify-content)
 pub type JustifyContent = AlignContent;
 
-/// Sets the layout used for the children of this node
+/// Sets the layout used for the children of this node.
 ///
-/// The default values depends on on which feature flags are enabled. The order of precedence is: Flex, Grid, Block, None.
+/// Defaults to [`Display::Flex`].
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 // Copy of taffy::style type of the same name, to derive JsonSchema.
 pub enum Display {
@@ -1133,7 +1121,6 @@ mod tests {
 				thickness: px(4.),
 				color: Some(red()),
 			}),
-			// TODO this does not seem right
 			fade_out: Some(0.),
 			font_style: Some(FontStyle::Oblique),
 			font_weight: Some(FontWeight(800.)),

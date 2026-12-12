@@ -281,15 +281,8 @@ impl KeyBindingContextPredicate {
 				}
 				true
 			}
-			// Workspace > Pane > Editor
-			//
-			// Pane > (Pane > Editor) // should match?
-			// (Pane > Pane) > Editor // should not match?
-			// Pane > !Workspace <-- should match?
-			// !Workspace        <-- shouldn't match?
 			Self::Descendant(parent, child) => {
 				for i in 0..contexts.len() - 1 {
-					// [Workspace >  Pane], [Editor]
 					if parent.eval_inner(&contexts[..=i], all_contexts) {
 						if !child.eval_inner(&contexts[i + 1..], &contexts[i + 1..]) {
 							return false;

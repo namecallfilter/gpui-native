@@ -110,7 +110,6 @@ impl KeyDispatch {
 		mem::take(&mut self.answers)
 	}
 
-	/// Answers that the app used each of `keys`.
 	fn used(&mut self, keys: impl IntoIterator<Item = OfferedKey>) {
 		self.answers
 			.extend(keys.into_iter().map(|key| (key.id, true)));

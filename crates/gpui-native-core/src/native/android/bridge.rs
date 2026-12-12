@@ -292,7 +292,6 @@ fn read_host_calendar<'local>(
 	}))
 }
 
-/// The next `N` strings that `next` reads.
 fn names<const N: usize>(
 	next: &mut impl FnMut() -> Result<SharedString>,
 ) -> Result<[SharedString; N]> {
@@ -1252,7 +1251,6 @@ pub fn native_cancel_app_call<'local>(
 	});
 }
 
-/// Sends the app the event that `event` makes of `text`.
 fn send_text(mut env: EnvUnowned<'_>, text: &JString<'_>, event: impl FnOnce(String) -> HostEvent) {
 	env.with_env_no_catch(|env| -> Result<()> {
 		let event = event(text.try_to_string(env)?);
