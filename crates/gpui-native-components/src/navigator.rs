@@ -29,18 +29,12 @@ use gpui::{AnyView, App, Entity, EntityId, Task, Window, div};
 
 use crate::motion::FAST_OUT_SLOW_IN;
 
-/// How long a push or a pop takes: Navigation 3's `DEFAULT_TRANSITION_DURATION_MILLISECOND`.
+/// Navigation 3's `DEFAULT_TRANSITION_DURATION_MILLISECOND`.
 const MOTION_DURATION: Duration = Duration::from_millis(700);
-
-/// The scale of a screen that is dismissed all the way: the target scale of Navigation 3's
-/// predictive pop.
+/// Navigation 3's predictive pop target scale.
 const DISMISSED_SCALE: f32 = 0.7;
-
-/// The stiffness of the spring that settles a screen where a back gesture leaves it: that of
-/// Navigation 3's predictive pop, which is Material's default effects spring.
+/// Navigation 3's predictive pop spring (Material's default effects spring).
 const SETTLE_STIFFNESS: f32 = 1600.;
-
-/// The damping ratio of the spring that settles a screen where a back gesture leaves it.
 const SETTLE_DAMPING_RATIO: f32 = 1.;
 
 /// A stack of screens, each the view of a route, that the app pushes, pops, replaces, pops to the
@@ -144,7 +138,6 @@ pub struct Navigator<R> {
 	going: Option<Going>,
 }
 
-/// Makes the view of a route.
 type ViewOf<R> = Box<dyn Fn(&R, &mut Context<Navigator<R>>) -> AnyView>;
 
 impl<R: fmt::Debug> fmt::Debug for Navigator<R> {
@@ -166,7 +159,6 @@ struct Screen<R> {
 }
 
 impl<R> Screen<R> {
-	/// A screen of `route` with `view`, shown, that was pushed for no result.
 	fn new(route: R, view: AnyView, cx: &mut App) -> Self {
 		Self {
 			route,
@@ -179,11 +171,9 @@ impl<R> Screen<R> {
 	}
 }
 
-/// What the navigator draws of a screen.
 #[derive(Debug)]
 struct Shown {
 	view: AnyView,
-	/// How far the screen is dismissed.
 	dismissed: Entity<DrivenValue>,
 }
 
@@ -331,13 +321,11 @@ impl<R: 'static> Navigator<R> {
 		cx.notify();
 	}
 
-	/// A screen of `route`, shown, that was pushed for no result.
 	fn screen(&self, route: R, cx: &mut Context<Self>) -> Screen<R> {
 		let view = (self.view)(&route, cx);
 		Screen::new(route, view, cx)
 	}
 
-	/// Puts `screen` on top of the stack and moves it in.
 	fn push_screen(&mut self, screen: Screen<R>, cx: &mut Context<Self>) {
 		self.going = None;
 		Self::enter(&screen.shown, cx).detach();
@@ -346,7 +334,6 @@ impl<R: 'static> Navigator<R> {
 		cx.notify();
 	}
 
-	/// Dismisses `shown` and returns the motion that moves it in.
 	fn enter(shown: &Shown, cx: &mut Context<Self>) -> Task<Settled> {
 		shown.dismissed.update(cx, |dismissed, cx| {
 			dismissed.set(1., cx);
@@ -354,7 +341,6 @@ impl<R: 'static> Navigator<R> {
 		})
 	}
 
-	/// Moves `shown`, a screen that has left the stack, out, and unmounts it once it is out.
 	fn leave(&mut self, shown: Shown, cx: &mut Context<Self>) {
 		let left = shown
 			.dismissed
@@ -447,12 +433,10 @@ impl<R: 'static> Render for Navigator<R> {
 	}
 }
 
-/// How a push and a pop move a screen.
 fn motion() -> Timing {
 	Timing::tween(MOTION_DURATION, FAST_OUT_SLOW_IN)
 }
 
-/// How the host settles a screen where a back gesture leaves it.
 fn settle() -> Timing {
 	Timing::spring(SETTLE_STIFFNESS, SETTLE_DAMPING_RATIO)
 }

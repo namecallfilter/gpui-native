@@ -19,7 +19,6 @@ use gpui_native_wire::{Batch, Prop, Rgba};
 
 use crate::support::{self, Icons};
 
-/// The width of the bar's parent, in dp.
 const WIDTH: f32 = 360.;
 
 const SURFACE_CONTAINER: Rgba = Rgba(0xf3ed_f7ff);
@@ -32,8 +31,6 @@ const DIMMED: Rgba = Rgba(0x4945_4f61);
 /// On surface at the opacity of a pressed state layer.
 const RIPPLE: Rgba = Rgba(0x1d1b_201a);
 
-/// A window that shows the bar that `build` makes in a parent 360 dp wide, the batches it has sent
-/// the host, and the safe area that the host has.
 struct Shown {
 	app: TestApp,
 	batches: Vec<Vec<u8>>,
@@ -67,7 +64,6 @@ impl Shown {
 		}
 	}
 
-	/// The props that the batches set each node, the last of each kind.
 	fn props(&self) -> Vec<(NodeId, Vec<Prop<'_>>)> {
 		let mut nodes: BTreeMap<NodeId, Vec<Prop<'_>>> = BTreeMap::new();
 		for bytes in &self.batches {
@@ -82,9 +78,6 @@ impl Shown {
 		nodes.into_iter().collect()
 	}
 
-	/// The frame of each node under the window's root, in the order the nodes were made, as
-	/// `[x, y, width, height]` in the node it is in, as the host lays them out with its safe area,
-	/// where every text is `text` dp wide and tall.
 	fn frames(&self, text: (f32, f32)) -> Vec<[f32; 4]> {
 		let mut tree = LayoutTree::new(1.);
 		for bytes in &self.batches {
@@ -111,8 +104,6 @@ impl Shown {
 	}
 }
 
-/// Items labelled `labels`, with an icon each, of which the one at `selected` is selected, and
-/// which do nothing when clicked.
 fn items(
 	labels: &'static [&'static str], selected: usize,
 ) -> impl Iterator<Item = ShortNavigationBarItem> {
@@ -122,7 +113,6 @@ fn items(
 	})
 }
 
-/// The props of `node`.
 fn of<'a>(props: &'a [(NodeId, Vec<Prop<'a>>)], node: NodeId) -> &'a [Prop<'a>] {
 	&props
 		.iter()
@@ -131,7 +121,6 @@ fn of<'a>(props: &'a [(NodeId, Vec<Prop<'a>>)], node: NodeId) -> &'a [Prop<'a>] 
 		.1
 }
 
-/// The items, in the bar's order.
 fn tabs(props: &[(NodeId, Vec<Prop<'_>>)]) -> Vec<NodeId> {
 	let tab = Prop::AccessibilityRole(Some(Role::Tab));
 	props
@@ -141,7 +130,6 @@ fn tabs(props: &[(NodeId, Vec<Prop<'_>>)]) -> Vec<NodeId> {
 		.collect()
 }
 
-/// The text of transitions of `props`, each with the theme's default spatial motion.
 fn spring(props: &[&str]) -> String {
 	let each: Vec<String> = props
 		.iter()

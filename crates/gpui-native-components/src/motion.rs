@@ -42,8 +42,6 @@ pub(crate) fn curve_points(
 	})
 }
 
-/// A coordinate of a cubic Bézier from 0 to 1 through the control coordinates `p1` and `p2`, at
-/// `t` of the way along it.
 fn bezier(p1: f32, p2: f32, t: f32) -> f32 {
 	let u = 1. - t;
 	3. * u * u * t * p1 + 3. * u * t * t * p2 + t * t * t

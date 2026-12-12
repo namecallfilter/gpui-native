@@ -14,13 +14,10 @@ use gpui_native_wire::Prop;
 
 use crate::support::{self, Icons};
 
-/// A split button whose leading button is `leading`, and whose trailing button shows an icon, is
-/// told "More" and is `checked`.
 fn split(leading: Button, checked: bool) -> SplitButton {
 	SplitButton::new(leading, "More", svg().path("add.svg"), checked).on_change(|_, _, _| {})
 }
 
-/// A split button whose leading button is a filled "Save", and whose trailing button is `checked`.
 fn save(checked: bool) -> SplitButton {
 	split(
 		Button::filled("save", "Save").on_click(|_, _, _| {}),
@@ -28,15 +25,12 @@ fn save(checked: bool) -> SplitButton {
 	)
 }
 
-/// What `build` sends the host when it is first shown, in an app whose one icon is `add.svg`.
 fn shown(build: impl Fn() -> SplitButton + 'static) -> Vec<u8> {
 	let mut app = TestApp::with_assets(Icons);
 	support::open(&mut app, move || build().into_any_element());
 	support::batch(&mut app)
 }
 
-/// The containers of the leading and the trailing button in `bytes`, in that order, and the props
-/// that each is set, as text.
 fn buttons(bytes: &[u8]) -> [(NodeId, Vec<String>); 2] {
 	let mut buttons: Vec<(NodeId, Vec<String>)> = support::props(bytes)
 		.into_iter()
@@ -47,14 +41,12 @@ fn buttons(bytes: &[u8]) -> [(NodeId, Vec<String>); 2] {
 	buttons.try_into().expect("a split button is two buttons")
 }
 
-/// Asserts that `props` has each of `expected`.
 fn assert_has(props: &[String], expected: &[&str]) {
 	for prop in expected {
 		assert!(props.iter().any(|set| set == prop), "{prop} in {props:?}");
 	}
 }
 
-/// The one prop of `props` whose text starts `name(`, as text.
 fn prop<'props>(props: &'props [String], name: &str) -> &'props str {
 	let start = format!("{name}(");
 	props
@@ -199,7 +191,6 @@ fn a_checked_trailing_button_is_round_under_the_pressed_state_layer_and_told_che
 
 #[test]
 fn a_split_button_s_trailing_button_takes_the_leading_button_s_kind() {
-	/// Makes a leading button of one kind.
 	type Kind = fn() -> Button;
 	// Each kind with the props that set it apart.
 	let kinds: [(Kind, &[&str]); 4] = [
@@ -261,8 +252,6 @@ fn a_click_on_the_trailing_button_tells_the_app_it_is_to_be_checked_or_not() {
 	assert_eq!((clicks.get(), changed.get()), (1, None));
 }
 
-/// A split button whose leading button is a disabled filled "Save", and whose trailing button is
-/// `checked`.
 fn disabled(checked: bool) -> SplitButton {
 	let leading = Button::filled("save", "Save")
 		.disabled(true)
@@ -318,7 +307,6 @@ fn the_app_s_style_places_and_sizes_the_box_and_a_width_widens_the_leading_butto
 	);
 }
 
-/// What Compose's tokens give a split button of a size, in dp.
 struct Sized {
 	size: ButtonSize,
 	height: f32,

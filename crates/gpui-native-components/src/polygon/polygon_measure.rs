@@ -54,7 +54,6 @@ pub(super) struct ProgressableFeature<'a> {
 }
 
 impl<'a> MeasuredPolygon<'a> {
-	/// The outline of `polygon`, measured by length.
 	pub(super) fn measure(polygon: &'a RoundedPolygon) -> Self {
 		let mut cubics = Vec::new();
 		// Each corner, and the index of the curve at its middle.
@@ -141,7 +140,6 @@ impl MeasuredCubic {
 		}
 	}
 
-	/// The curve cut in two where the outline's progress is `cut_outline_progress`.
 	pub(super) fn cut_at_progress(&self, cut_outline_progress: f32) -> (Self, Self) {
 		// The error of floats can put the cut just outside the curve.
 		let cut =
@@ -161,19 +159,14 @@ impl MeasuredCubic {
 	}
 }
 
-/// The length of `cubic`, measured along straight segments.
 pub(super) fn measure_cubic(cubic: &Cubic) -> f32 {
 	closest_progress_to(cubic, f32::INFINITY).1
 }
 
-/// The parameter at which `cubic`, measured along straight segments, is `measure` long, or 1 if
-/// it is shorter.
 fn find_cubic_cut_point(cubic: &Cubic, measure: f32) -> f32 {
 	closest_progress_to(cubic, measure).0
 }
 
-/// The parameter at which `cubic` is `threshold` long and `threshold`, or 1 and the curve's
-/// length if it is shorter.
 fn closest_progress_to(cubic: &Cubic, threshold: f32) -> (f32, f32) {
 	let mut total = 0.;
 	let mut remainder = threshold;

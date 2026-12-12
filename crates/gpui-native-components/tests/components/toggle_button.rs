@@ -13,28 +13,21 @@ use gpui_native_wire::{Prop, Rgba};
 
 use crate::support::{self, ADD, Icons};
 
-/// The node of the one toggle button in `bytes`, which is its container, and the props it is set,
-/// as text.
 fn container(bytes: &[u8]) -> (NodeId, Vec<String>) {
 	let (node, props) = support::with_role(bytes, Role::Checkbox);
 	(node, props.iter().map(|prop| format!("{prop:?}")).collect())
 }
 
-/// Asserts that `props` has each of `expected`.
 fn assert_has(props: &[String], expected: &[&str]) {
 	for prop in expected {
 		assert!(props.iter().any(|set| set == prop), "{prop} in {props:?}");
 	}
 }
 
-/// Makes a toggle button of one kind, checked or not.
 type Kind = fn(bool) -> ToggleButton;
 
-/// The background, the content color and the outline of a toggle button.
 type Colors = [Option<Rgba>; 3];
 
-/// The background, the content color and the outline of what `toggle` returns, in Material's
-/// baseline light scheme.
 fn colors(toggle: impl Fn() -> ToggleButton + 'static) -> Colors {
 	let bytes = support::shown(toggle);
 	let (_, props) = support::with_role(&bytes, Role::Checkbox);
@@ -273,7 +266,6 @@ fn a_toggle_button_is_as_wide_as_its_label_in_a_box_at_least_48_dp_wide() {
 	);
 }
 
-/// How far above its parent the container of what `toggle` returns is, in dp.
 fn elevation(toggle: impl Fn() -> ToggleButton + 'static) -> f32 {
 	let bytes = support::shown(toggle);
 	let (_, props) = support::with_role(&bytes, Role::Checkbox);

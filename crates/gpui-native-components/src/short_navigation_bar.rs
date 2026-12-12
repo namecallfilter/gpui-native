@@ -28,29 +28,13 @@ use gpui::{
 use crate::navigation_item::{self, Grows, ICON_SIZE, NavigationItem, Parts};
 use crate::{ColorScheme, Theme, TypeStyleExt, Typography, state};
 
-/// The least height of the bar, in dp.
 const CONTAINER_HEIGHT: f32 = 64.;
-
-/// The width of the indicator of an item with its icon on top, in dp.
 const TOP_INDICATOR_WIDTH: f32 = 56.;
-
-/// The height of the indicator of an item with its icon on top, in dp.
 const TOP_INDICATOR_HEIGHT: f32 = 32.;
-
-/// The space above and below the content of an item with its icon on top, in dp.
 const TOP_ITEM_VERTICAL_PADDING: f32 = 6.;
-
-/// The space between the indicator of an item with its icon on top and the label under it, in dp.
 const TOP_INDICATOR_TO_LABEL: f32 = 4.;
-
-/// The height of the indicator of an item with its icon at its start, in dp.
 const START_INDICATOR_HEIGHT: f32 = 40.;
-
-/// The space before the icon and after the label in the indicator of an item with its icon at its
-/// start, in dp.
 const START_INDICATOR_SIDE_SPACE: f32 = 16.;
-
-/// The space between the icon and the label of an item with its icon at its start, in dp.
 const START_ICON_TO_LABEL: f32 = 4.;
 
 /// [Material Design short navigation bar](https://m3.material.io/components/navigation-bar/overview).
@@ -153,12 +137,9 @@ pub struct ShortNavigationBarItem {
 	icon_position: IconPosition,
 }
 
-/// Where a [`ShortNavigationBarItem`]'s icon is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum IconPosition {
-	/// Above the label, with the indicator around the icon.
 	Top,
-	/// Before the label, with the indicator around both.
 	Start,
 }
 

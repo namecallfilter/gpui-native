@@ -35,7 +35,6 @@ const RISING: CubicBezier = CubicBezier::new(0.2, 0., 0., 1.);
 /// How a determinate indicator's wave falls: `MotionTokens.EasingEmphasizedAccelerateCubicBezier`.
 const FALLING: CubicBezier = CubicBezier::new(0.3, 0., 0.8, 0.15);
 
-/// The colors of a wavy indicator.
 #[derive(Clone, Copy)]
 pub(crate) struct Colors {
 	pub(crate) indicator: Rgba,
@@ -104,7 +103,6 @@ fn waving(progress: f32) -> bool {
 	progress > 0.1 && progress < 0.95
 }
 
-/// The amplitude of a wave that is `waving` or flat.
 fn amplitude(waving: bool) -> f32 {
 	if waving { 1. } else { 0. }
 }

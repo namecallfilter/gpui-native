@@ -23,7 +23,6 @@ use gpui_native_wire::{Prop, PropId, Rgba, Timing, TimingKind, ValueId};
 use self::shown::{Frame, Item, Shown};
 use crate::support::{self, shown_at};
 
-/// The theme's default spatial motion.
 const DEFAULT_SPATIAL: Timing = Timing {
 	kind: TimingKind::Spring,
 	duration: 0.,
@@ -42,8 +41,6 @@ const SECONDARY: Rgba = Rgba(0x625b_71ff);
 const ON_SURFACE_VARIANT: Rgba = Rgba(0x4945_4fff);
 /// On surface variant at the opacity of a disabled item.
 const DIMMED: Rgba = Rgba(0x4945_4f61);
-/// What [`Shown::drawn`] gives for two items labelled 40 by 16 dp, the first selected, of a
-/// collapsed rail.
 const COLLAPSED: [Frame; 9] = [
 	[0., 0., 96., 800.],
 	// The first item 44 dp down, 64 dp tall, with its indicator 6 dp down in its middle, the icon in
@@ -59,7 +56,6 @@ const COLLAPSED: [Frame; 9] = [
 	[0., 154., 96., 16.],
 ];
 
-/// What [`Shown::drawn`] gives for the rail of [`COLLAPSED`] expanded.
 const EXPANDED: [Frame; 9] = [
 	[0., 0., 220., 800.],
 	// The first item, 16 dp above and below its icon, with its indicator from 20 dp in to 16 dp
@@ -68,14 +64,11 @@ const EXPANDED: [Frame; 9] = [
 	[20., 44., 104., 56.],
 	[36., 60., 24., 24.],
 	[68., 64., 40., 16.],
-	// The second right under it.
 	[0., 100., 124., 56.],
 	[20., 100., 0., 56.],
 	[36., 116., 24., 24.],
 	[68., 120., 40., 16.],
 ];
-/// What makes a rail, expanded or not, of items labelled `labels`, each with an icon, of which the
-/// first is selected, and which do nothing when clicked.
 fn rail(labels: &'static [&'static str]) -> impl Fn(bool) -> WideNavigationRail + 'static {
 	move |expanded| {
 		WideNavigationRail::new("rail")

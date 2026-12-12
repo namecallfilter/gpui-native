@@ -31,44 +31,18 @@ use crate::interactive::ChangeHandler;
 use crate::motion::lerped;
 use crate::{Theme, TypeStyle, TypeStyleExt, state};
 
-/// The space on either side of a FAB menu, in dp.
 const MENU_PADDING_HORIZONTAL: f32 = 16.;
-
-/// The space under a FAB menu's button, in dp.
 const BUTTON_PADDING_BOTTOM: f32 = 16.;
-
-/// The space between a FAB menu's last item and its button, in dp: `CloseButtonBetweenSpace`.
 const MENU_PADDING_BOTTOM: f32 = 8.;
-
-/// The space between a FAB menu's items, in dp: `ListItemBetweenSpace`.
 const ITEM_SPACING: f32 = 4.;
-
-/// The least width and height of a FAB menu item, in dp: `ListItemContainerHeight`.
 const ITEM_HEIGHT: f32 = 56.;
-
-/// The space before a FAB menu item's icon and after its text, in dp: `ListItemLeadingSpace` and
-/// `ListItemTrailingSpace`.
 const ITEM_PADDING: f32 = 24.;
-
-/// The space between a FAB menu item's icon and its text, in dp: `ListItemIconLabelSpace`.
 const ITEM_ICON_LABEL_SPACE: f32 = 8.;
-
-/// The size of a FAB menu item's icon, in dp: `ListItemIconSize`.
 const ITEM_ICON_SIZE: f32 = 24.;
-
-/// The size of a checked toggleable FAB's container, in dp: `CloseButtonContainerHeight`.
 const CHECKED_SIZE: f32 = 56.;
-
-/// The radius of a checked toggleable FAB's corners, in dp: half its size.
 const CHECKED_CORNER_RADIUS: f32 = CHECKED_SIZE / 2.;
-
-/// The size of a checked toggleable FAB's icon, in dp: `CloseButtonIconSize`.
 const CHECKED_ICON_SIZE: f32 = 20.;
-
-/// How far a toggleable FAB is above its parent, in dp: `Level3`.
 const ELEVATION: f32 = 6.;
-
-/// How far a toggleable FAB is checked where its icon changes to the checked one.
 const ICON_SWAP: f32 = 0.5;
 
 /// Where a FAB menu's items and its button are across it.
@@ -93,7 +67,6 @@ impl HorizontalAlignment {
 		}
 	}
 
-	/// `column`, with its children placed across it at this side.
 	fn align(self, column: Div) -> Div {
 		match self {
 			Self::Start => column.items_start(),
@@ -260,7 +233,6 @@ impl Stagger {
 	}
 }
 
-/// The colors and the type style of a FAB menu's items.
 struct ItemLook {
 	container: Hsla,
 	content: Hsla,
@@ -364,7 +336,6 @@ impl FloatingActionButtonMenuItem {
 	}
 }
 
-/// The size a toggleable FAB has while it is not checked.
 #[derive(Debug, Clone, Copy)]
 enum ToggleSize {
 	Baseline,
@@ -373,7 +344,6 @@ enum ToggleSize {
 }
 
 impl ToggleSize {
-	/// The width and the height of the container, in dp.
 	fn container(self) -> f32 {
 		match self {
 			Self::Baseline => 56.,
@@ -382,7 +352,6 @@ impl ToggleSize {
 		}
 	}
 
-	/// The radius of the container's corners, in dp.
 	fn corner_radius(self) -> f32 {
 		match self {
 			Self::Baseline => 16.,
@@ -391,7 +360,6 @@ impl ToggleSize {
 		}
 	}
 
-	/// The size of the icon, in dp.
 	fn icon(self) -> f32 {
 		match self {
 			Self::Baseline => 24.,
@@ -590,7 +558,6 @@ impl Toggle {
 	}
 }
 
-/// How far a toggleable FAB that is `checked` or not is checked.
 fn progress(checked: bool) -> f32 {
 	if checked { 1. } else { 0. }
 }

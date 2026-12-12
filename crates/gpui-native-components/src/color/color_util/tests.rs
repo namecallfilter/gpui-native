@@ -40,7 +40,6 @@ fn get_int(hue: f32, chroma: f32, lstar: f32) -> u32 {
 	solve_to_int(f64::from(hue), f64::from(chroma), f64::from(lstar))
 }
 
-/// Asserts that `actual` is `expected` within upstream's tolerance of 0.001.
 #[track_caller]
 fn assert_near(expected: f32, actual: f32) {
 	assert!(
@@ -175,7 +174,6 @@ fn cam_from_white() {
 	assert_near(209.492, cam.hue);
 }
 
-/// Asserts that the hue, the chroma and the L* of `color` give `color` back.
 #[track_caller]
 fn assert_gamut_maps_to_itself(color: u32) {
 	let cam = Cam::from_int(color);

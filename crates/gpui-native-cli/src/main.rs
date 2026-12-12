@@ -42,7 +42,6 @@ const TEMPLATE: [(&str, &str); 10] = [
 	),
 ];
 
-/// The Gradle wrapper of the checkout's Android build, which runs the app's build.
 const WRAPPER: [(&str, &[u8]); 4] = [
 	("gradlew", include_bytes!("../../../android/gradlew")),
 	(
@@ -75,7 +74,6 @@ fn main() -> Result<()> {
 	Ok(())
 }
 
-/// Writes a new app into `dir`, which is empty or does not exist.
 fn new(dir: &Path) -> Result<()> {
 	let name = dir
 		.file_name()

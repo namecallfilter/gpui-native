@@ -265,7 +265,6 @@ impl RoundedPolygon {
 		Self::new(&vertices, Rounding::PerVertex(&roundings), Some(center))
 	}
 
-	/// The polygon of `features`, with the outline that they make.
 	fn from_features(features: Vec<Feature>, center: Point<f32>) -> Self {
 		let mut cubics: Vec<Cubic> = Vec::new();
 		// A curve of no length is left out, and the one before it is stretched to where it ends.
@@ -369,7 +368,6 @@ impl RoundedPolygon {
 		add_outline(self.cubics.iter().copied(), builder, bounds);
 	}
 
-	/// The union of the boxes that `bounds` gives for each curve of the outline.
 	fn union(&self, bounds: fn(&Cubic) -> Bounds<f32>) -> Bounds<f32> {
 		self.cubics
 			.iter()

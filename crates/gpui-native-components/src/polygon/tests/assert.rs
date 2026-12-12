@@ -22,12 +22,10 @@ use crate::polygon::cubic::Cubic;
 
 const EPSILON: f32 = 1e-4;
 
-/// The points of `cubic`, in order.
 pub(super) fn points(cubic: &Cubic) -> [Point<f32>; 4] {
 	[cubic.anchor0, cubic.control0, cubic.control1, cubic.anchor1]
 }
 
-/// The left, top, right and bottom of `bounds`.
 pub(super) fn edges(bounds: Bounds<f32>) -> [f32; 4] {
 	[bounds.left(), bounds.top(), bounds.right(), bounds.bottom()]
 }
@@ -70,7 +68,6 @@ pub(super) fn assert_equalish(expected: f32, actual: f32, message: &str) {
 	);
 }
 
-/// Asserts that each point of each curve of `shape` is from `min` to `max`.
 pub(super) fn assert_in_bounds(shape: &[Cubic], min: Point<f32>, max: Point<f32>) {
 	for actual in shape.iter().flat_map(points) {
 		assert!(

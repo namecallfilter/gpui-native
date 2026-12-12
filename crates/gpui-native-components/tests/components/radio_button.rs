@@ -20,12 +20,10 @@ const ON_SURFACE_VARIANT: Rgba = Rgba(0x4945_4fff);
 /// `OnSurface` at the 38% of a disabled radio button.
 const DISABLED: Rgba = Rgba(0x1d1b_2061);
 
-/// A radio button labelled "Small" that the app listens to, selected if `selected` is.
 fn listened(selected: bool) -> RadioButton {
 	RadioButton::new("small", "Small", selected).on_click(|_, _, _| {})
 }
 
-/// The commands of the one canvas in `bytes`.
 fn drawing(bytes: &[u8]) -> Vec<Command<'_>> {
 	let nodes = support::props(bytes);
 	let mut lists = nodes.values().flatten().filter_map(|prop| match prop {
@@ -37,7 +35,6 @@ fn drawing(bytes: &[u8]) -> Vec<Command<'_>> {
 	list.commands().collect()
 }
 
-/// The colors of the ring and of the dot that `radio_button` is drawn in, and the dot's width.
 fn drawn(radio_button: fn() -> RadioButton) -> (Rgba, Rgba, f32) {
 	let bytes = shown(radio_button);
 	let commands = drawing(&bytes);

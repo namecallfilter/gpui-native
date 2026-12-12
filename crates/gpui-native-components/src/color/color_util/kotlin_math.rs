@@ -2,7 +2,6 @@
 //! colors are Compose's to the bit: a function of a `Float` computes in `Double` and rounds the
 //! result to a `Float`.
 
-/// Kotlin's `Double.toFloat()`.
 #[expect(
 	clippy::cast_possible_truncation,
 	reason = "Kotlin's `toFloat`, which rounds to the nearest `Float`"
@@ -11,22 +10,18 @@ pub(super) fn narrow(x: f64) -> f32 {
 	x as f32
 }
 
-/// Kotlin's `Float.pow(Float)`.
 pub(super) fn pow(x: f32, y: f32) -> f32 {
 	narrow(f64::from(x).powf(f64::from(y)))
 }
 
-/// Kotlin's `sqrt(Float)`.
 pub(super) fn sqrt(x: f32) -> f32 {
 	narrow(f64::from(x).sqrt())
 }
 
-/// Kotlin's `cos(Float)`.
 pub(super) fn cos(x: f32) -> f32 {
 	narrow(f64::from(x).cos())
 }
 
-/// Kotlin's `atan2(Float, Float)`.
 pub(super) fn atan2(y: f32, x: f32) -> f32 {
 	narrow(f64::from(y).atan2(f64::from(x)))
 }

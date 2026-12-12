@@ -260,7 +260,6 @@ impl RenderOnce for TabPager {
 	}
 }
 
-/// `n` as an `f32`, for the pages' places.
 #[expect(
 	clippy::cast_precision_loss,
 	reason = "a pager has far fewer than 2^24 pages, which an `f32` holds exactly"

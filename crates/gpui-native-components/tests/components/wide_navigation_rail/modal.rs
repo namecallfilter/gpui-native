@@ -16,21 +16,15 @@ use gpui_native_components::{
 
 use crate::support::{self, Icons};
 
-/// The window's width and height, in dp.
 const WIDTH: f32 = 600.;
 const HEIGHT: f32 = 800.;
 
-/// The theme's `default_spatial` motion, which expands, collapses and slides the rail.
 const SPATIAL: &str = "stiffness: 380.0, damping_ratio: 0.8 }";
 
-/// How wide the host lays out the expanded rail in its layer, in dp.
 const RAIL: f32 = 220.;
 
-/// The spring that moves a back value back to 0: Compose's default spring.
 const BACK_SETTLE: &str = "stiffness: 1500.0, damping_ratio: 1.0 }";
 
-/// A window that shows a modal rail with two items, which records what the rail asks of the app,
-/// and collapses it when asked if `collapses`.
 struct Rails {
 	expanded: bool,
 	hides: bool,
@@ -61,17 +55,13 @@ impl Render for Rails {
 	}
 }
 
-/// A window that shows a modal rail, as the host has it.
 struct Showing {
 	app: TestApp,
 	rails: Entity<Rails>,
-	/// What the host was sent since the window opened.
 	ops: Vec<String>,
 }
 
 impl Showing {
-	/// Opens a window `WIDTH` by `HEIGHT` dp that shows a collapsed rail, which `hides` on
-	/// collapse or not, and has the host lay out what it measures.
 	fn open(hides: bool) -> Self {
 		let mut app = TestApp::with_assets(Icons);
 		app.environment_changed(Environment {
@@ -109,16 +99,12 @@ impl Showing {
 		shown
 	}
 
-	/// Adds what the host was sent since the last call to [`ops`](Self::ops), and returns it.
 	fn take(&mut self) -> Vec<String> {
 		let ops = support::ops(&mut self.app);
 		self.ops.extend(ops.iter().cloned());
 		ops
 	}
 
-	/// Has the host tell the app that each node that listens for its frame is laid out 40 by 16
-	/// dp, as each label is, but for the rail in its layer, which it lays out `rail_width` dp wide and as
-	/// tall as the window. Returns what that sends the host.
 	fn lay_out(&mut self, rail_width: f32) -> Vec<String> {
 		let mut listening = BTreeSet::new();
 		for op in &self.ops {
@@ -149,7 +135,6 @@ impl Showing {
 		self.take()
 	}
 
-	/// Changes what the window shows with `change`, and returns what that sends the host.
 	fn change(&mut self, change: impl FnOnce(&mut Rails)) -> Vec<String> {
 		let rails = self.rails.clone();
 		self.app.update(|cx| {
@@ -161,8 +146,6 @@ impl Showing {
 		self.take()
 	}
 
-	/// Reports that each animation that `ops` start settles as `settled` makes of its target, and
-	/// returns what that sends the host.
 	fn settle(&mut self, ops: &[String], settled: impl Fn(f32) -> Settled) -> Vec<String> {
 		for op in ops {
 			let Some(animation) = op.strip_prefix("AnimateValue { value: ValueId(") else {
@@ -180,7 +163,6 @@ impl Showing {
 		self.take()
 	}
 
-	/// The last node that the host was told has `has`, if any.
 	fn find(&self, has: &str) -> Option<NodeId> {
 		self.ops
 			.iter()
@@ -200,7 +182,6 @@ impl Showing {
 	}
 }
 
-/// The number that `text` has right after `prefix`.
 fn id(text: &str, prefix: &str) -> u32 {
 	let digits: String = text[prefix.len()..]
 		.chars()
@@ -209,7 +190,6 @@ fn id(text: &str, prefix: &str) -> u32 {
 	digits.parse().expect("an id is a number")
 }
 
-/// The field `name` of the animation `animation`, as text.
 fn field<'a>(animation: &'a str, name: &str) -> &'a str {
 	let start = animation.find(name).expect("an animation has the field") + name.len();
 	let end = start
@@ -219,7 +199,6 @@ fn field<'a>(animation: &'a str, name: &str) -> &'a str {
 	&animation[start..end]
 }
 
-/// What `ops` set or bind on `node`, as text.
 fn props_of(ops: &[String], node: NodeId) -> String {
 	let prefix = format!("SetProps {{ node: {node:?}, props: [");
 	ops.iter()
@@ -228,21 +207,18 @@ fn props_of(ops: &[String], node: NodeId) -> String {
 		.join(", ")
 }
 
-/// The animations that `ops` start, as text.
 fn animations(ops: &[String]) -> Vec<&str> {
 	ops.iter()
 		.filter_map(|op| op.strip_prefix("AnimateValue { "))
 		.collect()
 }
 
-/// How many items of a rail `ops` make, by the tabs they tell accessibility services of.
 fn tabs(ops: &[String]) -> usize {
 	ops.iter()
 		.filter(|op| op.contains("AccessibilityRole(Some(Tab))"))
 		.count()
 }
 
-/// Whether `ops` delete `node`.
 fn deletes(ops: &[String], node: NodeId) -> bool {
 	ops.contains(&format!("Delete {{ node: {node:?} }}"))
 }

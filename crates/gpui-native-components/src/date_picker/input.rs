@@ -24,18 +24,10 @@ use super::DatePickerState;
 use super::format::InputFormat;
 use crate::TextField;
 
-/// The space at each side of the field, in dp: Compose's `InputTextFieldPadding`.
 const SIDE_PADDING: f32 = 24.;
-
-/// The space above the field, in dp: Compose's `InputTextFieldPadding`.
 const TOP_PADDING: f32 = 10.;
-
-/// The space under a field that shows no error, in dp: Compose's
-/// `InputTextNonErroneousBottomPadding`.
 const BOTTOM_PADDING: f32 = 16.;
-
-/// The space under a field that shows an error, in dp: Compose's
-/// `InputTextNonErroneousBottomPadding` less the supporting text's top padding.
+/// `InputTextNonErroneousBottomPadding` minus the supporting text's top padding.
 const ERROR_BOTTOM_PADDING: f32 = 12.;
 
 /// The field of `state`, in which the user types a date's digits in the locale's short pattern:

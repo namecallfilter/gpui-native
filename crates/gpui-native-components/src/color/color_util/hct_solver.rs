@@ -26,7 +26,6 @@ use std::f64::consts::PI;
 use super::cam_utils::{argb_from_linrgb_components, argb_from_lstar, signum, y_from_lstar};
 use super::frame::Frame;
 
-/// Matrix used when converting from linear RGB to CAM16.
 const SCALED_DISCOUNT_FROM_LINRGB: [[f64; 3]; 3] = [
 	[
 		0.001200833568784504,
@@ -45,14 +44,12 @@ const SCALED_DISCOUNT_FROM_LINRGB: [[f64; 3]; 3] = [
 	],
 ];
 
-/// Matrix used when converting from CAM16 to linear RGB.
 const LINRGB_FROM_SCALED_DISCOUNT: [[f64; 3]; 3] = [
 	[1373.2198709594231, -1100.4251190754821, -7.278681089101213],
 	[-271.815969077903, 559.6580465940733, -32.46047482791194],
 	[1.9622899599665666, -57.173814538844006, 308.7233197812385],
 ];
 
-/// Weights for transforming a set of linear RGB coordinates to Y in XYZ.
 const Y_FROM_LINRGB: [f64; 3] = [0.2126, 0.7152, 0.0722];
 
 /// Lookup table for plane in XYZ's Y axis (relative luminance) that corresponds to a given L* in
@@ -343,8 +340,6 @@ fn chromatic_adaptation(component: f64) -> f64 {
 }
 
 fn hue_of(linrgb: Point) -> f64 {
-	// Calculate scaled discount components using in-lined matrix multiplication to avoid an array
-	// allocation.
 	let matrix = SCALED_DISCOUNT_FROM_LINRGB;
 	let r_d = linrgb[0] * matrix[0][0] + linrgb[1] * matrix[0][1] + linrgb[2] * matrix[0][2];
 	let g_d = linrgb[0] * matrix[1][0] + linrgb[1] * matrix[1][1] + linrgb[2] * matrix[1][2];
@@ -353,9 +348,7 @@ fn hue_of(linrgb: Point) -> f64 {
 	let r_a = chromatic_adaptation(r_d);
 	let g_a = chromatic_adaptation(g_d);
 	let b_a = chromatic_adaptation(b_d);
-	// redness-greenness
 	let a = (11.0 * r_a + -12.0 * g_a + b_a) / 11.0;
-	// yellowness-blueness
 	let b = (r_a + g_a - 2.0 * b_a) / 9.0;
 	b.atan2(a)
 }
@@ -533,11 +526,7 @@ fn inverse_chromatic_adaptation(adapted: f64) -> f64 {
 	reason = "upstream's names for the quantities of CAM16"
 )]
 fn find_result_by_j(hue_radians: f64, chroma: f64, y: f64) -> Option<u32> {
-	// Initial estimate of j.
 	let mut j = y.sqrt() * 11.0;
-	// ===========================================================
-	// Operations inlined from Cam16 to avoid repeated calculation
-	// ===========================================================
 	let viewing_conditions = Frame::default();
 	let t_inner_coeff = 1. / (1.64 - 0.29_f64.powf(f64::from(viewing_conditions.n))).powf(0.73);
 	let e_hue = 0.25 * ((hue_radians + 2.0).cos() + 3.8);
@@ -548,9 +537,6 @@ fn find_result_by_j(hue_radians: f64, chroma: f64, y: f64) -> Option<u32> {
 	let h_sin = hue_radians.sin();
 	let h_cos = hue_radians.cos();
 	for iteration_round in 0..=4 {
-		// ===========================================================
-		// Operations inlined from Cam16 to avoid repeated calculation
-		// ===========================================================
 		let j_normalized = j / 100.0;
 		let alpha = if chroma == 0.0 || j == 0.0 {
 			0.0
@@ -577,9 +563,6 @@ fn find_result_by_j(hue_radians: f64, chroma: f64, y: f64) -> Option<u32> {
 			r_c_scaled * matrix[1][0] + g_c_scaled * matrix[1][1] + b_c_scaled * matrix[1][2];
 		let linrgb_b =
 			r_c_scaled * matrix[2][0] + g_c_scaled * matrix[2][1] + b_c_scaled * matrix[2][2];
-		// ===========================================================
-		// Operations inlined from Cam16 to avoid repeated calculation
-		// ===========================================================
 		if linrgb_r < 0. || linrgb_g < 0. || linrgb_b < 0. {
 			return None;
 		}

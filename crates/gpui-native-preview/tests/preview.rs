@@ -99,7 +99,6 @@ fn a_text_wider_than_the_screen_is_drawn_on_several_lines() {
 	assert_eq!(lines.join(" "), CAPTION);
 }
 
-/// The text of each `text` element of `svg`, in order.
 fn texts(svg: &str) -> Vec<&str> {
 	let ends = svg.match_indices("</text>").map(|(end, _)| end);
 	let text = |end| {

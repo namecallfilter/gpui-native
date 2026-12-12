@@ -22,8 +22,6 @@ const PRIMARY: Rgba = Rgba(0x6750_a4ff);
 const PRIMARY_CONTAINER: Rgba = Rgba(0xeadd_ffff);
 const ON_PRIMARY_CONTAINER: Rgba = Rgba(0x2100_5dff);
 
-/// The shapes that Compose's indeterminate indicator morphs through, and from the last back to the
-/// first.
 const SHAPES: [MaterialShape; 7] = [
 	MaterialShape::SoftBurst,
 	MaterialShape::Cookie9Sided,
@@ -41,15 +39,12 @@ const PEAK: f32 = 0.277_68;
 const OVERSHOOT: f32 = 1.094_78;
 const SPRING_END: f32 = 0.297_66;
 
-/// How far Compose's spring has gone `seconds` after it starts at rest.
 fn spring(seconds: f32) -> f32 {
 	let (decay, swing) = (0.6 * 200_f32.sqrt(), 0.8 * 200_f32.sqrt());
 	let angle = swing * seconds;
 	1. - (-decay * seconds).exp() * (angle.cos() + decay / swing * angle.sin())
 }
 
-/// How much of the indicator's side Compose draws `polygons` on: as much as keeps each in the
-/// side as it turns, and 38 dp of the 48 of that.
 fn compose_scale<'a>(polygons: impl IntoIterator<Item = &'a RoundedPolygon>) -> f32 {
 	let mut scale = 1_f32;
 	for polygon in polygons {
@@ -59,7 +54,6 @@ fn compose_scale<'a>(polygons: impl IntoIterator<Item = &'a RoundedPolygon>) -> 
 	scale * 38. / 48.
 }
 
-/// The circle that Compose's determinate indicator morphs from, turned a twentieth of a turn.
 fn turned_circle() -> RoundedPolygon {
 	let (sin, cos) = (PI / 10.).sin_cos();
 	MaterialShape::Circle.polygon().transformed(|vertex| {
@@ -70,7 +64,6 @@ fn turned_circle() -> RoundedPolygon {
 	})
 }
 
-/// The fills of `list`, each in a solid color.
 fn fills(list: &DisplayList<'_>) -> Vec<(Rgba, Vec<Segment>)> {
 	let fills = list.commands().map(|command| {
 		let Command::Fill {
@@ -86,7 +79,6 @@ fn fills(list: &DisplayList<'_>) -> Vec<(Rgba, Vec<Segment>)> {
 	fills.collect()
 }
 
-/// The one fill of the one canvas that `bytes` draws.
 fn filled(bytes: &[u8]) -> (Rgba, Vec<Segment>) {
 	let nodes = support::props(bytes);
 	let mut lists = nodes.values().flatten().filter_map(|prop| match prop {
@@ -98,8 +90,6 @@ fn filled(bytes: &[u8]) -> (Rgba, Vec<Segment>) {
 	filled_list(list)
 }
 
-/// The outline of `morph` at `progress`, on `scale` of the side of a canvas 48 dp square, in its
-/// middle.
 fn reference(morph: &Morph, progress: f32, scale: f32) -> Vec<Segment> {
 	let morph = morph.clone();
 	let (_, drawn) = support::sent(
@@ -125,7 +115,6 @@ fn reference(morph: &Morph, progress: f32, scale: f32) -> Vec<Segment> {
 	filled(&drawn).1
 }
 
-/// Asserts that `actual` is `expected`, to a ten-thousandth of a dp.
 fn assert_outline(actual: &[Segment], expected: &[Segment]) {
 	let numbers = |segment: &Segment| match *segment {
 		Segment::MoveTo { x, y } | Segment::LineTo { x, y } => vec![x, y],
@@ -152,7 +141,6 @@ fn assert_outline(actual: &[Segment], expected: &[Segment]) {
 	assert!(close, "the outline is {actual:?}, not {expected:?}");
 }
 
-/// The looping values that `bytes` makes, by id: each one's period, in milliseconds.
 fn loops(bytes: &[u8]) -> Vec<(ValueId, f32)> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let loops = batch.ops().filter_map(|op| match op {
@@ -169,7 +157,6 @@ fn loops(bytes: &[u8]) -> Vec<(ValueId, f32)> {
 	loops.collect()
 }
 
-/// The id of the value in `loops` that loops every `period` milliseconds.
 fn looping_every(loops: &[(ValueId, f32)], period: f32) -> ValueId {
 	let mut every = loops
 		.iter()
@@ -317,7 +304,6 @@ fn an_indeterminate_indicator_morphs_through_seven_shapes_on_a_spring_a_step_eve
 	}
 }
 
-/// The one fill of `list`.
 fn filled_list(list: &DisplayList<'_>) -> (Rgba, Vec<Segment>) {
 	let one: Result<[_; 1], _> = fills(list).try_into();
 	let Ok([fill]) = one else {

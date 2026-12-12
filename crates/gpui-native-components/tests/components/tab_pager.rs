@@ -12,17 +12,13 @@ use gpui_native_components::{PagerState, Tab, TabPager};
 use crate::navigation_drawer::{id, node, props_of, values_of};
 use crate::support;
 
-/// The spring that scrolls the pages to a page: Compose's default.
 const SCROLL: gpui_native_wire::Timing = support::spring(1500., 1.);
 
-/// A window that shows a pager of three pages, whose second tab counts its clicks.
 struct Shown {
 	app: TestApp,
 	state: Entity<PagerState>,
 	clicks: Rc<Cell<u32>>,
-	/// The page in sight, as the host has it.
 	position: ValueId,
-	/// What the host was sent when the window opened.
 	opened: Vec<String>,
 }
 
@@ -61,7 +57,6 @@ impl Shown {
 		self.app.update(|cx| state.read(cx).current_page())
 	}
 
-	/// The tab of the page at `page`.
 	fn tab(&self, page: usize) -> NodeId {
 		let tabs: Vec<NodeId> = self
 			.opened
@@ -72,7 +67,6 @@ impl Shown {
 		tabs[page]
 	}
 
-	/// Whether `ops` select the tab of the page at `page`.
 	fn selects(&self, ops: &[String], page: usize) -> bool {
 		props_of(ops, self.tab(page)).contains("Set(Selected(Some(true)))")
 	}

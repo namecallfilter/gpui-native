@@ -13,7 +13,6 @@ use gpui_native_wire::{AnchorSide, DefiniteLength, Length, Prop, Rgba};
 
 use crate::support::{self, Icons, frames_in};
 
-/// A window 400 dp wide and 800 dp tall, with nothing over it.
 fn window() -> Environment {
 	Environment {
 		viewport_size: size(px(400.), px(800.)),
@@ -21,7 +20,6 @@ fn window() -> Environment {
 	}
 }
 
-/// What `build` returns sends the host when it is first shown in a window of `environment`.
 fn shown_in(environment: &Environment, build: impl Fn() -> AnyElement + 'static) -> Vec<u8> {
 	let mut app = TestApp::with_assets(Icons);
 	app.environment_changed(environment.clone());
@@ -29,7 +27,6 @@ fn shown_in(environment: &Environment, build: impl Fn() -> AnyElement + 'static)
 	support::batch(&mut app)
 }
 
-/// The props that `bytes` sets of each node that it sets `prop` of.
 fn nodes_with<'bytes>(bytes: &'bytes [u8], prop: &Prop<'_>) -> Vec<Vec<Prop<'bytes>>> {
 	support::props(bytes)
 		.into_values()
@@ -37,21 +34,18 @@ fn nodes_with<'bytes>(bytes: &'bytes [u8], prop: &Prop<'_>) -> Vec<Vec<Prop<'byt
 		.collect()
 }
 
-/// The props that `bytes` sets of the one node that it sets `prop` of.
 fn node_with<'bytes>(bytes: &'bytes [u8], prop: &Prop<'_>) -> Vec<Prop<'bytes>> {
 	let mut nodes = nodes_with(bytes, prop);
 	assert_eq!(nodes.len(), 1, "one node has {prop:?}");
 	nodes.remove(0)
 }
 
-/// Asserts that `props` holds each of `wanted`.
 fn assert_has(props: &[Prop<'_>], wanted: &[Prop<'_>]) {
 	for prop in wanted {
 		assert!(props.contains(prop), "{prop:?} is not in {props:#?}");
 	}
 }
 
-/// A menu of `items` declared in an element, whose dismiss requests go nowhere.
 fn menu(items: impl IntoIterator<Item = DropdownMenuItem>) -> AnyElement {
 	div()
 		.child(DropdownMenu::new("menu", |_, _, _| {}).children(items))

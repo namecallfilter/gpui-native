@@ -32,25 +32,12 @@ use gpui::{
 use crate::wave::{self, Colors, Wave};
 use crate::{Theme, linear_progress_indicator, progress};
 
-/// The width of the indicator, in dp.
 const WIDTH: f32 = 240.;
-
-/// The height of the indicator, which its wave and the stroke around it fit in, in dp.
 const HEIGHT: f32 = 10.;
-
-/// The width of the strokes of the indicator and of its track, in dp.
 const STROKE: f32 = 4.;
-
-/// The space between the indicator and its track, in dp.
 const GAP: f32 = 4.;
-
-/// The width of the stop at the end of a determinate indicator's track, in dp.
 const STOP: f32 = 4.;
-
-/// The length of a determinate indicator's wave, in dp.
 const DETERMINATE_WAVELENGTH: f32 = 40.;
-
-/// The length of an indeterminate indicator's wave, in dp.
 const INDETERMINATE_WAVELENGTH: f32 = 20.;
 
 /// [Material Design wavy linear progress indicator](https://m3.material.io/components/progress-indicators/overview).
@@ -76,7 +63,6 @@ const INDETERMINATE_WAVELENGTH: f32 = 20.;
 pub struct LinearWavyProgressIndicator {
 	id: ElementId,
 	label: SharedString,
-	/// The progress, from 0 to 1, of a determinate indicator. An indeterminate one has none.
 	progress: Option<f32>,
 	style: StyleRefinement,
 }
@@ -152,7 +138,6 @@ impl RenderOnce for LinearWavyProgressIndicator {
 	}
 }
 
-/// `canvas` over the whole indicator, turned half a turn if `turned`.
 fn placed<T: 'static>(canvas: Canvas<T>, turned: bool) -> Canvas<T> {
 	canvas
 		.size_full()
@@ -207,8 +192,6 @@ fn determinate(
 	)
 }
 
-/// A canvas whose two lines in `colors.indicator` cross it as `crossing` moves them, as waves that
-/// `phase` moves along, over a track in `colors.track` around them.
 fn indeterminate(
 	crossing: &Entity<DrivenValue>, phase: &Entity<DrivenValue>, colors: Colors,
 ) -> Canvas<Crossed> {
@@ -265,13 +248,9 @@ struct Crossed {
 	phase: f32,
 }
 
-/// A wave that an indicator strokes.
 struct WaveShape {
-	/// Its length, in dp.
 	wavelength: f32,
-	/// How far it is moved back along the indicator, in wavelengths, from 0 to 1.
 	phase: f32,
-	/// How tall it is, from 0, flat, to 1, as tall as the indicator and its stroke.
 	amplitude: f32,
 }
 
@@ -295,12 +274,10 @@ impl Line {
 		}
 	}
 
-	/// Where along the canvas the last stroke can end.
 	fn end(self) -> f32 {
 		self.width - self.cap
 	}
 
-	/// `x` kept to where a stroke can start or end.
 	fn inside(self, x: f32) -> f32 {
 		x.min(self.end()).max(self.cap)
 	}
@@ -355,7 +332,6 @@ impl Line {
 		(at, at)
 	}
 
-	/// Strokes in `color` from `from` to `to` dp along the middle of the canvas.
 	fn straight(self, from: f32, to: f32, color: Rgba, window: &mut Window) {
 		let mut builder = stroke();
 		builder.move_to(self.at(from, 0.));
@@ -432,14 +408,12 @@ impl Line {
 		paint(builder, color, window);
 	}
 
-	/// The point `x` dp along the canvas and `y` dp below its middle.
 	fn at(self, x: f32, y: f32) -> Point<Pixels> {
 		let middle = f32::from(self.bounds.size.height) / 2.;
 		self.bounds.origin + point(px(x), px(middle + y))
 	}
 }
 
-/// A builder of a stroke of an indicator, with round caps.
 fn stroke() -> PathBuilder {
 	let options = StrokeOptions::default()
 		.with_line_width(STROKE)

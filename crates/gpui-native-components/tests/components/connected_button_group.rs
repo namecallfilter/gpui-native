@@ -10,15 +10,12 @@ use gpui_native_wire::Prop;
 
 use crate::support;
 
-/// A group of outlined toggle buttons labeled `labels`, of which the `checked`th is checked.
 fn group(labels: &'static [&'static str], checked: Option<usize>) -> ConnectedButtonGroup {
 	ConnectedButtonGroup::new().buttons(labels.iter().enumerate().map(|(index, label)| {
 		ToggleButton::outlined(*label, *label, checked == Some(index)).on_change(|_, _, _| {})
 	}))
 }
 
-/// The containers of the toggle buttons in `bytes`, in order, and the props that each is set, as
-/// text.
 fn buttons(bytes: &[u8]) -> Vec<(NodeId, Vec<String>)> {
 	let mut buttons: Vec<(NodeId, Vec<String>)> = support::props(bytes)
 		.into_iter()
@@ -29,7 +26,6 @@ fn buttons(bytes: &[u8]) -> Vec<(NodeId, Vec<String>)> {
 	buttons
 }
 
-/// The props of `props` that round the container or round it while pressed.
 fn corners(props: &[String]) -> Vec<&str> {
 	props
 		.iter()

@@ -31,43 +31,18 @@ use gpui::{
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::{ColorScheme, MotionScheme, Theme, TypeStyleExt, Typography};
 
-/// The least width of a text field, in dp.
 const MIN_WIDTH: f32 = 280.;
-
-/// The least height of a text field's container, in dp.
 const MIN_HEIGHT: f32 = 56.;
-
-/// The space between a text field's container and its content at the start and the end, and at
-/// the top and the bottom of a field with no label, in dp.
 const TEXT_FIELD_PADDING: f32 = 16.;
-
-/// The space above a field's minimized label and below its input, in dp.
 const WITH_LABEL_VERTICAL_PADDING: f32 = 8.;
-
-/// The width of a leading or trailing icon as Material sizes one, in dp. The room on each side of
-/// it in its box counts toward the padding beside the box.
+/// Material icon width in dp; the extra room in its 48 dp box counts toward adjacent padding.
 const ICON_SIZE: f32 = 24.;
-
-/// The space between a text field's container and its supporting text, in dp.
 const SUPPORTING_TOP_PADDING: f32 = 4.;
-
-/// The thickness of the indicator line or the outline of a text field that is not focused, in dp.
 const UNFOCUSED_INDICATOR_THICKNESS: f32 = 1.;
-
-/// The thickness of the indicator line or the outline of a focused text field, in dp.
 const FOCUSED_INDICATOR_THICKNESS: f32 = 2.;
-
-/// The space between an outlined text field's minimized label and each end of the gap in the
-/// outline that it is drawn in, in dp.
 const OUTLINED_LABEL_PADDING: f32 = 4.;
-
-/// The opacity of a disabled text field's content and indicator.
 const DISABLED_OPACITY: f32 = 0.38;
-
-/// The opacity of a disabled outlined text field's outline.
 const DISABLED_OUTLINE_OPACITY: f32 = 0.12;
-
-/// The opacity of the primary color that selected text is on, as upstream's theme selects text.
 const TEXT_SELECTION_BACKGROUND_OPACITY: f32 = 0.4;
 
 /// [Material Design text field](https://m3.material.io/components/text-fields/overview).
@@ -581,12 +556,10 @@ fn shrink(label: Div, minimized: bool, typography: &Typography) -> Div {
 	label.scale(scale).translate_x(relative(x))
 }
 
-/// How large a minimized label is beside one at rest: `body_small`'s size over `body_large`'s.
 fn shrunk(typography: &Typography) -> f32 {
 	f32::from(typography.body_small.size) / f32::from(typography.body_large.size)
 }
 
-/// The kinds of text field, as upstream has a function for each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
 	Filled,
@@ -603,16 +576,12 @@ enum Look {
 	Unfocused,
 }
 
-/// The colors of a text field.
 struct Colors {
-	/// The color of the input text.
 	input: Hsla,
 	placeholder: Hsla,
 	cursor: Hsla,
 	selection: Hsla,
-	/// The color of the label and the indicator.
 	accent: Hsla,
-	/// The color of an outlined field's outline.
 	outline: Hsla,
 	leading: Hsla,
 	trailing: Hsla,
@@ -620,7 +589,6 @@ struct Colors {
 }
 
 impl Colors {
-	/// The colors of a text field in `scheme` that looks as `look` says.
 	fn of(scheme: &ColorScheme, look: Look) -> Self {
 		let variant = Hsla::from(scheme.on_surface_variant);
 		let primary = Hsla::from(scheme.primary);

@@ -14,8 +14,6 @@ use gpui_native_wire::{Prop, Rgba};
 
 use crate::support::{self, frames, shown};
 
-/// The node of the one card in `nodes`, its container, which is the one node with a background,
-/// and the props it is set.
 fn container<'nodes, 'bytes>(
 	nodes: &'nodes HashMap<NodeId, Vec<Prop<'bytes>>>,
 ) -> (NodeId, &'nodes [Prop<'bytes>]) {
@@ -27,7 +25,6 @@ fn container<'nodes, 'bytes>(
 	(*node, props)
 }
 
-/// The props of `card`'s container, and those of a text in it.
 fn drawn(card: fn() -> Card) -> Vec<String> {
 	let bytes = shown(move || card().child("Text"));
 	let nodes = support::props(&bytes);
@@ -43,7 +40,6 @@ fn drawn(card: fn() -> Card) -> Vec<String> {
 		.collect()
 }
 
-/// A child of a card, `width` dp wide and `height` dp tall.
 fn block(width: f32, height: f32) -> Div {
 	div().w(px(width)).h(px(height))
 }
@@ -170,8 +166,6 @@ fn a_disabled_card_is_drawn_in_compose_s_disabled_colors() {
 	);
 }
 
-/// The frames of the box that `card` takes up in a column that does not stretch it, of its
-/// container and of the children in that.
 fn laid_out(card: impl Fn() -> Card + 'static) -> Vec<[f32; 4]> {
 	let bytes = shown(move || {
 		div()
@@ -249,8 +243,6 @@ fn the_app_s_style_sizes_the_card_and_its_margin_and_padding_are_outside_it() {
 	);
 }
 
-/// How many times a click on `card`'s container calls the listener that it is given, and the props
-/// of the container.
 fn clicks(card: fn(Box<dyn Fn()>) -> Card) -> (u32, Vec<String>) {
 	let count = Rc::new(Cell::new(0));
 	let mut app = TestApp::new();

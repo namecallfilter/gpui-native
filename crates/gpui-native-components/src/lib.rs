@@ -10,9 +10,10 @@
 //!   that shows text takes it there, and one that shows none takes the label that accessibility
 //!   services read. A component with no state, no input and no role or label of its own for
 //!   accessibility services takes no id, as a divider or a badge does.
-//! - `icon` takes a [`gpui::Svg`], which the component gives its size and color. A slot that
-//!   Material fills with any content takes an `impl IntoElement`, as a text field's
-//!   `leading_icon` and `trailing_icon` do, whose element the app sizes and colors. A component that lays out any
+//!   `icon` takes a [`gpui::Svg`], which the component gives its size and color. A slot that
+//!   Material fills with any content takes an `impl IntoElement`, as [`TextField::leading_icon`]
+//!   and [`TextField::trailing_icon`] do, whose element the app sizes and colors. A component that
+//!   lays out any
 //!   number of elements, as a card does in a column, takes them as its children through
 //!   [`ParentElement`](gpui::ParentElement), as a div does. A navigation drawer takes the rest of
 //!   the UI as its children, and the content of its sheet in a [`DrawerSheet`], which takes it as
@@ -91,10 +92,29 @@
 //! A component that is never clicked, such as a progress indicator or a divider, has no box around
 //! what it draws, and the style that the app gives it is its own.
 //!
+//! # Example
+//!
+//! ```
+//! use gpui::prelude::*;
+//! use gpui::{Context, Window, div};
+//! use gpui_native_components::Button;
+//!
+//! struct Screen;
+//!
+//! impl Render for Screen {
+//! 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+//! 		div()
+//! 			.flex()
+//! 			.flex_col()
+//! 			.child(Button::filled("save", "Save"))
+//! 	}
+//! }
+//! ```
+//!
 //! # Features
 //!
-//! - `material-symbols`: `material_symbols`, the Material Symbols built into the app's library,
-//!   which a component takes as its icons.
+//! - `material-symbols`: enables the `material_symbols` module, bundling Material Symbols SVGs
+//!   into the app's library for use as component icons.
 
 mod badge;
 mod bottom_sheet;

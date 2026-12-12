@@ -106,7 +106,6 @@ impl CalendarDate {
 		u8::try_from(monday_based).expect("a remainder of 7 fits a `u8`") + 1
 	}
 
-	/// The first day of this day's month.
 	pub(super) fn first_of_month(self) -> Self {
 		Self { day: 1, ..self }
 	}
@@ -127,7 +126,6 @@ impl CalendarDate {
 		}
 	}
 
-	/// How many days this day's month has.
 	pub(super) fn days_in_month(self) -> u8 {
 		days_in_month(self.year, self.month)
 	}

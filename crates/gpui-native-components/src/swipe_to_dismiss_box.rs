@@ -27,16 +27,9 @@ use gpui::{
 	Window, div, px, relative,
 };
 
-/// How far a finger moves the content from where it rests to settle it dismissed when it lets go
-/// slowly, in dp: `SwipeToDismissBoxDefaults.positionalThreshold`.
 const POSITIONAL_THRESHOLD: f32 = 56.;
-
-/// How fast a finger flings the content to dismiss it, in dp a second:
-/// `DismissVelocityThreshold`.
 const VELOCITY_THRESHOLD: f32 = 125.;
-
-/// The spring that settles the content: `AnchoredDraggableDefaults.SnapAnimationSpec`, a `spring`
-/// of `Spring.StiffnessMedium` and `Spring.DampingRatioNoBouncy`.
+/// `AnchoredDraggableDefaults.SnapAnimationSpec`: `Spring.StiffnessMedium` and `DampingRatioNoBouncy`.
 const SETTLE_STIFFNESS: f32 = 1500.;
 const SETTLE_DAMPING_RATIO: f32 = 1.;
 
@@ -81,11 +74,9 @@ impl SwipeToDismissBoxValue {
 /// finger does, whether or not the app thread is free, and the state hears of it once the content
 /// settles.
 pub struct SwipeToDismissBoxState {
-	/// How far the content is moved toward the box's end, as a fraction of the box's width.
 	offset: Entity<DrivenValue>,
 	settled: SwipeToDismissBoxValue,
-	/// How many times the content has been sent to a value, which the last motion's arrival is
-	/// told with.
+	/// Generation counter so superseded motion completions are ignored.
 	motions: u32,
 	_drags: Subscription,
 }
@@ -98,8 +89,6 @@ impl fmt::Debug for SwipeToDismissBoxState {
 	}
 }
 
-/// That the content of a box has settled dismissed in a direction, which its state emits to the
-/// box that is rendered.
 struct Dismissed(SwipeToDismissBoxValue);
 
 impl EventEmitter<Dismissed> for SwipeToDismissBoxState {}
@@ -191,7 +180,6 @@ impl SwipeToDismissBoxState {
 		})
 	}
 
-	/// Counts a command that moves the content, and returns how many there have been.
 	fn next_motion(&mut self) -> u32 {
 		self.motions = self
 			.motions

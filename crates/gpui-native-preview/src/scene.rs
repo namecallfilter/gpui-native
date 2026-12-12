@@ -6,8 +6,6 @@ use gpui_native_wire::{Batch, NodeId, NodeKind, Op, PropChange, PropId};
 
 use crate::look::Look;
 
-/// What the app sent its host: the tree of nodes, laid out as the host lays it out, with what
-/// each node draws.
 pub(crate) struct Scene {
 	tree: LayoutTree,
 	nodes: HashMap<NodeId, Node>,
@@ -31,11 +29,6 @@ impl Default for Scene {
 }
 
 impl Scene {
-	/// Applies every op of `batch`, as a host applies them to its views.
-	///
-	/// # Panics
-	///
-	/// Panics if the batch breaks a rule of [`LayoutTree::apply`].
 	pub(crate) fn apply(&mut self, batch: &Batch<'_>) {
 		self.tree
 			.apply(batch)
@@ -72,7 +65,6 @@ impl Scene {
 		}
 	}
 
-	/// Lays the tree out on `screen` and draws it as an SVG document as large as the screen.
 	pub(crate) fn svg(&mut self, screen: Size<f32>) -> String {
 		let frames = self.lay_out(screen);
 		let mut svg = String::new();
@@ -121,7 +113,6 @@ impl Scene {
 		writeln!(svg, "</svg>")
 	}
 
-	/// Draws `node` and the nodes in it, in its frame.
 	fn draw(
 		&self, node: NodeId, frames: &HashMap<NodeId, Frame>, svg: &mut impl Write,
 	) -> fmt::Result {

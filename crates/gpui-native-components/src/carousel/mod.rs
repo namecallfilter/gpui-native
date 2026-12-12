@@ -70,7 +70,6 @@ impl fmt::Debug for Carousel {
 	}
 }
 
-/// Which keylines a carousel arranges its items along.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Arrangement {
 	MultiBrowse { preferred_item_width: f32 },
@@ -153,7 +152,6 @@ impl ParentElement for Carousel {
 	}
 }
 
-/// How far a carousel is scrolled, and the value that follows it on the host.
 struct Scrolled {
 	handle: ScrollHandle,
 	offset: Entity<DrivenValue>,
@@ -243,7 +241,6 @@ fn straightened(places: &[(f32, Item)]) -> Vec<(f32, Item)> {
 	kept
 }
 
-/// Whether `between` is within [`TOLERANCE`] of the straight line from `from` to `to`.
 fn on_line(from: (f32, Item), to: (f32, Item), between: (f32, Item)) -> bool {
 	let fraction = (between.0 - from.0) / (to.0 - from.0);
 	let near = |at: fn(Item) -> f32| {

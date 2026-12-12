@@ -18,7 +18,6 @@ use gpui_native_wire::{
 
 use crate::support::{self, Icons};
 
-/// The theme's fast spatial motion.
 const FAST_SPATIAL: Timing = Timing {
 	kind: TimingKind::Spring,
 	duration: 0.,
@@ -30,7 +29,6 @@ const FAST_SPATIAL: Timing = Timing {
 	damping_ratio: 0.6,
 };
 
-/// A group of filled buttons labelled `labels`, which do nothing when clicked.
 fn filled(labels: &'static [&'static str]) -> impl Fn() -> ButtonGroup + 'static {
 	move || {
 		ButtonGroup::new("group").buttons(
@@ -41,14 +39,12 @@ fn filled(labels: &'static [&'static str]) -> impl Fn() -> ButtonGroup + 'static
 	}
 }
 
-/// A window that shows the groups that `build` makes, and the batches it has sent the host.
 struct Shown {
 	app: TestApp,
 	batches: Vec<Vec<u8>>,
 }
 
 impl Shown {
-	/// Shows the groups that `build` makes, before the host lays out their labels.
 	fn new<E: IntoElement>(build: impl Fn() -> E + 'static) -> Self {
 		let mut app = TestApp::with_assets(Icons);
 		support::open(&mut app, move || build().into_any_element());
@@ -56,22 +52,18 @@ impl Shown {
 		Self { app, batches }
 	}
 
-	/// Shows the group that `build` makes, once the host has laid out each of its labels `label`
-	/// dp wide.
 	fn laid_out(build: impl Fn() -> ButtonGroup + 'static, label: f32) -> Self {
 		let mut shown = Self::new(build);
 		shown.lay_out_labels(label);
 		shown
 	}
 
-	/// Has the host lay out each of the group's labels `width` dp wide.
 	fn lay_out_labels(&mut self, width: f32) {
 		for label in self.labels() {
 			self.lay_out(label, width);
 		}
 	}
 
-	/// Has the host lay out the label `label` `width` dp wide.
 	fn lay_out(&mut self, label: NodeId, width: f32) {
 		self.app.laid_out(
 			label,
@@ -80,13 +72,11 @@ impl Shown {
 		self.batches.extend(self.app.take_batches());
 	}
 
-	/// Shows the group that its `build` makes now.
 	fn refresh(&mut self) {
 		self.app.update(App::refresh_windows);
 		self.batches.extend(self.app.take_batches());
 	}
 
-	/// Each op of the batches, in order.
 	fn ops(&self) -> impl Iterator<Item = Op<'_>> {
 		self.batches.iter().flat_map(|bytes| {
 			Batch::parse(bytes)
@@ -95,7 +85,6 @@ impl Shown {
 		})
 	}
 
-	/// The nodes that hold the buttons' labels, in the group's order.
 	fn labels(&self) -> Vec<NodeId> {
 		let texts: Vec<NodeId> = self
 			.ops()
@@ -117,7 +106,6 @@ impl Shown {
 		labels
 	}
 
-	/// The node that each node in the window is in.
 	fn parents(&self) -> HashMap<NodeId, NodeId> {
 		let children = support::children(self.ops());
 		let root = self.ops().filter_map(|op| match op {
@@ -135,7 +123,6 @@ impl Shown {
 		parents
 	}
 
-	/// The props that the batches set each node, the last of each kind.
 	fn props(&self) -> HashMap<NodeId, Vec<Prop<'_>>> {
 		let mut nodes: HashMap<NodeId, Vec<Prop<'_>>> = HashMap::new();
 		for op in self.ops() {
@@ -152,7 +139,6 @@ impl Shown {
 		nodes
 	}
 
-	/// The buttons' containers, in the group's order, and the value that each presses, if any.
 	fn buttons(&self) -> Vec<(NodeId, Option<ValueId>)> {
 		let parents = self.parents();
 		let mut buttons: Vec<(NodeId, Option<ValueId>)> = self
@@ -174,7 +160,6 @@ impl Shown {
 		buttons
 	}
 
-	/// The values that the batches create, and what moves each.
 	fn created(&self) -> Vec<(ValueId, ValueSource)> {
 		self.ops()
 			.filter_map(|op| match op {
@@ -184,9 +169,6 @@ impl Shown {
 			.collect()
 	}
 
-	/// Where the host lays out each button's container and its label, as `[x, y, width,
-	/// height]` in its group's row, while the values in `pressed` are at 1 and the rest at 0, with
-	/// each label `label` dp wide.
 	fn frames(&self, pressed: &[ValueId], label: f32) -> Vec<([f32; 4], [f32; 4])> {
 		let mut tree = LayoutTree::new(1.);
 		let mut bound = HashMap::new();
@@ -248,12 +230,10 @@ impl Shown {
 	}
 }
 
-/// The containers' frames of `frames`.
 fn containers(frames: &[([f32; 4], [f32; 4])]) -> Vec<[f32; 4]> {
 	frames.iter().map(|(container, _)| *container).collect()
 }
 
-/// The pressed values of `shown`'s buttons, in the group's order.
 fn presses(shown: &Shown) -> Vec<ValueId> {
 	shown
 		.buttons()

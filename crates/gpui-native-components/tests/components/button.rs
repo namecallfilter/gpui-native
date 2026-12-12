@@ -14,7 +14,6 @@ use gpui_native_wire::{Prop, Rgba};
 
 use crate::support::{self, ADD, Icons, frames};
 
-/// The node of the one button in `nodes`, which is its container, and the props it is set.
 fn container<'nodes, 'bytes>(
 	nodes: &'nodes HashMap<NodeId, Vec<Prop<'bytes>>>,
 ) -> (NodeId, &'nodes [Prop<'bytes>]) {
@@ -78,8 +77,6 @@ fn a_filled_button_is_drawn_with_compose_s_tokens_in_a_box_48_dp_tall_and_square
 	]);
 }
 
-/// The background, the content color and the outline of `button` in Material's baseline light
-/// scheme, and its ripple.
 fn colors(button: fn() -> Button) -> [Option<Rgba>; 4] {
 	let mut app = TestApp::new();
 	support::open(&mut app, move || button().into_any_element());
@@ -178,7 +175,6 @@ fn a_disabled_button_takes_the_disabled_colors_of_its_kind() {
 	]);
 }
 
-/// How far `button`'s container is above its parent, in dp.
 fn elevation(button: fn() -> Button) -> f32 {
 	let mut app = TestApp::new();
 	support::open(&mut app, move || button().into_any_element());

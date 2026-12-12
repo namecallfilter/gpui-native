@@ -34,36 +34,18 @@ use crate::interactive::{
 };
 use crate::{ColorScheme, Theme, state};
 
-/// The width of a switch's track, in dp.
 const TRACK_WIDTH: f32 = 52.;
-
-/// The height of a switch's track, in dp.
 const TRACK_HEIGHT: f32 = 32.;
-
-/// The width of the outline of a switch's track, in dp.
 const TRACK_OUTLINE_WIDTH: f32 = 2.;
-
-/// The size of a checked switch's thumb, in dp.
 const SELECTED_HANDLE_WIDTH: f32 = 24.;
-
-/// The size of an unchecked switch's thumb, in dp.
 const UNSELECTED_HANDLE_WIDTH: f32 = 16.;
-
-/// The size of a pressed switch's thumb, in dp.
 const PRESSED_HANDLE_WIDTH: f32 = 28.;
-
-/// The size of the circle around a switch's thumb that shows it is pressed, in dp.
 const STATE_LAYER_SIZE: f32 = 40.;
 
-/// How far a switch is pressed from which its pressed thumb shows. Below it, a switch that is let
-/// go has all but reached its own thumb's size, and its pressed thumb, which lets go to that size,
-/// goes.
+/// Press progress threshold below which the pressed-thumb overlay hides once released.
 const PRESSED_THUMB_SHOWN: f32 = 0.02;
 
-/// The opacity of a disabled switch's track and of an unchecked one's outline.
 const DISABLED_TRACK_OPACITY: f32 = 0.12;
-
-/// The opacity of a disabled unchecked switch's thumb.
 const DISABLED_UNSELECTED_HANDLE_OPACITY: f32 = 0.38;
 
 /// [Material Design switch](https://m3.material.io/components/switch).
@@ -257,7 +239,6 @@ impl RenderOnce for Switch {
 	}
 }
 
-/// The colors of a switch's track, of its outline and of its thumb.
 struct Colors {
 	track: Hsla,
 	outline: Hsla,

@@ -19,9 +19,6 @@ use crate::slider::{
 };
 use crate::support;
 
-/// What `grid` shows with its bound value at `along` and the other at `across`, as the host moves
-/// straight between the lists at the corners of the cell they are in, the later of two at a stop.
-/// The four corners of each cell are the same shapes in the same colors, moved.
 fn at_grid(grid: &DrawingGrid<'_>, along: f32, across: f32) -> Vec<Shape> {
 	for easing in grid
 		.along_stops()
@@ -74,7 +71,6 @@ fn at_grid(grid: &DrawingGrid<'_>, along: f32, across: f32) -> Vec<Shape> {
 		.collect()
 }
 
-/// The values that the start and the end thumb of the range slider that `bytes` adds follow.
 fn thumbs(bytes: &[u8]) -> [ValueId; 2] {
 	let free: Vec<ValueId> = created(bytes)
 		.into_iter()
@@ -84,9 +80,6 @@ fn thumbs(bytes: &[u8]) -> [ValueId; 2] {
 		.expect("a range slider makes a free value for each thumb")
 }
 
-/// What each canvas of the range slider that `slider` makes draws with its thumbs at `start` and
-/// `end` of `range`, in the order of the canvases' nodes, once the host lays them out 400 dp wide.
-/// The end thumb's value runs the other way, from the end of the range.
 fn drawn(
 	slider: impl Fn() -> RangeSlider + 'static, range: RangeInclusive<f32>, start: f32, end: f32,
 ) -> Vec<Vec<Shape>> {
@@ -126,8 +119,6 @@ fn drawn(
 	drawn.into_iter().map(|(_, shapes)| shapes).collect()
 }
 
-/// The props of the two nodes that `bytes` tells accessibility services are sliders, the start
-/// thumb's and the end thumb's.
 fn told(bytes: &[u8]) -> [Vec<Prop<'_>>; 2] {
 	let props = support::props(bytes);
 	let labelled = |label: &str| {
@@ -147,7 +138,6 @@ fn told(bytes: &[u8]) -> [Vec<Prop<'_>>; 2] {
 	[labelled("Range start"), labelled("Range end")]
 }
 
-/// The nodes that declare drags in `bytes`, in order, and each drag as text.
 fn drags(bytes: &[u8]) -> Vec<(NodeId, String)> {
 	let mut drags: Vec<(NodeId, String)> = support::props(bytes)
 		.into_iter()
@@ -160,14 +150,12 @@ fn drags(bytes: &[u8]) -> Vec<(NodeId, String)> {
 	drags
 }
 
-/// A range slider from 0 to 100 at `value` that the app listens to.
 fn price(value: RangeInclusive<f32>) -> RangeSlider {
 	RangeSlider::new("price", value)
 		.range(0.0..=100.)
 		.on_change(|_, _, _| {})
 }
 
-/// A range slider from 0 to 10 with four stops at `value` that the app listens to.
 fn rating(value: RangeInclusive<f32>) -> RangeSlider {
 	RangeSlider::new("rating", value)
 		.range(0.0..=10.)
@@ -175,14 +163,10 @@ fn rating(value: RangeInclusive<f32>) -> RangeSlider {
 		.on_change(|_, _, _| {})
 }
 
-/// A range slider that `slider` makes at the app's value, in an app that takes each change it is
-/// told of and renders again.
 struct Listening {
 	app: TestApp,
 	told: Rc<RefCell<Vec<RangeInclusive<f32>>>>,
-	/// The nodes of the start and the end thumb.
 	nodes: [NodeId; 2],
-	/// The values that the start and the end thumb follow.
 	values: [ValueId; 2],
 }
 
@@ -222,8 +206,6 @@ impl Listening {
 		}
 	}
 
-	/// Has an accessibility service ask the start thumb, or the end thumb if not `start`, for each
-	/// of `actions` in turn.
 	fn ask(&mut self, start: bool, actions: impl IntoIterator<Item = RangeAction>) {
 		let node = self.nodes[usize::from(!start)];
 		for action in actions {

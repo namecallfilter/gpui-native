@@ -14,14 +14,11 @@ use gpui_native_wire::{Batch, LiveRegion, NodeKind, Op, Prop};
 
 use crate::support::{self, Icons};
 
-/// How far the safe area covers the top of the window, and its bottom, in dp.
 const SAFE_TOP: f32 = 24.;
 const SAFE_BOTTOM: f32 = 16.;
 
-/// How tall a small top app bar is, in dp.
 const TOP_BAR: f32 = 64.;
 
-/// A window that shows the scaffold that `build` makes, and what it has sent the host.
 struct Shown {
 	app: TestApp,
 	snackbars: Entity<SnackbarHostState>,
@@ -30,7 +27,6 @@ struct Shown {
 }
 
 impl Shown {
-	/// A window `width` by `height` dp, with the keyboard `keyboard` dp up from its bottom.
 	fn new(
 		width: f32, height: f32, keyboard: f32,
 		build: impl Fn(&Entity<SnackbarHostState>) -> Scaffold + 'static,
@@ -67,7 +63,6 @@ impl Shown {
 		}
 	}
 
-	/// Shows a snackbar, and keeps what the scaffold sends for it.
 	fn show_snackbar(&mut self) {
 		let snackbars = self.snackbars.clone();
 		let visuals =
@@ -80,31 +75,25 @@ impl Shown {
 		self.batches.extend(self.app.take_batches());
 	}
 
-	/// Moves the safe area's left edge `left` dp in, as a display cutout does in landscape.
 	fn cut_out_left(&mut self, left: f32) {
 		self.environment.safe_area.left = px(left);
 		self.app.environment_changed(self.environment.clone());
 		self.batches.extend(self.app.take_batches());
 	}
 
-	/// The frame in the window of `node`.
 	fn frame(&self, node: NodeId) -> [f32; 4] {
 		support::window_frames(&self.batches, 40., &self.environment)[&node]
 	}
 
-	/// The frame in the window of the node tagged `tag`.
 	fn tagged(&self, tag: &str) -> [f32; 4] {
 		self.frame(support::tagged(&self.batches, tag))
 	}
 
-	/// The navigation's items, in order.
 	fn items(&self) -> Vec<NodeId> {
 		support::live_with(&self.batches, &Prop::AccessibilityRole(Some(Role::Tab)))
 	}
 }
 
-/// A scaffold with a small top app bar, content tagged "content" that fills it, a floating action
-/// button stand-in tagged "fab" 56 dp square, and the snackbars of `snackbars`.
 fn scaffold(snackbars: &Entity<SnackbarHostState>) -> Scaffold {
 	Scaffold::new()
 		.top_bar(TopAppBar::small("Mail"))
@@ -117,7 +106,6 @@ fn scaffold(snackbars: &Entity<SnackbarHostState>) -> Scaffold {
 		.child(div().test_tag("content").size_full())
 }
 
-/// A suite of two destinations.
 fn navigation() -> NavigationSuite {
 	NavigationSuite::new("navigation").items(["Inbox", "Sent"].map(|label| {
 		NavigationSuiteItem::new(label, label, svg().path("add.svg"), label == "Inbox")

@@ -29,41 +29,26 @@ use gpui::{AlignSelf, AnyElement, App, Div, Hsla, ReadGlobal, SharedString, Svg,
 
 use crate::{Theme, TypeStyleExt};
 
-/// The least width of a dialog, in dp.
 const MIN_WIDTH: f32 = 280.;
-
-/// The greatest width of a dialog, in dp.
 const MAX_WIDTH: f32 = 560.;
-
-/// The space between an alert dialog's container and its content, in dp.
 const PADDING: f32 = 24.;
-
-/// The size of an alert dialog's icon, in dp.
 const ICON_SIZE: f32 = 24.;
-
-/// The space under an alert dialog's icon and under its title, in dp.
 const ICON_AND_TITLE_SPACE: f32 = 16.;
-
-/// The space under an alert dialog's text, in dp.
 const TEXT_SPACE: f32 = 24.;
 
-/// The space between an alert dialog's buttons along a row, in dp. Where they wrap, there is none
-/// between the rows, as upstream's 8 dp less the 8 dp that the buttons' 48 dp boxes add around
-/// their containers leaves none.
+/// Horizontal spacing between dialog buttons, in dp. Wrapped rows have 0 gap because the buttons'
+/// 48 dp touch-target boxes already provide the 8 dp vertical spacing.
 const BUTTONS_SPACE: f32 = 8.;
 
-/// The opacity of the scrim, as `ScrimTokens.ContainerOpacity` has it for a modal bottom sheet.
 pub(crate) const SCRIM_OPACITY: f32 = 0.32;
 
-/// How far below its place a dialog starts as it appears, in dp, as Android's
-/// `popup_enter_animation_from_y_delta` has a dialog window start.
+/// Android's `popup_enter_animation_from_y_delta` rise distance, in dp.
 const ENTER_RISE: f32 = 20.;
 
-/// How long a dialog takes to fade in and rise as it appears, and to fade out as it goes: Android's
-/// `config_activityDefaultDur`, which `popup_enter_material` takes.
+/// Android's `config_activityDefaultDur` used by `popup_enter_material`.
 const ENTER_DURATION: Duration = Duration::from_millis(220);
 
-/// How a dialog fades in and rises: Android's `standard` interpolator.
+/// Android's `standard` interpolator.
 const ENTER_EASING: CubicBezier = CubicBezier::new(0.2, 0., 0., 1.);
 
 /// What asks for a dialog, a menu or a bottom sheet to be dismissed.
@@ -349,7 +334,6 @@ impl RenderOnce for BasicAlertDialog {
 	}
 }
 
-/// `element`, placed across its parent's column as `align` says.
 fn aligned(mut element: Div, align: AlignSelf) -> Div {
 	element.style().align_self = Some(align);
 	element

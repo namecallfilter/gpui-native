@@ -26,7 +26,6 @@ class VideoPlugin : GpuiPlugin {
 		GpuiView.registerNativeView("$PREFIX.player", Views)
 	}
 
-	/** Opens the player that [arguments] say, and tells what it does, now and at each change, until the app closes it. */
 	private fun playback(context: Context, arguments: JSONObject): Flow<JSONObject> {
 		val id = arguments.getLong("player")
 		// The flow's block runs in a later message than this, after a method that the app called in the turn it opened
@@ -62,7 +61,6 @@ class VideoPlugin : GpuiPlugin {
 		}.conflate()
 	}
 
-	/** Makes the views of the players, which show the player that their arguments name while they are in a window. */
 	private object Views : NativeViewFactory<VideoView> {
 		override fun create(context: Context) = VideoView(context)
 
@@ -73,7 +71,6 @@ class VideoPlugin : GpuiPlugin {
 	}
 
 	private class VideoView(context: Context) : PlayerView(context) {
-		/** The id of the player that it shows. */
 		var shows = 0L
 
 		init {
@@ -91,7 +88,7 @@ class VideoPlugin : GpuiPlugin {
 		}
 	}
 
-	/** The players that are open, by id, and the views in windows that show them. They belong to the main thread. */
+	// Main-thread only.
 	private object Players {
 		private val open = HashMap<Long, ExoPlayer>()
 		private val inWindows = ArrayList<VideoView>()
@@ -121,7 +118,6 @@ class VideoPlugin : GpuiPlugin {
 			view.player = null
 		}
 
-		/** Has [view] show its player, if it is in a window and the player is open. */
 		fun connect(view: VideoView) {
 			view.player = if (view in inWindows) open[view.shows] else null
 		}

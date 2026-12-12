@@ -32,62 +32,23 @@ use gpui::{
 
 use crate::{Theme, TypeStyle, TypeStyleExt};
 
-/// The space between a tooltip and the element it is about, in dp:
-/// `SpacingBetweenTooltipAndAnchor`.
 const SPACING: f32 = 4.;
-
-/// The least width of a tooltip, in dp: `TooltipMinWidth`.
 const MIN_WIDTH: f32 = 40.;
-
-/// The least height of a tooltip, in dp: `TooltipMinHeight`.
 const MIN_HEIGHT: f32 = 24.;
-
-/// The greatest width of a plain tooltip, in dp: `TooltipDefaults.plainTooltipMaxWidth`.
 const PLAIN_MAX_WIDTH: f32 = 200.;
-
-/// The space between a plain tooltip's sides and its content, in dp:
-/// `PlainTooltipHorizontalPadding`.
 const PLAIN_PADDING_X: f32 = 8.;
-
-/// The space above and below a plain tooltip's content, and a rich tooltip's text when it has no
-/// title and no action, in dp: `PlainTooltipVerticalPadding`.
 const PLAIN_PADDING_Y: f32 = 4.;
-
-/// The greatest width of a rich tooltip, in dp: `TooltipDefaults.richTooltipMaxWidth`.
 const RICH_MAX_WIDTH: f32 = 320.;
-
-/// The space between a rich tooltip's sides and its content, in dp: `RichTooltipHorizontalPadding`.
 const RICH_PADDING_X: f32 = 16.;
-
-/// How far below a rich tooltip's top its title's first baseline is, in dp:
-/// `HeightToSubheadFirstLine`.
 const TITLE_BASELINE: f32 = 28.;
-
-/// How far below the top of a rich tooltip's text its first baseline is when the tooltip has a
-/// title or an action, in dp: `HeightFromSubheadToTextFirstLine`.
 const TEXT_BASELINE: f32 = 24.;
-
-/// The space below a rich tooltip's text when it has a title or an action, in dp:
-/// `TextBottomPadding`.
 const TEXT_BOTTOM_PADDING: f32 = 16.;
-
-/// The least height of a rich tooltip's action, in dp: `ActionLabelMinHeight`.
 const ACTION_MIN_HEIGHT: f32 = 36.;
-
-/// The space below a rich tooltip's action, in dp: `ActionLabelBottomPadding`.
 const ACTION_BOTTOM_PADDING: f32 = 8.;
-
-/// How far a rich tooltip is raised, in dp: `RichTooltipTokens.ContainerElevation`, `Level2`.
 const RICH_ELEVATION: f32 = 3.;
-
-/// How many times its size a tooltip is drawn as it starts to appear and as it finishes going.
 const HIDDEN_SCALE: f32 = 0.8;
-
-/// How long a tooltip that is not persistent stays shown: `BasicTooltipDefaults.TooltipDuration`.
 const DURATION: Duration = Duration::from_millis(1500);
-
-/// How far above and below its baseline Roboto, the font the host draws text in, reaches, as a
-/// part of its size: its ascent and descent.
+/// Roboto ascent and descent fractions of font size.
 const ASCENT: f32 = 0.928;
 const DESCENT: f32 = 0.244;
 
@@ -174,8 +135,8 @@ impl TooltipState {
 
 /// [Material Design tooltip](https://m3.material.io/components/tooltips/overview).
 ///
-/// Tooltips that provide a descriptive message for an anchor. It can be used to call the users
-/// attention to the anchor.
+/// Tooltips provide a descriptive message for an anchor and can be used to call the user's
+/// attention to it.
 ///
 /// The box is the element it is about, its anchor: its children. A long press of the anchor, or of
 /// a button in it, which then makes no click, and an accessibility service's, shows the tooltip,

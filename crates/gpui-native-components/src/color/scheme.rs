@@ -39,7 +39,7 @@ pub struct ColorScheme {
 	/// [`primary_container`](Self::primary_container).
 	pub on_primary_container: Rgba,
 	/// Color to be used as a "primary" color in places where the inverse color scheme is needed,
-	/// such as the button on a `SnackBar`.
+	/// such as the action on a [`SnackbarHost`](crate::SnackbarHost).
 	pub inverse_primary: Rgba,
 	/// The secondary color provides more ways to accent and distinguish your product. Secondary
 	/// colors are best for:
@@ -70,7 +70,7 @@ pub struct ColorScheme {
 	pub background: Rgba,
 	/// Color used for text and icons displayed on top of the background color.
 	pub on_background: Rgba,
-	/// The surface color that affect surfaces of components, such as cards, sheets, and menus.
+	/// The surface color that affects surfaces of components, such as cards, sheets, and menus.
 	pub surface: Rgba,
 	/// Color used for text and icons displayed on top of the surface color.
 	pub on_surface: Rgba,

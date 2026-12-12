@@ -39,21 +39,17 @@ impl Cam {
 	)]
 	pub(in crate::color) fn from_int(argb: u32) -> Self {
 		let frame = Frame::default();
-		// Transform ARGB int to XYZ
 		let xyz = xyz_from_int(argb);
 
-		// Transform XYZ to 'cone'/'rgb' responses
 		let matrix = XYZ_TO_CAM16RGB;
 		let r_t = (xyz[0] * matrix[0][0]) + (xyz[1] * matrix[0][1]) + (xyz[2] * matrix[0][2]);
 		let g_t = (xyz[0] * matrix[1][0]) + (xyz[1] * matrix[1][1]) + (xyz[2] * matrix[1][2]);
 		let b_t = (xyz[0] * matrix[2][0]) + (xyz[1] * matrix[2][1]) + (xyz[2] * matrix[2][2]);
 
-		// Discount illuminant
 		let r_d = frame.rgb_d[0] * r_t;
 		let g_d = frame.rgb_d[1] * g_t;
 		let b_d = frame.rgb_d[2] * b_t;
 
-		// Chromatic adaptation
 		let r_af = pow(frame.fl * r_d.abs() / 100., 0.42);
 		let g_af = pow(frame.fl * g_d.abs() / 100., 0.42);
 		let b_af = pow(frame.fl * b_d.abs() / 100., 0.42);
@@ -61,16 +57,12 @@ impl Cam {
 		let g_a = sign(g_d) * 400.0 * g_af / (g_af + 27.13);
 		let b_a = sign(b_d) * 400.0 * b_af / (b_af + 27.13);
 
-		// redness-greenness
 		let a = (11. * r_a + -12. * g_a + b_a) / 11.0;
-		// yellowness-blueness
 		let b = (r_a + g_a - 2. * b_a) / 9.0;
 
-		// auxiliary components
 		let u = (20.0 * r_a + 20.0 * g_a + 21.0 * b_a) / 20.0;
 		let p2 = (40.0 * r_a + 20.0 * g_a + b_a) / 20.0;
 
-		// hue
 		let atan2 = atan2(b, a);
 		let atan_degrees = atan2 * 180.0 / PI;
 		let hue = if atan_degrees < 0. {
@@ -81,13 +73,10 @@ impl Cam {
 			atan_degrees
 		};
 
-		// achromatic response to color
 		let ac = p2 * frame.nbb;
 
-		// CAM16 lightness and brightness
 		let j = 100.0 * pow(ac / frame.aw, frame.c * frame.z);
 
-		// CAM16 chroma, colorfulness, and saturation.
 		let hue_prime = if f64::from(hue) < 20.14 {
 			hue + 360.
 		} else {
@@ -97,7 +86,6 @@ impl Cam {
 		let p1 = 50000.0 / 13.0 * e_hue * frame.nc * frame.ncb;
 		let t = p1 * sqrt(a * a + b * b) / (u + 0.305);
 		let alpha = pow(t, 0.9) * pow(1.64 - pow(0.29, frame.n), 0.73);
-		// CAM16 chroma, colorfulness, saturation
 		let chroma = alpha * sqrt(j / 100.);
 
 		Self { hue, chroma }

@@ -43,11 +43,8 @@ pub(super) const DRAWER: Anchor = Anchor {
 	width: 360.,
 };
 
-/// How fast a finger flings a drawer open or closed, in dp a second: `DrawerVelocityThreshold`.
 const VELOCITY_THRESHOLD: f32 = 400.;
-
-/// How long a drawer takes to settle where a finger leaves it, along `FastOutSlowInEasing`:
-/// `AnchoredDraggableDefaultAnimationSpec`.
+/// `AnchoredDraggableDefaultAnimationSpec` duration (with `FastOutSlowInEasing`).
 const SETTLE_DURATION: Duration = Duration::from_millis(256);
 
 /// How much a back gesture scales a drawer's sheet: 12 dp wider from the drawer's edge,
@@ -78,16 +75,12 @@ pub enum DrawerValue {
 /// the state hears where each motion ends either way. The drawer also closes itself, and a finger
 /// opens and closes it, and the state hears where it settles.
 pub struct DrawerState {
-	/// How far the drawer is open, from 0, closed, to 1, open.
 	value: Entity<DrivenValue>,
-	/// How far a back gesture has moved the drawer.
 	back: Entity<DrivenValue>,
 	current: DrawerValue,
 	target: DrawerValue,
-	/// The size that the host last laid the drawer's sheet out at, if it has.
 	size: Option<Size<Pixels>>,
-	/// How many times the drawer has been sent to a value, which the last motion's arrival is told
-	/// with.
+	/// Generation counter so superseded motion completions are ignored.
 	motions: u32,
 	_drags: Subscription,
 }
@@ -168,12 +161,10 @@ impl DrawerState {
 		self.animate(DrawerValue::Closed, motion, cx)
 	}
 
-	/// How far the drawer is open.
 	pub(crate) fn value(&self) -> &Entity<DrivenValue> {
 		&self.value
 	}
 
-	/// How far a back gesture has moved the drawer.
 	pub(super) fn back(&self) -> &Entity<DrivenValue> {
 		&self.back
 	}
@@ -202,7 +193,6 @@ impl DrawerState {
 			.and_then(|size| BackScale::new(size, edge, BACK_DISTANCES))
 	}
 
-	/// Records the size that the host laid the drawer's sheet out at.
 	pub(super) fn laid_out(&mut self, size: Size<Pixels>, cx: &mut Context<Self>) {
 		if self.size != Some(size) {
 			self.size = Some(size);
@@ -268,7 +258,6 @@ impl DrawerState {
 		cx.notify();
 	}
 
-	/// Records the value that a drag of the drawer settled it on.
 	fn dragged(&mut self, ended: DragEnded, cx: &mut Context<Self>) {
 		let DragEnded::Settled { number, .. } = ended else {
 			// A command took the drawer from the finger, and its motion's end tells where it is.
@@ -293,7 +282,6 @@ impl DrawerState {
 	}
 }
 
-/// How far the drawer is open at `value`.
 fn number(value: DrawerValue) -> f32 {
 	match value {
 		DrawerValue::Closed => 0.,

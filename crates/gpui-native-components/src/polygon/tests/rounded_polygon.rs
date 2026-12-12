@@ -106,7 +106,6 @@ fn compute_center_test() {
 	assert_points_equalish(point(0.5, 0.5), polygon.center());
 }
 
-/// The polygon's sides, in order.
 fn edges(polygon: &RoundedPolygon) -> Vec<&Feature> {
 	polygon
 		.features
@@ -136,7 +135,6 @@ fn rounding_space_usage_test() {
 
 const POINTS: u8 = 20;
 
-/// Each smoothing from 0 to 1 in steps of a twentieth.
 fn smoothings() -> impl Iterator<Item = f32> {
 	(0..=POINTS).map(|it| f32::from(it) / f32::from(POINTS))
 }
@@ -160,13 +158,13 @@ fn uneven_smoothing_test() {
 
 #[test]
 fn uneven_smoothing_test2() {
-	// Vertex 3 has 0.2f radius and 0.2f smoothing, so it takes at most 0.4f.
-	// Vertex 0 has 0.4f radius and smoothing varies from 0 to 1, when it reaches 0.5 it starts
-	// competing with vertex 3 for space.
+	// Vertex 3 has 0.2 radius and 0.2 smoothing, so it takes at most 0.4.
+	// Vertex 0 has 0.4 radius and smoothing varies from 0 to 1; at 0.5 it starts competing with
+	// vertex 3 for space.
 	for smooth in smoothings() {
 		let smooth_wanted_v0 = 0.4 * smooth;
 		let smooth_wanted_v3 = 0.2;
-		// There is 0.4f room for smoothing.
+		// There is 0.4 room for smoothing.
 		let factor = (0.4 / (smooth_wanted_v0 + smooth_wanted_v3)).min(1.);
 		do_uneven_smooth_test(
 			rounding(0.4, smooth),
@@ -182,8 +180,8 @@ fn uneven_smoothing_test2() {
 
 #[test]
 fn uneven_smoothing_test3() {
-	// Vertex 3 has 0.6f radius.
-	// Vertex 0 has 0.4f radius and smoothing varies from 0 to 1. There is no room for smoothing
+	// Vertex 3 has 0.6 radius.
+	// Vertex 0 has 0.4 radius and smoothing varies from 0 to 1. There is no room for smoothing
 	// on the segment between these vertices, but vertex 0 can still have smoothing on the top
 	// side.
 	for smooth in smoothings() {

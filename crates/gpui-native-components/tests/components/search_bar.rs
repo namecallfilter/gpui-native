@@ -13,12 +13,9 @@ use gpui_native_wire::Prop;
 
 use crate::support;
 
-/// A search bar whose results are two fruits, in an app that keeps whether it is expanded, takes
-/// each change it is asked for and renders again.
 struct Shown {
 	app: TestApp,
 	asked: Rc<RefCell<Vec<bool>>>,
-	/// What the host was sent when the search bar was first shown.
 	bytes: Vec<u8>,
 }
 
@@ -48,7 +45,6 @@ impl Shown {
 		Self { app, asked, bytes }
 	}
 
-	/// The node of the first element that the host was sent with a prop that `has` matches.
 	fn node(&self, has: impl Fn(&Prop<'_>) -> bool) -> NodeId {
 		*support::props(&self.bytes)
 			.iter()
@@ -66,7 +62,6 @@ impl Shown {
 	}
 }
 
-/// Whether `bytes` sends `prop` of any element.
 fn sends(bytes: &[u8], prop: &Prop<'_>) -> bool {
 	support::props(bytes)
 		.values()

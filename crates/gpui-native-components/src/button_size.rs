@@ -38,7 +38,6 @@ pub enum ButtonSize {
 }
 
 impl ButtonSize {
-	/// The height of a container of this size, in dp.
 	pub(crate) fn container_height(self) -> f32 {
 		match self {
 			Self::ExtraSmall => 32.,

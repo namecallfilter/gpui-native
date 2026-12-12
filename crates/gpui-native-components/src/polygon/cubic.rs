@@ -65,7 +65,6 @@ impl Cubic {
 		}
 	}
 
-	/// A curve of no length at `at`.
 	pub(super) fn empty(at: Point<f32>) -> Self {
 		Self {
 			anchor0: at,
@@ -75,7 +74,6 @@ impl Cubic {
 		}
 	}
 
-	/// The point at `t`, from 0 at `anchor0` to 1 at `anchor1`.
 	pub(super) fn point_on_curve(&self, t: f32) -> Point<f32> {
 		let u = 1. - t;
 		let along = |anchor0: f32, control0: f32, control1: f32, anchor1: f32| {
@@ -100,7 +98,6 @@ impl Cubic {
 		)
 	}
 
-	/// Whether the anchors are about the same point.
 	pub(super) fn zero_length(&self) -> bool {
 		(self.anchor0.x - self.anchor1.x).abs() < DISTANCE_EPSILON
 			&& (self.anchor0.y - self.anchor1.y).abs() < DISTANCE_EPSILON
@@ -151,7 +148,6 @@ impl Cubic {
 		)
 	}
 
-	/// The curve cut in two at `t`, from 0 at `anchor0` to 1 at `anchor1`.
 	pub(super) fn split(&self, t: f32) -> (Self, Self) {
 		let u = 1. - t;
 		let on_curve = self.point_on_curve(t);
@@ -174,7 +170,6 @@ impl Cubic {
 		(before, after)
 	}
 
-	/// The same curve from `anchor1` to `anchor0`.
 	pub(super) fn reverse(&self) -> Self {
 		Self {
 			anchor0: self.anchor1,
@@ -184,7 +179,6 @@ impl Cubic {
 		}
 	}
 
-	/// The curve with `f` applied to each of its points.
 	pub(super) fn transformed(&self, f: &impl Fn(Point<f32>) -> Point<f32>) -> Self {
 		Self {
 			anchor0: f(self.anchor0),

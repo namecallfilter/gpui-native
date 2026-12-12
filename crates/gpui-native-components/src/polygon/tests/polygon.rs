@@ -147,7 +147,6 @@ fn empty_polygon_test() {
 
 #[test]
 fn empty_side_test() {
-	// A triangle with one point repeated.
 	let poly1 = RoundedPolygon::new(
 		&[point(0., 0.), point(1., 0.), point(1., 0.), point(0., 1.)],
 		UNROUNDED,

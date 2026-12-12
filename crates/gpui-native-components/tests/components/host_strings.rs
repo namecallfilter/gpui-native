@@ -13,7 +13,6 @@ use gpui_native_wire::Prop;
 
 use crate::support::{self, Icons};
 
-/// The host's strings in Swedish, upstream's translations.
 fn swedish() -> HostStrings {
 	HostStrings {
 		bottom_sheet: "Bottensida".into(),

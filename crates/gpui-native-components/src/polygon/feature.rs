@@ -22,7 +22,6 @@ use super::cubic::Cubic;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Feature {
-	/// A side between two corners.
 	Edge(Vec<Cubic>),
 	/// A corner, rounded or not, which a morph matches to corners that turn the same way.
 	Corner {
@@ -39,7 +38,6 @@ impl Feature {
 		}
 	}
 
-	/// The feature with `f` applied to each point of its curves.
 	pub(super) fn transformed(&self, f: &impl Fn(Point<f32>) -> Point<f32>) -> Self {
 		let cubics = self
 			.cubics()

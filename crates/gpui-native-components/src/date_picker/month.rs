@@ -32,61 +32,27 @@ use super::{CalendarDate, DatePickerState};
 use crate::state::ripple;
 use crate::{ColorScheme, Divider, IconButton, Theme, TypeStyleExt};
 
-/// The space at each side of the calendar: Compose's `DatePickerHorizontalPadding`.
 const HORIZONTAL_PADDING: f32 = 12.;
-
-/// The height of the row of the buttons that move the calendar: Compose's `MonthYearHeight`.
 const NAVIGATION_HEIGHT: f32 = 56.;
-
-/// The size of a day of the month or of the week, in dp: Compose's
-/// `RecommendedSizeForAccessibility`.
 const CELL_SIZE: f32 = 48.;
-
-/// The size of the circle that a day of the month is drawn in, in dp: `DateContainerWidth` and
-/// `DateContainerHeight`.
 const DATE_SIZE: f32 = 40.;
-
-/// How many weeks a month is shown in: Compose's `MaxCalendarRows`.
 const WEEKS: u8 = 6;
-
-/// The width of a year in the calendar's years, in dp: `SelectionYearContainerWidth`.
 const YEAR_WIDTH: f32 = 72.;
-
-/// The height of a year in the calendar's years, in dp: `SelectionYearContainerHeight`.
 const YEAR_HEIGHT: f32 = 36.;
-
-/// The space between rows of years, in dp: Compose's `YearsVerticalPadding`.
 const YEARS_SPACING: f32 = 16.;
-
-/// The width of the outline around today and the current year, in dp:
-/// `DateTodayContainerOutlineWidth`.
 const TODAY_OUTLINE_WIDTH: f32 = 1.;
-
-/// The opacity of a day that cannot be selected: Compose's `DisabledAlpha`.
 const DISABLED_OPACITY: f32 = 0.38;
-
-/// The height of the button that shows the years, in dp: Compose's `ButtonDefaults.MinHeight`.
 const YEAR_BUTTON_HEIGHT: f32 = 40.;
-
-/// The space at each side of the content of the button that shows the years, in dp: the
-/// horizontal part of Compose's `ButtonDefaults.TextButtonContentPadding`.
 const YEAR_BUTTON_PADDING: f32 = 12.;
-
-/// The space between the text and the icon of the button that shows the years, in dp: Compose's
-/// `ButtonDefaults.IconSpacing`.
 const YEAR_BUTTON_ICON_SPACING: f32 = 8.;
-
-/// The size of the icon of the button that shows the years, in dp: Compose's `Icon`'s default.
 const YEAR_BUTTON_ICON_SIZE: f32 = 24.;
 
-/// The icons that the calendar's buttons show.
 pub(super) struct NavigationIcons {
 	pub(super) previous_month: Svg,
 	pub(super) next_month: Svg,
 	pub(super) year_menu: Svg,
 }
 
-/// The calendar of `state`, Compose's `DatePickerContent`.
 pub(super) fn calendar(
 	state: &Entity<DatePickerState>, icons: NavigationIcons, window: &Window, cx: &App,
 ) -> Div {
@@ -173,8 +139,6 @@ pub(super) fn calendar(
 	)
 }
 
-/// The button that shows the years, and those that move the calendar a month back and forth
-/// while it shows a month: Compose's `MonthsNavigation`.
 fn navigation(
 	state: &Entity<DatePickerState>, icons: NavigationIcons, window: &Window, cx: &App,
 ) -> Div {
@@ -268,7 +232,6 @@ fn navigation(
 	)
 }
 
-/// The weeks of the month `index` months into the years of `state`: Compose's `Month`.
 fn month(
 	state: &Entity<DatePickerState>, index: usize, window: &mut Window, cx: &mut App,
 ) -> AnyElement {
@@ -303,7 +266,6 @@ fn month(
 	weeks.into_any_element()
 }
 
-/// The day `date` of a month in the calendar of `state`: Compose's `Day`.
 fn day(
 	state: &Entity<DatePickerState>, date: CalendarDate, window: &Window, cx: &App,
 ) -> impl IntoElement {
@@ -364,7 +326,6 @@ fn day(
 	.child(div().accessibility(Accessibility::hidden).child(number))
 }
 
-/// The year `index` years into the years of `state`: Compose's `Year`.
 fn year(
 	state: &Entity<DatePickerState>, index: usize, window: &mut Window, cx: &mut App,
 ) -> AnyElement {

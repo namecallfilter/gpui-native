@@ -33,14 +33,10 @@ const PRIMARY_CONTAINER: Rgba = Rgba(0xeadd_ffff);
 const ON_PRIMARY_CONTAINER: Rgba = Rgba(0x2100_5dff);
 const TERTIARY_CONTAINER: Rgba = Rgba(0xffd8_e4ff);
 
-/// The expressive theme's fast spatial motion.
 const FAST_SPATIAL: Timing = spring(800., 0.6);
 
-/// An animation that a batch starts: the value, its token, its target and its timing.
 type Animation = (ValueId, u32, f32, Timing);
 
-/// The batch that opening a window that shows what `build` returns submits, with the icons in it,
-/// in a row as wide as the screen, 400 dp.
 fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
 	let mut app = TestApp::with_assets(Icons);
 	support::open(&mut app, move || {
@@ -49,18 +45,14 @@ fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
 	support::batch(&mut app)
 }
 
-/// A standard icon button with `label`.
 fn icon(label: &'static str) -> IconButton {
 	IconButton::standard(label, label, svg().path("add.svg"))
 }
 
-/// A FAB, which a toolbar sizes and colors.
 fn fab() -> FloatingActionButton {
 	FloatingActionButton::large("fab", "Compose", svg().path("add.svg"))
 }
 
-/// The nodes in `bytes` that accessibility services are told are buttons, in the order they were
-/// made.
 fn buttons(bytes: &[u8]) -> Vec<NodeId> {
 	let mut buttons: Vec<NodeId> = support::props(bytes)
 		.into_iter()
@@ -71,7 +63,6 @@ fn buttons(bytes: &[u8]) -> Vec<NodeId> {
 	buttons
 }
 
-/// The node that `bytes` put `node` in.
 fn parent(bytes: &[u8], node: NodeId) -> NodeId {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	support::children(batch.ops())
@@ -81,7 +72,6 @@ fn parent(bytes: &[u8], node: NodeId) -> NodeId {
 		.expect("the node is in another")
 }
 
-/// The box that each button in `bytes` is in, in order.
 fn boxes(bytes: &[u8]) -> Vec<NodeId> {
 	buttons(bytes)
 		.into_iter()
@@ -89,7 +79,6 @@ fn boxes(bytes: &[u8]) -> Vec<NodeId> {
 		.collect()
 }
 
-/// The one node in `bytes` that `prop` is set on.
 fn with_prop(bytes: &[u8], prop: &Prop<'_>) -> NodeId {
 	let nodes: Vec<NodeId> = support::props(bytes)
 		.into_iter()
@@ -100,7 +89,6 @@ fn with_prop(bytes: &[u8], prop: &Prop<'_>) -> NodeId {
 	nodes[0]
 }
 
-/// The color of the icon in each button in `bytes`, in order: the first color set in the button.
 fn icon_colors(bytes: &[u8]) -> Vec<Rgba> {
 	let props = support::props(bytes);
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
@@ -209,8 +197,6 @@ fn a_docked_toolbar_collapses_by_its_exit_value_down_to_no_height_with_the_safe_
 	]]);
 }
 
-/// Whether the toolbar that `make` makes with an exit value binds `prop` to the value, as the host
-/// tells the app that touch exploration is off, then on, then off again.
 fn exits_while_exploring(
 	prop: PropId, make: impl Fn(&Entity<DrivenValue>) -> AnyElement + 'static,
 ) -> [bool; 3] {
@@ -320,20 +306,15 @@ fn a_floating_toolbar_stays_where_it_is_laid_out_while_touch_exploration_is_on()
 	}
 }
 
-/// A window that shows a floating toolbar, which the test expands and collapses, and the batches
-/// it has sent the host.
 struct Toggled {
 	app: TestApp,
 	batches: Vec<Vec<u8>>,
 	expanded: Rc<Cell<bool>>,
 }
 
-/// Makes a toolbar, expanded or not.
 type Make = fn(bool) -> FloatingToolbar;
 
 impl Toggled {
-	/// Shows the toolbar that `make` makes, `expanded` or not, once the host has told the app how
-	/// long it lays out each of the toolbar's parts that tell the app their frame.
 	fn new<E: IntoElement>(make: impl Fn(bool) -> E + 'static, expanded: bool) -> Self {
 		let mut app = TestApp::with_assets(Icons);
 		let shared = Rc::new(Cell::new(expanded));
@@ -351,8 +332,6 @@ impl Toggled {
 		toggled
 	}
 
-	/// Has the host tell the app the frame of each node that asks for it, as it lays them out with
-	/// the toolbar's value at `at`.
 	fn report(&mut self, at: f32) {
 		let frames = self.frames(at);
 		for node in self.reporting() {
@@ -363,7 +342,6 @@ impl Toggled {
 		self.take();
 	}
 
-	/// The node that holds each node that tells the app its frame.
 	fn holders(&self) -> Vec<NodeId> {
 		self.reporting()
 			.into_iter()
@@ -371,7 +349,6 @@ impl Toggled {
 			.collect()
 	}
 
-	/// The nodes that tell the app their frame.
 	fn reporting(&self) -> Vec<NodeId> {
 		let mut nodes: Vec<NodeId> = support::props(&self.batches[0])
 			.into_iter()
@@ -382,21 +359,18 @@ impl Toggled {
 		nodes
 	}
 
-	/// Shows the toolbar `expanded` or not, and returns the animations that starts.
 	fn set_expanded(&mut self, expanded: bool) -> Vec<Animation> {
 		self.expanded.set(expanded);
 		self.app.update(App::refresh_windows);
 		self.take()
 	}
 
-	/// Has the host tell the app that `animation` got where it moves its value.
 	fn settle(&mut self, (value, token, target, _): Animation) {
 		self.app
 			.value_settled(value, token, Settled::Completed(target));
 		self.take();
 	}
 
-	/// Keeps the batches sent since the last call, and returns the animations they start.
 	fn take(&mut self) -> Vec<Animation> {
 		let batches = self.app.take_batches();
 		let started = batches.iter().flat_map(|bytes| animations(bytes)).collect();
@@ -404,12 +378,10 @@ impl Toggled {
 		started
 	}
 
-	/// The value and the stops of each prop that is bound now, by node and prop.
 	fn bound(&self) -> HashMap<(NodeId, PropId), (ValueId, Stops<'_>)> {
 		support::bound(&self.batches)
 	}
 
-	/// The frame of each node, with each bound prop at what its value gives at `at`.
 	fn frames(&self, at: f32) -> HashMap<NodeId, [f32; 4]> {
 		let batches: Vec<&[u8]> = self.batches.iter().map(Vec::as_slice).collect();
 		let shown = self
@@ -419,7 +391,6 @@ impl Toggled {
 		support::node_frames(&batches, 0., shown)
 	}
 
-	/// The last that the batches set `prop` of `node` to, if they set it.
 	fn last(&self, node: NodeId, prop: PropId) -> Option<Prop<'_>> {
 		self.batches.iter().rev().find_map(|bytes| {
 			support::props(bytes)
@@ -430,7 +401,6 @@ impl Toggled {
 	}
 }
 
-/// A horizontal toolbar with a leading, a main and a trailing item.
 fn with_ends(expanded: bool) -> FloatingToolbar {
 	FloatingToolbar::horizontal("toolbar")
 		.expanded(expanded)
@@ -489,8 +459,6 @@ fn a_floating_toolbar_grows_its_leading_and_trailing_items_in_with_fast_spatial_
 	assert_eq!(toggled.frames(0.5)[&toolbar], [0., 0., 112., 64.]);
 }
 
-/// Makes a horizontal toolbar with a main and a trailing item, and a leading item once `leading`
-/// is set.
 fn with_leading_once(leading: &Rc<Cell<bool>>) -> impl Fn(bool) -> FloatingToolbar + 'static {
 	let leading = Rc::clone(leading);
 	move |expanded| {
@@ -576,7 +544,6 @@ fn a_floating_toolbar_that_the_app_collapses_is_expanded_while_touch_exploration
 	assert_eq!(collapse.2, 0.);
 }
 
-/// A vertical toolbar with a leading, a main and a trailing item.
 fn with_ends_vertical(expanded: bool) -> FloatingToolbar {
 	FloatingToolbar::vertical("toolbar")
 		.expanded(expanded)
@@ -616,7 +583,6 @@ fn a_floating_toolbar_s_moving_parts_keep_their_items_at_the_side_upstream_moves
 	}
 }
 
-/// A horizontal toolbar with two items and a FAB.
 fn with_fab(expanded: bool) -> FloatingToolbar {
 	FloatingToolbar::horizontal("toolbar")
 		.expanded(expanded)
@@ -693,7 +659,6 @@ fn a_vibrant_floating_toolbar_s_fab_is_in_the_tertiary_container_color() {
 	with_prop(&bytes, &Prop::Background(TERTIARY_CONTAINER));
 }
 
-/// A vertical toolbar with two items and a FAB.
 fn with_fab_vertical(expanded: bool) -> FloatingToolbar {
 	FloatingToolbar::vertical("toolbar")
 		.expanded(expanded)
@@ -701,7 +666,6 @@ fn with_fab_vertical(expanded: bool) -> FloatingToolbar {
 		.fab(fab())
 }
 
-/// A horizontal toolbar with two items and a FAB at its start.
 fn with_fab_at_start(expanded: bool) -> FloatingToolbar {
 	with_fab(expanded).fab_at_start()
 }
@@ -786,19 +750,14 @@ fn a_floating_toolbar_with_a_fab_takes_the_room_it_rests_in_before_the_host_lays
 	}
 }
 
-/// How much room a toolbar has.
 #[derive(Clone, Copy, Debug)]
 enum Room {
-	/// As much as it takes.
 	Own,
-	/// All of a parent 400 dp long that stretches it along its axis, as a column stretches a row.
 	Stretched,
-	/// 300 dp along its axis and 120 across it, which the app's style gives it.
 	Sized,
 }
 
 impl Room {
-	/// How long the room is along the toolbar's axis, and how thick across it.
 	fn size(self) -> [f32; 2] {
 		match self {
 			// The row is 112 dp long, the gap and the expanded FAB 64, and the collapsed FAB 80.
@@ -808,7 +767,6 @@ impl Room {
 		}
 	}
 
-	/// `toolbar`, laid out along `axis`, with this room.
 	fn of(self, toolbar: FloatingToolbar, axis: Axis) -> AnyElement {
 		let [length, thickness] = self.size().map(px);
 		match (self, axis) {

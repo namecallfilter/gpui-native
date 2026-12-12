@@ -172,7 +172,6 @@ impl Styled for RangeSlider {
 	}
 }
 
-/// One of the two thumbs of a range slider.
 #[derive(Clone, Copy)]
 enum Thumb {
 	Start,
@@ -401,7 +400,6 @@ fn touches(
 	over_whole_track().child(start_touch).child(end_touch)
 }
 
-/// An element over a slider's track from end to end, as tall as the slider.
 fn over_whole_track() -> Div {
 	div()
 		.absolute()
@@ -449,7 +447,6 @@ fn thumb_stops(
 	drawing_stops(stops)
 }
 
-/// `value` and the values `NEAR` either side of it.
 fn near(track: Track, value: f32) -> [f32; 3] {
 	let near = (track.end - track.start) * NEAR;
 	[value - near, value, value + near]
@@ -598,7 +595,6 @@ fn dots(
 		})
 }
 
-/// A canvas of `thumb`, `width` dp wide, that follows its `value`.
 fn thumb_drawing(
 	value: &Entity<DrivenValue>, track: Track, thumb_of: Thumb, width: f32,
 ) -> impl IntoElement {

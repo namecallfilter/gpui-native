@@ -43,34 +43,14 @@ impl Default for Frame {
 		reason = "upstream's names for the quantities of CAM16"
 	)]
 	fn default() -> Self {
-		// Standard viewing conditions assumed in RGB specification - Stokes, Anderson, Chandrasekar,
-		// Motta - A Standard Default Color Space for the Internet: sRGB, 1996.
-		//
-		// White point = D65
-		//
-		// Luminance of adapting field: 200 / Pi / 5, units are cd/m^2.
-		//
-		// sRGB ambient illuminance = 64 lux (per sRGB spec). However, the spec notes this is
-		// artificially low and based on monitors in 1990s. Use 200, the sRGB spec says this is the
-		// real average, and a survey of lux values on Wikipedia confirms this is a comfortable
-		// default: somewhere between a very dark overcast day and office lighting.
-		//
-		// Per CAM16 introduction paper (Li et al, 2017) Ew = pi * lw, and La = lw * Yb/Yw
-		// Ew = ambient environment luminance, in lux.
-		// Yb/Yw is taken to be midgray, ~20% relative luminance (XYZ Y 18.4, CIELAB L* 50).
-		// Therefore La = (Ew / pi) * .184
-		// La = 200 / pi * .184
-		// Image surround to 10 degrees = ~20% relative luminance = CIELAB L* 50
-		//
-		// Not from sRGB standard:
-		// Surround = average, 2.0.
-		// Discounting illuminant = false, doesn't occur for self-luminous displays
+		// sRGB default viewing conditions (Stokes et al., 1996; Li et al., 2017): D65 white point,
+		// 200 lux average ambient illuminance (rather than the sRGB spec's 64 lux), midgray
+		// background (L* 50, Y ~18.4%), average surround (2.0), and no illuminant discounting.
 		let whitepoint = WHITE_POINT_D65;
 		let adapting_luminance = narrow(200.0 / PI * y_from_lstar(50.0) / 100.0);
 		let background_lstar: f32 = 50.0;
 		let surround: f32 = 2.0;
 
-		// Transform white point XYZ to 'cone'/'rgb' responses
 		let matrix = XYZ_TO_CAM16RGB;
 		let r_w = (whitepoint[0] * matrix[0][0])
 			+ (whitepoint[1] * matrix[0][1])
@@ -82,18 +62,14 @@ impl Default for Frame {
 			+ (whitepoint[1] * matrix[2][1])
 			+ (whitepoint[2] * matrix[2][2]);
 
-		// Scale input surround, domain (0, 2), to CAM16 surround, domain (0.8, 1.0)
 		let f = 0.8 + (surround / 10.0);
-		// "Exponential non-linearity"
 		let c = if f64::from(f) >= 0.9 {
 			lerp(0.59, 0.69, (f - 0.9) * 10.0)
 		} else {
 			lerp(0.525, 0.59, (f - 0.8) * 10.0)
 		};
-		// Calculate degree of adaptation to illuminant
 		let mut d = f
 			* (1.0 - ((1.0 / 3.6) * narrow(f64::from((-adapting_luminance - 42.0) / 92.0).exp())));
-		// Per Li et al, if D is greater than 1 or less than 0, set it to 1 or 0.
 		d = if f64::from(d) > 1.0 {
 			1.0
 		} else if f64::from(d) < 0.0 {
@@ -101,43 +77,28 @@ impl Default for Frame {
 		} else {
 			d
 		};
-		// Chromatic induction factor
 		let nc = f;
 
-		// Cone responses to the whitepoint, adjusted for illuminant discounting.
-		//
-		// Why use 100.0 instead of the white point's relative luminance?
-		//
-		// Some papers and implementations, for both CAM02 and CAM16, use the Y value of the
-		// reference white instead of 100. Fairchild's Color Appearance Models (3rd edition) notes
-		// that this is in error: it was included in the CIE 2004a report on CIECAM02, but, later
-		// parts of the conversion process account for scaling of appearance relative to the white
-		// point relative luminance. This part should simply use 100 as luminance.
+		// Use 100.0 rather than the reference white's Y per Fairchild (Color Appearance Models,
+		// 3rd ed.), since later steps already scale by reference white luminance.
 		let rgb_d = [
 			d * (100.0 / r_w) + 1.0 - d,
 			d * (100.0 / g_w) + 1.0 - d,
 			d * (100.0 / b_w) + 1.0 - d,
 		];
-		// Luminance-level adaptation factor
 		let k = 1.0 / (5.0 * adapting_luminance + 1.0);
 		let k4 = k * k * k * k;
 		let k4_f = 1.0 - k4;
 		let fl = (k4 * adapting_luminance)
 			+ (0.1 * k4_f * k4_f * narrow((5.0 * f64::from(adapting_luminance)).cbrt()));
 
-		// Intermediate factor, ratio of background relative luminance to white relative
-		// luminance
 		let n = narrow(y_from_lstar(f64::from(background_lstar))) / whitepoint[1];
 
-		// Base exponential nonlinearity note Schlomer 2018 has a typo and uses 1.58, the correct
-		// factor is 1.48
+		// Schlomer (2018) prints 1.58 in error; the CAM16 base factor is 1.48.
 		let z = 1.48 + sqrt(n);
 
-		// Luminance-level induction factors
 		let nbb = 0.725 / pow(n, 0.2);
 
-		// Discounted cone responses to the white point, adjusted for post-chromatic adaptation
-		// perceptual nonlinearities.
 		let rgb_a_factors = [
 			pow(fl * rgb_d[0] * r_w / 100.0, 0.42),
 			pow(fl * rgb_d[1] * g_w / 100.0, 0.42),

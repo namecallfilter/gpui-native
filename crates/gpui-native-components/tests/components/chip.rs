@@ -15,20 +15,16 @@ use gpui_native_wire::{DefiniteLength, Length, Prop, Rgba};
 
 use crate::support::{self, Icons, frames};
 
-/// What `build` sends the host when it is shown.
 fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
 	let mut app = TestApp::with_assets(Icons);
 	support::open(&mut app, move || build().into_any_element());
 	support::batch(&mut app)
 }
 
-/// The app's icon.
 fn icon() -> Svg {
 	svg().path("add.svg")
 }
 
-/// The node of the one chip in `nodes`, its container, which is the one node with a role, and the
-/// props it is set.
 fn container<'nodes, 'bytes>(
 	nodes: &'nodes HashMap<NodeId, Vec<Prop<'bytes>>>,
 ) -> (NodeId, &'nodes [Prop<'bytes>]) {
@@ -42,7 +38,6 @@ fn container<'nodes, 'bytes>(
 	(*node, props)
 }
 
-/// The props of the icons in `nodes`, in the order they are shown.
 fn icons<'nodes, 'bytes>(
 	nodes: &'nodes HashMap<NodeId, Vec<Prop<'bytes>>>,
 ) -> Vec<&'nodes [Prop<'bytes>]> {
@@ -61,12 +56,10 @@ fn icons<'nodes, 'bytes>(
 		.collect()
 }
 
-/// The first value that `props` set that `find` finds.
 fn find<T>(props: &[Prop<'_>], find: impl Fn(&Prop<'_>) -> Option<T>) -> Option<T> {
 	props.iter().find_map(find)
 }
 
-/// The color that `props` set their text or icon.
 fn color(props: &[Prop<'_>]) -> Option<Rgba> {
 	find(props, |prop| match prop {
 		Prop::TextColor(color) => Some(*color),
@@ -74,7 +67,6 @@ fn color(props: &[Prop<'_>]) -> Option<Rgba> {
 	})
 }
 
-/// The corner radii that `props` set, of each corner.
 fn radii(props: &[Prop<'_>]) -> Vec<f32> {
 	props
 		.iter()
@@ -88,7 +80,6 @@ fn radii(props: &[Prop<'_>]) -> Vec<f32> {
 		.collect()
 }
 
-/// A spring of the theme's, as it is sent.
 fn spring(stiffness: &str, damping_ratio: &str) -> String {
 	format!(
 		"Timing {{ kind: Spring, duration: 0.0, x1: 0.0, y1: 0.0, x2: 0.0, y2: 0.0, stiffness: \
@@ -164,8 +155,6 @@ fn an_assist_chip_is_drawn_with_compose_s_tokens_in_a_box_48_dp_tall() {
 	assert_eq!(laid_out[..2], [[0., 0., 108., 48.], [0., 8., 108., 32.]]);
 }
 
-/// The colors of a chip: its container's, its outline's, its label's, its icons', in order, and
-/// how far its container is above its parent, in dp.
 type Painted = (
 	Option<Rgba>,
 	Option<Rgba>,
@@ -174,7 +163,6 @@ type Painted = (
 	Option<f32>,
 );
 
-/// How `chip` is painted.
 fn colors<E: IntoElement>(chip: impl Fn() -> E + 'static) -> Painted {
 	let bytes = shown(chip);
 	let nodes = support::props(&bytes);
@@ -392,8 +380,6 @@ fn a_filter_or_input_chip_takes_its_colors_from_the_scheme_selected_or_not() {
 	);
 }
 
-/// The width of `chip`'s container and how far its label is from the container's start, where
-/// the label is 40 dp wide.
 fn spaced<E: IntoElement>(chip: impl Fn() -> E + 'static) -> [f32; 2] {
 	let bytes = shown(chip);
 	let nodes = support::props(&bytes);
@@ -407,7 +393,6 @@ fn spaced<E: IntoElement>(chip: impl Fn() -> E + 'static) -> [f32; 2] {
 	[laid_out[1][2], label[0]]
 }
 
-/// An avatar 24 dp square.
 fn avatar() -> impl IntoElement {
 	div().size(px(24.))
 }
@@ -474,7 +459,6 @@ fn an_input_chip_s_avatar_takes_the_place_of_its_leading_icon_and_is_cut_to_a_ci
 	assert_eq!(avatar_of(true), Some(0.38));
 }
 
-/// The radii of `chip`'s container, and those it has while it is pressed.
 fn shape<E: IntoElement>(chip: impl Fn() -> E + 'static) -> (Vec<f32>, Option<String>) {
 	let bytes = shown(chip);
 	let nodes = support::props(&bytes);
@@ -554,8 +538,6 @@ fn a_selected_chip_s_corners_are_half_its_height_where_the_font_scale_makes_its_
 	);
 }
 
-/// The props that the slots of a filter chip with a trailing icon, and a leading one if
-/// `selected`, are set, as it is first shown and then as it is shown again selected or not.
 fn slots(selected: bool) -> [Vec<String>; 2] {
 	let shows_icon = Rc::new(Cell::new(!selected));
 	let mut app = TestApp::with_assets(Icons);
@@ -661,7 +643,6 @@ fn the_label_wraps_where_the_chip_s_parent_is_narrower_than_it() {
 	]);
 }
 
-/// `chip` 200 dp wide, 8 dp below the top of its parent.
 fn placed(chip: impl Styled + IntoElement) -> AnyElement {
 	chip.w(px(200.)).mt(px(8.)).into_any_element()
 }
@@ -696,8 +677,6 @@ fn the_app_s_style_places_and_sizes_the_box_and_the_container_fills_its_width() 
 	);
 }
 
-/// What `chip` tells accessibility services: its role, whether it is selected, and whether it is
-/// disabled.
 fn told<E: IntoElement>(chip: impl Fn() -> E + 'static) -> (Option<Role>, Option<bool>, bool) {
 	let bytes = shown(chip);
 	let nodes = support::props(&bytes);
@@ -739,7 +718,6 @@ fn an_assist_or_suggestion_chip_is_told_a_button_and_a_filter_or_input_chip_a_ch
 	);
 }
 
-/// How many times a click on what `chip` makes calls the listener that it is given.
 fn clicks(chip: fn(Box<dyn Fn()>) -> AnyElement) -> u32 {
 	let count = Rc::new(Cell::new(0));
 	let mut app = TestApp::new();

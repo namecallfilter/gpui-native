@@ -14,8 +14,6 @@ use gpui_native_wire::{DefiniteLength, Prop, Rgba, Toggled};
 
 use crate::support::{self, frames, shown};
 
-/// The node of the one list item in `nodes`, its container, which is the one node with a
-/// background, and the props it is set.
 fn container<'nodes, 'bytes>(
 	nodes: &'nodes HashMap<NodeId, Vec<Prop<'bytes>>>,
 ) -> (NodeId, &'nodes [Prop<'bytes>]) {
@@ -27,7 +25,6 @@ fn container<'nodes, 'bytes>(
 	(*node, props)
 }
 
-/// The props of the node in `nodes` that shows `text`.
 fn text<'nodes, 'bytes>(
 	nodes: &'nodes HashMap<NodeId, Vec<Prop<'bytes>>>, text: &str,
 ) -> &'nodes [Prop<'bytes>] {
@@ -37,7 +34,6 @@ fn text<'nodes, 'bytes>(
 		.unwrap_or_else(|| panic!("no node shows {text}"))
 }
 
-/// The color of the node in `nodes` that shows `shown`.
 fn text_color(nodes: &HashMap<NodeId, Vec<Prop<'_>>>, shown: &str) -> Rgba {
 	text(nodes, shown)
 		.iter()
@@ -48,7 +44,6 @@ fn text_color(nodes: &HashMap<NodeId, Vec<Prop<'_>>>, shown: &str) -> Rgba {
 		.unwrap_or_else(|| panic!("{shown} has a color"))
 }
 
-/// A list item with every slot filled, each with a text that names it.
 fn filled(item: ListItem) -> ListItem {
 	item.leading("Leading")
 		.trailing("Trailing")
@@ -56,7 +51,6 @@ fn filled(item: ListItem) -> ListItem {
 		.supporting("Supporting")
 }
 
-/// The corner radii that `props` set, of each corner.
 fn radii(props: &[Prop<'_>]) -> Vec<f32> {
 	props
 		.iter()
@@ -154,8 +148,6 @@ fn each_slot_takes_its_type_style() {
 	}
 }
 
-/// The color of `item`'s container, and of each text in it, in Material's baseline light scheme:
-/// the headline's and then the others'.
 fn colors(item: fn() -> ListItem) -> (Rgba, Rgba, [Rgba; 4]) {
 	let bytes = shown(move || filled(item()));
 	let nodes = support::props(&bytes);
@@ -204,8 +196,6 @@ fn a_list_item_takes_its_colors_from_the_scheme_selected_or_not_and_disabled_or_
 	}
 }
 
-/// The frames of what `build` makes, as [`frames`] gives them, with each text 50 dp wide, in a
-/// column 400 dp wide that leaves its children their own width.
 fn laid_out(build: impl Fn() -> ListItem + 'static) -> Vec<[f32; 4]> {
 	let bytes = shown(move || {
 		div()
@@ -279,9 +269,6 @@ fn the_leading_and_trailing_content_are_beside_the_main_content_and_aligned_as_i
 	]);
 }
 
-/// The frames of the leading content, the main content and the trailing content of a list item in
-/// a parent `width` dp wide, whose texts are 400 dp wide and whose leading and trailing content
-/// are each two boxes 30 dp wide, which wrap to two rows where they are left less than 60 dp.
 fn beside(width: f32) -> [[f32; 4]; 3] {
 	let boxes = || {
 		div()
@@ -377,17 +364,14 @@ fn a_list_item_s_corners_round_while_it_is_pressed_or_selected() {
 	);
 }
 
-/// A click listener that records that it was called in `calls`.
 fn clicked(calls: Rc<RefCell<Vec<String>>>) -> impl Fn(&ClickEvent, &mut Window, &mut App) {
 	move |_, _, _| calls.borrow_mut().push("click".to_owned())
 }
 
-/// A change listener that records the state it was called with in `calls`.
 fn changed(calls: Rc<RefCell<Vec<String>>>) -> impl Fn(&bool, &mut Window, &mut App) {
 	move |checked, _, _| calls.borrow_mut().push(checked.to_string())
 }
 
-/// What a click on `item` calls, in order.
 fn calls(item: fn(Rc<RefCell<Vec<String>>>) -> ListItem) -> Vec<String> {
 	let calls = Rc::new(RefCell::new(Vec::new()));
 	let mut app = TestApp::new();
@@ -450,8 +434,6 @@ fn a_disabled_list_item_takes_no_clicks_and_is_told_disabled() {
 	);
 }
 
-/// The role, the checked state and whether it is selected that `item`'s container tells
-/// accessibility services.
 fn told(item: fn() -> ListItem) -> (Option<Role>, Option<Toggled>, Option<bool>) {
 	let bytes = shown(item);
 	let nodes = support::props(&bytes);

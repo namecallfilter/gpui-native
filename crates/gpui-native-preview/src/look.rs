@@ -7,7 +7,6 @@ use gpui_native_wire::{Display, Prop, PropId, Rgba};
 /// size.
 const ADVANCE: f32 = 0.55;
 
-/// What a node draws, from its props.
 pub(crate) struct Look {
 	displayed: bool,
 	hidden: bool,
@@ -27,7 +26,6 @@ pub(crate) struct Look {
 }
 
 impl Default for Look {
-	/// What a node draws whose props all have their default values.
 	fn default() -> Self {
 		let mut look = Self {
 			displayed: true,
@@ -118,7 +116,6 @@ impl Look {
 		lines as f32 * self.line_height * self.text_size
 	}
 
-	/// Starts the group of a node that has `frame`, and draws its background.
 	pub(crate) fn open(&self, frame: &Frame, svg: &mut impl Write) -> fmt::Result {
 		write!(svg, r#"<g transform="translate({} {})""#, frame.x, frame.y)?;
 		if self.opacity < 1. {
@@ -132,7 +129,6 @@ impl Look {
 		write!(svg, r#"{shape} fill="{}"/>"#, Color(self.background))
 	}
 
-	/// Draws the text's lines in a node `width` wide, as [`lines`](Self::lines) breaks them.
 	pub(crate) fn draw_text(&self, width: f32, svg: &mut impl Write) -> fmt::Result {
 		let line_height = self.line_height * self.text_size;
 		let mut middle = line_height / 2.;
@@ -150,7 +146,6 @@ impl Look {
 		Ok(())
 	}
 
-	/// Draws the border over what the node in `frame` holds, and ends its group.
 	pub(crate) fn close(&self, frame: &Frame, svg: &mut impl Write) -> fmt::Result {
 		if !Color(self.border_color).is_clear() {
 			self.draw_border(frame, svg)?;
@@ -251,7 +246,6 @@ impl fmt::Display for Shape {
 	}
 }
 
-/// A color as SVG writes it.
 #[derive(Clone, Copy)]
 struct Color(Rgba);
 
@@ -268,7 +262,6 @@ impl fmt::Display for Color {
 	}
 }
 
-/// Text with the characters that XML gives a meaning escaped.
 struct Escaped<'a>(&'a str);
 
 impl fmt::Display for Escaped<'_> {

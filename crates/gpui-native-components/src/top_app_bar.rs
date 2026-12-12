@@ -30,51 +30,19 @@ use gpui::{
 
 use crate::{ColorScheme, IconButton, Theme, TypeStyle, TypeStyleExt, Typography, motion};
 
-/// How tall a small bar is, and a medium or large bar once it is collapsed,
-/// `AppBarSmallTokens.ContainerHeight`, in dp.
 const SMALL_HEIGHT: f32 = 64.;
-
-/// How tall a medium bar is while it is expanded, `AppBarMediumFlexibleTokens.ContainerHeight`, in
-/// dp.
 const MEDIUM_HEIGHT: f32 = 112.;
-
-/// How tall a medium bar with a subtitle is while it is expanded,
-/// `AppBarMediumFlexibleTokens.LargeContainerHeight`, in dp.
 const MEDIUM_SUBTITLED_HEIGHT: f32 = 136.;
-
-/// How tall a large bar is while it is expanded, `AppBarLargeFlexibleTokens.ContainerHeight`, in
-/// dp.
 const LARGE_HEIGHT: f32 = 120.;
-
-/// How tall a large bar with a subtitle is while it is expanded,
-/// `AppBarLargeFlexibleTokens.LargeContainerHeight`, in dp.
 const LARGE_SUBTITLED_HEIGHT: f32 = 152.;
-
-/// The space before the navigation icon, after the actions and at each side of the title,
-/// `TopAppBarHorizontalPadding`, in dp.
 const HORIZONTAL_PADDING: f32 = 4.;
-
-/// The least space before the title's own padding, `TopAppBarTitleInset`, in dp.
 const TITLE_INSET: f32 = 12.;
-
-/// How far above the bottom of a medium bar's expanded row the baseline of the last line of its
-/// title is, `MediumTitleBottomPadding`, in dp.
 const MEDIUM_TITLE_BOTTOM_PADDING: f32 = 24.;
-
-/// How far above the bottom of a large bar's expanded row the baseline of the last line of its
-/// title is, `LargeTitleBottomPadding`, in dp.
 const LARGE_TITLE_BOTTOM_PADDING: f32 = 28.;
-
-/// The control points of the curve that fades in the title of a collapsing bar's top row,
-/// `TopTitleAlphaEasing`: x1, y1, x2 and y2 of a cubic Bézier from (0, 0) to (1, 1).
+/// Control points of `TopTitleAlphaEasing`.
 const TOP_TITLE_ALPHA_EASING: [f32; 4] = [0.8, 0., 0.8, 0.15];
-
-/// The control points of the curve along which a collapsing bar takes its scrolled color,
-/// `FastOutLinearInEasing`, as `TopAppBarColors.containerColor` has it.
+/// Control points of `FastOutLinearInEasing` (`TopAppBarColors.containerColor`).
 const CONTAINER_COLOR_EASING: [f32; 4] = [0.4, 0., 1., 1.];
-
-/// How many steps along its easing curve the stops of a collapsing bar's color, and of its top
-/// row's title, take.
 const EASED_STEPS: u16 = 12;
 
 /// How far the content scrolls from its top before a one-row bar is in its scrolled color, in dp.
@@ -125,7 +93,6 @@ pub struct TopAppBar {
 	style: StyleRefinement,
 }
 
-/// Which of the bars a [`TopAppBar`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
 	Small,
@@ -230,7 +197,6 @@ impl TopAppBar {
 }
 
 impl Kind {
-	/// How tall the bar is while it is expanded, in dp.
 	fn expanded_height(self, subtitled: bool) -> f32 {
 		match (self, subtitled) {
 			(Self::Small, _) => SMALL_HEIGHT,
@@ -250,7 +216,6 @@ impl Kind {
 		}
 	}
 
-	/// The styles of the lower row's title, if the bar has a lower row.
 	fn lower_title(self, typography: &Typography) -> Option<LowerTitle> {
 		match self {
 			Self::Small => None,
@@ -308,7 +273,6 @@ impl RenderOnce for TopAppBar {
 	}
 }
 
-/// What a bar draws, and the colors and type styles it draws it in.
 struct Drawn<'a> {
 	title: SharedString,
 	subtitle: Option<SharedString>,
@@ -553,19 +517,14 @@ enum Content {
 	List(ListState),
 }
 
-/// A value that collapses a bar, from 0 for expanded to `distance` for collapsed.
 struct Collapse {
 	value: Entity<DrivenValue>,
-	/// How far the bar it collapses collapses, in dp.
 	distance: f32,
 }
 
-/// What a bar follows of a [`TopAppBarScroll`] on one render.
 #[derive(Default)]
 struct Following {
-	/// How far the content is scrolled from its top, if the bar follows content.
 	offset: Option<Entity<DrivenValue>>,
-	/// The value that collapses the bar, if it collapses.
 	collapse: Option<Entity<DrivenValue>>,
 }
 

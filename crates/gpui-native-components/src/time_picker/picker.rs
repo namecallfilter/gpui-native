@@ -32,46 +32,21 @@ use super::parts;
 use super::state::{TimePickerSelectionMode, TimePickerState};
 use crate::{Theme, TypeStyleExt};
 
-/// The size of the clock dial: `ClockDialContainerSize`.
 const DIAL_SIZE: f32 = 256.;
-
-/// How far from the middle of the dial its numbers are, and those of its inner ring on the 24-hour
-/// clock: `OuterCircleToSizeRatio` and `InnerCircleToSizeRatio` of its size.
 const OUTER_RADIUS: f32 = 101.;
 const INNER_RADIUS: f32 = 69.;
-
-/// How near the middle of the dial a finger picks an hour of the inner ring: `MaxDistance`.
 const INNER_REACH: f32 = 74.;
-
-/// The size of the box of each number on the dial: `MinimumInteractiveSize`.
 const NUMBER_SIZE: f32 = 48.;
-
-/// The size of the circle at the end of the hand: `ClockDialSelectorHandleContainerSize`.
 const HANDLE_SIZE: f32 = 48.;
-
-/// The size of the dot in the middle of the dial: `ClockDialSelectorCenterContainerSize`.
 const CENTER_SIZE: f32 = 8.;
-
-/// The width of the hand: `ClockDialSelectorTrackContainerWidth`.
 const TRACK_WIDTH: f32 = 2.;
-
-/// The height of the boxes of the hour and the minute: `TimeSelectorContainerHeight`.
 const DISPLAY_HEIGHT: f32 = 80.;
-
-/// The space under the boxes of the hour and the minute, and under the dial:
-/// `ClockDisplayBottomMargin` and `ClockFaceBottomMargin`.
 const DISPLAY_MARGIN: f32 = 36.;
 const DIAL_MARGIN: f32 = 24.;
-
-/// How long after a tapped hour has the hand the dial moves on to the minutes.
 const SWITCH_DELAY: Duration = Duration::from_millis(100);
-
-/// The angle between two hours on the dial, and between two minutes, in degrees.
 const HOUR_ANGLE: f32 = 30.;
 const MINUTE_ANGLE: f32 = 6.;
-
-/// How far the hand's binding turns it either way, in degrees: a thousand turns, past which it
-/// stops.
+/// Bound range for continuous hand rotation (±1000 turns).
 const HAND_TURNS: f32 = 360_000.;
 
 /// [Material Design time picker](https://m3.material.io/components/time-pickers/overview).
@@ -169,7 +144,6 @@ impl RenderOnce for TimePicker {
 	}
 }
 
-/// The clock dial of `picker`, which `dial` turns the hand of.
 fn face(
 	dial: &Entity<Dial>, picker: &TimePickerState, direction: LayoutDirection, window: &Window,
 	cx: &App,
@@ -300,7 +274,6 @@ fn hand(dial: &Dial, radius: f32, under_handle: impl IntoElement, color: Rgba) -
 		.child(center)
 }
 
-/// The box of `number` on the dial, with the number in the middle of it.
 fn number_box(number: Number, direction: LayoutDirection) -> Div {
 	let at = on_dial(number.angle, number.radius);
 	let x = match direction {
@@ -328,7 +301,6 @@ struct Number {
 	radius: f32,
 }
 
-/// The numbers that a dial that picks `selection` shows, on the 24-hour clock if `is_24_hour`.
 fn numbers(selection: TimePickerSelectionMode, is_24_hour: bool) -> impl Iterator<Item = Number> {
 	let rings = if is_24_hour && selection == TimePickerSelectionMode::Hour {
 		24

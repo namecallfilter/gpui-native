@@ -23,18 +23,11 @@ use gpui::{AnyElement, App, ReadGlobal, Refineable, StyleRefinement, Window, div
 
 use crate::{Theme, TypeStyleExt};
 
-/// The width and height of a badge with no content, in dp.
 const SIZE: f32 = 6.;
-/// The least width, and the least height, of a badge with content, in dp.
 const LARGE_SIZE: f32 = 16.;
-/// The padding at each side of a badge's content, in dp.
 const CONTENT_PADDING: f32 = 4.;
-/// How far in from the end of its anchor a badge with no content starts, and how far down over the
-/// anchor's top it reaches, in dp.
 const OFFSET: f32 = 6.;
-/// How far in from the end of its anchor a badge with content starts, in dp.
 const CONTENT_HORIZONTAL_OFFSET: f32 = 12.;
-/// How far down over the top of its anchor a badge with content reaches, in dp.
 const CONTENT_VERTICAL_OFFSET: f32 = 14.;
 
 /// [Material Design badge](https://m3.material.io/components/badges/overview).
@@ -44,7 +37,7 @@ const CONTENT_VERTICAL_OFFSET: f32 = 14.;
 ///
 /// Badges can be icon only or contain short text.
 ///
-/// See [`BadgedBox`] for a top level layout that will properly place the badge relative to content
+/// See [`BadgedBox`] for a top-level layout that will properly place the badge relative to content
 /// such as text or an icon.
 ///
 /// A badge with no children is a dot of the theme's error color, 6 dp across. Its children, which

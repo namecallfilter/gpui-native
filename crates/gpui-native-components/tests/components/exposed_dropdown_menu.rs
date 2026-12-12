@@ -14,15 +14,11 @@ use gpui_native_wire::{AnchorSide, Length, PointerPhase, Prop, Rgba};
 
 use crate::support::{self, Icons};
 
-/// The background of a menu's surface, the theme's surface container.
 const SURFACE_CONTAINER: Prop<'static> = Prop::Background(Rgba(0xf3ed_f7ff));
 
-/// An exposed dropdown menu that `menu` makes of a field labelled "Flavor" with an arrow, in an
-/// app that keeps whether it is expanded, takes each change it is asked for and renders again.
 struct Shown {
 	app: TestApp,
 	asked: Rc<RefCell<Vec<bool>>>,
-	/// What the host was sent when the menu was first shown.
 	bytes: Vec<u8>,
 }
 
@@ -55,7 +51,6 @@ impl Shown {
 		Self { app, asked, bytes }
 	}
 
-	/// The node of the first element that the host was sent with `prop`.
 	fn node(&self, prop: &Prop<'_>) -> NodeId {
 		*support::props(&self.bytes)
 			.iter()
@@ -64,14 +59,12 @@ impl Shown {
 			.0
 	}
 
-	/// The props of the element that toggles the menu.
 	fn toggle(&self) -> Vec<Prop<'_>> {
 		support::props(&self.bytes)
 			.remove(&self.node(&Prop::AccessibilityLabel("Toggle dropdown menu")))
 			.expect("the toggle has props")
 	}
 
-	/// Whether the host was sent `prop` of any element.
 	fn sent(&self, prop: &Prop<'_>) -> bool {
 		support::props(&self.bytes)
 			.values()
@@ -83,7 +76,6 @@ impl Shown {
 	}
 }
 
-/// Items that pick a flavor.
 fn flavors() -> [DropdownMenuItem; 2] {
 	["Vanilla", "Chocolate"]
 		.map(|flavor| DropdownMenuItem::new(flavor, flavor).on_click(|_, _, _| {}))

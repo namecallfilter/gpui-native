@@ -13,27 +13,19 @@ use gpui_native_components::{PlainTooltip, RichTooltip, TooltipBox, TooltipState
 
 use crate::support;
 
-/// How long a tooltip that is not persistent stays shown, Compose's
-/// `BasicTooltipDefaults.TooltipDuration`, with time to spare either way.
 const WITHIN_DURATION: Duration = Duration::from_millis(1000);
 const PAST_DURATION: Duration = Duration::from_millis(1800);
 
-/// A window with a button in a box whose plain tooltip says "Add a note", and another in a box whose
-/// persistent rich tooltip says "Find notes".
 struct Tooltips {
 	app: TestApp,
-	/// What the window sent the host as it opened.
 	opened: Vec<String>,
 	plain: Entity<TooltipState>,
 	rich: Entity<TooltipState>,
 }
 
 impl Tooltips {
-	/// The button in the box of the plain tooltip.
 	const ADD: NodeId = NodeId(3);
-	/// The box of the plain tooltip.
 	const PLAIN_BOX: NodeId = NodeId(2);
-	/// The button in the box of the rich tooltip.
 	const SEARCH: NodeId = NodeId(5);
 
 	fn open() -> Self {
@@ -88,7 +80,6 @@ impl Tooltips {
 	}
 }
 
-/// The overlay that `ops` create, and the props they set it.
 fn overlay(ops: &[String]) -> (NodeId, &str) {
 	let created = ops
 		.iter()

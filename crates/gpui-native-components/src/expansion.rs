@@ -35,7 +35,6 @@ impl<const N: usize> Expansion<N> {
 		self.expanded
 	}
 
-	/// Whether the values are moving.
 	pub(crate) fn moving(&self) -> bool {
 		self.moving
 	}
@@ -103,14 +102,12 @@ impl<const N: usize> Expansion<N> {
 }
 
 impl Expansion {
-	/// The value of a component that moves by one.
 	pub(crate) fn value(&self) -> &Entity<DrivenValue> {
 		let [value] = &self.values;
 		value
 	}
 }
 
-/// Where the values are while the component is `expanded` or not.
 fn progress(expanded: bool) -> f32 {
 	if expanded { 1. } else { 0. }
 }

@@ -22,30 +22,25 @@ use crate::support;
 const PRIMARY: Rgba = Rgba(0x6750_a4ff);
 const SECONDARY_CONTAINER: Rgba = Rgba(0xe8de_f8ff);
 
-/// What an indicator's canvas draws.
 #[derive(Debug, Clone, PartialEq)]
 enum Mark {
-	/// A straight stroke along the middle of the canvas from `from` to `to` dp from its left,
-	/// showing the part from `trim.0` to `trim.1` of its length.
 	Line {
 		color: Rgba,
 		from: f32,
 		to: f32,
 		trim: (f32, f32),
 	},
-	/// A wave of quadratic curves, starting `from` dp from the left of the canvas, whose curves
-	/// reach `reach` dp above or below its middle, showing the part from `trim.0` to `trim.1` of
-	/// its length.
 	Wave {
 		from: f32,
 		reach: f32,
 		trim: (f32, f32),
 	},
-	/// A filled circle on the middle of the canvas, `x` dp from its left.
-	Stop { x: f32, radius: f32 },
+	Stop {
+		x: f32,
+		radius: f32,
+	},
 }
 
-/// The marks of `list`, a canvas 10 dp tall whose strokes are 4 dp wide with round caps.
 fn marks(list: &DisplayList<'_>) -> Vec<Mark> {
 	let middle = list.height() / 2.;
 	let marks = list.commands().map(|command| match command {
@@ -106,8 +101,6 @@ fn marks(list: &DisplayList<'_>) -> Vec<Mark> {
 	marks.collect()
 }
 
-/// How far above or below `middle` the controls of the quadratic curves `segments` reach, each
-/// half of 40 dp or 20 dp long, going down and up in turn from `middle` to `middle`.
 fn reach(segments: &[Segment], middle: f32) -> f32 {
 	let mut reaches = segments.iter().enumerate().map(|(index, segment)| {
 		let Segment::QuadTo { control_y, y, .. } = *segment else {
@@ -125,7 +118,6 @@ fn reach(segments: &[Segment], middle: f32) -> f32 {
 	first
 }
 
-/// The grid of drawings that `bytes` binds the one canvas to, with the value it follows along.
 fn grid(bytes: &[u8]) -> (ValueId, DrawingGrid<'_>) {
 	let bound = support::bindings(bytes);
 	let [(_, binding)] = &bound[..] else {
@@ -137,14 +129,11 @@ fn grid(bytes: &[u8]) -> (ValueId, DrawingGrid<'_>) {
 	(binding.value, grid)
 }
 
-/// The marks at each of the four corners of `cell`: at its start along and across, at its end
-/// along, at its end across, and at both ends.
 fn corners(grid: &DrawingGrid<'_>, cell: usize) -> [Vec<Mark>; 4] {
 	let corners = grid.cells().nth(cell).expect("the grid has the cell");
 	corners.map(|list| marks(&list))
 }
 
-/// The values that `bytes` creates, by id.
 fn created(bytes: &[u8]) -> Vec<(ValueId, ValueSource, f32)> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let values = batch.ops().filter_map(|op| match op {
@@ -165,9 +154,6 @@ fn assert_near(actual: f32, expected: f32) {
 	);
 }
 
-/// A wave whose curves reach `reach` dp from the middle, from `from` dp along, showing the part
-/// from `start` to `end` dp along a wave 320 dp long: two wavelengths of 40 dp past the end of an
-/// indicator 240 dp wide.
 fn wave(from: f32, reach: f32, start: f32, end: f32) -> Mark {
 	Mark::Wave {
 		from,

@@ -10,7 +10,6 @@ use super::symbols::DOCUMENTS;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Symbol(pub(crate) &'static str);
 
-/// Which of a symbol's two documents an asset is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Fill {
 	Outlined,
@@ -18,7 +17,6 @@ enum Fill {
 }
 
 impl Fill {
-	/// The folder of the symbols' documents of this fill among the app's assets.
 	fn folder(self) -> &'static str {
 		match self {
 			Self::Outlined => "material-symbols/outlined/",

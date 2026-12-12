@@ -32,22 +32,11 @@ use gpui::{
 use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, drawn_box, interactive_box};
 use crate::{ColorScheme, Theme, state};
 
-/// The size of the circle that a pressed checkbox shows its ripple in, in dp.
 const STATE_LAYER_SIZE: f32 = 40.;
-
-/// The width and height of a checkbox's box, in dp.
 const CHECKBOX_SIZE: f32 = 20.;
-
-/// The space around the box of a checkbox that is only drawn, in dp.
 const CHECKBOX_PADDING: f32 = 2.;
-
-/// The radius of the corners of a checkbox's box, in dp.
 const RADIUS: f32 = 2.;
-
-/// The width of the outline of a checkbox's box and of its check, in dp.
 const STROKE_WIDTH: f32 = 2.;
-
-/// The opacity of a disabled checkbox's box and outline.
 const DISABLED_OPACITY: f32 = 0.38;
 
 /// [Material Design checkbox](https://m3.material.io/components/checkbox/overview).
@@ -208,8 +197,6 @@ impl RenderOnce for Checkbox {
 	}
 }
 
-/// The colors of a checkbox's check, of its box and of its outline, which is clear while the box is
-/// filled.
 #[derive(Clone, Copy)]
 struct Colors {
 	check: Hsla,

@@ -23,13 +23,10 @@ const DISABLED: Rgba = Rgba(0x1d1b_2061);
 /// `on_surface` at 12%.
 const DISABLED_OUTLINE: Rgba = Rgba(0x1d1b_201f);
 
-/// The baseline light `outline`.
 const OUTLINE: Rgba = Rgba(0x7974_7eff);
 
-/// The baseline light `error`.
 const ERROR: Rgba = Rgba(0xb326_1eff);
 
-/// A text field's constructor.
 type Kind = fn(&'static str, &Entity<TextInputState>) -> TextField;
 
 /// A text field shown at a font scale of 0.75, which makes its content shorter than its least
@@ -41,8 +38,6 @@ struct Shown {
 }
 
 impl Shown {
-	/// Shows the field that `kind` makes, labelled "Name", with `text` in it, after `field` changes
-	/// it.
 	fn new(
 		kind: Kind, text: &'static str, field: impl Fn(TextField) -> TextField + 'static,
 	) -> Self {
@@ -51,7 +46,6 @@ impl Shown {
 		})
 	}
 
-	/// Shows the field that `kind` makes, with `text` in it, after `field` changes it.
 	fn unlabelled(
 		kind: Kind, text: &'static str, field: impl Fn(TextField) -> TextField + 'static,
 	) -> Self {
@@ -79,7 +73,6 @@ impl Shown {
 		}
 	}
 
-	/// Puts `text` in the field, as typing does.
 	fn set_text(&mut self, text: &'static str) {
 		self.app.update(|cx| {
 			self.state.update(cx, |state, cx| state.set_text(text, cx));
@@ -87,8 +80,6 @@ impl Shown {
 		self.batches.extend(self.app.take_batches());
 	}
 
-	/// The props that take their lengths from frames, at those lengths, by node, once a host lays
-	/// out what the batches show, with each text `width` dp wide and 18 dp tall.
 	fn lengths(&self, width: f32) -> Vec<(NodeId, Prop<'static>)> {
 		let mut tree = LayoutTree::new(1.);
 		for bytes in &self.batches {
@@ -103,12 +94,10 @@ impl Shown {
 		support::lay_out(&mut tree, screen, |_, _| Size { width, height: 18. })
 	}
 
-	/// The props that the last batch sets each node, by node.
 	fn last(&self) -> HashMap<NodeId, Vec<Prop<'_>>> {
 		support::props(self.batches.last().expect("the field has sent a batch"))
 	}
 
-	/// The node that the first batch sets props that `pick` takes.
 	fn with(&self, pick: impl Fn(&[Prop<'_>]) -> bool) -> NodeId {
 		*support::props(&self.batches[0])
 			.iter()
@@ -117,7 +106,6 @@ impl Shown {
 			.0
 	}
 
-	/// The node that the first batch puts `node` in.
 	fn parent(&self, node: NodeId) -> NodeId {
 		let batch = Batch::parse(&self.batches[0]).expect("the engine writes well-formed batches");
 		*support::children(batch.ops())
@@ -127,33 +115,28 @@ impl Shown {
 			.0
 	}
 
-	/// The props that the first batch sets `node`.
 	fn props(&self, node: NodeId) -> Vec<Prop<'_>> {
 		support::props(&self.batches[0])
 			.remove(&node)
 			.expect("the node is set props")
 	}
 
-	/// The props of the node that places the drawn label.
 	fn placed_label(&self) -> Vec<Prop<'_>> {
 		let text = self.with(|props| props.contains(&Prop::Text("Name")));
 		self.props(self.parent(self.parent(text)))
 	}
 
-	/// The props of the node that draws an outlined field's outline, which has a gap in its border.
 	fn outlined(&self) -> Vec<Prop<'_>> {
 		self.props(self.with(|props| props.contains(&Prop::BorderGapStart(12.))))
 	}
 }
 
-/// Whether `props` open a gap in the border.
 fn opens_gap(props: &[Prop<'_>]) -> bool {
 	props
 		.iter()
 		.any(|prop| matches!(prop, Prop::BorderGapLength(length) if *length > 0.))
 }
 
-/// Whether `props` give a transition of the border's gap.
 fn moves_gap(props: &[Prop<'_>]) -> bool {
 	props.iter().any(|prop| {
 		matches!(prop, Prop::Transitions(transitions) if format!("{transitions:?}").contains("BorderGapLength"))

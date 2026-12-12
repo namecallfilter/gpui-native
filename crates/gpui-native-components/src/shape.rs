@@ -61,7 +61,6 @@ pub struct Shapes {
 }
 
 impl Default for Shapes {
-	/// Material's shape scale.
 	fn default() -> Self {
 		Self {
 			extra_small: px(4.),

@@ -28,19 +28,10 @@ use gpui::{
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::{Theme, TypeStyleExt, state};
 
-/// The least height of an item, in dp: `NavigationDrawerTokens.ActiveIndicatorHeight`.
 const HEIGHT: f32 = 56.;
-
-/// The space before an item's content, in dp.
 const START_PADDING: f32 = 16.;
-
-/// The space after an item's content, in dp.
 const END_PADDING: f32 = 24.;
-
-/// The size of an item's icon, in dp: `NavigationDrawerTokens.IconSize`.
 const ICON_SIZE: f32 = 24.;
-
-/// The space between an item's icon, label and badge, in dp.
 const SPACE: f32 = 12.;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;

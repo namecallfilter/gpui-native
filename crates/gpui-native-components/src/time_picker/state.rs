@@ -18,10 +18,7 @@
 
 use gpui::Context;
 
-/// The highest hour of the day.
 const MAX_HOUR: u8 = 23;
-
-/// The highest minute of an hour.
 const MAX_MINUTE: u8 = 59;
 
 /// Which of the hour and the minute a time picker picks.
@@ -148,12 +145,10 @@ impl TimePickerState {
 		cx.notify();
 	}
 
-	/// The hour that the user has typed.
 	pub(super) fn hour_input(&self) -> u8 {
 		self.hour_input
 	}
 
-	/// The minute that the user has typed.
 	pub(super) fn minute_input(&self) -> u8 {
 		self.minute_input
 	}

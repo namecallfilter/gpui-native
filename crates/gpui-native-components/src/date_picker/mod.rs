@@ -36,23 +36,11 @@ use self::month::NavigationIcons;
 pub use self::state::{DatePickerState, DisplayMode};
 use crate::{Divider, IconButton, Theme, TypeStyleExt};
 
-/// The least width of a date picker, in dp: `DatePickerModalTokens.ContainerWidth`.
 const CONTAINER_WIDTH: f32 = 360.;
-
-/// The least height of a date picker's header, in dp: `HeaderContainerHeight`.
 const HEADER_HEIGHT: f32 = 120.;
-
-/// The space before the title and the headline, in dp: Compose's `DatePickerTitlePadding` and
-/// `DatePickerHeadlinePadding`.
 const HEADER_START_PADDING: f32 = 24.;
-
-/// The space after the title and the headline, and after and under the mode toggle, in dp.
 const HEADER_END_PADDING: f32 = 12.;
-
-/// The space above the title, in dp.
 const TITLE_TOP_PADDING: f32 = 16.;
-
-/// The space under the headline, in dp.
 const HEADLINE_BOTTOM_PADDING: f32 = 12.;
 
 /// The icons of a [`DatePicker`]'s buttons, which the app gives it as Compose's has Material's

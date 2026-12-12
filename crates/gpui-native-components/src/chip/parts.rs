@@ -31,40 +31,19 @@ use gpui::{
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::{ColorScheme, MotionScheme, Theme, TypeStyle, TypeStyleExt, state};
 
-/// The least height of a chip's container, in dp.
 const CONTAINER_HEIGHT: f32 = 32.;
-
-/// The size of a chip's icons, in dp.
 const ICON_SIZE: f32 = 18.;
-
-/// The width of a chip's outline, in dp.
 const OUTLINE_WIDTH: f32 = 1.;
-
-/// The space between a chip's container and its content at the start and the end, in dp.
 pub(super) const HORIZONTAL_PADDING: f32 = 8.;
-
-/// The space between a chip's label and the content beside it, in dp.
 const HORIZONTAL_SPACING: f32 = 8.;
-
-/// The space between a filter or input chip's label and the content beside it where the chip has
-/// an icon or an avatar, in dp.
 const COMPACT_HORIZONTAL_SPACING: f32 = 4.;
-
-/// The opacity of a disabled chip's content.
 const DISABLED_CONTENT_OPACITY: f32 = 0.38;
-
-/// The opacity of a disabled chip's container where it is elevated or selected.
 const DISABLED_CONTAINER_OPACITY: f32 = 0.12;
-
-/// The opacity of a disabled chip's outline.
 const DISABLED_OUTLINE_OPACITY: f32 = 0.12;
-
-/// How far an elevated chip's container is above its parent, in dp, while it is enabled.
 const ELEVATED_CONTAINER_ELEVATION: f32 = 1.;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// What a chip of any kind has, and draws as its kind looks.
 pub(super) struct Parts {
 	id: ElementId,
 	label: SharedString,
@@ -85,15 +64,11 @@ impl fmt::Debug for Parts {
 	}
 }
 
-/// What is at the start of a chip.
 pub(super) enum Slot {
-	/// An icon, which the chip gives its size and color.
 	Icon(Svg),
-	/// An input chip's avatar, which is its own size.
 	Avatar(AnyElement),
 }
 
-/// How a chip of a kind looks, and what it is to accessibility services.
 pub(super) struct Look {
 	pub(super) content: Content,
 	pub(super) elevated: bool,
@@ -101,22 +76,17 @@ pub(super) struct Look {
 	pub(super) spacing: Spacing,
 }
 
-/// Whether a chip is clicked as a button or selected as a checkbox.
 pub(super) enum Kind {
-	/// An assist or suggestion chip.
 	Button,
-	/// A filter or input chip, which is `selected` or not.
 	Selectable { selected: bool },
 }
 
-/// The colors of a chip's content while it is enabled.
 pub(super) struct Content {
 	pub(super) label: Rgba,
 	pub(super) leading: Rgba,
 	pub(super) trailing: Rgba,
 }
 
-/// The space around a chip's label and between its content and its container, in dp.
 pub(super) struct Spacing {
 	start: f32,
 	before_label: f32,
@@ -125,7 +95,6 @@ pub(super) struct Spacing {
 }
 
 impl Spacing {
-	/// The spacing of an assist or suggestion chip.
 	pub(super) const STANDARD: Self = Self {
 		start: HORIZONTAL_PADDING,
 		before_label: HORIZONTAL_SPACING,
@@ -169,7 +138,6 @@ impl Parts {
 		}
 	}
 
-	/// The box of a chip that looks as `look` has it.
 	pub(super) fn render(
 		self, look: &Look, theme: &Theme, scheme: &ColorScheme, window: &Window,
 	) -> Div {
@@ -287,7 +255,6 @@ fn full_corner(label: TypeStyle, font_scale: f32) -> Pixels {
 	px(line.max(CONTAINER_HEIGHT) / 2.)
 }
 
-/// The colors of a chip, and how far its container is above its parent, in dp.
 struct Colors {
 	container: Hsla,
 	outline: Option<Hsla>,
@@ -298,7 +265,6 @@ struct Colors {
 }
 
 impl Colors {
-	/// The colors of a chip that looks as `look` has it in `scheme`, disabled or not.
 	fn of(scheme: &ColorScheme, look: &Look, disabled: bool) -> Self {
 		let selected = matches!(look.kind, Kind::Selectable { selected: true });
 		let filled = look.elevated || selected;

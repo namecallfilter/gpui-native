@@ -34,8 +34,6 @@ use crate::laid_out_width::{LaidOutWidth, keep_width};
 use crate::motion::lerped;
 use crate::{ColorScheme, MotionScheme, Shapes, Theme, TypeStyle, TypeStyleExt, Typography, state};
 
-/// How far a FAB's or an extended FAB's container is above its parent, in dp, whether or not it is
-/// pressed: `Level3`.
 const CONTAINER_ELEVATION: f32 = 6.;
 
 /// [Material Design floating action
@@ -75,7 +73,6 @@ impl fmt::Debug for FloatingActionButton {
 	}
 }
 
-/// How big a [`FloatingActionButton`] or an [`ExtendedFloatingActionButton`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Size {
 	Baseline,
@@ -354,7 +351,6 @@ impl RenderOnce for ExtendedFloatingActionButton {
 	}
 }
 
-/// An extended FAB's text on one line, however narrow its row is.
 fn unwrapped(text: Stateful<Div>) -> Stateful<Div> {
 	text.flex_none().whitespace_nowrap()
 }
@@ -395,7 +391,6 @@ impl<'a> Layout<'a> {
 	}
 }
 
-/// The timings an extended FAB's row's width and its text's opacity move with.
 #[derive(Clone, Copy)]
 struct Timings {
 	width: Timing,
@@ -418,7 +413,6 @@ fn raised(id: ElementId, raised: Raised, on_click: Option<ClickHandler>) -> Stat
 		.when_some(on_click, |container, on_click| container.on_click(on_click))
 }
 
-/// The colors of a FAB's container and its content, and how far, in dp, it is above its parent.
 #[derive(Clone, Copy)]
 pub(crate) struct Raised {
 	pub(crate) container: Hsla,
@@ -427,7 +421,6 @@ pub(crate) struct Raised {
 }
 
 impl Raised {
-	/// A FAB's or an extended FAB's, in `scheme`.
 	fn fab(scheme: &ColorScheme) -> Self {
 		Self {
 			container: scheme.primary_container.into(),
@@ -437,8 +430,6 @@ impl Raised {
 	}
 }
 
-/// The space, in dp, before an extended FAB's icon, between the icon and the text, and after the
-/// text.
 struct Spaces {
 	leading: f32,
 	icon_label: f32,
@@ -446,7 +437,6 @@ struct Spaces {
 }
 
 impl Size {
-	/// The width and the height of the container, in dp.
 	pub(crate) const fn container(self) -> f32 {
 		match self {
 			Self::Baseline => 56.,
@@ -456,7 +446,6 @@ impl Size {
 		}
 	}
 
-	/// The corners of the container among `shapes`.
 	fn shape(self, shapes: &Shapes) -> Pixels {
 		match self {
 			Self::Baseline => shapes.large,
@@ -476,7 +465,6 @@ impl Size {
 		}
 	}
 
-	/// The least height of an extended FAB's container, in dp.
 	fn extended_height(self) -> f32 {
 		match self {
 			Self::Baseline | Self::Small => 56.,
@@ -485,7 +473,6 @@ impl Size {
 		}
 	}
 
-	/// The least width of an extended FAB's container, in dp.
 	fn extended_min_width(self) -> f32 {
 		match self {
 			Self::Baseline | Self::Medium => 80.,
@@ -523,7 +510,6 @@ impl Size {
 		Timings { width, alpha }
 	}
 
-	/// The corners of an extended FAB's container among `shapes`.
 	fn extended_shape(self, shapes: &Shapes) -> Pixels {
 		match self {
 			Self::Baseline | Self::Small => shapes.large,
@@ -532,7 +518,6 @@ impl Size {
 		}
 	}
 
-	/// The type style of an extended FAB's text among `typography`.
 	fn label(self, typography: &Typography) -> TypeStyle {
 		match self {
 			Self::Baseline => typography.label_large,

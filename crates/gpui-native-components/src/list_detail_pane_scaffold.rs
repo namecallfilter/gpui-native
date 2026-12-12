@@ -24,11 +24,7 @@ use gpui::{AnyElement, App, StyleRefinement, Window, div, px};
 
 use crate::window_size_class::{SizeClass, WindowSizeClass};
 
-/// How wide the list pane is beside the detail pane, `PaneScaffoldDirective.DefaultPreferredWidth`,
-/// in dp.
 const LIST_WIDTH: f32 = 360.;
-
-/// The space between the two panes, `horizontalPartitionSpacerSize`, in dp.
 const PANE_SPACING: f32 = 24.;
 
 /// A list and the detail of the item chosen in it, side by side in a window of expanded width,

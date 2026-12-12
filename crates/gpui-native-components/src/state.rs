@@ -18,7 +18,6 @@
 
 use gpui::{Hsla, Rgba};
 
-/// The opacity of the state layer over a component while it is pressed.
 const PRESSED_STATE_LAYER_OPACITY: f32 = 0.1;
 
 /// The ripple over a component whose content is `content`: the content color at the opacity of

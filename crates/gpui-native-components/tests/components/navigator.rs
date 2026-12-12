@@ -14,13 +14,10 @@ use gpui_native_wire::{Batch, Header};
 
 use crate::support;
 
-/// A screen that shows its name.
 struct Page(&'static str);
 
-/// A navigator whose routes are the names of its pages.
 type Pages = Navigator<&'static str>;
 
-/// The page named `name`.
 fn page(&name: &&'static str, cx: &mut Context<Pages>) -> AnyView {
 	cx.new(|_| Page(name)).into()
 }
@@ -31,7 +28,6 @@ impl Render for Page {
 	}
 }
 
-/// A screen as the host has it: its node, and the value that says how far it is dismissed.
 #[derive(Clone, Copy)]
 struct Shown {
 	node: NodeId,
@@ -42,29 +38,21 @@ const FADE: &str = "Stops([(-1.0, Opacity(0.0)), (0.0, Opacity(1.0)), (1.0, Opac
 const SCALE_X: &str = "Stops([(-1.0, ScaleX(0.7)), (0.0, ScaleX(1.0)), (1.0, ScaleX(0.7))])";
 const SCALE_Y: &str = "Stops([(-1.0, ScaleY(0.7)), (0.0, ScaleY(1.0)), (1.0, ScaleY(0.7))])";
 
-/// Navigation 3's 700 ms tween, with Compose's `FastOutSlowInEasing`.
 const MOTION: &str = "timing: Timing { kind: Tween, duration: 700.0, x1: 0.4, y1: 0.0, x2: 0.2, \
                       y2: 1.0, stiffness: 0.0, damping_ratio: 0.0 } }";
 
-/// Material's default effects spring, which settles a screen where a back gesture leaves it.
 const SETTLE: &str = "source: Back { settle: Timing { kind: Spring, duration: 0.0, x1: 0.0, y1: \
                       0.0, x2: 0.0, y2: 0.0, stiffness: 1600.0, damping_ratio: 1.0 } } }";
 
-/// Opens a window that shows a navigator of a page named "First", and returns the navigator and
-/// that page's screen.
 fn open(app: &mut TestApp) -> (Entity<Pages>, Shown) {
 	let (navigator, ops) = opened(app);
 	(navigator, mounted(&ops))
 }
 
-/// Opens a window that shows a navigator of a page named "First", and returns the navigator and
-/// the ops that it sends the host.
 fn opened(app: &mut TestApp) -> (Entity<Pages>, Vec<String>) {
 	opened_with(app, page)
 }
 
-/// Opens a window that shows a navigator that makes the view of each route with `view`, with
-/// "First" at the bottom of its stack, and returns the navigator and the ops that it sends the host.
 fn opened_with(
 	app: &mut TestApp, view: impl Fn(&&'static str, &mut Context<Pages>) -> AnyView + 'static,
 ) -> (Entity<Pages>, Vec<String>) {
@@ -78,7 +66,6 @@ fn opened_with(
 	(navigator, support::ops(app))
 }
 
-/// Changes the navigator with `change`, and returns the ops that it sends the host.
 fn change(
 	app: &mut TestApp, navigator: &Entity<Pages>,
 	change: impl FnOnce(&mut Pages, &mut Context<Pages>),
@@ -87,18 +74,15 @@ fn change(
 	support::ops(app)
 }
 
-/// Pushes a page named `name`, and returns its screen and the ops that the push sends the host.
 fn push(app: &mut TestApp, navigator: &Entity<Pages>, name: &'static str) -> (Shown, Vec<String>) {
 	let ops = change(app, navigator, |navigator, cx| navigator.push(name, cx));
 	(mounted(&ops), ops)
 }
 
-/// Pushes a page named "Picker" for a number, and returns the task that finishes with it.
 fn push_for_number(app: &mut TestApp, navigator: &Entity<Pages>) -> Task<Option<u32>> {
 	app.update(|cx| navigator.update(cx, |navigator, cx| navigator.push_for_result("Picker", cx)))
 }
 
-/// Pushes a page named `name`, completes its motion, and returns its screen.
 fn pushed(app: &mut TestApp, navigator: &Entity<Pages>, name: &'static str) -> Shown {
 	let (shown, ops) = push(app, navigator, name);
 	complete(app, &ops);
@@ -120,15 +104,12 @@ fn push_unapplied(
 	(mounted(&ops), push.header())
 }
 
-/// The screen whose value `ops` create, and the node that they fade with it.
 fn mounted(ops: &[String]) -> Shown {
 	*all_mounted(ops)
 		.first()
 		.unwrap_or_else(|| panic!("no value is created: {ops:#?}"))
 }
 
-/// The screens whose values `ops` create, in the order that they create them, each with the node
-/// that they fade with its value.
 fn all_mounted(ops: &[String]) -> Vec<Shown> {
 	let values = ops
 		.iter()
@@ -150,19 +131,15 @@ fn all_mounted(ops: &[String]) -> Vec<Shown> {
 		.collect()
 }
 
-/// The id that `text` starts with.
 fn id(text: &str) -> u32 {
 	let digits: String = text.chars().take_while(char::is_ascii_digit).collect();
 	digits.parse().expect("an id is a number")
 }
 
-/// Reports that each animation that `ops` start completes at its target, as the host does once it
-/// ends, or at once with animations off.
 fn complete(app: &mut TestApp, ops: &[String]) {
 	settle(app, ops, Settled::Completed);
 }
 
-/// Reports that each animation that `ops` start settles as `settled` makes of its target.
 fn settle(app: &mut TestApp, ops: &[String], settled: impl Fn(f32) -> Settled) {
 	for op in ops {
 		let Some(animation) = op.strip_prefix("AnimateValue { value: ValueId(") else {
@@ -183,7 +160,6 @@ fn settle(app: &mut TestApp, ops: &[String], settled: impl Fn(f32) -> Settled) {
 	}
 }
 
-/// What `ops` set, bind or reset on `node`, as text.
 fn props_of(ops: &[String], node: NodeId) -> String {
 	let prefix = format!("SetProps {{ node: {node:?}, props: [");
 	ops.iter()
@@ -192,7 +168,6 @@ fn props_of(ops: &[String], node: NodeId) -> String {
 		.join(", ")
 }
 
-/// A prop bound to `value` with `mapping`, as text.
 fn bind(value: ValueId, mapping: &str) -> String {
 	format!("Bind(Binding {{ value: {value:?}, mapping: {mapping} }})")
 }

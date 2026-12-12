@@ -30,7 +30,6 @@ const DISABLED_INACTIVE: Rgba = Rgba(0x1d1b_201f);
 /// `on_surface` at 38% over `surface`.
 const DISABLED_THUMB: Rgba = Rgba(0xa9a3_aaff);
 
-/// A tween that takes no time.
 const AT_ONCE: Timing = Timing {
 	kind: TimingKind::Tween,
 	duration: 0.,
@@ -42,8 +41,6 @@ const AT_ONCE: Timing = Timing {
 	damping_ratio: 0.,
 };
 
-/// A quad of a slider's drawing, in dp from the canvas's top left, and its corners from the top
-/// left clockwise.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Shape {
 	x: f32,
@@ -55,7 +52,6 @@ pub(crate) struct Shape {
 }
 
 impl Shape {
-	/// The shape `moved` of the way from this one to `to`, in this one's color.
 	pub(crate) fn lerp(self, to: Self, moved: f32) -> Self {
 		let lerp = |a: f32, b: f32| a + (b - a) * moved;
 		Self {
@@ -69,8 +65,6 @@ impl Shape {
 	}
 }
 
-/// The part of the track from `from` to `to` dp from the canvas's left, with `start` and `end`
-/// corners.
 pub(crate) fn bar(from: f32, to: f32, start: f32, end: f32, color: Rgba) -> Shape {
 	Shape {
 		x: from,
@@ -82,7 +76,6 @@ pub(crate) fn bar(from: f32, to: f32, start: f32, end: f32, color: Rgba) -> Shap
 	}
 }
 
-/// A dot 4 dp across on the middle of the track, `x` dp from the canvas's left.
 pub(crate) fn dot(x: f32, color: Rgba) -> Shape {
 	Shape {
 		x: x - 2.,
@@ -94,7 +87,6 @@ pub(crate) fn dot(x: f32, color: Rgba) -> Shape {
 	}
 }
 
-/// A thumb `width` dp wide whose middle is `x` dp from the canvas's left.
 pub(crate) fn thumb(x: f32, width: f32, color: Rgba) -> Shape {
 	Shape {
 		x: x - width / 2.,
@@ -106,13 +98,10 @@ pub(crate) fn thumb(x: f32, width: f32, color: Rgba) -> Shape {
 	}
 }
 
-/// The track before the thumb, of a slider whose track's middle is `x` dp from its left.
 fn active(x: f32, color: Rgba) -> Shape {
 	bar(2., x - 8., 8., 2., color)
 }
 
-/// The track after the thumb, and the dot at its end, of a slider `width` dp wide whose thumb's
-/// middle is `x` dp from its left.
 fn inactive(x: f32, width: f32, track: Rgba, end: Rgba) -> [Shape; 2] {
 	[
 		bar(x + 8., width - 2., 2., 8., track),
@@ -149,14 +138,10 @@ pub(crate) fn shapes(list: &DisplayList<'_>) -> Vec<Shape> {
 	shapes.collect()
 }
 
-/// Whether `a` and `b` are as many shapes, each in the color of the other's at its place.
 pub(crate) fn alike(a: &[Shape], b: &[Shape]) -> bool {
 	a.len() == b.len() && iter::zip(a, b).all(|(a, b)| a.color == b.color)
 }
 
-/// What `drawings` show at `number`, as the host moves each number of the drawing straight between
-/// the two ends of the interval that `number` is in, the later of two at the stop between them.
-/// Each interval's ends are the same shapes in the same colors, moved.
 pub(crate) fn at(drawings: &Drawings<'_>, number: f32) -> Vec<Shape> {
 	let mut start = drawings.start();
 	let mut shown = None;
@@ -184,8 +169,6 @@ pub(crate) fn at(drawings: &Drawings<'_>, number: f32) -> Vec<Shape> {
 	shown.unwrap_or(last)
 }
 
-/// The canvases of `slider`, and the batches that it sends once the host lays them out `width` dp
-/// wide.
 fn laid_out(slider: impl Fn() -> Slider + 'static, width: f32) -> (Vec<NodeId>, Vec<Vec<u8>>) {
 	let mut app = TestApp::new();
 	support::open(&mut app, move || slider().into_any_element());
@@ -196,8 +179,6 @@ fn laid_out(slider: impl Fn() -> Slider + 'static, width: f32) -> (Vec<NodeId>, 
 	(canvases, app.take_batches())
 }
 
-/// What each canvas of `slider` draws at `number`, in the order of the canvases' nodes, once the
-/// host lays them out `width` dp wide.
 fn drawn(slider: impl Fn() -> Slider + 'static, width: f32, number: f32) -> Vec<Vec<Shape>> {
 	let (canvases, sent) = laid_out(slider, width);
 	let mut drawn: Vec<(NodeId, Vec<Shape>)> = sent
@@ -213,7 +194,6 @@ fn drawn(slider: impl Fn() -> Slider + 'static, width: f32, number: f32) -> Vec<
 	drawn.into_iter().map(|(_, shapes)| shapes).collect()
 }
 
-/// Asserts that `actual` are `expected`, to within a thousandth of a dp.
 pub(crate) fn assert_shapes(actual: &[Shape], expected: &[Shape]) {
 	let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
 	let same = actual.len() == expected.len()
@@ -228,32 +208,26 @@ pub(crate) fn assert_shapes(actual: &[Shape], expected: &[Shape]) {
 	assert!(same, "drawn {actual:#?}, not {expected:#?}");
 }
 
-/// The batch that adds what `build` returns, the first that the app sends: the slider observes its
-/// value in the next.
 pub(crate) fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
 	let mut app = TestApp::new();
 	support::open(&mut app, move || build().into_any_element());
 	added(&mut app)
 }
 
-/// The first batch of those that the app has sent since the last call.
 pub(crate) fn added(app: &mut TestApp) -> Vec<u8> {
 	app.take_batches().remove(0)
 }
 
-/// A slider at `value` labelled "Volume" that the app listens to.
 fn listened(value: f32) -> Slider {
 	Slider::new("volume", "Volume", value).on_change(|_, _, _| {})
 }
 
-/// A slider from -1 to 1 at `value`, labelled "Balance", that the app listens to.
 fn balanced(value: f32) -> Slider {
 	Slider::new("balance", "Balance", value)
 		.range(-1.0..=1.)
 		.on_change(|_, _, _| {})
 }
 
-/// A slider from 0 to 100 at `value` with four stops, labelled "Level", that the app listens to.
 fn stepped(value: f32) -> Slider {
 	Slider::new("level", "Level", value)
 		.range(0.0..=100.)
@@ -261,17 +235,12 @@ fn stepped(value: f32) -> Slider {
 		.on_change(|_, _, _| {})
 }
 
-/// A slider that `slider` makes at the app's value, in an app that is told each change and takes
-/// it if `takes`, and renders again.
 struct Listening {
 	app: TestApp,
 	value: Rc<Cell<f32>>,
 	told: Rc<RefCell<Vec<f32>>>,
-	/// The slider's node.
 	node: NodeId,
-	/// The value that the slider's thumb follows.
 	moved: ValueId,
-	/// The value that a finger on the slider presses.
 	pressed: ValueId,
 }
 
@@ -317,7 +286,6 @@ impl Listening {
 		}
 	}
 
-	/// The values that the ops sent since the last call set the thumb's value to.
 	fn set(&mut self) -> Vec<f32> {
 		let moved = self.moved;
 		let mut set = Vec::new();
@@ -335,7 +303,6 @@ impl Listening {
 		self.told.borrow().clone()
 	}
 
-	/// Has an accessibility service ask for each of `actions` in turn.
 	fn ask(&mut self, actions: impl IntoIterator<Item = RangeAction>) {
 		for action in actions {
 			self.app.range_action(self.node, action);
@@ -344,7 +311,6 @@ impl Listening {
 	}
 }
 
-/// The values that `bytes` creates, the number each starts at, and what moves each.
 pub(crate) fn created(bytes: &[u8]) -> Vec<(ValueId, f32, ValueSource)> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let created = batch.ops().filter_map(|op| match op {
@@ -358,7 +324,6 @@ pub(crate) fn created(bytes: &[u8]) -> Vec<(ValueId, f32, ValueSource)> {
 	created.collect()
 }
 
-/// The canvases that `bytes` creates.
 pub(crate) fn canvases(bytes: &[u8]) -> Vec<NodeId> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	batch
@@ -373,7 +338,6 @@ pub(crate) fn canvases(bytes: &[u8]) -> Vec<NodeId> {
 		.collect()
 }
 
-/// The drag that `bytes` declares, as text.
 fn drag(bytes: &[u8]) -> String {
 	let (_, props) = support::with_role(bytes, Role::Slider);
 	let drag = props.iter().find(|prop| matches!(prop, Prop::Drag(_)));

@@ -285,14 +285,12 @@ impl KeylineList {
 	}
 }
 
-/// The size of a keyline to place, and whether it is an anchor.
 #[derive(Clone, Copy, Debug)]
 struct Size {
 	size: f32,
 	anchor: bool,
 }
 
-/// Where the focal keylines of a carousel go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Alignment {
 	Start,
@@ -440,19 +438,14 @@ fn focal_range(sizes: &[Size]) -> (usize, usize, f32) {
 	(first, last, focal)
 }
 
-/// Whether an item `size` long whose center is at `offset` reaches across the start of the
-/// carousel.
 fn cut_off_at_start(size: f32, offset: f32) -> bool {
 	offset - size / 2. < 0. && offset + size / 2. > 0.
 }
 
-/// Whether an item `size` long whose center is at `offset` reaches across the end of a carousel
-/// `carousel` long.
 fn cut_off_at_end(size: f32, offset: f32, carousel: f32) -> bool {
 	offset - size / 2. < carousel && offset + size / 2. > carousel
 }
 
-/// The sizes an arrangement aims for, and the sizes a small item can take.
 #[derive(Clone, Debug)]
 struct Targets {
 	small: f32,
@@ -461,7 +454,6 @@ struct Targets {
 	large: f32,
 }
 
-/// How many large, medium and small items fill a carousel, and how long each is.
 #[derive(Clone, Copy, Debug)]
 struct Arrangement {
 	/// How near the top of the order of counts tried this one is, from 1.
@@ -567,7 +559,6 @@ impl Arrangement {
 		}
 	}
 
-	/// How far the large items are from `target`, weighed by the priority.
 	fn cost(&self, target: f32) -> f32 {
 		if self.valid() {
 			(target - self.large).abs() * float(self.priority)
@@ -592,7 +583,6 @@ impl Arrangement {
 		self.large
 	}
 
-	/// `count` sizes that `size` gives, none of them anchors.
 	fn sizes(&self, count: usize, size: fn(&Self) -> f32) -> impl Iterator<Item = Size> {
 		let size = size(self);
 		(0..count).map(move |_| Size {

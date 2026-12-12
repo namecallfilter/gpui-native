@@ -25,8 +25,6 @@ const ZERO: Point<f32> = point(0., 0.);
 const EPSILON: f32 = 0.01;
 const UNROUNDED: CornerRounding = CornerRounding::UNROUNDED;
 
-/// Asserts that `point` is `radius1` from `center`, or `radius2`, such as the outer or the inner
-/// radius of a star.
 fn assert_point_on_radii(point: Point<f32>, radius1: f32, radius2: f32, center: Point<f32>) {
 	let dist = (point - center).distance();
 	assert!(
@@ -40,8 +38,6 @@ fn assert_cubic_on_radii(cubic: &Cubic, radius1: f32, radius2: f32, center: Poin
 	assert_point_on_radii(cubic.anchor1, radius1, radius2, center);
 }
 
-/// Asserts that points along `cubic` are `radius` from `center`, to within a leniency for a
-/// curve that only approximates a circle.
 fn assert_circular_cubic(cubic: &Cubic, radius: f32, center: Point<f32>) {
 	let mut t = 0_f32;
 	while t <= 1. {

@@ -20,14 +20,11 @@ use gpui_native_wire::{Batch, DefiniteLength, FrameId, Length, Op, Prop, PropCha
 
 use crate::support::{self, Icons};
 
-/// The width of the row's parent, in dp.
 const WIDTH: f32 = 360.;
 
 const PRIMARY: Rgba = Rgba(0x6750_a4ff);
 const ON_SURFACE: Rgba = Rgba(0x1d1b_20ff);
 
-/// A window that shows the rows that `build` makes in a parent 360 dp wide, and the batches it has
-/// sent the host.
 struct Shown {
 	app: TestApp,
 	batches: Vec<Vec<u8>>,
@@ -50,13 +47,10 @@ impl Shown {
 		Self { app, batches }
 	}
 
-	/// Takes what the window has sent the host since.
 	fn take(&mut self) {
 		self.batches.extend(self.app.take_batches());
 	}
 
-	/// The props that the batches set each node, the last of each kind, without those that a later
-	/// batch resets.
 	fn props(&self) -> Vec<(NodeId, Vec<Prop<'_>>)> {
 		let mut nodes: BTreeMap<NodeId, Vec<Prop<'_>>> = BTreeMap::new();
 		for bytes in &self.batches {
@@ -81,7 +75,6 @@ impl Shown {
 		nodes.into_iter().collect()
 	}
 
-	/// The props of the nodes that have `prop`, in the order the nodes were made.
 	fn with(&self, prop: &Prop<'_>) -> Vec<(NodeId, Vec<Prop<'_>>)> {
 		self.props()
 			.into_iter()
@@ -89,13 +82,11 @@ impl Shown {
 			.collect()
 	}
 
-	/// The tabs, in the row's order.
 	fn tabs(&self) -> Vec<NodeId> {
 		let tab = Prop::AccessibilityRole(Some(Role::Tab));
 		self.with(&tab).into_iter().map(|(node, _)| node).collect()
 	}
 
-	/// The nodes that the batches last put in `node`, in order.
 	fn children(&self, node: NodeId) -> Vec<NodeId> {
 		let ops = self.batches.iter().flat_map(|bytes| {
 			Batch::parse(bytes)
@@ -107,22 +98,17 @@ impl Shown {
 			.expect("the batches put children in the node")
 	}
 
-	/// The nodes that ask the host for their layout, in the order they were made: a scrollable
-	/// row's box that scrolls, then each tab.
 	fn reporting(&self) -> Vec<NodeId> {
 		let reporting = self.with(&Prop::ReportsLayout(true));
 		reporting.into_iter().map(|(node, _)| node).collect()
 	}
 
-	/// Has the host lay out `node` `width` dp wide.
 	fn lay_out(&mut self, node: NodeId, width: f32) {
 		let frame = bounds(point(px(0.), px(0.)), size(px(width), px(48.)));
 		self.app.laid_out(node, frame);
 		self.take();
 	}
 
-	/// Has the host lay out a scrollable row `viewport` dp wide, with tabs as wide as `tabs` says.
-	/// Returns the box that scrolls.
 	fn lay_out_scrollable(&mut self, viewport: f32, tabs: &[f32]) -> NodeId {
 		let reporting = self.reporting();
 		let (&scroller, rest) = reporting
@@ -136,7 +122,6 @@ impl Shown {
 		scroller
 	}
 
-	/// Where the batches ask the host to glide a node, as the node and how far it scrolls.
 	fn glides(&self) -> Vec<(NodeId, f32)> {
 		let ops = self.batches.iter().flat_map(|bytes| {
 			Batch::parse(bytes)
@@ -159,14 +144,10 @@ impl Shown {
 		.collect()
 	}
 
-	/// The frame of each node under the window's root, in the order the nodes were made, as
-	/// `[x, y, width, height]` in the node it is in, where every text is `text` dp wide and tall.
 	fn frames(&self, text: (f32, f32)) -> Vec<[f32; 4]> {
 		self.laid_out(text).0
 	}
 
-	/// The frames that [`frames`](Self::frames) gives, and the props that take their lengths from
-	/// frames, at those lengths, by node.
 	fn laid_out(&self, text: (f32, f32)) -> (Vec<[f32; 4]>, Vec<(NodeId, Prop<'static>)>) {
 		let mut tree = LayoutTree::new(1.);
 		for bytes in &self.batches {
@@ -192,7 +173,6 @@ impl Shown {
 		(frames, lengths)
 	}
 
-	/// The frame that the props of `node` take their lengths from.
 	fn followed(&self, node: NodeId) -> FrameId {
 		let props = self.props();
 		let (_, props) = props
@@ -208,7 +188,6 @@ impl Shown {
 			.frame
 	}
 
-	/// The nodes that track `frame`.
 	fn tracking(&self, frame: FrameId) -> Vec<NodeId> {
 		self.with(&Prop::TrackedFrame(Some(frame)))
 			.into_iter()
@@ -217,7 +196,6 @@ impl Shown {
 	}
 }
 
-/// Tabs labelled `labels`, which do nothing when clicked.
 fn tabs(labels: &'static [&'static str]) -> impl Iterator<Item = Tab> {
 	labels
 		.iter()
@@ -359,7 +337,6 @@ fn a_primary_row_s_indicator_is_as_wide_as_the_selected_tab_s_content_from_the_f
 	);
 }
 
-/// The transitions that `props` set, as text.
 fn transitions(props: &[Prop<'_>]) -> String {
 	let mut transitions = props.iter().filter_map(|prop| match prop {
 		Prop::Transitions(transitions) => Some(format!("{transitions:?}")),
@@ -368,7 +345,6 @@ fn transitions(props: &[Prop<'_>]) -> String {
 	transitions.next().expect("the node has transitions")
 }
 
-/// The text of transitions of `props`, each with the theme's default spatial motion.
 fn spring(props: &[&str]) -> String {
 	let each: Vec<String> = props
 		.iter()

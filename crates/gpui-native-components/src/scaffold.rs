@@ -25,7 +25,6 @@ use gpui::{AnyElement, App, ReadGlobal, StyleRefinement, Window, div, px};
 use crate::navigation_suite::{NavigationSuite, Shown};
 use crate::{SnackbarHost, Theme, TopAppBar};
 
-/// How far the floating action button is from the sides and the bottom of the content, in dp.
 const FAB_SPACING: f32 = 16.;
 
 /// Where a [`Scaffold`] puts its floating action button across the bottom of its content.
@@ -77,7 +76,6 @@ pub struct Scaffold {
 	style: StyleRefinement,
 }
 
-/// What a [`Scaffold`] has at the bottom of the window, or at the left for a rail.
 enum Bottom {
 	Bar(Box<AnyElement>),
 	Navigation(NavigationSuite),
