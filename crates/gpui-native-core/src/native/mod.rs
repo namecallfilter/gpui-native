@@ -4,7 +4,7 @@
 //!   calls to Kotlin, [`AppMethod`] callbacks from Kotlin, [`NativeView`] embeds, and `TestApp`
 //!   (with `test-support`).
 //! - **Elements & styling:** [`text_input`], [`overlay`], [`InlineImage`], [`InlineElement`],
-//!   [`ClippedElement`], [`StyledExt`] (blur, transforms, radial gradients, scrollbar colors),
+//!   [`ClippedElement`], [`StyledExt`] (blur, transforms, scrollbar colors), [`radial_gradient`],
 //!   [`AccessibleElement`], [`RippleElement`], [`TouchTargetElement`], [`FrameElement`] /
 //!   [`FrameHandle`], [`MeasuredElement`], and [`SafeAreaElement`] / [`KeyboardAvoidingElement`].
 //! - **Motion & gestures:** [`DrivenValue`], [`DrivenElement`], [`driven_canvas`] /
