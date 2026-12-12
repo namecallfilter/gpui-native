@@ -9,7 +9,6 @@ use gpui::prelude::*;
 use gpui::{Entity, ReadGlobal, Window, WindowAppearance, WindowOptions, div, px, size};
 use gpui_native_components::{ColorScheme, Colors, Theme};
 
-/// Keeps the scheme that the theme gave it when it last rendered.
 struct Surface {
 	scheme: Option<Rc<ColorScheme>>,
 }
@@ -23,7 +22,6 @@ impl Render for Surface {
 	}
 }
 
-/// Opens a window of a [`Surface`], with `theme` the app's theme.
 fn open(app: &mut TestApp, theme: Theme) -> Entity<Surface> {
 	app.update(|cx| {
 		Theme::set(theme, cx);
@@ -53,7 +51,6 @@ fn environment(appearance: WindowAppearance, palette: Option<&SystemPalette>) ->
 	}
 }
 
-/// A palette whose colors are all different, from `rgb` on.
 fn palette(rgb: u32) -> SystemPalette {
 	let tonal = |offset: u32| TonalPalette {
 		shades: array::from_fn(|shade| {

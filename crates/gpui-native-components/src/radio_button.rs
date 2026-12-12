@@ -30,22 +30,11 @@ use gpui::{
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, drawn_box, interactive_box};
 use crate::{Theme, state};
 
-/// The size of the circle that a pressed radio button shows its ripple in, in dp.
 const STATE_LAYER_SIZE: f32 = 40.;
-
-/// The width and height of a radio button's ring, in dp.
 const ICON_SIZE: f32 = 20.;
-
-/// The space around the ring of a radio button that is only drawn, in dp.
 const RADIO_BUTTON_PADDING: f32 = 2.;
-
-/// The size of a selected radio button's dot, in dp, which is drawn a stroke's width smaller.
 const DOT_SIZE: f32 = 12.;
-
-/// The width of a radio button's ring, in dp.
 const STROKE_WIDTH: f32 = 2.;
-
-/// The opacity of a disabled radio button.
 const DISABLED_OPACITY: f32 = 0.38;
 
 /// [Material Design radio button](https://m3.material.io/components/radio-button/overview).

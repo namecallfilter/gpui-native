@@ -19,26 +19,18 @@ use gpui_native_wire::{
 
 use crate::support::{self, ADD, Icons, Stops, animations, frames, shown_at, spring};
 
-/// The theme's default spatial motion.
 const DEFAULT_SPATIAL: Timing = spring(380., 0.8);
 
-/// The theme's fast spatial motion.
 const FAST_SPATIAL: Timing = spring(800., 0.6);
 
-/// The theme's default effects motion.
 const DEFAULT_EFFECTS: Timing = spring(1600., 1.);
 
-/// The theme's fast effects motion.
 const FAST_EFFECTS: Timing = spring(3800., 1.);
 
-/// How wide the host lays out an extended FAB's text in the tests that expand and collapse one, in
-/// dp.
 const TEXT: f32 = 50.;
 
-/// What makes an extended FAB of a size, as `ExtendedFloatingActionButton::new` does.
 type Make = fn(ElementId, SharedString, Svg) -> ExtendedFloatingActionButton;
 
-/// The node of the one FAB in `nodes`, which is its container, and the props it is set.
 fn container<'nodes, 'bytes>(
 	nodes: &'nodes HashMap<NodeId, Vec<Prop<'bytes>>>,
 ) -> (NodeId, &'nodes [Prop<'bytes>]) {
@@ -50,7 +42,6 @@ fn container<'nodes, 'bytes>(
 	(*node, props)
 }
 
-/// The batch that opening a window that shows what `build` returns submits, with the icon in it.
 fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
 	let mut app = TestApp::with_assets(Icons);
 	support::open(&mut app, move || build().into_any_element());
@@ -98,7 +89,6 @@ fn a_fab_is_drawn_with_compose_s_tokens_6_dp_up_and_does_not_change_while_presse
 	);
 }
 
-/// The corner radius of the container of `fab`.
 fn corners(fab: fn() -> FloatingActionButton) -> f32 {
 	let bytes = shown(fab);
 	let nodes = support::props(&bytes);
@@ -178,7 +168,6 @@ fn a_click_on_a_fab_runs_its_handler() {
 
 #[test]
 fn an_extended_fab_is_drawn_with_compose_s_tokens_6_dp_up_in_the_type_style_of_its_size() {
-	// The props of the container and of the text.
 	let container = |build: fn() -> ExtendedFloatingActionButton| {
 		let bytes = shown(build);
 		let nodes = support::props(&bytes);
@@ -337,11 +326,8 @@ fn a_click_on_an_extended_fab_runs_its_handler() {
 	assert_eq!(clicks.get(), 1);
 }
 
-/// An animation that a batch starts: the value, its token, its target and its timing.
 type Animation = (ValueId, u32, f32, Timing);
 
-/// A window that shows an extended FAB, which the test collapses and expands, and the batches it
-/// has sent the host.
 struct Toggled {
 	app: TestApp,
 	batches: Vec<Vec<u8>>,
@@ -349,7 +335,6 @@ struct Toggled {
 }
 
 impl Toggled {
-	/// Shows the extended FAB that `make` makes, `expanded` or not.
 	fn new(make: Make, expanded: bool) -> Self {
 		let mut app = TestApp::with_assets(Icons);
 		let shared = Rc::new(Cell::new(expanded));
@@ -369,16 +354,12 @@ impl Toggled {
 		}
 	}
 
-	/// Shows what [`new`](Self::new) does, once the host has told the app that it lays the text
-	/// out `TEXT` dp wide.
 	fn laid_out(make: Make, expanded: bool) -> Self {
 		let mut toggled = Self::new(make, expanded);
 		toggled.report();
 		toggled
 	}
 
-	/// Has the host tell the app that it lays the text out `TEXT` dp wide, and returns the
-	/// animations that starts.
 	fn report(&mut self) -> Vec<Animation> {
 		let (_, text) = self.nodes();
 		let frame = bounds(point(px(0.), px(0.)), size(px(TEXT), px(20.)));
@@ -386,21 +367,18 @@ impl Toggled {
 		self.take()
 	}
 
-	/// Shows the extended FAB `expanded` or not, and returns the animations that starts.
 	fn set_expanded(&mut self, expanded: bool) -> Vec<Animation> {
 		self.expanded.set(expanded);
 		self.app.update(App::refresh_windows);
 		self.take()
 	}
 
-	/// Has the host tell the app that `animation` got where it moves its value.
 	fn settle(&mut self, (value, token, target, _): Animation) {
 		self.app
 			.value_settled(value, token, Settled::Completed(target));
 		self.take();
 	}
 
-	/// Keeps the batches sent since the last call, and returns the animations they start.
 	fn take(&mut self) -> Vec<Animation> {
 		let batches = self.app.take_batches();
 		let started = batches.iter().flat_map(|bytes| animations(bytes)).collect();
@@ -408,7 +386,6 @@ impl Toggled {
 		started
 	}
 
-	/// The nodes of the row and of the text.
 	fn nodes(&self) -> (NodeId, NodeId) {
 		let nodes = support::props(&self.batches[0]);
 		let row = nodes
@@ -424,7 +401,6 @@ impl Toggled {
 		(row, text)
 	}
 
-	/// The value and the stops of each prop that is bound now, by node and prop.
 	fn bound(&self) -> HashMap<(NodeId, PropId), (ValueId, Stops<'_>)> {
 		let mut bound = HashMap::new();
 		for bytes in &self.batches {
@@ -457,8 +433,6 @@ impl Toggled {
 		bound
 	}
 
-	/// The frames of the box, the container, its row, the icon and the text, with each bound prop at
-	/// what its value gives at `at`.
 	fn frames(&self, at: f32) -> Vec<[f32; 4]> {
 		let batches: Vec<&[u8]> = self.batches.iter().map(Vec::as_slice).collect();
 		let shown = self
@@ -469,11 +443,8 @@ impl Toggled {
 	}
 }
 
-/// The frames of the box, the container, its row, the icon and the text's room of an extended FAB,
-/// each in the one it is in.
 type Frames = [[f32; 4]; 5];
 
-/// The frames of a collapsed extended FAB of each size at rest, with a text 50 dp wide.
 const COLLAPSED: [(Make, Frames); 4] = [
 	(ExtendedFloatingActionButton::new, [
 		[0., 0., 56., 56.],
@@ -505,7 +476,6 @@ const COLLAPSED: [(Make, Frames); 4] = [
 	]),
 ];
 
-/// The frames of an expanded extended FAB of each size at rest, with a text 50 dp wide.
 const EXPANDED: [Frames; 4] = [
 	[
 		[0., 0., 122., 56.],

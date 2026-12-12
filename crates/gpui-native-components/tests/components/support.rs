@@ -13,7 +13,6 @@ use gpui_native_wire::{
 	Timing, TimingKind, ValueId,
 };
 
-/// Renders what `build` returns, in a root that is laid out as an app's would be.
 struct Screen {
 	build: Box<dyn Fn() -> AnyElement>,
 }
@@ -24,8 +23,6 @@ impl Render for Screen {
 	}
 }
 
-/// Opens a window that shows what `build` returns, with Material's baseline light and dark schemes
-/// the theme's colors.
 pub fn open(app: &mut TestApp, build: impl Fn() -> AnyElement + 'static) {
 	app.update(|cx| {
 		let colors = Colors::custom(ColorScheme::light(), ColorScheme::dark());
@@ -45,14 +42,12 @@ pub fn open(app: &mut TestApp, build: impl Fn() -> AnyElement + 'static) {
 	});
 }
 
-/// What `build` returns sends the host when it is first shown.
 pub fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
 	let mut app = TestApp::new();
 	open(&mut app, move || build().into_any_element());
 	batch(&mut app)
 }
 
-/// The one node in `bytes` that accessibility services are told is a `role`, and its props.
 pub fn with_role(bytes: &[u8], role: Role) -> (NodeId, Vec<Prop<'_>>) {
 	let mut nodes = props(bytes)
 		.into_iter()
@@ -64,7 +59,6 @@ pub fn with_role(bytes: &[u8], role: Role) -> (NodeId, Vec<Prop<'_>>) {
 	node
 }
 
-/// The ops of the batches submitted since the last call, as text.
 pub fn ops(app: &mut TestApp) -> Vec<String> {
 	let ops = |bytes: &Vec<u8>| -> Vec<String> {
 		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
@@ -73,7 +67,6 @@ pub fn ops(app: &mut TestApp) -> Vec<String> {
 	app.take_batches().iter().flat_map(ops).collect()
 }
 
-/// The props that `bytes` sets each node, by node.
 pub fn props(bytes: &[u8]) -> HashMap<NodeId, Vec<Prop<'_>>> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let mut nodes = HashMap::new();
@@ -89,7 +82,6 @@ pub fn props(bytes: &[u8]) -> HashMap<NodeId, Vec<Prop<'_>>> {
 	nodes
 }
 
-/// The nodes that `ops` last put in each node, in order, by node.
 pub fn children<'a>(ops: impl IntoIterator<Item = Op<'a>>) -> HashMap<NodeId, Vec<NodeId>> {
 	let mut nodes = HashMap::new();
 	for op in ops {
@@ -121,7 +113,6 @@ pub fn sent<E: IntoElement>(
 	(added, batch(&mut app))
 }
 
-/// The props of the one node in `bytes` that is a progress indicator.
 pub fn indicator(bytes: &[u8]) -> Vec<Prop<'_>> {
 	let mut indicators = props(bytes)
 		.into_values()
@@ -134,7 +125,6 @@ pub fn indicator(bytes: &[u8]) -> Vec<Prop<'_>> {
 	props
 }
 
-/// Asserts that `props` size a node `width` and `height` dp.
 pub fn assert_sized(props: &[Prop<'_>], width: f32, height: f32) {
 	for prop in [
 		Prop::Width(Length::Dp(width)),
@@ -144,7 +134,6 @@ pub fn assert_sized(props: &[Prop<'_>], width: f32, height: f32) {
 	}
 }
 
-/// The props that `bytes` binds to values, by node.
 pub fn bindings(bytes: &[u8]) -> Vec<(NodeId, Binding<'_>)> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let mut bindings = Vec::new();
@@ -159,7 +148,6 @@ pub fn bindings(bytes: &[u8]) -> Vec<(NodeId, Binding<'_>)> {
 	bindings
 }
 
-/// A spring that the theme's motion moves with.
 pub const fn spring(stiffness: f32, damping_ratio: f32) -> Timing {
 	Timing {
 		kind: TimingKind::Spring,
@@ -173,7 +161,6 @@ pub const fn spring(stiffness: f32, damping_ratio: f32) -> Timing {
 	}
 }
 
-/// The animations that `bytes` starts: the value, its token, its target and its timing.
 pub fn animations(bytes: &[u8]) -> Vec<(ValueId, u32, f32, Timing)> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let animations = batch.ops().filter_map(|op| match op {
@@ -188,22 +175,16 @@ pub fn animations(bytes: &[u8]) -> Vec<(ValueId, u32, f32, Timing)> {
 	animations.collect()
 }
 
-/// The one batch submitted since the last call.
 pub fn batch(app: &mut TestApp) -> Vec<u8> {
 	let mut batches = app.take_batches();
 	assert_eq!(batches.len(), 1, "expected one batch");
 	batches.remove(0)
 }
 
-/// The frames of the box that each component takes up, of what it draws and of what is in that,
-/// in that order, where every text is `text_width` dp wide and 20 dp tall, on a screen 400 dp wide
-/// and 800 dp tall.
 pub fn frames(bytes: &[u8], text_width: f32) -> Vec<[f32; 4]> {
 	frames_shown(&[bytes], text_width, [])
 }
 
-/// The frames that [`frames`] gives of what `batches` show, sent in that order, with each of
-/// `shown` set on its node, as a value that the node binds it to gives it.
 pub fn frames_shown<'a>(
 	batches: &[&[u8]], text_width: f32, shown: impl IntoIterator<Item = (NodeId, Prop<'a>)>,
 ) -> Vec<[f32; 4]> {
@@ -211,7 +192,6 @@ pub fn frames_shown<'a>(
 	frames.into_iter().map(|(_, frame)| frame).collect()
 }
 
-/// The frames that [`frames_shown`] gives, by node.
 pub fn node_frames<'a>(
 	batches: &[&[u8]], text_width: f32, shown: impl IntoIterator<Item = (NodeId, Prop<'a>)>,
 ) -> HashMap<NodeId, [f32; 4]> {
@@ -220,7 +200,6 @@ pub fn node_frames<'a>(
 		.collect()
 }
 
-/// A screen 400 dp wide and 800 dp tall.
 fn screen() -> Environment {
 	Environment {
 		viewport_size: size(px(400.), px(800.)),
@@ -228,15 +207,11 @@ fn screen() -> Environment {
 	}
 }
 
-/// The frames that [`frames`] gives, on a screen of the size of `environment`'s viewport, whose
-/// edges its safe area covers.
 pub fn frames_in(bytes: &[u8], text_width: f32, environment: &Environment) -> Vec<[f32; 4]> {
 	let frames = laid_out(&[bytes], text_width, environment, []);
 	frames.into_iter().map(|(_, frame)| frame).collect()
 }
 
-/// The frames that [`frames_shown`] gives, with the node of each, on a screen of the size of
-/// `environment`'s viewport, whose edges its safe area covers.
 fn laid_out<'a>(
 	batches: &[&[u8]], text_width: f32, environment: &Environment,
 	shown: impl IntoIterator<Item = (NodeId, Prop<'a>)>,
@@ -325,8 +300,6 @@ pub fn window_frames(
 		.collect()
 }
 
-/// The props of each node that `batches`, sent in that order, leave in the tree, the last set of
-/// each kind.
 pub fn live_props(batches: &[Vec<u8>]) -> HashMap<NodeId, Vec<Prop<'_>>> {
 	let mut nodes: HashMap<NodeId, Vec<Prop<'_>>> = HashMap::new();
 	for bytes in batches {
@@ -359,7 +332,6 @@ pub fn live_props(batches: &[Vec<u8>]) -> HashMap<NodeId, Vec<Prop<'_>>> {
 	nodes
 }
 
-/// The nodes that `batches` leave in the tree with `prop`, in the order they were made.
 pub fn live_with(batches: &[Vec<u8>], prop: &Prop<'_>) -> Vec<NodeId> {
 	let mut nodes: Vec<NodeId> = live_props(batches)
 		.into_iter()
@@ -370,7 +342,6 @@ pub fn live_with(batches: &[Vec<u8>], prop: &Prop<'_>) -> Vec<NodeId> {
 	nodes
 }
 
-/// The one node that `batches` leave in the tree tagged `tag` for tests.
 pub fn tagged(batches: &[Vec<u8>], tag: &str) -> NodeId {
 	let nodes = live_with(batches, &Prop::TestTag(tag));
 	let [node] = nodes[..] else {
@@ -419,8 +390,6 @@ pub fn lay_out(
 	shown
 }
 
-/// The value and the stops of each prop that `batches`, sent in that order, have bound, by node and
-/// prop.
 pub fn bound(batches: &[Vec<u8>]) -> HashMap<(NodeId, PropId), (ValueId, Stops<'_>)> {
 	let mut bound = HashMap::new();
 	for bytes in batches {
@@ -453,10 +422,8 @@ pub fn bound(batches: &[Vec<u8>]) -> HashMap<(NodeId, PropId), (ValueId, Stops<'
 	bound
 }
 
-/// An icon 24 dp square with nothing in it.
 pub const ADD: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"/>"#;
 
-/// An app's assets, which are one icon.
 pub struct Icons;
 
 impl AssetSource for Icons {
@@ -469,7 +436,6 @@ impl AssetSource for Icons {
 	}
 }
 
-/// What a bound prop is at each number of its value.
 pub type Stops<'bytes> = Vec<(f32, Prop<'bytes>)>;
 
 /// What a host shows of a prop bound through `stops` while its value is at `at`: linear between

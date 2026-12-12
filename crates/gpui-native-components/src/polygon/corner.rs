@@ -172,7 +172,6 @@ impl RoundedCorner {
 		]
 	}
 
-	/// The smoothing that the corner can have when it can reach `allowed_cut` along a side.
 	fn actual_smoothing(&self, allowed_cut: f32) -> f32 {
 		if allowed_cut > self.expected_cut() {
 			self.smoothing
@@ -185,7 +184,6 @@ impl RoundedCorner {
 	}
 }
 
-/// The circle that a rounded corner's arc is part of.
 struct Circle {
 	center: Point<f32>,
 	radius: f32,

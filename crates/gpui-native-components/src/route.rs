@@ -79,7 +79,6 @@ struct Link<R> {
 	route: RouteOf<R>,
 }
 
-/// Makes the route of a link that matches a pattern, if the link names one.
 type RouteOf<R> = Box<dyn Fn(&LinkParams<'_>) -> Option<R>>;
 
 impl<R> fmt::Debug for Links<R> {
@@ -163,7 +162,6 @@ impl<'a> LinkParams<'a> {
 	}
 }
 
-/// The parts of a URL that a link is matched by.
 #[derive(Debug)]
 struct Url<'a> {
 	scheme: &'a str,

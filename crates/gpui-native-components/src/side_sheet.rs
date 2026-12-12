@@ -32,8 +32,6 @@ const SHEET: Anchor = Anchor {
 	width: 256.,
 };
 
-/// How far a modal side sheet is raised, in dp: `m3_comp_sheet_side_docked_modal_container_elevation`,
-/// `m3_sys_elevation_level1`.
 const MODAL_ELEVATION: f32 = 1.;
 
 /// [Material Design side sheet](https://m3.material.io/components/side-sheets/overview).

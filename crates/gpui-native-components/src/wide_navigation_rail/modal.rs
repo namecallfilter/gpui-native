@@ -36,8 +36,6 @@ use crate::expansion::Expansion;
 use crate::side_back::{BackDistances, BackScale, Edge};
 use crate::{DismissRequest, Theme};
 
-/// How fast a finger flings a rail that hides on collapse on to where it is going, in dp a second:
-/// `AnchoredDraggableMinFlingVelocity`.
 const VELOCITY_THRESHOLD: f32 = 125.;
 
 /// How much a back gesture scales an expanded rail: 24 dp wider or narrower,
@@ -340,22 +338,13 @@ fn backed(
 		})
 }
 
-/// What a modal rail keeps between renders.
 struct Modal {
-	/// How far the rail has moved: in its layer from collapsed to expanded, or into the window
-	/// from off its left edge for a rail that hides on collapse.
 	expansion: Entity<Expansion>,
-	/// How far a back gesture has moved the rail.
 	back: Entity<DrivenValue>,
-	/// The size that the host last laid out the rail in its layer at while it was not collapsing,
-	/// if it has: where the rail rests expanded, or is on its way there.
+	/// Size laid out in the modal layer while not collapsing, for predictive back scaling.
 	size: Option<Size<Pixels>>,
-	/// Whether the app last rendered the rail expanded.
 	expanded: bool,
-	/// Whether a back gesture that asked the app to collapse the rail has done since the last
-	/// render.
 	backed: bool,
-	/// The app's listener of the requests to collapse the rail, as it last rendered it.
 	on_collapse_request: DismissHandler,
 	_moves: Subscription,
 	_drags: Subscription,

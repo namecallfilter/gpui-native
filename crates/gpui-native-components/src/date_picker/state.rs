@@ -29,11 +29,7 @@ use gpui::{
 use super::CalendarDate;
 use super::format::{InputFormat, digit_value, fill, format_date, localized_number};
 
-/// The years that a date picker shows unless its state says otherwise: Compose's
-/// `DatePickerDefaults.YearRange`.
 const YEAR_RANGE: RangeInclusive<i32> = 1900..=2100;
-
-/// How many years a row of the calendar's years has: Compose's `YearsInRow`.
 pub(super) const YEARS_IN_ROW: i32 = 3;
 
 /// Whether a date picker shows a calendar to pick a date from or a field to type one in.
@@ -213,12 +209,10 @@ impl DatePickerState {
 		cx.notify();
 	}
 
-	/// The months of the date picker's years, one to a page.
 	pub(super) fn months(&self) -> &ListState {
 		&self.months
 	}
 
-	/// How many months the date picker's years have.
 	pub(super) fn month_count(&self) -> usize {
 		month_index(*self.years.end(), 12, &self.years) + 1
 	}
@@ -245,22 +239,18 @@ impl DatePickerState {
 		self.set_displayed_month(self.displayed_month.plus_months(months), cx);
 	}
 
-	/// The years of the date picker.
 	pub(super) fn years(&self) -> &RangeInclusive<i32> {
 		&self.years
 	}
 
-	/// Whether the user can select `date`.
 	pub(super) fn is_selectable(&self, date: CalendarDate) -> bool {
 		(self.selectable)(date)
 	}
 
-	/// Whether the calendar shows the years in place of a month.
 	pub(super) fn year_picker_visible(&self) -> bool {
 		self.year_picker_visible
 	}
 
-	/// The years, which the calendar shows in place of a month.
 	pub(super) fn years_list(&self) -> &ListState {
 		&self.years_list
 	}
@@ -288,7 +278,6 @@ impl DatePickerState {
 		cx.notify();
 	}
 
-	/// The field that a date is typed in.
 	pub(super) fn input(&self) -> &Entity<TextInputState> {
 		&self.input
 	}
@@ -350,7 +339,6 @@ impl DatePickerState {
 		self.input.update(cx, |input, cx| input.set_text(text, cx));
 	}
 
-	/// Shows the month that `date` is in.
 	fn show_month(&mut self, date: CalendarDate) {
 		self.displayed_month = date.first_of_month();
 		self.months.scroll_to(ListOffset {
@@ -378,7 +366,6 @@ impl DatePickerState {
 	}
 }
 
-/// The digits of `date` as the user types them in the locale of `window`.
 fn input_digits(date: CalendarDate, window: &Window) -> String {
 	InputFormat::new(&window.host_calendar().short_date_pattern).digits(date)
 }

@@ -28,25 +28,12 @@ use gpui::{
 use crate::interactive::{ChangeHandler, MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::{ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
 
-/// The least height of a list item of one, two and three lines, in dp.
 const LINE_HEIGHTS: [f32; 3] = [56., 72., 88.];
-
-/// The space between a list item's container and its content at the start, in dp.
 const LEADING_SPACE: f32 = 16.;
-
-/// The space between a list item's container and its content at the end, in dp.
 const TRAILING_SPACE: f32 = 16.;
-
-/// The space between a list item's container and its content at the top, in dp.
 const TOP_SPACE: f32 = 10.;
-
-/// The space between a list item's container and its content at the bottom, in dp.
 const BOTTOM_SPACE: f32 = 10.;
-
-/// The space between a list item's leading or trailing content and its main content, in dp.
 const BETWEEN_SPACE: f32 = 12.;
-
-/// The opacity of a disabled list item's content.
 const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 
 /// [Material Design standard list item](https://m3.material.io/components/lists/overview).
@@ -107,7 +94,6 @@ impl fmt::Debug for ListItem {
 	}
 }
 
-/// What kind of list item a [`ListItem`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
 	Standard,
@@ -297,7 +283,6 @@ impl RenderOnce for ListItem {
 }
 
 impl Kind {
-	/// Whether a list item of this kind is selected, or checked.
 	fn selected(self) -> bool {
 		match self {
 			Self::Standard => false,
@@ -329,17 +314,13 @@ fn listener(
 	)
 }
 
-/// The colors of a list item.
 struct Colors {
 	container: Hsla,
-	/// The color of the main content.
 	headline: Hsla,
-	/// The color of the leading and trailing content, the overline and the supporting content.
 	supporting: Hsla,
 }
 
 impl Colors {
-	/// The colors of a list item of `kind` in `scheme`, disabled or not.
 	fn of(scheme: &ColorScheme, kind: Kind, disabled: bool) -> Self {
 		match (kind.selected(), disabled) {
 			(_, true) => {

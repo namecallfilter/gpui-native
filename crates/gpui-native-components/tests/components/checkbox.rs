@@ -22,12 +22,10 @@ const ON_SURFACE_VARIANT: Rgba = Rgba(0x4945_4fff);
 const DISABLED: Rgba = Rgba(0x1d1b_2061);
 const TRANSPARENT: Rgba = Rgba(0);
 
-/// A checkbox labelled "Agree" that the app listens to, checked if `checked` is.
 fn listened(checked: bool) -> Checkbox {
 	Checkbox::new("agree", "Agree", checked).on_change(|_, _, _| {})
 }
 
-/// The commands of the one canvas in `bytes`.
 fn drawing(bytes: &[u8]) -> Vec<Command<'_>> {
 	let nodes = support::props(bytes);
 	let mut lists = nodes.values().flatten().filter_map(|prop| match prop {
@@ -39,8 +37,6 @@ fn drawing(bytes: &[u8]) -> Vec<Command<'_>> {
 	list.commands().collect()
 }
 
-/// The colors of the box, of its outline and of its check that `checkbox` is drawn in, and how much
-/// of the check is drawn.
 fn drawn(checkbox: fn() -> Checkbox) -> (Rgba, Rgba, Rgba, f32) {
 	let bytes = shown(checkbox);
 	let commands = drawing(&bytes);

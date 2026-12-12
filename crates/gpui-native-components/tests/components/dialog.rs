@@ -13,7 +13,6 @@ use gpui_native_wire::{DefiniteLength, Length, Overflow, Prop, Rgba, Sides};
 
 use crate::support::{self, Icons, frames_in};
 
-/// A window `width` dp wide and 800 dp tall, with nothing over it.
 fn window(width: f32) -> Environment {
 	Environment {
 		viewport_size: size(px(width), px(800.)),
@@ -21,7 +20,6 @@ fn window(width: f32) -> Environment {
 	}
 }
 
-/// What `build` returns sends the host when it is first shown in a window of `environment`.
 fn shown_in(environment: &Environment, build: impl Fn() -> AnyElement + 'static) -> Vec<u8> {
 	let mut app = TestApp::with_assets(Icons);
 	app.environment_changed(environment.clone());
@@ -29,13 +27,10 @@ fn shown_in(environment: &Environment, build: impl Fn() -> AnyElement + 'static)
 	support::batch(&mut app)
 }
 
-/// The frames of what `build` returns, shown in a window of `environment`, where every text is
-/// 50 dp wide.
 fn frames(environment: &Environment, build: impl Fn() -> AnyElement + 'static) -> Vec<[f32; 4]> {
 	frames_in(&shown_in(environment, build), 50., environment)
 }
 
-/// The node that `props` sets the prop `prop` of, of the nodes in `bytes`, and all it sets.
 fn node_with<'bytes>(bytes: &'bytes [u8], prop: &Prop<'_>) -> (NodeId, Vec<Prop<'bytes>>) {
 	let mut nodes = support::props(bytes)
 		.into_iter()
@@ -47,14 +42,12 @@ fn node_with<'bytes>(bytes: &'bytes [u8], prop: &Prop<'_>) -> (NodeId, Vec<Prop<
 	node
 }
 
-/// Asserts that `props` holds each of `wanted`.
 fn assert_has(props: &[Prop<'_>], wanted: &[Prop<'_>]) {
 	for prop in wanted {
 		assert!(props.contains(prop), "{prop:?} is not in {props:#?}");
 	}
 }
 
-/// An alert dialog with every part, whose dismiss requests go nowhere.
 fn alert_dialog() -> AlertDialog {
 	AlertDialog::new(|_, _, _| {}, "Confirm")
 		.icon(svg().path("add.svg"))
@@ -157,7 +150,6 @@ fn a_dialog_is_a_pane_titled_with_its_title_or_the_pane_title_the_app_gives_it()
 	);
 }
 
-/// A stand-in for a button, `width` dp wide and 40 dp tall.
 fn button(width: f32) -> Div {
 	div().w(px(width)).h(px(40.))
 }

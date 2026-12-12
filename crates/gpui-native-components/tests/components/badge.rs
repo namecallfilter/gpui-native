@@ -8,24 +8,17 @@ use gpui_native_wire::{Prop, Rgba};
 
 use crate::support::{self, shown};
 
-/// Material's baseline light error color.
 const ERROR: Rgba = Rgba(0xb326_1eff);
-/// Material's baseline light on error color.
 const ON_ERROR: Rgba = Rgba(0xffff_ffff);
 
-/// The frames of what `build` makes, as [`support::frames`] gives them, with each text
-/// `text_width` dp wide.
 fn laid_out<E: IntoElement>(text_width: f32, build: impl Fn() -> E + 'static) -> Vec<[f32; 4]> {
 	support::frames(&shown(build), text_width)
 }
 
-/// A badge's anchor, 24 dp square.
 fn anchor() -> gpui::Div {
 	div().w(px(24.)).h(px(24.))
 }
 
-/// A badged box over an [`anchor`], in a row that leaves the box its own width. Its frames, after
-/// the row's, are the box's, the anchor's, those of the box's place for the badge and the badge's.
 fn badged(badge: fn() -> Badge) -> impl Fn() -> gpui::Div {
 	move || div().flex().child(BadgedBox::new(badge(), anchor()))
 }
@@ -63,7 +56,6 @@ fn a_badge_with_content_is_at_least_16_dp_with_4_dp_at_each_side_of_it() {
 	assert_eq!(wide[1], [0., 0., 38., 20.]);
 	let narrow = laid_out(4., || div().child(Badge::new().child("8")));
 	assert_eq!(narrow[1], [0., 0., 16., 20.]);
-	// A parent narrower than the badge.
 	let squeezed = laid_out(30., || {
 		div().w(px(10.)).flex().child(Badge::new().child("999+"))
 	});
@@ -146,7 +138,6 @@ fn a_badged_box_places_its_badge_against_its_padding_box_and_leaves_the_badge_it
 	assert_eq!(padded[1..4], [[0., 0., 40., 40.], [8., 8., 24., 24.], [
 		34., 0., 6., 6.
 	]]);
-	// A column that stretches the box across it, with the anchor in the middle.
 	let stretched = laid_out(50., || {
 		div()
 			.w(px(100.))
@@ -159,7 +150,6 @@ fn a_badged_box_places_its_badge_against_its_padding_box_and_leaves_the_badge_it
 		[38., 0., 24., 24.],
 		[94., 0., 6., 6.]
 	]);
-	// A margin that the app gives the badge moves it in its place.
 	let moved = laid_out(50., badged(|| Badge::new().ml(px(4.))));
 	assert_eq!(moved[3..], [[18., 0., 10., 6.], [4., 0., 6., 6.]]);
 }

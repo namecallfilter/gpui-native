@@ -28,19 +28,10 @@ use gpui::{
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::{ColorScheme, Theme, state};
 
-/// The width of an outlined card's outline, in dp.
 const OUTLINE_WIDTH: f32 = 1.;
-
-/// How far an elevated card's container is above its parent, in dp, disabled or not.
 const ELEVATED_CONTAINER_ELEVATION: f32 = 1.;
-
-/// The opacity of `surfaceVariant` over a disabled filled card's container.
 const FILLED_DISABLED_CONTAINER_OPACITY: f32 = 0.38;
-
-/// The opacity of `outline` over `surfaceContainerLow` in a disabled outlined card's outline.
 const OUTLINED_DISABLED_OUTLINE_OPACITY: f32 = 0.12;
-
-/// The opacity of a disabled card's content, upstream's `DisabledAlpha`.
 const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 
 /// [Material Design card](https://m3.material.io/components/cards/overview).
@@ -84,7 +75,6 @@ impl fmt::Debug for Card {
 	}
 }
 
-/// What kind of card a [`Card`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Variant {
 	Filled,
@@ -195,7 +185,6 @@ impl RenderOnce for Card {
 	}
 }
 
-/// The colors of a card.
 struct Colors {
 	container: Rgba,
 	content: Hsla,
@@ -203,7 +192,6 @@ struct Colors {
 }
 
 impl Colors {
-	/// The colors of a card of `variant` in `scheme`, disabled or not.
 	fn of(scheme: &ColorScheme, variant: Variant, disabled: bool) -> Self {
 		let over = |color: Rgba, opacity: f32, under: Rgba| {
 			under.blend(Rgba {

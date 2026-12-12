@@ -26,17 +26,12 @@ use crate::support::{self, Icons};
 const SURFACE: Rgba = Rgba(0xfef7_ffff);
 const SURFACE_CONTAINER: Rgba = Rgba(0xf3ed_f7ff);
 
-/// The bar's title.
 const TITLE: &str = "Inbox";
 
-/// What makes a bar, before its scroll.
 type Make = fn() -> TopAppBar;
 
-/// How far the safe area covers the top of the screen, in dp.
 const STATUS_BAR: f32 = 24.;
 
-/// Opens a window that shows the bar that `bar` makes over a page that tracks `handle`, both in
-/// an element 400 dp wide and 800 dp tall.
 fn open(app: &mut TestApp, handle: &ScrollHandle, bar: impl Fn() -> TopAppBar + 'static) {
 	let handle = handle.clone();
 	support::open(app, move || {
@@ -56,8 +51,6 @@ fn open(app: &mut TestApp, handle: &ScrollHandle, bar: impl Fn() -> TopAppBar + 
 	});
 }
 
-/// The first batch that a window showing what `bar` makes over a page sends, with the scroll that
-/// `scroll` makes for the page's handle, and the batches after it.
 fn shown(
 	scroll: impl FnOnce(&ScrollHandle, &mut Context<TopAppBarScroll>) -> TopAppBarScroll,
 	bar: impl Fn(&Entity<TopAppBarScroll>) -> TopAppBar + 'static,
@@ -71,8 +64,6 @@ fn shown(
 	(app, bytes, batches)
 }
 
-/// The first batch that a window showing what `bar` makes over a list sends, with the scroll that
-/// `scroll` makes for the list's state, and the batches after it.
 fn shown_in_list(
 	scroll: impl FnOnce(&ListState, &mut Context<TopAppBarScroll>) -> TopAppBarScroll,
 	bar: impl Fn(&Entity<TopAppBarScroll>) -> TopAppBar + 'static,
@@ -99,7 +90,6 @@ fn shown_in_list(
 	(bytes, batches)
 }
 
-/// Whether `bytes` have a node's scrolls move `values`, and no others.
 fn moves(bytes: &[u8], values: &[ValueId]) -> bool {
 	support::props(bytes).values().flatten().any(
 		|prop| matches!(prop, Prop::ScrollValues(moved) if moved.iter().eq(values.iter().copied())),
@@ -114,7 +104,6 @@ fn search() -> IconButton {
 	IconButton::standard("search", "Search", svg().path("add.svg"))
 }
 
-/// The node of the bar, which is the one that occludes.
 fn bar_node(bytes: &[u8]) -> NodeId {
 	let props = support::props(bytes);
 	let mut bars = props
@@ -125,8 +114,6 @@ fn bar_node(bytes: &[u8]) -> NodeId {
 	*node
 }
 
-/// The nodes that hold each of the bar's titles with its subtitle, in the order they were made:
-/// those of the top row before that of the lower row.
 fn titles(bytes: &[u8]) -> Vec<NodeId> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let parents: HashMap<NodeId, NodeId> = support::children(batch.ops())
@@ -145,16 +132,13 @@ fn titles(bytes: &[u8]) -> Vec<NodeId> {
 		.collect()
 }
 
-/// A prop bound to a value that the same batch creates.
 #[derive(Debug, PartialEq)]
 struct BoundProp<'a> {
 	value: ValueId,
-	/// What moves the value.
 	source: ValueSource,
 	stops: support::Stops<'a>,
 }
 
-/// How `bytes` bind `node`'s prop that `prop` is.
 fn bound<'a>(bytes: &'a [u8], node: NodeId, prop: Prop<'_>) -> BoundProp<'a> {
 	let bindings: Vec<Binding<'a>> = support::bindings(bytes)
 		.into_iter()
@@ -178,7 +162,6 @@ fn bound<'a>(bytes: &'a [u8], node: NodeId, prop: Prop<'_>) -> BoundProp<'a> {
 	}
 }
 
-/// The node whose height `bytes` bind: the row that collapses.
 fn collapsing_row(bytes: &[u8]) -> NodeId {
 	let (row, _) = support::bindings(bytes)
 		.into_iter()
@@ -187,7 +170,6 @@ fn collapsing_row(bytes: &[u8]) -> NodeId {
 	row
 }
 
-/// The values that `bytes` create, and what moves each.
 fn created(bytes: &[u8]) -> Vec<(ValueId, ValueSource)> {
 	Batch::parse(bytes)
 		.expect("the engine writes well-formed batches")
@@ -199,12 +181,10 @@ fn created(bytes: &[u8]) -> Vec<(ValueId, ValueSource)> {
 		.collect()
 }
 
-/// What moves a value by how far the content is scrolled from its top.
 const OFFSET: ValueSource = ValueSource::ScrollOffset {
 	axis: Axis::Vertical,
 };
 
-/// What moves a value as the content scrolls, from 0 to `max`.
 fn movement(max: f32) -> ValueSource {
 	ValueSource::ScrollMovement {
 		axis: Axis::Vertical,
@@ -213,7 +193,6 @@ fn movement(max: f32) -> ValueSource {
 	}
 }
 
-/// The one bottom padding that `bytes` set, which is the lower row's.
 fn bottom_padding(bytes: &[u8]) -> f32 {
 	let padded: Vec<f32> = support::props(bytes)
 		.into_values()
@@ -229,8 +208,6 @@ fn bottom_padding(bytes: &[u8]) -> f32 {
 	padded
 }
 
-/// The frame of `node`, as `[x, y, width, height]` in the node it is in, on a screen whose safe
-/// area covers its top by [`STATUS_BAR`] dp, where every text is `text_width` dp wide.
 fn frame(bytes: &[u8], node: NodeId, text_width: f32) -> [f32; 4] {
 	let screen = Environment {
 		viewport_size: size(px(400.), px(800.)),

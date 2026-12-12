@@ -24,7 +24,6 @@
 
 use super::kotlin_math::{narrow, pow, round};
 
-/// Transforms XYZ color space coordinates to 'cone'/'RGB' responses in CAM16.
 pub(super) const XYZ_TO_CAM16RGB: [[f32; 3]; 3] = [
 	[0.401288, 0.650173, -0.051461],
 	[-0.250268, 1.204414, 0.045854],
@@ -58,7 +57,6 @@ const XYZ_TO_SRGB: [[f64; 3]; 3] = [
 	],
 ];
 
-/// -1, 0 or 1, as `num` is negative, 0 or positive.
 pub(super) fn signum(num: f64) -> f64 {
 	if num < 0. {
 		-1.
@@ -69,7 +67,6 @@ pub(super) fn signum(num: f64) -> f64 {
 	}
 }
 
-/// The gray of `lstar`.
 pub(in crate::color) fn argb_from_lstar(lstar: f64) -> u32 {
 	let fy = (lstar + 16.0) / 116.0;
 	let kappa = 24389.0 / 27.0;
@@ -134,7 +131,6 @@ fn argb_from_rgb(red: u32, green: u32, blue: u32) -> u32 {
 	(255 << 24) | ((red & 255) << 16) | ((green & 255) << 8) | (blue & 255)
 }
 
-/// The L* of `argb`.
 #[cfg(test)]
 pub(super) fn lstar_from_int(argb: u32) -> f32 {
 	lstar_from_y(y_from_int(argb))
@@ -162,7 +158,6 @@ fn y_from_int(argb: u32) -> f32 {
 	narrow(y)
 }
 
-/// The XYZ coordinates of `argb`.
 #[expect(
 	clippy::many_single_char_names,
 	reason = "upstream's names for the coordinates"

@@ -2,13 +2,8 @@
 
 use gpui::{Pixels, Size, Window, px};
 
-/// Where a window of medium width starts, and one of expanded width, in dp:
-/// `WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND` and `WIDTH_DP_EXPANDED_LOWER_BOUND`.
 const MEDIUM_WIDTH: f32 = 600.;
 const EXPANDED_WIDTH: f32 = 840.;
-
-/// Where a window of medium height starts, and one of expanded height, in dp:
-/// `WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND` and `HEIGHT_DP_EXPANDED_LOWER_BOUND`.
 const MEDIUM_HEIGHT: f32 = 480.;
 const EXPANDED_HEIGHT: f32 = 900.;
 

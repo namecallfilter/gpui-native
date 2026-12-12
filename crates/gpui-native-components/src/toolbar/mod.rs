@@ -25,7 +25,6 @@ use gpui::Hsla;
 
 use crate::{ColorScheme, IconButton};
 
-/// The colors of a toolbar: its container's, its items', and its FAB's.
 #[derive(Clone, Copy)]
 struct Colors {
 	container: Hsla,
@@ -35,7 +34,6 @@ struct Colors {
 }
 
 impl Colors {
-	/// A toolbar's colors in `scheme`, `vibrant` or standard.
 	fn of(scheme: &ColorScheme, vibrant: bool) -> Self {
 		if vibrant {
 			Self {

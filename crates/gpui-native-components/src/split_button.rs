@@ -26,30 +26,18 @@ use crate::button::Button;
 use crate::interactive::{ChangeHandler, interactive_box};
 use crate::{ButtonSize, Theme, state};
 
-/// The space between a split button's leading and trailing buttons, in dp.
 const BETWEEN_SPACE: f32 = 2.;
-
-/// The least width of each of a split button's two buttons, in dp.
 const BUTTON_MIN_WIDTH: f32 = 48.;
-
-/// How far the trailing button's icon moves toward its smaller corners, as a fraction of how much
-/// larger the corners at its other side are.
+/// Fraction of corner-radius asymmetry by which the trailing icon shifts optically toward smaller corners.
 const CENTER_OPTICALLY_COEFFICIENT: f32 = 0.11;
 
-/// What a split button of a size has, in dp, besides what its buttons have at that size.
 #[derive(Debug, Clone, Copy)]
 struct Metrics {
-	/// The space between the leading button's container and its content at the start.
 	leading_start_space: f32,
-	/// The space between the leading button's container and its content at the end.
 	leading_end_space: f32,
-	/// The space between the trailing button's container and its icon at each side.
 	trailing_space: f32,
-	/// The size of the trailing button's icon.
 	trailing_icon_size: f32,
-	/// The radius of the corners where the two buttons meet.
 	inner_corner: f32,
-	/// The radius of the corners where the two buttons meet while one is pressed.
 	inner_pressed_corner: f32,
 }
 

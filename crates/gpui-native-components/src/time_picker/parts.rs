@@ -28,22 +28,11 @@ use super::state::{TimePickerSelectionMode, TimePickerState};
 use crate::interactive::MINIMUM_INTERACTIVE_SIZE;
 use crate::{Theme, TypeStyle, TypeStyleExt, state};
 
-/// The width of the box of the hour or the minute: `TimeSelectorContainerWidth`.
 pub(super) const SELECTOR_WIDTH: f32 = 96.;
-
-/// The width of the colon between the hour and the minute: `DisplaySeparatorWidth`.
 const SEPARATOR_WIDTH: f32 = 24.;
-
-/// How far up from the middle the colon is drawn.
 const SEPARATOR_RISE: f32 = 4.;
-
-/// The width of the AM and PM buttons: `PeriodSelectorVerticalContainerWidth`.
 const PERIOD_WIDTH: f32 = 52.;
-
-/// The space before the AM and PM buttons, and between them: `PeriodTogglePaddingSmall`.
 const PERIOD_SPACE: f32 = 4.;
-
-/// The radius of the corners of the AM or PM button while it is checked or pressed.
 const PERIOD_CHECKED_CORNER: f32 = 12.;
 
 /// A row of the boxes of the hour and the minute, with the colon between them, in `type_style`,

@@ -32,13 +32,8 @@ use gpui::{
 
 use crate::{MaterialShape, Morph, RoundedPolygon, Theme, progress};
 
-/// The width and the height of the indicator, in dp.
 const CONTAINER_SIZE: f32 = 48.;
-
-/// How much of the indicator's side its shapes take up at most as they turn: 38 dp of 48.
 const ACTIVE_SCALE: f32 = 38. / CONTAINER_SIZE;
-
-/// The shapes that an indeterminate indicator morphs through, and from the last back to the first.
 const INDETERMINATE_SHAPES: [MaterialShape; 7] = [
 	MaterialShape::SoftBurst,
 	MaterialShape::Cookie9Sided,
@@ -84,7 +79,6 @@ const TURN_STOPS: u16 = 16;
 pub struct LoadingIndicator {
 	id: ElementId,
 	label: SharedString,
-	/// The progress, from 0 to 1, of a determinate indicator. An indeterminate one has none.
 	progress: Option<f32>,
 	contained: bool,
 	style: StyleRefinement,

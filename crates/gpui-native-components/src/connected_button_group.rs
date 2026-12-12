@@ -22,14 +22,8 @@ use gpui::{App, StyleRefinement, Window, div, px};
 use crate::ToggleButton;
 use crate::button::Drawn;
 
-/// The space between the buttons of a connected group, in dp.
 const BETWEEN_SPACE: f32 = 2.;
-
-/// The radius of the corners where two buttons of a connected group meet, in dp.
 const INNER_CORNER: f32 = 8.;
-
-/// The radius of the corners where two buttons of a connected group meet while one is pressed, in
-/// dp.
 const INNER_PRESSED_CORNER: f32 = 4.;
 
 /// [Material Design connected button group](https://m3.material.io/components/button-groups/overview).

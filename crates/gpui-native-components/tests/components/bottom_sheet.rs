@@ -16,20 +16,15 @@ use gpui_native_components::{
 
 use crate::support;
 
-/// The window's width and height, in dp.
 const WIDTH: f32 = 400.;
 const HEIGHT: f32 = 800.;
 
-/// What a sheet asks the app before it asks anything.
 const NO_REQUESTS: [DismissRequest; 0] = [];
 
-/// The theme's `default_spatial` motion, which shows and expands a sheet and settles a drag.
 const SHOW: &str = "stiffness: 380.0, damping_ratio: 0.8 }";
 
-/// The theme's `fast_effects` motion, which hides a sheet and partially expands it.
 const HIDE: &str = "stiffness: 3800.0, damping_ratio: 1.0 }";
 
-/// A window that shows a sheet while `shown`, whose content is `content` dp tall.
 struct Sheets {
 	state: Entity<SheetState>,
 	shown: bool,
@@ -52,29 +47,21 @@ impl Render for Sheets {
 	}
 }
 
-/// A window that shows a sheet, as the host has it.
 struct Showing {
 	app: TestApp,
 	state: Entity<SheetState>,
 	sheets: Entity<Sheets>,
-	/// What the sheet asked the app.
 	requests: Rc<RefCell<Vec<DismissRequest>>>,
-	/// How far the sheet is shown, and how far a back gesture has moved it.
 	shown: ValueId,
 	back: ValueId,
-	/// The node that is laid out, takes back and is moved by the drag, the container that the back
-	/// gesture shrinks, the drag handle and the overlay.
 	sheet: NodeId,
 	container: NodeId,
 	handle: NodeId,
 	overlay: NodeId,
-	/// What the host was sent when the window opened.
 	opened: Vec<String>,
 }
 
 impl Showing {
-	/// Opens a window `WIDTH` by `HEIGHT` dp that shows a sheet whose state is new, and whose
-	/// content is `content` dp tall.
 	fn open(content: f32) -> Self {
 		let mut app = TestApp::new();
 		app.environment_changed(Environment {
@@ -138,8 +125,6 @@ impl Showing {
 		}
 	}
 
-	/// Opens a window whose sheet the host lays out `height` dp tall, and settles the motion that
-	/// shows it.
 	fn settled(height: f32) -> Self {
 		let mut shown = Self::open(height);
 		let ops = shown.lay_out(height);
@@ -147,8 +132,6 @@ impl Showing {
 		shown
 	}
 
-	/// Reports that the host laid the sheet out `height` dp tall at the bottom of the window, and
-	/// returns what that sends the host.
 	fn lay_out(&mut self, height: f32) -> Vec<String> {
 		let bounds = Bounds {
 			origin: point(px(0.), px(HEIGHT - height)),
@@ -158,8 +141,6 @@ impl Showing {
 		support::ops(&mut self.app)
 	}
 
-	/// Reports that each animation that `ops` start settles as `settled` makes of its target, and
-	/// returns what that sends the host.
 	fn settle(&mut self, ops: &[String], settled: impl Fn(f32) -> Settled) -> Vec<String> {
 		for op in ops {
 			let Some(animation) = op.strip_prefix("AnimateValue { value: ValueId(") else {
@@ -177,7 +158,6 @@ impl Showing {
 		support::ops(&mut self.app)
 	}
 
-	/// Changes what the window shows with `change`, and returns what that sends the host.
 	fn change(&mut self, change: impl FnOnce(&mut Sheets)) -> Vec<String> {
 		let sheets = self.sheets.clone();
 		self.app.update(|cx| {
@@ -201,14 +181,12 @@ impl Showing {
 		self.requests.borrow().clone()
 	}
 
-	/// The motion that `ops` start of the sheet's shown value, as its target and its timing.
 	fn motion<'ops>(&self, ops: &'ops [String]) -> Option<&'ops str> {
 		let prefix = format!("AnimateValue {{ value: {:?}, ", self.shown);
 		ops.iter().find_map(|op| op.strip_prefix(&prefix))
 	}
 }
 
-/// The number that `text` has right after `prefix`.
 fn id(text: &str, prefix: &str) -> u32 {
 	let digits: String = text[prefix.len()..]
 		.chars()
@@ -217,7 +195,6 @@ fn id(text: &str, prefix: &str) -> u32 {
 	digits.parse().expect("an id is a number")
 }
 
-/// The field `name` of the animation `animation`, as text.
 fn field<'a>(animation: &'a str, name: &str) -> &'a str {
 	let start = animation.find(name).expect("an animation has the field") + name.len();
 	let end = start
@@ -227,7 +204,6 @@ fn field<'a>(animation: &'a str, name: &str) -> &'a str {
 	&animation[start..end]
 }
 
-/// What `ops` set or bind on `node`, as text.
 fn props_of(ops: &[String], node: NodeId) -> String {
 	let prefix = format!("SetProps {{ node: {node:?}, props: [");
 	ops.iter()
@@ -236,7 +212,6 @@ fn props_of(ops: &[String], node: NodeId) -> String {
 		.join(", ")
 }
 
-/// Whether `motion` takes the sheet to `target` with `timing`.
 fn moves_to(motion: Option<&str>, target: &str, timing: &str) -> bool {
 	motion.is_some_and(|motion| {
 		motion.contains(&format!("target: {target}, ")) && motion.contains(timing)
@@ -416,7 +391,6 @@ fn a_hide_that_is_interrupted_or_that_the_app_asked_for_asks_nothing() {
 	let mut shown = Showing::settled(600.);
 	shown.app.click_outside(shown.overlay);
 	let ops = support::ops(&mut shown.app);
-	// A finger takes the hiding sheet.
 	let ops = shown.settle(&ops, |_| Settled::Interrupted(0.5));
 	assert_eq!(
 		shown.values(),

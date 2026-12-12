@@ -25,7 +25,6 @@ const SURFACE: Rgba = Rgba(0xfef7_ffff);
 const SURFACE_CONTAINER_HIGHEST: Rgba = Rgba(0xe6e0_e9ff);
 const OUTLINE: Rgba = Rgba(0x7974_7eff);
 const TRANSPARENT: Rgba = Rgba(0);
-/// The theme's fast spatial motion.
 const FAST_SPATIAL: Timing = Timing {
 	kind: TimingKind::Spring,
 	duration: 0.,
@@ -37,7 +36,6 @@ const FAST_SPATIAL: Timing = Timing {
 	damping_ratio: 0.6,
 };
 
-/// A tween that takes no time.
 const AT_ONCE: Timing = Timing {
 	kind: TimingKind::Tween,
 	duration: 0.,
@@ -49,12 +47,10 @@ const AT_ONCE: Timing = Timing {
 	damping_ratio: 0.,
 };
 
-/// A switch labelled "Wi-Fi" that the app listens to, checked if `checked` is.
 fn listened(checked: bool) -> Switch {
 	Switch::new("wifi", "Wi-Fi", checked).on_change(|_, _, _| {})
 }
 
-/// The values that `bytes` creates, and what moves each.
 fn created(bytes: &[u8]) -> Vec<(ValueId, ValueSource)> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let created = batch.ops().filter_map(|op| match op {
@@ -64,7 +60,6 @@ fn created(bytes: &[u8]) -> Vec<(ValueId, ValueSource)> {
 	created.collect()
 }
 
-/// The colors of the track, of its outline and of the thumb that `switch` is drawn in.
 fn drawn(switch: fn() -> Switch) -> (Rgba, Rgba, Rgba) {
 	let bytes = shown(switch);
 	let mut nodes: Vec<(NodeId, Vec<Prop<'_>>)> = support::props(&bytes).into_iter().collect();

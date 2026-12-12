@@ -34,33 +34,16 @@ use crate::interactive::MINIMUM_INTERACTIVE_SIZE;
 use crate::text_field::icon_box;
 use crate::{Theme, TypeStyleExt};
 
-/// The height of the field: `SearchBarTokens.ContainerHeight`.
 const HEIGHT: f32 = 56.;
-
-/// The width of the search bar unless the app's style sizes it, and the most it is as wide:
-/// `SearchBarMinWidth` and `SearchBarMaxWidth`.
 const WIDTH: f32 = 360.;
 const MAX_WIDTH: f32 = 720.;
-
-/// The space between the field's edges and its text, or its icons' boxes.
 const PADDING: f32 = 16.;
-
-/// How far further in from the field's ends its icons are than a text field's:
-/// `SearchBarIconOffsetX`.
 const ICON_OFFSET: f32 = 4.;
-
-/// The least height of the results, and the most, of the window's height:
-/// `DockedExpandedTableMinHeight` and `DockedExpandedTableMaxHeightScreenRatio`.
 const RESULTS_MIN_HEIGHT: f32 = 240.;
 const RESULTS_MAX_SHARE: f32 = 2. / 3.;
-
-/// The thickness of the divider between the field and the results.
 const DIVIDER: f32 = 1.;
-
 const SELECTION_OPACITY: f32 = 0.4;
-
-/// How the results fade in and out: `MotionTokens.DurationLong4` along
-/// `MotionTokens.EasingEmphasizedDecelerateCubicBezier`.
+/// `MotionTokens.DurationLong4` with `MotionTokens.EasingEmphasizedDecelerateCubicBezier`.
 const FADE: Duration = Duration::from_millis(600);
 const FADING: CubicBezier = CubicBezier::new(0.05, 0.7, 0.1, 1.);
 
@@ -287,7 +270,6 @@ impl RenderOnce for SearchBar {
 	}
 }
 
-/// A column of `results` that scrolls, at least 240 dp tall and at most two thirds of the window.
 fn list(results: Vec<AnyElement>, window: &Window) -> impl IntoElement {
 	let most = window.viewport_size().height * RESULTS_MAX_SHARE;
 	div()

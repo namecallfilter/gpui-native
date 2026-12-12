@@ -18,19 +18,14 @@ use gpui_native_wire::{
 
 use crate::support::{self, Icons};
 
-/// The light baseline scheme's `inverse_surface`.
 const INVERSE_SURFACE: Rgba = Rgba(0x322f_35ff);
 
-/// The light baseline scheme's `inverse_on_surface`.
 const INVERSE_ON_SURFACE: Rgba = Rgba(0xf5ef_f7ff);
 
-/// The light baseline scheme's `inverse_primary`.
 const INVERSE_PRIMARY: Rgba = Rgba(0xd0bc_ffff);
 
-/// The space after a snackbar's message, and at its end where it has no dismiss button.
 const END_SPACE: f32 = 8.;
 
-/// A window `width` dp wide and 800 dp tall, with nothing over it.
 fn window(width: f32) -> Environment {
 	Environment {
 		viewport_size: size(px(width), px(800.)),
@@ -38,8 +33,6 @@ fn window(width: f32) -> Environment {
 	}
 }
 
-/// An app whose window, of `environment`, shows a host of a new state's snackbars, which draws a
-/// dismiss button where one is asked for, and the state.
 fn open(environment: &Environment) -> (TestApp, Entity<SnackbarHostState>) {
 	let mut app = TestApp::with_assets(Icons);
 	app.environment_changed(environment.clone());
@@ -51,25 +44,21 @@ fn open(environment: &Environment) -> (TestApp, Entity<SnackbarHostState>) {
 	(app, state)
 }
 
-/// Shows a snackbar of `visuals` in `state`.
 fn show(
 	app: &mut TestApp, state: &Entity<SnackbarHostState>, visuals: SnackbarVisuals,
 ) -> Task<SnackbarResult> {
 	app.update(|cx| state.update(cx, |state, cx| state.show(visuals, cx)))
 }
 
-/// A snackbar of `message` that is shown until the user acts on it.
 fn indefinite(message: &'static str) -> SnackbarVisuals {
 	SnackbarVisuals::new(message).duration(SnackbarDuration::Indefinite)
 }
 
-/// What the host's overlay shows, as the batches that the engine has sent so far leave it.
 #[derive(Default)]
 struct Shown {
 	overlay: Option<NodeId>,
 	children: HashMap<NodeId, Vec<NodeId>>,
 	texts: HashMap<NodeId, String>,
-	/// Each text that a node has been given, in order.
 	every_text: Vec<String>,
 	labels: HashMap<NodeId, String>,
 	buttons: Vec<NodeId>,
@@ -77,7 +66,6 @@ struct Shown {
 }
 
 impl Shown {
-	/// Takes in the batches that the engine has sent since the last call.
 	fn update(&mut self, app: &mut TestApp) {
 		for bytes in app.take_batches() {
 			let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
@@ -102,7 +90,6 @@ impl Shown {
 		}
 	}
 
-	/// Takes in a change of a prop of `node` that tells what it shows.
 	fn set(&mut self, node: NodeId, change: PropChange<'_>) {
 		match change {
 			PropChange::Set(Prop::Text(text)) => {
@@ -128,7 +115,6 @@ impl Shown {
 		self.live.retain(|live| *live != node);
 	}
 
-	/// `node` and the nodes in it, each before the nodes in it.
 	fn nodes_in(&self, node: Option<NodeId>) -> Vec<NodeId> {
 		let mut nodes = Vec::new();
 		let mut next: Vec<NodeId> = node.into_iter().collect();
@@ -140,7 +126,6 @@ impl Shown {
 		nodes
 	}
 
-	/// The texts in the overlay, in order.
 	fn texts(&self) -> Vec<&str> {
 		let nodes = self.nodes_in(self.overlay).into_iter();
 		nodes
@@ -148,7 +133,6 @@ impl Shown {
 			.collect()
 	}
 
-	/// The button in the overlay that shows `text`, or that services read as `text`.
 	fn button(&self, text: &str) -> NodeId {
 		let in_overlay = self.nodes_in(self.overlay);
 		let shows = |button: &&NodeId| {
@@ -165,7 +149,6 @@ impl Shown {
 			.unwrap_or_else(|| panic!("no button in the overlay shows {text}"))
 	}
 
-	/// The snackbar in the overlay, which is a live region.
 	fn snackbar(&self) -> NodeId {
 		let in_overlay = self.nodes_in(self.overlay);
 		let mut live = self.live.iter().filter(|node| in_overlay.contains(node));
@@ -175,7 +158,6 @@ impl Shown {
 	}
 }
 
-/// The node that `bytes` sets `prop` of, and all that it sets.
 fn node_with<'bytes>(bytes: &'bytes [u8], prop: &Prop<'_>) -> (NodeId, Vec<Prop<'bytes>>) {
 	let mut nodes = support::props(bytes)
 		.into_iter()
@@ -187,15 +169,12 @@ fn node_with<'bytes>(bytes: &'bytes [u8], prop: &Prop<'_>) -> (NodeId, Vec<Prop<
 	node
 }
 
-/// Asserts that `props` holds each of `wanted`.
 fn assert_has(props: &[Prop<'_>], wanted: &[Prop<'_>]) {
 	for prop in wanted {
 		assert!(props.contains(prop), "{prop:?} is not in {props:#?}");
 	}
 }
 
-/// The batches that showing a snackbar of `visuals` sends the host, in a window of
-/// `environment`: the one that adds the host, and then the one that shows the snackbar.
 fn shown_in(environment: &Environment, visuals: SnackbarVisuals) -> Vec<Vec<u8>> {
 	let (mut app, state) = open(environment);
 	let mut sent = app.take_batches();
@@ -204,8 +183,6 @@ fn shown_in(environment: &Environment, visuals: SnackbarVisuals) -> Vec<Vec<u8>>
 	sent
 }
 
-/// The frame of the snackbar that `sent` shows, laid out in a window of `environment` where
-/// every text is 100 dp wide and `text_height` dp tall.
 fn snackbar_frame(sent: &[Vec<u8>], environment: &Environment, text_height: f32) -> [f32; 4] {
 	let mut tree = LayoutTree::new(1.);
 	for bytes in sent {

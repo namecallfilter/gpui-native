@@ -147,8 +147,7 @@ fn quarter_angle_measure() {
 
 #[test]
 fn hour_glass_measure() {
-	// The measure by angle, which this one replaces, skipped the diagonal sides, which are at 0
-	// degrees from the center.
+	// Diagonal sides lie at 0 degrees from the center, which angle-based measuring would skip.
 	let unit = 1_f32;
 	let polygon = RoundedPolygon::new(
 		&[

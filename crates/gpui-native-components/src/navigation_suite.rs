@@ -78,11 +78,8 @@ impl fmt::Debug for NavigationSuite {
 	}
 }
 
-/// What a [`NavigationSuite`] shows, and where.
 pub(crate) enum Shown {
-	/// A bar at the bottom of the window.
 	Bar(AnyElement),
-	/// A rail at the left of the window.
 	Rail(AnyElement),
 }
 
@@ -116,7 +113,6 @@ impl NavigationSuite {
 		self
 	}
 
-	/// The bar or the rail that the suite shows in `window`.
 	pub(crate) fn shown(self, window: &Window) -> Shown {
 		let suite_type = self
 			.suite_type

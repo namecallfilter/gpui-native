@@ -27,10 +27,7 @@ use crate::button::{Button, Drawn, MIN_WIDTH};
 use crate::interactive::{interactive_box, pressed_value};
 use crate::laid_out_width::{LaidOutWidth, keep_width};
 
-/// The space between the buttons of a group, in dp.
 const BETWEEN_SPACE: f32 = 12.;
-
-/// The fraction of its width by which a pressed button widens.
 const EXPANDED_RATIO: f32 = 0.15;
 
 /// [Material Design button group](https://m3.material.io/components/button-groups/overview).
@@ -201,21 +198,17 @@ impl RenderOnce for ButtonGroup {
 	}
 }
 
-/// A button of a group, and how wide the host last laid its label out, if it has.
 struct Member {
 	drawn: Drawn,
 	label: Entity<LaidOutWidth>,
 	laid_out: Option<f32>,
 }
 
-/// A button's pressed value and how far the button widens while it is pressed, which its
-/// neighbors narrow by.
 struct Pressed {
 	press: Entity<DrivenValue>,
 	growth: Growth,
 }
 
-/// How far a pressed button widens into the button before it and into the one after it, in dp.
 #[derive(Debug, Clone, Copy, Default)]
 struct Growth {
 	before: f32,

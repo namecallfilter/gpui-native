@@ -22,17 +22,12 @@ use gpui_native_wire::{
 
 use crate::support::{self, spring};
 
-/// The theme's `default_spatial` motion, which the hand turns with.
 const DEFAULT_SPATIAL: gpui_native_wire::Timing = spring(380., 0.8);
 
-/// A time picker or a time input of a state that the test keeps, in a window that shows it, and
-/// what the window has sent the host.
 struct Shown {
 	app: TestApp,
 	state: Entity<TimePickerState>,
-	/// Every batch the host has applied, oldest first.
 	sent: Vec<Vec<u8>>,
-	/// How many of them the test has looked at.
 	seen: usize,
 }
 
@@ -76,12 +71,10 @@ impl Shown {
 		})
 	}
 
-	/// Keeps the batches sent since the last call.
 	fn sync(&mut self) {
 		self.sent.extend(self.app.take_batches());
 	}
 
-	/// The batches sent since the test last looked.
 	fn take(&mut self) -> &[Vec<u8>] {
 		self.sync();
 		let seen = self.seen;
@@ -89,7 +82,6 @@ impl Shown {
 		&self.sent[seen..]
 	}
 
-	/// The ops of the batches sent since the test last looked, as text.
 	fn ops(&mut self) -> Vec<String> {
 		let ops = |bytes: &Vec<u8>| -> Vec<String> {
 			let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
@@ -98,7 +90,6 @@ impl Shown {
 		self.take().iter().flat_map(ops).collect()
 	}
 
-	/// The time as the state has it.
 	fn state(&mut self) -> TimePickerState {
 		let state = &self.state;
 		self.app.update(|cx| state.read(cx).clone())
@@ -109,7 +100,6 @@ impl Shown {
 		self.app.update(|cx| state.update(cx, f));
 	}
 
-	/// Clicks `node` as `source` does.
 	fn click(&mut self, node: NodeId, source: ClickSource) {
 		self.sync();
 		let applied = u32::try_from(self.sent.len()).expect("a test sends few batches");
@@ -121,14 +111,12 @@ impl Shown {
 		});
 	}
 
-	/// Waits for `duration` while the app runs.
 	fn wait(&mut self, duration: Duration) {
 		let executor = self.app.update(|cx| cx.background_executor().clone());
 		self.app
 			.block_on(async move { executor.timer(duration).await });
 	}
 
-	/// The node that accessibility services read as `label`, the last that was.
 	fn labelled(&mut self, label: &str) -> NodeId {
 		self.sync();
 		let mut labelled = None;
@@ -140,7 +128,6 @@ impl Shown {
 		labelled.unwrap_or_else(|| panic!("nothing is labelled {label:?}"))
 	}
 
-	/// The nodes that show `text`.
 	fn showing(&mut self, text: &str) -> Vec<NodeId> {
 		self.sync();
 		let mut showing = Vec::new();
@@ -152,7 +139,6 @@ impl Shown {
 		showing
 	}
 
-	/// Whether `node` has `prop` now.
 	fn has(&mut self, node: NodeId, prop: Prop<'_>) -> bool {
 		self.sync();
 		let mut current = None;
@@ -166,7 +152,6 @@ impl Shown {
 		current == Some(true)
 	}
 
-	/// The nodes that have `prop` now.
 	fn having(&mut self, prop: Prop<'_>) -> Vec<NodeId> {
 		self.sync();
 		let mut nodes = Vec::new();
@@ -179,7 +164,6 @@ impl Shown {
 		nodes
 	}
 
-	/// Has `each` see each change that the batches make to a prop, with its node, in order.
 	fn each_change(&self, mut each: impl FnMut(NodeId, PropChange<'_>)) {
 		for bytes in &self.sent {
 			let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
@@ -194,8 +178,6 @@ impl Shown {
 	}
 }
 
-/// The values of a time picker's dial: where the finger is across it and down it, whether a
-/// finger drags it, and how far its hand is turned.
 #[derive(Debug, Clone, Copy)]
 struct Dial {
 	x: ValueId,
@@ -224,8 +206,6 @@ impl Dial {
 		}
 	}
 
-	/// Taps the dial `distance` dp from its middle at `angle` degrees clockwise from the top, as
-	/// the host reports a tap: each value set where the finger lifted, across, then down.
 	fn tap(self, shown: &mut Shown, angle: f32, distance: f32) {
 		let [x, y] = at(angle, distance);
 		for (value, number) in [(self.x, x), (self.y, y)] {
@@ -235,7 +215,6 @@ impl Dial {
 		}
 	}
 
-	/// Drags a finger along `path`, of angles and distances from the dial's middle, and lifts it.
 	fn drag(self, shown: &mut Shown, path: &[(f32, f32)]) {
 		let [x, y] = at(path[0].0, path[0].1);
 		shown.app.value_changed(self.x, x);
@@ -255,9 +234,6 @@ impl Dial {
 		}
 	}
 
-	/// The turns of the hand in the batches since the test last looked: the angle it moves to, to
-	/// the nearest degree, and whether it moves with the theme's `default_spatial` motion rather
-	/// than at once.
 	fn turns(self, shown: &mut Shown) -> Vec<(f32, bool)> {
 		let mut turns = Vec::new();
 		for bytes in shown.take() {
@@ -286,7 +262,6 @@ impl Dial {
 		turns
 	}
 
-	/// Has the host report that the hand got to where it was last sent.
 	fn settle(self, shown: &mut Shown) {
 		shown.sync();
 		let last = shown
@@ -302,8 +277,6 @@ impl Dial {
 	}
 }
 
-/// Where a finger `distance` dp from the middle of the dial at `angle` degrees clockwise from the
-/// top is across it and down it, as fractions of its 256 dp.
 fn at(angle: f32, distance: f32) -> [f32; 2] {
 	let (sin, cos) = (angle * PI / 180.).sin_cos();
 	[
@@ -312,7 +285,6 @@ fn at(angle: f32, distance: f32) -> [f32; 2] {
 	]
 }
 
-/// Longer than the 100 ms a picked hour waits before the dial moves on to the minutes.
 const SWITCH: Duration = Duration::from_millis(300);
 
 fn touch_exploration() -> Environment {
@@ -579,7 +551,6 @@ fn a_time_that_the_app_sets_turns_the_hand_at_once() {
 	assert_eq!(dial.turns(&mut picker), [(60., true)]);
 }
 
-/// The text that the last `SetText` of `ops` gives `node`.
 fn set_text(ops: &[String], node: NodeId) -> Option<&str> {
 	let prefix = format!("SetText {{ node: {node:?},");
 	let set = ops.iter().rev().find(|op| op.starts_with(&prefix))?;
@@ -587,7 +558,6 @@ fn set_text(ops: &[String], node: NodeId) -> Option<&str> {
 	text.split('"').next()
 }
 
-/// Whether `ops` move focus to `node`.
 fn focuses(ops: &[String], node: NodeId) -> bool {
 	ops.contains(&format!("Focus {{ node: {node:?} }}"))
 }

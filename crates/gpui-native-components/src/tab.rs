@@ -26,33 +26,17 @@ use gpui::{
 
 use crate::{Theme, TypeStyleExt, state};
 
-/// The height of a tab with text or an icon, in dp.
 const SMALL_TAB_HEIGHT: f32 = 48.;
-
-/// The height of a tab with both text and an icon, in dp.
 const LARGE_TAB_HEIGHT: f32 = 72.;
-
-/// The space at each side of a tab's content, in dp.
 pub(crate) const HORIZONTAL_TEXT_PADDING: f32 = 16.;
-
-/// How far the baseline of the text of a tab with an icon is above the tab row's indicator, in dp.
 const SINGLE_LINE_TEXT_BASELINE_WITH_ICON: f32 = 14.;
-
-/// How far the bottom of a tab's icon is above its text's baseline, in sp.
 const ICON_DISTANCE_FROM_BASELINE: f32 = 20.;
-
-/// The space between a leading icon and the text after it, in dp.
 const TEXT_DISTANCE_FROM_LEADING_ICON: f32 = 8.;
-
-/// The size of a tab's icon, in dp.
 const ICON_SIZE: f32 = 24.;
-
-/// The height of a tab row's indicator, in dp.
 pub(crate) const INDICATOR_HEIGHT: f32 = 3.;
 
-/// How far the baseline of a line of `TitleSmall` is above the bottom of the line, in sp, which the
-/// host does not report: in Roboto at 14 sp, half the 3.6 sp that the 20 sp line leaves over the
-/// font's height, under its 3.4 sp descent.
+/// Baseline offset above line bottom for `TitleSmall` (14 sp / 20 sp line height in Roboto),
+/// which the host does not report: half the 3.6 sp leading plus the 3.4 sp descent.
 const BASELINE_ABOVE_LINE_BOTTOM: f32 = 5.2;
 
 /// [Material Design tab](https://m3.material.io/components/tabs/overview).
@@ -83,12 +67,9 @@ pub struct Tab {
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// Where a [`Tab`]'s icon is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Layout {
-	/// Above the text.
 	Above,
-	/// Before the text.
 	Leading,
 }
 

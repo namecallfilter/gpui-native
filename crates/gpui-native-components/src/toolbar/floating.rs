@@ -34,30 +34,13 @@ use crate::floating_action_button::{Raised, Size as FabSize};
 use crate::motion::lerped;
 use crate::{FloatingActionButton, IconButton, Theme};
 
-/// How thick the toolbar is across its axis, at least, in dp.
 const CONTAINER_SIZE: f32 = 64.;
-
-/// The space around the toolbar's items, in dp.
 const CONTENT_PADDING: f32 = 8.;
-
-/// The space between a toolbar's row and its FAB, in dp.
 const TOOLBAR_TO_FAB_GAP: f32 = 8.;
-
-/// How big a toolbar's FAB is while the toolbar is collapsed, in dp, as a medium FAB is, and how
-/// thick the toolbar is across its axis with a FAB.
 const FAB_COLLAPSED_SIZE: f32 = FabSize::Medium.container();
-
-/// How big a toolbar's FAB is while the toolbar is expanded, in dp, as a baseline FAB is.
 const FAB_EXPANDED_SIZE: f32 = FabSize::Baseline.container();
-
-/// How far an expanded toolbar with a FAB is above its parent, in dp: `Level1`. Collapsed, it is
-/// not above it at all.
 const EXPANDED_ELEVATION_WITH_FAB: f32 = 1.;
-
-/// How far a toolbar's FAB is above its parent, in dp: `Level2`.
 const FAB_ELEVATION: f32 = 3.;
-
-/// The farthest that a toolbar's exit value moves it, in dp, past the edge of any window.
 const FARTHEST_EXIT: f32 = 100_000.;
 
 /// [Material Design floating toolbar](https://m3.material.io/components/toolbars/overview).
@@ -353,7 +336,6 @@ impl FloatingToolbarExitDirection {
 	}
 }
 
-/// `element` laid out along `axis`: a row, or a column.
 fn along(element: Div, axis: Axis) -> Div {
 	match axis {
 		Axis::Horizontal => element.flex_row(),
@@ -375,7 +357,6 @@ fn grown(length: f32) -> [(f32, Pixels); 2] {
 	[(0., px(0.)), (2., px(2. * length))]
 }
 
-/// How a toolbar's parts are shown: at rest, or moving with its value.
 #[derive(Clone)]
 enum Shown {
 	Expanded,
@@ -576,7 +557,6 @@ struct Lengths {
 	row: Option<f32>,
 }
 
-/// A part of a toolbar whose length [`Lengths`] keeps.
 #[derive(Clone, Copy)]
 enum Measured {
 	Leading,

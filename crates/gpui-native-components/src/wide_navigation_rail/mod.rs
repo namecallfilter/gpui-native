@@ -37,47 +37,19 @@ use crate::expansion::Expansion;
 use crate::navigation_item::{self, Grows, ICON_SIZE, NavigationItem, Parts};
 use crate::{ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
 
-/// The width of a collapsed rail, in dp.
 const COLLAPSED_WIDTH: f32 = 96.;
-
-/// The least width of an expanded rail, in dp.
 const EXPANDED_MIN_WIDTH: f32 = 220.;
-
-/// The greatest width of an expanded rail, in dp.
 const EXPANDED_MAX_WIDTH: f32 = 360.;
-
-/// The space above the rail's content, in dp.
 const TOP_SPACE: f32 = 44.;
-
-/// The space under the header, in dp.
 const HEADER_SPACE: f32 = 40.;
-
-/// The space between the items of a collapsed rail, in dp.
 const COLLAPSED_ITEM_SPACE: f32 = 4.;
-
-/// The space before an item's indicator, and after the widest item of an expanded rail, in dp.
 const ITEM_SIDE_SPACE: f32 = 20.;
-
-/// The least height of an item of a collapsed rail, in dp.
 const COLLAPSED_ITEM_MIN_HEIGHT: f32 = 64.;
-
-/// The least height of an item of an expanded rail, in dp.
 const EXPANDED_ITEM_MIN_HEIGHT: f32 = 48.;
-
-/// The space at either side of the icon in an item's indicator, and of the icon and label in an
-/// expanded rail's, in dp.
 const INDICATOR_SIDE_SPACE: f32 = 16.;
-
-/// The space above and below the icon in a collapsed rail's indicator, in dp.
 const COLLAPSED_INDICATOR_VERTICAL_SPACE: f32 = 4.;
-
-/// The space above and below the icon and label in an expanded rail's indicator, in dp.
 const EXPANDED_INDICATOR_VERTICAL_SPACE: f32 = 16.;
-
-/// The space between the indicator and the label under it in a collapsed rail, in dp.
 const INDICATOR_TO_LABEL: f32 = 4.;
-
-/// The space between the icon and the label beside it in an expanded rail, in dp.
 const ICON_TO_LABEL: f32 = 8.;
 
 /// [Material Design wide navigation rail](https://m3.material.io/components/navigation-rail/overview).
@@ -540,7 +512,6 @@ impl<'a> Placed<'a> {
 		}
 	}
 
-	/// The item's box, as its layout has it.
 	fn root(&self, root: Stateful<Div>) -> Stateful<Div> {
 		match self.layout {
 			Layout::Collapsed => root
@@ -629,10 +600,8 @@ enum Layout<'a> {
 	Moving(&'a Moves),
 }
 
-/// How wide a rail's header is laid out, in dp, once the host has laid it out.
 struct HeaderWidth(Option<f32>);
 
-/// How big an item's labels are laid out, in dp: the one under its icon and the one beside it.
 #[derive(Debug, Default)]
 struct LabelSizes {
 	under: Option<(f32, f32)>,

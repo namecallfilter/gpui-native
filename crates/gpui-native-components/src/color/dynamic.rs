@@ -209,7 +209,6 @@ mod tests {
 	use super::{argb, rgba, set_luminance};
 	use crate::ColorScheme;
 
-	/// A palette each of whose shades is a color of its own.
 	fn palette() -> SystemPalette {
 		let tonal = |palette: u32| TonalPalette {
 			shades: array::from_fn(|shade| {
@@ -233,13 +232,10 @@ mod tests {
 			.expect("the shade is one Android names")
 	}
 
-	/// The color of `palette`'s tone 40 at `tone`.
 	fn from_40(palette: &TonalPalette, tone: u8) -> Rgba {
 		rgba(set_luminance(argb(shade(palette, 600)), f32::from(tone)))
 	}
 
-	/// Asserts that each of `roles`, which are a role's name, its color and the color it should
-	/// have, has the color it should.
 	#[track_caller]
 	fn assert_roles(roles: &[(&str, Rgba, Rgba)]) {
 		let actual: Vec<(&str, Rgba)> = roles

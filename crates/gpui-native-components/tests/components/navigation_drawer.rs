@@ -19,20 +19,15 @@ use gpui_native_components::{
 
 use crate::support::{self, Icons};
 
-/// The window's width and height, in dp.
 const WIDTH: f32 = 400.;
 pub(super) const HEIGHT: f32 = 800.;
 
-/// The theme's `default_spatial` motion, which opens a drawer.
 const OPEN: &str = "stiffness: 380.0, damping_ratio: 0.8 }";
 
-/// The theme's `fast_effects` motion, which closes a drawer.
 pub(super) const CLOSE: &str = "stiffness: 3800.0, damping_ratio: 1.0 }";
 
-/// The spring that moves a back value back to 0: Compose's default spring.
 pub(super) const BACK_SETTLE: &str = "stiffness: 1500.0, damping_ratio: 1.0 }";
 
-/// The pane title that accessibility services are told a drawer's sheet has.
 const PANE: &str = "PaneTitle(\"Navigation menu\")";
 
 #[derive(Clone, Copy)]
@@ -44,8 +39,6 @@ pub(super) enum Kind {
 	StandardSideSheet,
 }
 
-/// A window that shows a drawer or a side sheet of a kind, whose sheet has one item, which counts
-/// its clicks.
 struct Drawers {
 	state: Entity<DrawerState>,
 	kind: Kind,
@@ -80,19 +73,15 @@ impl Render for Drawers {
 	}
 }
 
-/// A window that shows a drawer, as the host has it.
 pub(super) struct Showing {
 	pub(super) app: TestApp,
 	state: Entity<DrawerState>,
 	clicks: Rc<Cell<u32>>,
-	/// How far the drawer is open, which a permanent drawer has not.
 	value: Option<ValueId>,
-	/// What the host was sent when the window opened.
 	pub(super) opened: Vec<String>,
 }
 
 impl Showing {
-	/// Opens a window `WIDTH` by `HEIGHT` dp that shows a closed drawer of `kind`.
 	pub(super) fn open(kind: Kind) -> Self {
 		let mut app = TestApp::with_assets(Icons);
 		app.environment_changed(Environment {
@@ -130,8 +119,6 @@ impl Showing {
 		}
 	}
 
-	/// Opens a window that shows a modal drawer, opens the drawer, and returns what opening it
-	/// sent the host.
 	fn opened() -> (Self, Vec<String>) {
 		let mut shown = Self::open(Kind::Modal);
 		let ops = shown.command(DrawerState::open);
@@ -139,12 +126,10 @@ impl Showing {
 		(shown, ops)
 	}
 
-	/// How far the drawer is open.
 	pub(super) fn value(&self) -> ValueId {
 		self.value.expect("the drawer opens and closes")
 	}
 
-	/// Moves the drawer with `command`, and returns what that sends the host.
 	pub(super) fn command(
 		&mut self,
 		command: impl FnOnce(&mut DrawerState, &mut Context<DrawerState>) -> gpui::Task<()>,
@@ -155,8 +140,6 @@ impl Showing {
 		support::ops(&mut self.app)
 	}
 
-	/// Reports that each animation that `ops` start settles as `settled` makes of its target, and
-	/// returns what that sends the host.
 	pub(super) fn settle(
 		&mut self, ops: &[String], settled: impl Fn(f32) -> Settled,
 	) -> Vec<String> {
@@ -184,13 +167,11 @@ impl Showing {
 		})
 	}
 
-	/// The motion that `ops` start of `value`, as its target and its timing.
 	pub(super) fn motion(ops: &[String], value: ValueId) -> Option<&str> {
 		let prefix = format!("AnimateValue {{ value: {value:?}, ");
 		ops.iter().find_map(|op| op.strip_prefix(&prefix))
 	}
 
-	/// Whether `ops` move the drawer to `target` with `timing`.
 	pub(super) fn moves_to(&self, ops: &[String], target: &str, timing: &str) -> bool {
 		Self::motion(ops, self.value()).is_some_and(|motion| {
 			motion.contains(&format!("target: {target}, ")) && motion.contains(timing)
@@ -198,7 +179,6 @@ impl Showing {
 	}
 }
 
-/// The values that `ops` create from `source`.
 pub(super) fn values_of<'ops>(
 	ops: &'ops [String], source: &str,
 ) -> impl Iterator<Item = ValueId> + 'ops {
@@ -208,7 +188,6 @@ pub(super) fn values_of<'ops>(
 		.map(|created| ValueId(id(created, "CreateValue { value: ValueId(")))
 }
 
-/// The node that `ops` set all of `has` on.
 pub(super) fn node(ops: &[String], has: &[&str]) -> NodeId {
 	let set = ops
 		.iter()
@@ -217,7 +196,6 @@ pub(super) fn node(ops: &[String], has: &[&str]) -> NodeId {
 	NodeId(id(set, "SetProps { node: NodeId("))
 }
 
-/// The number that `text` has right after `prefix`.
 pub(super) fn id(text: &str, prefix: &str) -> u32 {
 	let digits: String = text[prefix.len()..]
 		.chars()
@@ -226,7 +204,6 @@ pub(super) fn id(text: &str, prefix: &str) -> u32 {
 	digits.parse().expect("an id is a number")
 }
 
-/// The field `name` of the animation `animation`, as text.
 fn field<'a>(animation: &'a str, name: &str) -> &'a str {
 	let start = animation.find(name).expect("an animation has the field") + name.len();
 	let end = start
@@ -236,7 +213,6 @@ fn field<'a>(animation: &'a str, name: &str) -> &'a str {
 	&animation[start..end]
 }
 
-/// What `ops` set or bind on `node`, as text.
 pub(super) fn props_of(ops: &[String], node: NodeId) -> String {
 	let prefix = format!("SetProps {{ node: {node:?}, props: [");
 	ops.iter()
@@ -245,8 +221,6 @@ pub(super) fn props_of(ops: &[String], node: NodeId) -> String {
 		.join(", ")
 }
 
-/// The drag that opens and closes a drawer whose sheet is `width` dp wide, by `value`, which is
-/// below 0 for a sheet at the right edge.
 pub(super) fn drag(value: ValueId, width: f32) -> String {
 	format!(
 		"Set(Drag(Some(Drag {{ kind: Movement, axis: Horizontal, value: {value:?}, min: 0.0, max: \

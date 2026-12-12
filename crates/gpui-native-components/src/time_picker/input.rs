@@ -32,20 +32,11 @@ use super::parts::{self, SELECTOR_WIDTH};
 use super::state::{TimePickerSelectionMode, TimePickerState};
 use crate::{Theme, TypeStyleExt};
 
-/// The height of a field: `TimeFieldContainerHeight`.
 const FIELD_HEIGHT: f32 = 72.;
-
-/// The space above the text under a field: `SupportLabelTop`.
 const SUPPORTING_TOP: f32 = 7.;
-
-/// How many lines the text under a field takes up at least.
 const SUPPORTING_LINES: f32 = 2.;
-
-/// The thickness of the outline of a field that has focus, and of one that has not.
 const FOCUSED_OUTLINE: f32 = 2.;
 const UNFOCUSED_OUTLINE: f32 = 1.;
-
-/// The opacity of the primary color that selected text is highlighted in.
 const SELECTION_OPACITY: f32 = 0.4;
 
 /// [Material Design time picker](https://m3.material.io/components/time-pickers/overview).
@@ -503,14 +494,10 @@ fn typed_hour(
 	}
 }
 
-/// What a field takes of the user's edit of its text.
 #[derive(Debug, PartialEq, Eq)]
 enum Edit {
-	/// Nothing: it puts back the text that it had.
 	Revert,
-	/// An empty text.
 	Empty,
-	/// A number.
 	Number(Typed),
 }
 
@@ -562,7 +549,6 @@ fn hour_text(picker: &TimePickerState) -> SharedString {
 	format!("{hour:02}").into()
 }
 
-/// The text of the field of the minute of `picker`.
 fn minute_text(picker: &TimePickerState) -> SharedString {
 	format!("{:02}", picker.minute_input()).into()
 }

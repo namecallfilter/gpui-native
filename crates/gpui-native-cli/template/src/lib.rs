@@ -71,7 +71,6 @@ mod tests {
 	use gpui::native::TestApp;
 	use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-	/// The texts that the batches submitted since the last call set.
 	fn texts(app: &mut TestApp) -> Vec<String> {
 		let mut texts = Vec::new();
 		for bytes in app.take_batches() {

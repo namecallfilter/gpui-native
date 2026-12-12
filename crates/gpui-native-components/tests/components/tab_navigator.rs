@@ -34,7 +34,6 @@ impl Route for Page {
 	}
 }
 
-/// A screen that shows its route.
 struct Shows(Page);
 
 impl Render for Shows {
@@ -43,7 +42,6 @@ impl Render for Shows {
 	}
 }
 
-/// A screen that takes back itself, as one that closes a sheet of its own does.
 struct TakesBack;
 
 impl Render for TakesBack {
@@ -54,8 +52,6 @@ impl Render for TakesBack {
 
 type Tabs = TabNavigator<Page>;
 
-/// The tabs that a window shows, with the node of the tabs' back handler, the nodes of the inbox,
-/// the contacts and the notes tabs, and the ops that the window sent the host as it opened.
 struct Opened {
 	tabs: Entity<Tabs>,
 	back: NodeId,
@@ -65,13 +61,10 @@ struct Opened {
 	ops: Vec<String>,
 }
 
-/// Opens a window that shows tabs of the inbox, the contacts and the notes.
 fn open(app: &mut TestApp) -> Opened {
 	open_with(app, |page, cx| cx.new(|_| Shows(page)).into())
 }
 
-/// Opens a window that shows tabs of the inbox, the contacts and the notes, whose screens `view`
-/// makes.
 fn open_with(
 	app: &mut TestApp, view: impl Fn(Page, &mut Context<Navigator<Page>>) -> AnyView + 'static,
 ) -> Opened {
@@ -111,7 +104,6 @@ fn open_with(
 	}
 }
 
-/// Changes the tabs with `change`, and returns the ops that they send the host.
 fn change(
 	app: &mut TestApp, tabs: &Entity<Tabs>, change: impl FnOnce(&mut Tabs, &mut Context<Tabs>),
 ) -> Vec<String> {
@@ -119,7 +111,6 @@ fn change(
 	support::ops(app)
 }
 
-/// Pushes `page` on the stack of the tab at `index`, and returns the ops that the push sends.
 fn push(app: &mut TestApp, tabs: &Entity<Tabs>, index: usize, page: Page) -> Vec<String> {
 	app.update(|cx| {
 		let tab = tabs.read(cx).tabs()[index].clone();
@@ -138,7 +129,6 @@ fn routes(app: &mut TestApp, tabs: &Entity<Tabs>, index: usize) -> Vec<Page> {
 	})
 }
 
-/// What `ops` set or reset on `node`, as text.
 fn props_of(ops: &[String], node: NodeId) -> String {
 	let prefix = format!("SetProps {{ node: {node:?}, props: [");
 	ops.iter()

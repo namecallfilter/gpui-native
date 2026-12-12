@@ -34,35 +34,15 @@ use gpui::{
 
 use crate::{Button, IconButton, Theme, TypeStyleExt};
 
-/// How long a [`SnackbarDuration::Short`] snackbar is shown.
 const SHORT: Duration = Duration::from_secs(4);
-
-/// How long a [`SnackbarDuration::Long`] snackbar is shown.
 const LONG: Duration = Duration::from_secs(10);
-
-/// The greatest width of what a snackbar's container holds, in dp.
 const CONTENT_MAX_WIDTH: f32 = 600.;
-
-/// The space between a snackbar's container and the edges of the window's safe area, in dp.
 const MARGIN: f32 = 12.;
-
-/// The space between the start of a snackbar's container and its message, in dp.
 const START_PADDING: f32 = 16.;
-
-/// The space at the end of a snackbar's container, and after its message, in dp, where it has no
-/// dismiss button.
 const END_SPACE: f32 = 8.;
-
-/// The space above and below a snackbar's message, in dp.
 const MESSAGE_VERTICAL_PADDING: f32 = 14.;
-
-/// The least height of a snackbar's container, in dp.
 const MIN_HEIGHT: f32 = 48.;
-
-/// How far a snackbar's container is above what is beneath it, in dp.
 const ELEVATION: f32 = 6.;
-
-/// How many times its size a snackbar is drawn as it starts to appear and as it finishes going.
 const HIDDEN_SCALE: f32 = 0.8;
 
 /// The state of a [`SnackbarHost`]: the snackbar that it shows, and those that wait to be shown
@@ -73,27 +53,21 @@ const HIDDEN_SCALE: f32 = 0.8;
 /// that the app shows meanwhile wait in a queue, each until those before it go.
 #[derive(Debug, Default)]
 pub struct SnackbarHostState {
-	/// The snackbar that is shown, if one is.
 	current: Option<Snackbar>,
-	/// The snackbars to show after it, the first to show first.
 	queue: VecDeque<Snackbar>,
 }
 
-/// A snackbar that the app shows.
 #[derive(Debug)]
 struct Snackbar {
 	id: SnackbarId,
 	visuals: SnackbarVisuals,
-	/// Takes what ended the snackbar to the task that [`SnackbarHostState::show`] returned.
 	result: oneshot::Sender<SnackbarResult>,
 }
 
-/// A snackbar's id, which no other snackbar has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct SnackbarId(u64);
 
 impl SnackbarId {
-	/// An id that no snackbar has yet.
 	fn next() -> Self {
 		// A host that is given another state tells the two states' snackbars apart by their ids.
 		static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -179,7 +153,6 @@ struct Withdrawal {
 }
 
 impl Withdrawal {
-	/// Drops the withdrawal without withdrawing the snackbar, as it has ended.
 	fn disarm(mut self) {
 		self.ended = true;
 	}
@@ -517,7 +490,6 @@ impl RenderOnce for SnackbarHost {
 	}
 }
 
-/// `host`, which shows `snackbar` at its bottom, `MARGIN` inside it and centered across.
 fn holding<E: Styled + ParentElement>(host: E, snackbar: Option<impl IntoElement>) -> E {
 	host.p(px(MARGIN))
 		.flex()
@@ -527,7 +499,6 @@ fn holding<E: Styled + ParentElement>(host: E, snackbar: Option<impl IntoElement
 		.children(snackbar)
 }
 
-/// A listener that ends the snackbar `id` of `state` with `result`.
 fn answer<E: 'static>(
 	state: &Entity<SnackbarHostState>, id: SnackbarId, result: SnackbarResult,
 ) -> impl Fn(&E, &mut Window, &mut App) + 'static {

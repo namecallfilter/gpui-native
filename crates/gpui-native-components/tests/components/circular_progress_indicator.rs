@@ -19,7 +19,6 @@ use crate::support;
 const PRIMARY: Rgba = Rgba(0x6750_a4ff);
 const SECONDARY_CONTAINER: Rgba = Rgba(0xe8de_f8ff);
 
-/// A stroke of the indicator's canvas.
 #[derive(Debug)]
 struct Stroke {
 	color: Rgba,
@@ -27,7 +26,6 @@ struct Stroke {
 	segments: Vec<Segment>,
 }
 
-/// The strokes of the one canvas that `bytes` draws, each 4 dp wide with round caps.
 fn strokes(bytes: &[u8]) -> Vec<Stroke> {
 	let nodes = support::props(bytes);
 	let mut lists = nodes.values().flatten().filter_map(|prop| match prop {
@@ -39,7 +37,6 @@ fn strokes(bytes: &[u8]) -> Vec<Stroke> {
 	drawn(list)
 }
 
-/// The strokes of `list`, each 4 dp wide with round caps.
 fn drawn(list: &DisplayList<'_>) -> Vec<Stroke> {
 	let strokes = list.commands().map(|command| {
 		let Command::Stroke {
@@ -61,7 +58,6 @@ fn drawn(list: &DisplayList<'_>) -> Vec<Stroke> {
 	strokes.collect()
 }
 
-/// How much of the way around a circle `width` dp across a gap of `gap` dp is.
 fn around(gap: f32, width: f32) -> f32 {
 	gap / (PI * width)
 }
@@ -73,8 +69,6 @@ fn assert_trim(expected: (f32, f32), actual: (f32, f32)) {
 	);
 }
 
-/// Asserts that `segments` go around the circle as wide as an indicator `width` dp wide, at its
-/// top left, through the middle of its stroke, from the top and clockwise.
 fn assert_circle(segments: &[Segment], width: f32) {
 	let (middle, radius) = (width / 2., (width - 4.) / 2.);
 	let mut ends = Vec::new();

@@ -14,7 +14,6 @@ use gpui_native_wire::{Prop, Rgba};
 
 use crate::support::{self, ADD, Icons, frames};
 
-/// The node of the one icon button in `nodes`, which is its container, and the props it is set.
 fn container<'nodes, 'bytes>(
 	nodes: &'nodes HashMap<NodeId, Vec<Prop<'bytes>>>,
 ) -> (NodeId, &'nodes [Prop<'bytes>]) {
@@ -26,7 +25,6 @@ fn container<'nodes, 'bytes>(
 	(*node, props)
 }
 
-/// The batch that opening a window that shows what `build` returns submits, with the icon in it.
 fn shown(build: impl Fn() -> IconButton + 'static) -> Vec<u8> {
 	let mut app = TestApp::with_assets(Icons);
 	support::open(&mut app, move || build().into_any_element());
@@ -58,8 +56,6 @@ fn a_filled_icon_button_is_drawn_with_compose_s_tokens_and_squares_while_pressed
 	}
 }
 
-/// The background, the icon's color and the outline of `button` in Material's baseline light
-/// scheme, and its ripple.
 fn colors(button: fn() -> IconButton) -> [Option<Rgba>; 4] {
 	let bytes = shown(button);
 	let nodes = support::props(&bytes);

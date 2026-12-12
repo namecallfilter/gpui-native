@@ -31,7 +31,6 @@ use crate::Theme;
 /// avatar or the label, and at the end, where that is the label, in dp.
 const COMPACT_PADDING: f32 = 4.;
 
-/// The opacity of a disabled input chip's avatar.
 const DISABLED_AVATAR_OPACITY: f32 = 0.38;
 
 /// [Material Design input chip](https://m3.material.io/components/chips/overview).

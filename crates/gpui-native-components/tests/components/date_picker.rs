@@ -18,10 +18,8 @@ use crate::support::Icons;
 /// 11 December 2026, a Friday, as days since 1 January 1970.
 const TODAY: i64 = 20_798;
 
-/// How many months from January 1900 December 2026 is.
 const DECEMBER_2026: u32 = (2026 - 1900) * 12 + 11;
 
-/// A window that shows a date picker of `state`.
 struct Screen {
 	state: Entity<DatePickerState>,
 }
@@ -42,7 +40,6 @@ impl Render for Screen {
 	}
 }
 
-/// A date picker in a window, and what the host has been sent of it.
 struct Shown {
 	app: TestApp,
 	state: Entity<DatePickerState>,
@@ -50,7 +47,6 @@ struct Shown {
 }
 
 impl Shown {
-	/// A date picker of a state that `state` makes, where today is [`TODAY`] in `calendar`.
 	fn open(
 		calendar: HostCalendar,
 		state: impl FnOnce(DatePickerState, &Window) -> DatePickerState + 'static,
@@ -90,7 +86,6 @@ impl Shown {
 		}
 	}
 
-	/// The props of each node, as the host has them now.
 	fn nodes(&self) -> HashMap<NodeId, HashMap<PropId, Prop<'_>>> {
 		let mut nodes: HashMap<NodeId, HashMap<PropId, Prop<'_>>> = HashMap::new();
 		for op in self.ops() {
@@ -110,7 +105,6 @@ impl Shown {
 		nodes
 	}
 
-	/// The ops of every batch the host has been sent, in order.
 	fn ops(&self) -> impl Iterator<Item = Op<'_>> {
 		self.batches.iter().flat_map(|bytes| {
 			Batch::parse(bytes)
@@ -119,13 +113,11 @@ impl Shown {
 		})
 	}
 
-	/// The node that is labelled `label` for accessibility services.
 	fn labelled(&self, label: &str) -> NodeId {
 		self.find(label)
 			.unwrap_or_else(|| panic!("nothing is labelled {label:?}"))
 	}
 
-	/// The node that is labelled `label`, if one is.
 	fn find(&self, label: &str) -> Option<NodeId> {
 		self.nodes()
 			.into_iter()
@@ -135,14 +127,11 @@ impl Shown {
 			.map(|(node, _)| node)
 	}
 
-	/// Whether the node labelled `label` has `prop`.
 	fn has(&self, label: &str, prop: &Prop<'_>) -> bool {
 		let node = self.labelled(label);
 		self.nodes()[&node].get(&prop.id()) == Some(prop)
 	}
 
-	/// The labels of the nodes in the node that holds the node labelled `label`, in order, with
-	/// an empty label for a node that has none.
 	fn siblings(&self, label: &str) -> Vec<String> {
 		let node = self.labelled(label);
 		let children = self.children();
@@ -162,7 +151,6 @@ impl Shown {
 			.collect()
 	}
 
-	/// The nodes that each node holds, in order, as the host has them now.
 	fn children(&self) -> HashMap<NodeId, Vec<NodeId>> {
 		let mut nodes = HashMap::new();
 		for op in self.ops() {
@@ -173,8 +161,6 @@ impl Shown {
 		nodes
 	}
 
-	/// The node of the cell that the day labelled `label` is drawn in, and where that cell is in
-	/// its week.
 	fn weekday_of(&self, label: &str) -> usize {
 		let day = self.labelled(label);
 		let children = self.children();
@@ -191,8 +177,6 @@ impl Shown {
 			.expect("the cell is in its week")
 	}
 
-	/// The node of the date picker's pager of months, and the version the host has it at once it
-	/// has scrolled it as last asked.
 	fn months(&self) -> (NodeId, u32) {
 		let mut asked = None;
 		for op in self.ops() {
@@ -203,7 +187,6 @@ impl Shown {
 		asked.expect("the pager was asked to scroll")
 	}
 
-	/// The node of the field that a date is typed in.
 	fn field(&self) -> NodeId {
 		self.ops()
 			.find_map(|op| match op {
@@ -216,21 +199,18 @@ impl Shown {
 			.expect("a node is a text input")
 	}
 
-	/// Clicks the node labelled `label`, and keeps what the host is sent.
 	fn click(&mut self, label: &str) {
 		let node = self.labelled(label);
 		self.app.click(node);
 		self.take();
 	}
 
-	/// Types `text` in the field, as the user's edit `revision`, and keeps what the host is sent.
 	fn type_text(&mut self, revision: u32, text: &str) {
 		let field = self.field();
 		self.app.edit_text(field, revision, text);
 		self.take();
 	}
 
-	/// Keeps what the host was sent since.
 	fn take(&mut self) {
 		let batches = self.app.take_batches();
 		self.batches.extend(batches);
@@ -247,7 +227,6 @@ impl Shown {
 	}
 }
 
-/// The props that `changes` set.
 fn props_set<'a>(changes: impl Iterator<Item = PropChange<'a>>) -> Vec<Prop<'a>> {
 	changes
 		.filter_map(|change| match change {
@@ -257,7 +236,6 @@ fn props_set<'a>(changes: impl Iterator<Item = PropChange<'a>>) -> Vec<Prop<'a>>
 		.collect()
 }
 
-/// The day `day` of the month `month` of `year`, which the month has.
 fn date(year: i32, month: u8, day: u8) -> CalendarDate {
 	CalendarDate::new(year, month, day).expect("the month has the day")
 }

@@ -44,8 +44,6 @@ pub(super) struct Strategy {
 }
 
 impl Strategy {
-	/// The strategy for `default` keylines of a carousel `size` long whose items are `spacing`
-	/// apart.
 	pub(super) fn new(default: KeylineList, size: f32, spacing: f32) -> Self {
 		let start_steps = start_steps(&default, size, spacing);
 		let end_steps = end_steps(&default, size, spacing);
@@ -73,12 +71,10 @@ impl Strategy {
 		}
 	}
 
-	/// How long an item is laid out, the size of a focal one.
 	pub(super) fn item_size(&self) -> f32 {
 		self.default.first_focal().size
 	}
 
-	/// How far apart items are laid out, from the start of one to the start of the next.
 	pub(super) fn pitch(&self) -> f32 {
 		self.item_size() + self.spacing
 	}
@@ -129,7 +125,6 @@ impl Strategy {
 		samples
 	}
 
-	/// The keylines at `scroll`, of a carousel that scrolls `max_scroll` at most.
 	pub(super) fn keylines(&self, scroll: f32, max_scroll: f32) -> Cow<'_, KeylineList> {
 		let scroll = scroll.max(0.);
 		let (start_shift, end_shift) = self.shifts(max_scroll);
@@ -190,8 +185,6 @@ impl Strategy {
 		float(index) * self.pitch() - offset
 	}
 
-	/// Where item `index` is shown with the carousel scrolled to `scroll` and `keylines` at that
-	/// scroll.
 	pub(super) fn item(&self, keylines: &KeylineList, index: usize, scroll: f32) -> Item {
 		let item_size = self.item_size();
 		let center = float(index) * self.pitch() + item_size / 2. - scroll;
@@ -321,7 +314,6 @@ fn points(
 	points
 }
 
-/// `value`'s place from `input_min` to `input_max`, clamped, from `output_min` to `output_max`.
 fn lerp_between(
 	output_min: f32, output_max: f32, input_min: f32, input_max: f32, value: f32,
 ) -> f32 {

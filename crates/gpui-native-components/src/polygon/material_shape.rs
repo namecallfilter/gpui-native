@@ -108,7 +108,6 @@ const ROUND_50: CornerRounding = rounding(0.5, 0.);
 const ROUND_100: CornerRounding = rounding(1., 0.);
 const UNROUNDED: CornerRounding = CornerRounding::UNROUNDED;
 
-/// The center of the regular polygons, circles, rectangles and stars that shapes are built from.
 const ORIGIN: Point<f32> = point(0., 0.);
 
 impl MaterialShape {
@@ -450,7 +449,6 @@ impl MaterialShape {
 	}
 }
 
-/// A vertex of a shape, and how its corner is rounded.
 #[derive(Clone, Copy)]
 struct Vertex {
 	point: Point<f32>,
@@ -538,12 +536,10 @@ fn repeated(
 	}
 }
 
-/// `polygon` turned `degrees` about the origin, from the x axis towards the y axis.
 fn rotated(polygon: &RoundedPolygon, degrees: f32) -> RoundedPolygon {
 	polygon.transformed(|p| rotate_degrees(p, degrees, ORIGIN))
 }
 
-/// `p` turned `degrees` about `center`, from the x axis towards the y axis.
 fn rotate_degrees(p: Point<f32>, degrees: f32, center: Point<f32>) -> Point<f32> {
 	let (sin, cos) = radians(degrees).sin_cos();
 	let off = p - center;
@@ -554,7 +550,6 @@ fn radians(degrees: f32) -> f32 {
 	degrees / 360. * 2. * PI
 }
 
-/// The angle of `p` from the x axis towards the y axis, in degrees.
 fn angle_degrees(p: Point<f32>) -> f32 {
 	p.y.atan2(p.x) * 180. / PI
 }

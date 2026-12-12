@@ -28,13 +28,9 @@ use gpui::{
 
 use crate::ColorScheme;
 
-/// The size of an item's icon, in dp.
 pub(crate) const ICON_SIZE: f32 = 24.;
-
-/// The opacity of a disabled item's icon and label.
 const DISABLED_OPACITY: f32 = 0.38;
-
-/// The group that an item is, whose press its indicator shows.
+/// Shared press-group name so the indicator shows ripples from presses on the item.
 const ITEM: &str = "navigation item";
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -69,7 +65,6 @@ pub(crate) enum Grows {
 	Start,
 }
 
-/// The colors of an item's icon and label.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct ItemColors {
 	pub(crate) icon: Hsla,
@@ -180,7 +175,6 @@ impl NavigationItem {
 	}
 }
 
-/// An item's box, label and icon.
 pub(crate) struct Parts {
 	pub(crate) root: Stateful<Div>,
 	pub(crate) label: SharedString,

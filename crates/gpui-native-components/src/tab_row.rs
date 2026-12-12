@@ -32,13 +32,8 @@ use crate::laid_out_width::{LaidOutWidth, keep_width};
 use crate::tab::{INDICATOR_HEIGHT, Tab};
 use crate::{Divider, Theme};
 
-/// The least width of a primary tab row's indicator, in dp.
 const MIN_INDICATOR_WIDTH: f32 = 24.;
-
-/// The least width of a tab in a scrollable row, in dp.
 const SCROLLABLE_MIN_TAB_WIDTH: f32 = 90.;
-
-/// The space between each end of a scrollable row and its tabs, in dp.
 const SCROLLABLE_EDGE_PADDING: f32 = 52.;
 
 /// [Material Design fixed and scrollable tabs](https://m3.material.io/components/tabs/overview).
@@ -69,19 +64,15 @@ pub struct TabRow {
 	style: StyleRefinement,
 }
 
-/// Which tab row a [`TabRow`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
 	Primary,
 	Secondary,
 }
 
-/// How a [`TabRow`] places its tabs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Arrangement {
-	/// Each in an equal share of the row's width.
 	Fixed,
-	/// Each as wide as its content, in a row that scrolls sideways.
 	Scrollable,
 }
 
@@ -308,7 +299,6 @@ impl Styled for TabRow {
 	}
 }
 
-/// The colors of a row and how its indicator moves.
 #[derive(Clone, Copy)]
 struct Colors {
 	content: Hsla,
@@ -407,7 +397,6 @@ impl RenderOnce for TabRow {
 	}
 }
 
-/// `n` as an `f32`, for the count and the places of a row's tabs.
 #[expect(
 	clippy::cast_precision_loss,
 	reason = "a row has far fewer than 2^24 tabs, which an `f32` holds exactly"

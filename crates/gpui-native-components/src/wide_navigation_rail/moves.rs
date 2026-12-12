@@ -130,7 +130,6 @@ impl ItemMoves {
 		ITEM_SIDE_SPACE + 2. * INDICATOR_SIDE_SPACE + ICON_SIZE + ICON_TO_LABEL + label_width
 	}
 
-	/// The space above and below the icon in the indicator at `at`.
 	fn indicator_vertical_space(at: f32) -> f32 {
 		lerp(
 			COLLAPSED_INDICATOR_VERTICAL_SPACE,
@@ -139,7 +138,6 @@ impl ItemMoves {
 		)
 	}
 
-	/// The size of the indicator at `at`.
 	fn pill(&self, at: f32) -> (f32, f32) {
 		let width = 2. * INDICATOR_SIDE_SPACE
 			+ lerp(
@@ -269,7 +267,6 @@ impl ItemMoves {
 	}
 }
 
-/// The opacity of upstream's label at `at`.
 fn fade(at: f32) -> f32 {
 	4. * (at - 0.5) * (at - 0.5)
 }

@@ -33,26 +33,12 @@ use gpui::{
 use crate::wave::{self, Colors, Wave};
 use crate::{CornerRounding, Morph, RoundedPolygon, Theme, circular_progress_indicator, progress};
 
-/// The width and height of the indicator, in dp.
 const SIZE: f32 = 48.;
-
-/// The width of the strokes of the indicator and of its track, in dp.
 const STROKE: f32 = 4.;
-
-/// The space between the indicator and its track, in dp.
 const GAP: f32 = 4.;
-
-/// About how long a wave of the indicator is, in dp: the length that the circle is cut into a
-/// whole number of waves of.
 const WAVELENGTH: f32 = 15.;
-
-/// The fewest waves the indicator has.
 const LEAST_WAVES: f32 = 5.;
-
-/// How far the star of the waves goes in between its points, of how far its points go.
 const INNER_RADIUS: f32 = 0.75;
-
-/// How the star of the waves is rounded at its points, and in between them.
 const ROUNDING: CornerRounding = CornerRounding {
 	radius: 0.35,
 	smoothing: 0.4,
@@ -89,7 +75,6 @@ const PHASE_STEPS: u16 = 4;
 pub struct CircularWavyProgressIndicator {
 	id: ElementId,
 	label: SharedString,
-	/// The progress, from 0 to 1, of a determinate indicator. An indeterminate one has none.
 	progress: Option<f32>,
 	style: StyleRefinement,
 }
@@ -213,7 +198,6 @@ fn indeterminate(
 	)
 }
 
-/// The stops of the phase of the waves, from 0 to 1, a drawing for each of `PHASE_STEPS`.
 fn phase_stops() -> DrawingStops<f32> {
 	let at = |step: u16| {
 		let phase = f32::from(step) / f32::from(PHASE_STEPS);
@@ -232,7 +216,6 @@ struct Shapes {
 	circle: RoundedPolygon,
 	/// The indicator's: the circle at 0, which morphs into a star with a point for each wave at 1.
 	morph: Morph,
-	/// How many waves there are.
 	waves: f32,
 }
 
@@ -322,7 +305,6 @@ fn ellipse_length(width: f32, height: f32) -> f32 {
 	PI * (3. * (a + b) - ((3. * a + b) * (a + 3. * b)).sqrt())
 }
 
-/// A builder of a stroke of an indicator, with round caps.
 fn stroke() -> PathBuilder {
 	let options = StrokeOptions::default()
 		.with_line_width(STROKE)

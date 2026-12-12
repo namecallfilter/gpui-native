@@ -12,7 +12,6 @@ fn gpui_native(args: &[&Path]) -> Output {
 		.expect("gpui-native runs")
 }
 
-/// A directory of the test's own, which does not exist yet.
 fn fresh(name: &str) -> PathBuf {
 	let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
 	if dir.exists() {

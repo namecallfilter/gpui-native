@@ -35,38 +35,15 @@ use gpui::{
 use crate::dialog::DismissHandler;
 use crate::{DismissRequest, Theme, TypeStyleExt, state};
 
-/// The space above and below a menu's items, in dp: `DropdownMenuVerticalPadding`.
 const VERTICAL_PADDING: f32 = 8.;
-
-/// How far a menu is kept inside the top and bottom of the window's safe area, in dp:
-/// `MenuVerticalMargin`.
 const VERTICAL_MARGIN: f32 = 48.;
-
-/// How far a menu is raised, in dp: `MenuTokens.ContainerElevation`, `Level2`.
 const ELEVATION: f32 = 3.;
-
-/// How many times its size a menu is drawn as it starts to appear and as it finishes going:
-/// `ClosedScaleTarget`.
 const CLOSED_SCALE: f32 = 0.8;
-
-/// The least width of a menu item, in dp: `DropdownMenuItemDefaultMinWidth`.
 const ITEM_MIN_WIDTH: f32 = 112.;
-
-/// The greatest width of a menu item, in dp: `DropdownMenuItemDefaultMaxWidth`.
 const ITEM_MAX_WIDTH: f32 = 280.;
-
-/// The least height of a menu item, in dp: `MenuListItemContainerHeight`.
 const ITEM_MIN_HEIGHT: f32 = 48.;
-
-/// The space between a menu item's sides and its content, and between its icons and its text, in
-/// dp: `DropdownMenuItemHorizontalPadding`.
 const ITEM_PADDING: f32 = 12.;
-
-/// The size of a menu item's icons, in dp: `ListTokens.ItemLeadingIconSize` and
-/// `ItemTrailingIconSize`.
 const ICON_SIZE: f32 = 24.;
-
-/// The opacity of a disabled menu item's content.
 const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 
 /// [Material Design dropdown menu](https://m3.material.io/components/menus/overview).
@@ -212,7 +189,6 @@ pub struct DropdownMenuItem {
 	trailing_icon: Option<Svg>,
 	on_click: Option<ClickHandler>,
 	disabled: bool,
-	/// Whether it stretches across a menu wider than its greatest width.
 	stretches: bool,
 }
 

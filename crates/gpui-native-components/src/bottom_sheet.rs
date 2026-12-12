@@ -34,47 +34,23 @@ use gpui::{
 use crate::dialog::{DismissHandler, SCRIM_OPACITY};
 use crate::{ColorScheme, DismissRequest, Theme, motion, state};
 
-/// The greatest width of a sheet, in dp: `BottomSheetDefaults.SheetMaxWidth`.
 const MAX_WIDTH: f32 = 640.;
-
-/// How far a finger moves a sheet past a value to settle it on the next when it lets go, in dp:
-/// `BottomSheetDefaults.PositionalThreshold`.
 const POSITIONAL_THRESHOLD: f32 = 56.;
-
-/// How fast a finger flings a sheet on to the next value, in dp a second:
-/// `BottomSheetDefaults.VelocityThreshold`.
 const VELOCITY_THRESHOLD: f32 = 125.;
-
-/// The width of the drag handle, in dp: `DockedDragHandleWidth`.
 const DRAG_HANDLE_WIDTH: f32 = 32.;
-
-/// The height of the drag handle, in dp: `DockedDragHandleHeight`.
 const DRAG_HANDLE_HEIGHT: f32 = 4.;
-
-/// The space above and below the drag handle, in dp.
 const DRAG_HANDLE_VERTICAL_PADDING: f32 = 22.;
-
-/// How much narrower a sheet is drawn at the end of a back gesture, in dp, or all of it where it
-/// is no wider.
 const PREDICTIVE_BACK_MAX_SCALE_X_DISTANCE: f32 = 48.;
-
-/// How much shorter a sheet is drawn at the end of a back gesture, in dp, or all of it where it
-/// is no taller.
 const PREDICTIVE_BACK_MAX_SCALE_Y_DISTANCE: f32 = 24.;
 
-/// The control points of the curve that eases a back gesture's progress, `PredictiveBackEasing`:
-/// x1, y1, x2 and y2 of a cubic Bézier from (0, 0) to (1, 1).
+/// Control points (x1, y1, x2, y2) of Compose's `PredictiveBackEasing` cubic Bézier.
 const PREDICTIVE_BACK_EASING: [f32; 4] = [0.1, 0.1, 0., 1.];
 
-/// How many steps along the easing curve the stops of a sheet's back gesture take at each side.
 const PREDICTIVE_BACK_STEPS: u16 = 12;
 
-/// The stiffness of the spring that moves a sheet's back value back to 0, and that settles it
-/// where a gesture leaves it: that of Compose's default spring, which `Animatable.animateTo`
-/// takes.
+/// Compose's default spring stiffness (`Animatable.animateTo`), used to settle predictive back.
 pub(crate) const BACK_SETTLE_STIFFNESS: f32 = 1500.;
 
-/// The damping ratio of the spring that moves a sheet's back value.
 pub(crate) const BACK_SETTLE_DAMPING_RATIO: f32 = 1.;
 
 /// Possible values of [`SheetState`].
@@ -103,24 +79,16 @@ pub enum SheetValue {
 /// expanded, as is a sheet that the host has yet to lay out.
 pub struct SheetState {
 	skip_partially_expanded: bool,
-	/// How far the sheet is shown.
 	shown: Entity<DrivenValue>,
-	/// How far a back gesture has moved the sheet.
 	back: Entity<DrivenValue>,
 	current: SheetValue,
 	target: SheetValue,
-	/// The size that the host last laid the sheet out at, if it has.
 	size: Option<Size<Pixels>>,
-	/// The height of the window when the host last laid the sheet out.
 	window_height: Pixels,
-	/// How far the sheet is shown when it is partially expanded, if it has that value.
 	partial: Option<f32>,
-	/// Whether the sheet is to show itself once the host lays it out.
 	show_when_laid_out: bool,
-	/// How many times the sheet has been sent to a value, which the last motion's arrival is told
-	/// with.
+	/// Generation counter so superseded motion completions are ignored.
 	motions: u32,
-	/// What asks for the sheet to be dismissed once the last motion hides it, if anything does.
 	dismissing: Option<DismissRequest>,
 	_drags: Subscription,
 }
@@ -135,7 +103,6 @@ impl fmt::Debug for SheetState {
 	}
 }
 
-/// A request to dismiss a sheet, which its state emits to the sheet that is rendered.
 struct Dismissal(DismissRequest);
 
 impl EventEmitter<Dismissal> for SheetState {}
@@ -258,7 +225,6 @@ impl SheetState {
 			.detach();
 	}
 
-	/// The drag that moves the sheet once it is shown, which settles it with `settle`.
 	fn drag(&self, settle: Timing) -> Option<Drag> {
 		(self.current != SheetValue::Hidden).then(|| {
 			Drag::new(Axis::Vertical, &self.shown)
@@ -307,7 +273,6 @@ impl SheetState {
 		})
 	}
 
-	/// Records a command that sends the sheet to `value`, and returns its motion's number.
 	fn command(
 		&mut self, value: SheetValue, dismissing: Option<DismissRequest>, cx: &mut Context<Self>,
 	) -> u32 {
@@ -342,7 +307,6 @@ impl SheetState {
 		cx.notify();
 	}
 
-	/// Records the value that a drag of the sheet settled it on.
 	fn dragged(&mut self, ended: DragEnded, cx: &mut Context<Self>) {
 		let DragEnded::Settled { number, .. } = ended else {
 			// A command took the sheet from the finger, and its motion's end tells where it is.
@@ -363,8 +327,6 @@ impl SheetState {
 		cx.notify();
 	}
 
-	/// Records the size the host laid the sheet out at in a window `window_height` tall, and
-	/// shows the sheet if it is to show itself.
 	fn laid_out(&mut self, size: Size<Pixels>, window_height: Pixels, cx: &mut Context<Self>) {
 		let partial = Some(window_height / 2. / size.height)
 			.filter(|partial| !self.skip_partially_expanded && *partial > 0. && *partial < 1.);
@@ -400,7 +362,6 @@ impl SheetState {
 		}
 	}
 
-	/// The values a drag settles the sheet on, from hidden up.
 	fn snap_points(&self) -> Vec<f32> {
 		let mut points = vec![0.];
 		points.extend(self.partial);
@@ -632,7 +593,6 @@ impl RenderOnce for ModalBottomSheet {
 	}
 }
 
-/// The visual marker on top of a sheet whose state is `state` and whose value is `current`.
 fn drag_handle(
 	state: &Entity<SheetState>, current: SheetValue, scheme: &ColorScheme, corner: Pixels,
 	window: &Window,
@@ -709,7 +669,6 @@ struct BackScale {
 	/// How far below the middle of the sheet, as it is drawn at rest, upstream's sheet is scaled
 	/// about, in pixels.
 	origin_below: f32,
-	/// The sheet's height, in pixels.
 	height: f32,
 }
 

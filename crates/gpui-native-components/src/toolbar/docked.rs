@@ -25,14 +25,8 @@ use gpui::{App, Entity, ReadGlobal, StyleRefinement, Window, div, px};
 use super::Colors;
 use crate::{IconButton, Theme};
 
-/// The height of the bar above the safe area, in dp.
 const CONTAINER_HEIGHT: f32 = 64.;
-
-/// The space before the first item and after the last, in dp.
 const SIDE_SPACE: f32 = 16.;
-
-/// The space between the items of a bar with [fixed spacing](FlexibleBottomAppBar::fixed_spacing),
-/// in dp.
 const FIXED_SPACE: f32 = 32.;
 
 /// [Material Design docked toolbar](https://m3.material.io/components/toolbars/overview), which

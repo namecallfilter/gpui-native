@@ -31,35 +31,19 @@ use gpui::{
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::{ButtonSize, ColorScheme, Theme, TypeStyle, TypeStyleExt, state};
 
-/// The least width of a button, in dp.
 pub(crate) const MIN_WIDTH: f32 = 58.;
 
-/// The width of an outlined button's outline, in dp, at every size, as upstream's
-/// `outlinedButtonBorder` has it, where the tokens of the large and extra large sizes say 2 and 3.
+/// Upstream's `outlinedButtonBorder` uses 1 dp at every size, even though the large and extra-large
+/// tokens specify 2 dp and 3 dp.
 const OUTLINED_OUTLINE_WIDTH: f32 = 1.;
 
-/// The opacity of a disabled button's content.
 const DISABLED_CONTENT_OPACITY: f32 = 0.38;
-
-/// How far an elevated button's container is above its parent, in dp, while it is enabled.
 const ELEVATED_CONTAINER_ELEVATION: f32 = 1.;
-
-/// The opacity of a disabled elevated button's container.
 const ELEVATED_DISABLED_CONTAINER_OPACITY: f32 = 0.1;
-
-/// The opacity of a disabled filled button's container.
 const FILLED_DISABLED_CONTAINER_OPACITY: f32 = 0.1;
-
-/// The opacity of a disabled filled tonal button's container.
 const TONAL_DISABLED_CONTAINER_OPACITY: f32 = 0.12;
-
-/// The opacity of a disabled outlined button's outline.
 const OUTLINED_DISABLED_OUTLINE_OPACITY: f32 = 0.1;
-
-/// The opacity of a disabled tonal toggle button's container.
 const TONAL_TOGGLE_DISABLED_CONTAINER_OPACITY: f32 = 0.1;
-
-/// The opacity of a disabled outlined toggle button's container.
 const OUTLINED_TOGGLE_DISABLED_CONTAINER_OPACITY: f32 = 0.1;
 
 /// [Material Design button](https://m3.material.io/components/buttons/overview).
@@ -114,21 +98,18 @@ impl fmt::Debug for Button {
 	}
 }
 
-/// What kind of button a [`Button`] is: a plain button, or a toggle button, checked or not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
 	Button(Variant),
 	Toggle(Toggle),
 }
 
-/// A toggle button's kind, and whether it is checked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Toggle {
 	variant: ToggleVariant,
 	checked: bool,
 }
 
-/// What kind of plain button a [`Button`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Variant {
 	Elevated,
@@ -138,7 +119,6 @@ enum Variant {
 	Text,
 }
 
-/// What kind of toggle button a [`ToggleButton`](crate::ToggleButton) is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ToggleVariant {
 	Elevated,
@@ -152,7 +132,7 @@ impl Button {
 	///
 	/// Elevated buttons are high-emphasis buttons that are essentially filled tonal buttons with a
 	/// shadow. To prevent shadow creep, only use them when absolutely necessary, such as when the
-	/// button requires visual separation from patterned container.
+	/// button requires visual separation from a patterned container.
 	pub fn elevated(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
 		Self::new(id, Kind::Button(Variant::Elevated), label)
 	}
@@ -195,7 +175,6 @@ impl Button {
 		Self::new(id, Kind::Button(Variant::Text), label)
 	}
 
-	/// A toggle button of `variant`, which shows `label` and is `checked` or not.
 	pub(crate) fn toggle(
 		id: impl Into<ElementId>, variant: ToggleVariant, label: impl Into<SharedString>,
 		checked: bool,
@@ -259,12 +238,10 @@ impl Button {
 			.disabled(self.disabled)
 	}
 
-	/// Whether this button is a toggle button that is checked.
 	pub(crate) fn is_checked(&self) -> bool {
 		matches!(self.kind, Kind::Toggle(Toggle { checked: true, .. }))
 	}
 
-	/// What this button draws.
 	pub(crate) fn drawn(self, window: &mut Window, cx: &mut App) -> Drawn {
 		let theme = Theme::global(cx);
 		let mut colors = self
@@ -414,12 +391,10 @@ impl Drawn {
 		space.max((MIN_WIDTH - self.content_width(label)) / 2.)
 	}
 
-	/// How wide the button is where its label is `label` dp wide.
 	pub(crate) fn width(&self, label: f32) -> f32 {
 		self.content_width(label) + 2. * self.side_space(label)
 	}
 
-	/// How wide the button's icon and label are where its label is `label` dp wide.
 	fn content_width(&self, label: f32) -> f32 {
 		let icon = if self.icon.is_some() {
 			self.metrics.icon_size + self.metrics.icon_label_space
@@ -430,25 +405,15 @@ impl Drawn {
 	}
 }
 
-/// What a button of a size has: Material's values for the size, with the type style and the
-/// shapes that the theme gives them.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Metrics {
-	/// The least height of the container, in dp.
 	pub(crate) height: f32,
-	/// The space between the container and its content at the start and at the end, in dp.
 	pub(crate) side_space: f32,
-	/// The space between the container and its content at the top and the bottom, in dp.
 	vertical_padding: f32,
-	/// The size of the icon, in dp.
 	icon_size: f32,
-	/// The space between the icon and the label, in dp.
 	pub(crate) icon_label_space: f32,
-	/// The type style of the label.
 	pub(crate) type_style: TypeStyle,
-	/// The radius of the corners while the button is pressed.
 	pressed_corner: Pixels,
-	/// The radius of a toggle button's corners while it is checked.
 	checked_corner: Pixels,
 }
 
@@ -523,7 +488,6 @@ impl Metrics {
 	}
 }
 
-/// The colors of a button.
 pub(crate) struct Colors {
 	pub(crate) container: Hsla,
 	pub(crate) content: Hsla,
@@ -531,7 +495,6 @@ pub(crate) struct Colors {
 }
 
 impl Kind {
-	/// The colors of a button of this kind in `scheme`, disabled or not.
 	fn colors(self, scheme: &ColorScheme, disabled: bool) -> Colors {
 		match self {
 			Self::Button(variant) => variant.colors(scheme, disabled),
@@ -539,7 +502,6 @@ impl Kind {
 		}
 	}
 
-	/// How far the container of a button of this kind is above its parent, in dp, disabled or not.
 	fn elevation(self, disabled: bool) -> f32 {
 		let elevated = matches!(
 			self,
@@ -558,7 +520,6 @@ impl Kind {
 }
 
 impl Variant {
-	/// The colors of a button of this kind in `scheme`, disabled or not.
 	fn colors(self, scheme: &ColorScheme, disabled: bool) -> Colors {
 		let disabled_content = |color: Rgba| Hsla::from(color).alpha(DISABLED_CONTENT_OPACITY);
 		match (self, disabled) {

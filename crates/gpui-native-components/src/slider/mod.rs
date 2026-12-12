@@ -36,41 +36,17 @@ mod range;
 
 pub use range::RangeSlider;
 
-/// The height of a slider's track, in dp.
 const TRACK_HEIGHT: f32 = 16.;
-
-/// The radius of the corners at the ends of a slider's track, in dp, which is also how far in from
-/// the ends its stops are.
 const TRACK_CORNER: f32 = TRACK_HEIGHT / 2.;
-
-/// The radius of the corners of a slider's track beside its thumb, in dp.
 const TRACK_INSIDE_CORNER: f32 = 2.;
-
-/// The width of a slider's thumb, in dp.
 const THUMB_WIDTH: f32 = 4.;
-
-/// The width of a slider's thumb while it is pressed, in dp.
 const PRESSED_THUMB_WIDTH: f32 = 2.;
-
-/// The height of a slider's thumb, in dp, which is the height of what the slider draws.
 const THUMB_HEIGHT: f32 = 44.;
-
-/// How far a slider's track is from the middle of its thumb on either side, in dp: half the
-/// thumb's width and the gap between the two.
 const TRACK_GAP: f32 = THUMB_WIDTH / 2. + 6.;
-
-/// The size of the dots that mark a slider's stops and the end of its track, in dp.
 const STOP_SIZE: f32 = 4.;
-
-/// The opacity of a disabled slider's thumb, of its track up to the thumb and of the stops after
-/// the thumb.
 const DISABLED_ACTIVE_OPACITY: f32 = 0.38;
-
-/// The opacity of a disabled slider's track after its thumb and of the stops up to the thumb.
 const DISABLED_INACTIVE_OPACITY: f32 = 0.12;
-
-/// An increment or a decrement that an accessibility service asks for moves a slider without
-/// stops by its range over this, as Android's own sliders do.
+/// Accessibility increment/decrement step fraction for continuous sliders, matching Android's `SeekBar`.
 const ACCESSIBILITY_PARTS: f32 = 20.;
 
 /// [Material Design slider](https://m3.material.io/components/sliders).
@@ -393,7 +369,6 @@ impl Position {
 	}
 }
 
-/// The colors of a slider that is `disabled` or not, in `scheme`.
 fn colors(scheme: &ColorScheme, disabled: bool) -> Colors {
 	if disabled {
 		let on_surface = |opacity: f32| Rgba {
@@ -421,8 +396,6 @@ fn colors(scheme: &ColorScheme, disabled: bool) -> Colors {
 	}
 }
 
-/// The colors of a slider's thumb, of its track up to the thumb and after it, and of the stops on
-/// each of the two.
 #[derive(Clone, Copy)]
 struct Colors {
 	thumb: Hsla,
@@ -448,7 +421,6 @@ struct Place {
 	thumb: f32,
 }
 
-/// The first of `values` nearest to `value`.
 fn nearest(values: impl Iterator<Item = f32>, value: f32) -> f32 {
 	values
 		.min_by(|a, b| (a - value).abs().total_cmp(&(b - value).abs()))
@@ -673,7 +645,6 @@ fn at(bounds: Bounds<Pixels>, x: f32, y: f32) -> Point<Pixels> {
 	bounds.origin + point(px(THUMB_WIDTH / 2. + x), px(y))
 }
 
-/// A quad in `color` with `corners` and no border.
 fn fill(bounds: Bounds<Pixels>, corners: Corners<Pixels>, color: Hsla) -> PaintQuad {
 	quad(
 		bounds,
@@ -704,7 +675,6 @@ fn bar(bounds: Bounds<Pixels>, from: f32, to: f32, corners: [f32; 2], color: Hsl
 	)
 }
 
-/// A slider's thumb in `bounds`, `width` dp wide, with its middle `x` px along its track.
 fn thumb(bounds: Bounds<Pixels>, x: f32, width: f32, color: Hsla) -> PaintQuad {
 	let bounds = Bounds::new(
 		at(bounds, x - width / 2., 0.),
@@ -713,7 +683,6 @@ fn thumb(bounds: Bounds<Pixels>, x: f32, width: f32, color: Hsla) -> PaintQuad {
 	fill(bounds, Corners::all(px(width / 2.)), color)
 }
 
-/// A dot 4 dp across on the middle of a slider's track in `bounds`, `x` px along it.
 fn dot(bounds: Bounds<Pixels>, x: f32, color: Hsla) -> PaintQuad {
 	let origin = at(bounds, x - STOP_SIZE / 2., (THUMB_HEIGHT - STOP_SIZE) / 2.);
 	let bounds = Bounds::new(origin, size(px(STOP_SIZE), px(STOP_SIZE)));

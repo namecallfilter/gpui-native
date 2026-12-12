@@ -14,23 +14,17 @@ use gpui_native_components::{SwipeToDismissBox, SwipeToDismissBoxState, SwipeToD
 use crate::navigation_drawer::values_of;
 use crate::support;
 
-/// The spring that settles the content: Compose's default.
 const SETTLE: gpui_native_wire::Timing = support::spring(1500., 1.);
 
-/// A window that shows a box, and the directions the app was told it was dismissed in.
 struct Shown {
 	app: TestApp,
 	state: Entity<SwipeToDismissBoxState>,
 	dismissed: Rc<RefCell<Vec<SwipeToDismissBoxValue>>>,
-	/// How far the content is moved, as the host has it.
 	offset: ValueId,
-	/// What the host was sent when the window opened.
 	opened: Vec<String>,
 }
 
 impl Shown {
-	/// Opens a window that shows a box whose content rests in it, which can be dismissed from end
-	/// to start, and from start to end too if `start_to_end`.
 	fn open(start_to_end: bool) -> Self {
 		let mut app = TestApp::new();
 		let state = app.update(|cx| {
@@ -60,8 +54,6 @@ impl Shown {
 		}
 	}
 
-	/// Moves the content with `command`, and returns the one animation that starts, as its token,
-	/// its target and its timing.
 	fn command(
 		&mut self,
 		command: impl FnOnce(
@@ -90,7 +82,6 @@ impl Shown {
 	}
 }
 
-/// The drag that `ops` set, as text.
 fn drag_of(ops: &[String]) -> &str {
 	ops.iter()
 		.find_map(|op| {

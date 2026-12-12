@@ -10,11 +10,8 @@ use gpui_native_wire::{Prop, Rgba};
 
 use crate::support;
 
-/// Material's baseline light outline variant.
 const OUTLINE_VARIANT: Rgba = Rgba(0xcac4_d0ff);
 
-/// The frames of what `build` makes, which has dividers, as [`support::frames`] gives them, with
-/// each text 50 dp wide.
 fn laid_out(build: fn() -> AnyElement) -> Vec<[f32; 4]> {
 	let mut app = TestApp::new();
 	support::open(&mut app, build);
@@ -45,7 +42,6 @@ fn a_horizontal_divider_is_1_dp_tall_and_as_wide_as_its_parent() {
 			.into_any_element()
 	});
 	assert_eq!(block[1], [0., 0., 200., 1.]);
-	// A column as wide as its text, which centers its children.
 	let centering = laid_out(|| {
 		div()
 			.flex()
@@ -69,7 +65,6 @@ fn a_vertical_divider_is_1_dp_wide_and_stretches_down_a_row() {
 			.into_any_element()
 	});
 	assert_eq!(centering[1], [0., 0., 1., 40.]);
-	// A row as tall as its texts, which centers its children.
 	let texts = laid_out(|| {
 		div()
 			.flex()
@@ -97,7 +92,6 @@ fn a_parent_aligns_a_divider_whose_line_it_does_not_stretch() {
 			.into_any_element()
 	});
 	assert_eq!((row[1], row[3]), ([0., 10., 75., 1.], [125., 10., 75., 1.]));
-	// A vertical divider that the app makes shorter than its row.
 	let short = laid_out(|| {
 		div()
 			.h(px(40.))

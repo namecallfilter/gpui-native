@@ -20,20 +20,15 @@ use crate::support;
 const PRIMARY: Rgba = Rgba(0x6750_a4ff);
 const SECONDARY_CONTAINER: Rgba = Rgba(0xe8de_f8ff);
 
-/// A stroke of the indicator's canvas.
 #[derive(Debug)]
 struct Stroke {
 	color: Rgba,
 	trim: (f32, f32),
-	/// Where the outline starts, and the ends of its curves.
 	ends: Vec<(f32, f32)>,
-	/// The middle of each curve.
 	bulges: Vec<(f32, f32)>,
-	/// The width and height of the box around the outline's points and control points.
 	box_size: (f32, f32),
 }
 
-/// The track and then the waves that `list` strokes, each 4 dp wide with round caps.
 fn drawn(list: &DisplayList<'_>) -> [Stroke; 2] {
 	let strokes: Vec<Stroke> = list
 		.commands()
@@ -99,7 +94,6 @@ fn drawn(list: &DisplayList<'_>) -> [Stroke; 2] {
 	[track, waves]
 }
 
-/// The grid of drawings that `bytes` binds the one canvas to, with the value it follows along.
 fn grid(bytes: &[u8]) -> (ValueId, DrawingGrid<'_>) {
 	let bound = support::bindings(bytes);
 	let [(_, binding)] = &bound[..] else {
@@ -111,14 +105,11 @@ fn grid(bytes: &[u8]) -> (ValueId, DrawingGrid<'_>) {
 	(binding.value, grid)
 }
 
-/// The track and waves at each of the four corners of `cell`: at its start along and across, at
-/// its end along, at its end across, and at both ends.
 fn corners(grid: &DrawingGrid<'_>, cell: usize) -> [[Stroke; 2]; 4] {
 	let corners = grid.cells().nth(cell).expect("the grid has the cell");
 	corners.map(|list| drawn(&list))
 }
 
-/// The values that `bytes` creates.
 fn created(bytes: &[u8]) -> Vec<(ValueId, ValueSource, f32)> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let values = batch.ops().filter_map(|op| match op {
@@ -139,8 +130,6 @@ fn assert_trim(expected: (f32, f32), actual: (f32, f32)) {
 	);
 }
 
-/// How far each of `ends` is from the middle of an indicator `width` dp wide and tall, and how far
-/// around from its top, clockwise, in turns.
 fn polar(ends: &[(f32, f32)], width: f32) -> Vec<(f32, f32)> {
 	let middle = width / 2.;
 	let polar = ends.iter().map(|&(x, y)| {
@@ -150,8 +139,6 @@ fn polar(ends: &[(f32, f32)], width: f32) -> Vec<(f32, f32)> {
 	polar.collect()
 }
 
-/// The waves around an indicator `width` dp wide: how far back around they are moved at the end of
-/// a second, which is one wave.
 fn wave_turns(width: f32) -> f32 {
 	let (_, drawn) = support::sent(
 		move || {

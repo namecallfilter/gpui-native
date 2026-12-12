@@ -12,7 +12,6 @@ use crate::navigation_drawer::{
 };
 use crate::support;
 
-/// The pane title that accessibility services are told a side sheet has.
 const PANE: &str = "PaneTitle(\"Side Sheet\")";
 
 #[test]

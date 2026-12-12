@@ -22,11 +22,8 @@ use gpui::{Point, point};
 /// Distances shorter than this are taken as none.
 pub(super) const DISTANCE_EPSILON: f32 = 1e-4;
 
-/// Vector math on a point, taken as the vector from the origin to it.
 pub(super) trait PointExt {
-	/// The vector's length.
 	fn distance(self) -> f32;
-	/// The square of the vector's length.
 	fn distance_squared(self) -> f32;
 	fn dot(self, other: Self) -> f32;
 	/// The vector of length 1 in the same direction.
@@ -35,9 +32,7 @@ pub(super) trait PointExt {
 	///
 	/// Panics if the vector has no length.
 	fn direction(self) -> Self;
-	/// The vector turned a quarter turn, from the x axis towards the y axis.
 	fn rotate90(self) -> Self;
-	/// The point `fraction` of the way from this one to `stop`.
 	fn interpolate(self, stop: Self, fraction: f32) -> Self;
 }
 
@@ -75,17 +70,14 @@ impl PointExt for Point<f32> {
 	}
 }
 
-/// The number `fraction` of the way from `start` to `stop`.
 pub(super) fn interpolate(start: f32, stop: f32, fraction: f32) -> f32 {
 	(1. - fraction) * start + fraction * stop
 }
 
-/// The point `radius` from the origin at `angle` radians from the x axis towards the y axis.
 pub(super) fn radial_to_cartesian(radius: f32, angle: f32) -> Point<f32> {
 	point(angle.cos(), angle.sin()) * radius
 }
 
-/// `n` as an `f32`, for the counts and indices of a polygon's vertices.
 #[expect(
 	clippy::cast_precision_loss,
 	reason = "a polygon has far fewer than 2^24 vertices, which an `f32` holds exactly"
@@ -105,7 +97,6 @@ pub(super) fn convex(previous: Point<f32>, current: Point<f32>, next: Point<f32>
 	before.x * after.y - before.y * after.x > 0.
 }
 
-/// `num` modulo `modulus`, at least 0 and under `modulus`.
 pub(super) fn positive_modulo(num: f32, modulus: f32) -> f32 {
 	(num % modulus + modulus) % modulus
 }

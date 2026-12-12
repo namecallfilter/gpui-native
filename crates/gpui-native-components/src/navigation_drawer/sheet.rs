@@ -95,7 +95,6 @@ impl ParentElement for DrawerSheet {
 	}
 }
 
-/// A kind of drawer whose sheet slides in and out.
 #[derive(Clone, Copy)]
 pub(super) enum Sliding {
 	/// Over the content and a scrim, on the theme's surface container low color, with the theme's
@@ -177,7 +176,6 @@ pub(crate) fn slide_in(
 		.child(sheet)
 }
 
-/// `children` in a column, padded by the safe area at the top, the bottom and `edge`.
 fn column(children: Vec<AnyElement>, edge: Edge) -> Div {
 	let side = match edge {
 		Edge::Left => Sides::LEFT,

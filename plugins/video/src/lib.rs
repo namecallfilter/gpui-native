@@ -84,8 +84,8 @@ pub struct Player {
 }
 
 impl Player {
-	/// Opens a player of `video`, and returns it with the stream of what it does, now and at each
-	/// change, which the player is open for as long as the app keeps.
+	/// Opens a player for `media`, and returns it with the stream of playback updates, which
+	/// keeps the player open for as long as the app keeps the stream.
 	pub fn open(cx: &mut App, media: &Media<'_>) -> (Self, HostItems<Playback>) {
 		let players = cx.default_global::<Players>();
 		players.last += 1;
@@ -131,7 +131,6 @@ impl Player {
 	}
 }
 
-/// The id of the player that the app opened last.
 #[derive(Default)]
 struct Players {
 	last: u64,

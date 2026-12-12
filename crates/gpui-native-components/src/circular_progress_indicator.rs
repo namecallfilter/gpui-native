@@ -32,25 +32,13 @@ use gpui::{
 
 use crate::{Theme, progress};
 
-/// The diameter of the indicator, in dp.
 const DIAMETER: f32 = 40.;
-
-/// The width of the stroke of the indicator and of its track, in dp.
 const STROKE_WIDTH: f32 = 4.;
-
-/// The space between the ends of the indicator and the ends of its track, in dp.
 const GAP: f32 = 4.;
-
-/// How long an indeterminate indicator takes to turn, grow and shrink before it does so again.
 const PERIOD: Duration = Duration::from_millis(6000);
-
-/// The least of the way around that an indeterminate indicator goes.
 const LEAST_SWEEP: f32 = 0.1;
-
-/// The most of the way around that an indeterminate indicator goes.
 const MOST_SWEEP: f32 = 0.87;
-
-/// How an indeterminate indicator shrinks: `MotionTokens.EasingStandardCubicBezier`.
+/// `MotionTokens.EasingStandardCubicBezier`.
 const SHRINKING: CubicBezier = CubicBezier::new(0.2, 0., 0., 1.);
 
 /// How far Compose turns its indeterminate indicator, in degrees clockwise, at each stop of its
@@ -86,7 +74,6 @@ const TURNS: [(f32, f32); 9] = [
 pub struct CircularProgressIndicator {
 	id: ElementId,
 	label: SharedString,
-	/// The progress, from 0 to 1, of a determinate indicator. An indeterminate one has none.
 	progress: Option<f32>,
 	style: StyleRefinement,
 }
@@ -150,8 +137,6 @@ impl RenderOnce for CircularProgressIndicator {
 /// observes a value the host tells it of each frame of the value.
 struct Turning(Entity<DrivenValue>);
 
-/// `root` with a canvas that strokes `progress` of the way around its circle in `indicator`, and
-/// the rest of the way in `track`.
 fn determinate(root: Stateful<Div>, progress: f32, indicator: Rgba, track: Rgba) -> Stateful<Div> {
 	root.child(
 		canvas(
@@ -189,8 +174,6 @@ pub(crate) fn turns() -> Bound {
 	Bound::rotate(TURNS.map(|(at, degrees)| (at, degrees + 90.)))
 }
 
-/// `root` with a canvas that strokes in `indicator` as much of the way around its circle as
-/// `turning` has it grown, turned as `turning` has it.
 fn indeterminate(
 	root: Stateful<Div>, turning: &Entity<DrivenValue>, indicator: Rgba,
 ) -> Stateful<Div> {

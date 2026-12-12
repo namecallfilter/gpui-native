@@ -17,22 +17,21 @@ use crate::support;
 const PRIMARY: Rgba = Rgba(0x6750_a4ff);
 const SECONDARY_CONTAINER: Rgba = Rgba(0xe8de_f8ff);
 
-/// What an indicator's canvas draws.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Mark {
-	/// A stroke along the middle of the canvas and as wide as the canvas is tall, from `from` to
-	/// `to` dp from its left.
 	Bar {
 		color: Rgba,
 		cap: LineCap,
 		from: f32,
 		to: f32,
 	},
-	/// A filled circle on the middle of the canvas, `x` dp from its left.
-	Stop { color: Rgba, x: f32, radius: f32 },
+	Stop {
+		color: Rgba,
+		x: f32,
+		radius: f32,
+	},
 }
 
-/// A round stroke of the indicator's color.
 fn line(from: f32, to: f32) -> Mark {
 	Mark::Bar {
 		color: PRIMARY,
@@ -42,7 +41,6 @@ fn line(from: f32, to: f32) -> Mark {
 	}
 }
 
-/// A round stroke of the track's color.
 fn track(from: f32, to: f32) -> Mark {
 	Mark::Bar {
 		color: SECONDARY_CONTAINER,
@@ -52,7 +50,6 @@ fn track(from: f32, to: f32) -> Mark {
 	}
 }
 
-/// The stop of the indicator's color, 4 dp wide.
 fn stop(x: f32) -> Mark {
 	Mark::Stop {
 		color: PRIMARY,
@@ -61,7 +58,6 @@ fn stop(x: f32) -> Mark {
 	}
 }
 
-/// The marks of the one canvas that `bytes` draws.
 fn drawn(bytes: &[u8]) -> Vec<Mark> {
 	let nodes = support::props(bytes);
 	let mut lists = nodes.values().flatten().filter_map(|prop| match prop {
@@ -73,7 +69,6 @@ fn drawn(bytes: &[u8]) -> Vec<Mark> {
 	marks(list)
 }
 
-/// The drawings that `bytes` binds the one canvas to.
 fn drawings(bytes: &[u8]) -> Drawings<'_> {
 	let bound = support::bindings(bytes);
 	let [(_, binding)] = &bound[..] else {
@@ -85,7 +80,6 @@ fn drawings(bytes: &[u8]) -> Drawings<'_> {
 	drawings
 }
 
-/// The marks of `list`.
 fn marks(list: &DisplayList<'_>) -> Vec<Mark> {
 	let middle = list.height() / 2.;
 	let marks = list.commands().map(|command| match command {
@@ -135,8 +129,6 @@ fn marks(list: &DisplayList<'_>) -> Vec<Mark> {
 	marks.collect()
 }
 
-/// How far from the left the middle of the circle that `segments` go around is, and its radius,
-/// where the circle is on the line `y` dp from the top.
 fn circle(segments: &[Segment], y: f32) -> (f32, f32) {
 	let (mut ends, mut bulges) = (Vec::new(), Vec::new());
 	for segment in segments {
@@ -177,7 +169,6 @@ fn circle(segments: &[Segment], y: f32) -> (f32, f32) {
 	(middle, radius)
 }
 
-/// Asserts that `actual` are `expected`, to within a thousandth of a dp.
 fn assert_marks(actual: &[Mark], expected: &[Mark]) {
 	let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
 	let same = actual.len() == expected.len()

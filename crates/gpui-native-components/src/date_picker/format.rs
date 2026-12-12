@@ -20,7 +20,6 @@ use gpui::native::HostCalendar;
 
 use super::CalendarDate;
 
-/// The characters that part the day, the month and the year in a date that is typed.
 const DELIMITERS: [char; 3] = ['/', '-', '.'];
 
 /// `date` written as `pattern` says, in the names and the digits of `calendar`.
@@ -57,7 +56,6 @@ pub(super) fn format_date(date: CalendarDate, pattern: &str, calendar: &HostCale
 	written
 }
 
-/// Writes the field `letter` of `date`, `width` letters wide in its pattern, to `written`.
 fn write_field(
 	written: &mut String, date: CalendarDate, letter: char, width: usize, calendar: &HostCalendar,
 ) {
@@ -138,7 +136,6 @@ pub(super) struct InputFormat {
 }
 
 impl InputFormat {
-	/// The input format of `short_date_pattern`.
 	pub(super) fn new(short_date_pattern: &str) -> Self {
 		let kept: Vec<char> = short_date_pattern
 			.chars()
@@ -183,7 +180,6 @@ impl InputFormat {
 		}
 	}
 
-	/// How many digits a whole date has in this format.
 	pub(super) fn digit_count(&self) -> usize {
 		self.without_delimiters().chars().count()
 	}

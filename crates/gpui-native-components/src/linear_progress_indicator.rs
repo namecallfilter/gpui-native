@@ -31,22 +31,11 @@ use gpui::{
 
 use crate::{Theme, progress};
 
-/// The width of the indicator, in dp.
 const WIDTH: f32 = 240.;
-
-/// The height of the indicator, which is the width of its strokes, in dp.
 const HEIGHT: f32 = 4.;
-
-/// The space between the indicator and its track, in dp.
 const GAP: f32 = 4.;
-
-/// The width of the stop at the end of a determinate indicator's track, in dp.
 const STOP: f32 = 4.;
-
-/// The most space that the stop leaves at the end of the track, in dp.
 const STOP_SPACE: f32 = 6.;
-
-/// How long an indeterminate indicator's two lines take to cross it, in ms.
 const PERIOD: u16 = 1750;
 
 /// When each end of an indeterminate indicator's lines starts to cross it and how long it takes,
@@ -81,7 +70,6 @@ const CROSSING: [f32; 4] = [0.3, 0., 0.8, 0.15];
 pub struct LinearProgressIndicator {
 	id: ElementId,
 	label: SharedString,
-	/// The progress, from 0 to 1, of a determinate indicator. An indeterminate one has none.
 	progress: Option<f32>,
 	style: StyleRefinement,
 }
@@ -187,8 +175,6 @@ pub(crate) fn crossing_stops() -> DrawingStops<[f32; 4]> {
 	})
 }
 
-/// `root` with a canvas whose two lines in `indicator` cross it as `crossing` moves them, over a
-/// track in `track` around them.
 fn indeterminate(
 	root: Stateful<Div>, crossing: &Entity<DrivenValue>, indicator: Rgba, track: Rgba,
 ) -> Stateful<Div> {
@@ -265,13 +251,9 @@ fn lines(
 	}
 }
 
-/// A stroke of an indeterminate indicator.
 struct Piece {
-	/// How far along the indicator the stroke starts, from 0 to 1.
 	start: f32,
-	/// How far along the indicator the stroke ends, from 0 to 1.
 	end: f32,
-	/// Whether Compose draws the stroke.
 	drawn: bool,
 }
 

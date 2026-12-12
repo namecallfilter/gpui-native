@@ -21,7 +21,6 @@ use gpui::{AlignSelf, App, ReadGlobal, Refineable, StyleRefinement, Window, div,
 
 use crate::Theme;
 
-/// The thickness of a divider, in dp.
 const THICKNESS: f32 = 1.;
 
 /// [Material Design divider](https://m3.material.io/components/divider/overview).
@@ -41,7 +40,6 @@ pub struct Divider {
 	style: StyleRefinement,
 }
 
-/// Which way a [`Divider`] goes.
 #[derive(Debug, Clone, Copy)]
 enum Direction {
 	Horizontal,

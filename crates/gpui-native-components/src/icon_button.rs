@@ -30,15 +30,11 @@ use gpui::{
 use crate::interactive::{MINIMUM_INTERACTIVE_SIZE, interactive_box};
 use crate::{ButtonSize, ColorScheme, Theme, state};
 
-/// The width of an outlined icon button's outline, in dp, at every size, as upstream's
-/// `outlinedIconButtonVibrantBorder` has it, where the tokens of the large and extra large sizes
-/// say 2 and 3.
+/// Upstream's `outlinedIconButtonVibrantBorder` uses 1 dp at every size, even though the large and
+/// extra-large tokens specify 2 dp and 3 dp.
 const OUTLINED_OUTLINE_WIDTH: f32 = 1.;
 
-/// The opacity of a disabled icon button's icon, and of a disabled outlined icon button's outline.
 const DISABLED_OPACITY: f32 = 0.38;
-
-/// The opacity of a disabled filled or filled tonal icon button's container.
 const DISABLED_CONTAINER_OPACITY: f32 = 0.1;
 
 /// [Material Design icon button](https://m3.material.io/components/icon-button/overview).
@@ -104,7 +100,6 @@ pub enum IconButtonWidthOption {
 	Wide,
 }
 
-/// What kind of icon button an [`IconButton`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Variant {
 	Standard,
@@ -262,24 +257,16 @@ impl RenderOnce for IconButton {
 	}
 }
 
-/// What an icon button of a size has: Material's values for the size, with the shapes that the
-/// theme gives them.
 #[derive(Debug, Clone, Copy)]
 struct Metrics {
-	/// The size of the icon, in dp.
 	icon_size: f32,
-	/// The space at each side of the icon of a narrow icon button, in dp.
 	narrow_space: f32,
-	/// The space at each side of the icon of a uniform icon button, in dp.
 	uniform_space: f32,
-	/// The space at each side of the icon of a wide icon button, in dp.
 	wide_space: f32,
-	/// The radius of the corners while the icon button is pressed.
 	pressed_corner: Pixels,
 }
 
 impl Metrics {
-	/// What an icon button of `size` has in `theme`.
 	fn new(size: ButtonSize, theme: &Theme) -> Self {
 		let shapes = &theme.shapes;
 		match size {
@@ -321,8 +308,6 @@ impl Metrics {
 		}
 	}
 
-	/// The width of the container of an icon button `width` wide, in dp: its icon and the space at
-	/// each side.
 	fn width(self, width: IconButtonWidthOption) -> f32 {
 		let space = match width {
 			IconButtonWidthOption::Narrow => self.narrow_space,
@@ -333,7 +318,6 @@ impl Metrics {
 	}
 }
 
-/// The colors of an icon button.
 struct Colors {
 	container: Hsla,
 	content: Hsla,
@@ -341,7 +325,6 @@ struct Colors {
 }
 
 impl Variant {
-	/// The colors of an icon button of this kind in `scheme`, disabled or not.
 	fn colors(self, scheme: &ColorScheme, disabled: bool) -> Colors {
 		let disabled_content = Hsla::from(scheme.on_surface).alpha(DISABLED_OPACITY);
 		match (self, disabled) {

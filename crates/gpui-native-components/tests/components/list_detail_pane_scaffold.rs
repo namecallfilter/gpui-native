@@ -13,9 +13,6 @@ use gpui_native_wire::{Batch, Prop};
 
 use crate::support;
 
-/// A window 800 dp tall that shows a scaffold whose list is tagged "list", and whose detail, if it
-/// has one, is tagged "detail", with what it has sent the host and how many times the scaffold
-/// has called back.
 struct Shown {
 	app: TestApp,
 	batches: Vec<Vec<u8>>,
@@ -62,7 +59,6 @@ impl Shown {
 		support::window_frames(&self.batches, 40., &self.environment)[&node]
 	}
 
-	/// The nodes in the tree whose props include one that `matches` accepts.
 	fn nodes(&self, matches: impl Fn(&Prop<'_>) -> bool) -> Vec<NodeId> {
 		support::live_props(&self.batches)
 			.into_iter()
@@ -71,7 +67,6 @@ impl Shown {
 			.collect()
 	}
 
-	/// The node that holds the node tagged `tag`.
 	fn parent_of(&self, tag: &str) -> NodeId {
 		let node = support::tagged(&self.batches, tag);
 		let ops = self.batches.iter().flat_map(|bytes| {

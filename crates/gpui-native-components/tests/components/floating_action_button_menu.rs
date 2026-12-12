@@ -34,42 +34,34 @@ const ON_PRIMARY_CONTAINER: Rgba = Rgba(0x2100_5dff);
 /// `OnPrimaryContainer` at 10%.
 const RIPPLE: Rgba = Rgba(0x2100_5d1a);
 
-/// The theme's slow effects motion.
 const SLOW_EFFECTS: Timing = spring(800., 1.);
 
-/// The theme's fast spatial motion.
 const FAST_SPATIAL: Timing = spring(800., 0.6);
 
 fn add() -> Svg {
 	svg().path("add.svg")
 }
 
-/// An item whose text is `text`.
 fn item(text: &'static str) -> FloatingActionButtonMenuItem {
 	FloatingActionButtonMenuItem::new(text, text, add())
 }
 
-/// A menu of the items "Share", "Edit" and "Delete" at `alignment`, expanded if `expanded` is,
-/// whose button is a box 56 dp square.
 fn menu(expanded: bool, alignment: HorizontalAlignment) -> FloatingActionButtonMenu {
 	FloatingActionButtonMenu::new("menu", expanded, div().size(px(56.)))
 		.horizontal_alignment(alignment)
 		.items(["Share", "Edit", "Delete"].map(item))
 }
 
-/// A window with the icon in its assets that shows what `build` returns.
 fn opened<E: IntoElement>(build: impl Fn() -> E + 'static) -> TestApp {
 	let mut app = TestApp::with_assets(Icons);
 	support::open(&mut app, move || build().into_any_element());
 	app
 }
 
-/// The batch that opening a window that shows what `build` returns submits.
 fn shown<E: IntoElement>(build: impl Fn() -> E + 'static) -> Vec<u8> {
 	support::batch(&mut opened(build))
 }
 
-/// The values that `bytes` creates, and the number and source of each.
 fn created(bytes: &[u8]) -> Vec<(ValueId, f32, ValueSource)> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let created = batch.ops().filter_map(|op| match op {
@@ -83,7 +75,6 @@ fn created(bytes: &[u8]) -> Vec<(ValueId, f32, ValueSource)> {
 	created.collect()
 }
 
-/// The values that `bytes` has the host tell the app of, or stop telling it of.
 fn observed(bytes: &[u8]) -> Vec<(ValueId, bool)> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let observed = batch.ops().filter_map(|op| match op {
@@ -93,7 +84,6 @@ fn observed(bytes: &[u8]) -> Vec<(ValueId, bool)> {
 	observed.collect()
 }
 
-/// Whether each node that `bytes` hides or shows is hidden.
 fn hides(bytes: &[u8]) -> Vec<bool> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let mut hides = Vec::new();
@@ -109,7 +99,6 @@ fn hides(bytes: &[u8]) -> Vec<bool> {
 	hides
 }
 
-/// How many nodes `bytes` creates and how many it deletes.
 fn made(bytes: &[u8]) -> (usize, usize) {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let created = batch
@@ -119,7 +108,6 @@ fn made(bytes: &[u8]) -> (usize, usize) {
 	(created, deleted(bytes))
 }
 
-/// How many nodes `bytes` deletes.
 fn deleted(bytes: &[u8]) -> usize {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	batch
@@ -128,10 +116,8 @@ fn deleted(bytes: &[u8]) -> usize {
 		.count()
 }
 
-/// What makes a toggleable FAB of a size, as `ToggleFloatingActionButton::new` does.
 type Make = fn(&'static str, &'static str, bool, Svg, Svg) -> ToggleFloatingActionButton;
 
-/// The props that `bytes` binds, by node in the order the nodes were made, each as its stops.
 fn stops(bytes: &[u8]) -> Vec<(NodeId, Stops<'_>)> {
 	let mut bound: Vec<(NodeId, Stops<'_>)> = support::bindings(bytes)
 		.into_iter()
@@ -146,8 +132,6 @@ fn stops(bytes: &[u8]) -> Vec<(NodeId, Stops<'_>)> {
 	bound
 }
 
-/// The stops through which `bytes` binds props of the menu's items, three of them for each item
-/// from the top: those of its layer, of its pill and of its content.
 fn item_stops(bytes: &[u8]) -> Vec<Vec<Stops<'_>>> {
 	let mut nodes: Vec<(NodeId, Vec<Stops<'_>>)> = Vec::new();
 	for (node, stops) in stops(bytes) {
@@ -161,7 +145,6 @@ fn item_stops(bytes: &[u8]) -> Vec<Vec<Stops<'_>>> {
 	items.iter().map(|item| item.concat()).collect()
 }
 
-/// A translation as far as `fraction` of a node's own width.
 fn across(fraction: f32) -> Prop<'static> {
 	Prop::TranslateX(DefiniteLength::Fraction(fraction))
 }
@@ -464,12 +447,10 @@ fn a_click_on_an_item_runs_its_handler() {
 	assert!(clicked.get());
 }
 
-/// A toggleable FAB that `size` makes, labelled "Menu", checked if `checked` is.
 fn toggle(size: Make, checked: bool) -> ToggleFloatingActionButton {
 	size("menu", "Menu", checked, add(), add()).on_change(|_, _, _| {})
 }
 
-/// The node that accessibility services are told is the FAB "Menu", and its props.
 fn labelled(bytes: &[u8]) -> (NodeId, Vec<Prop<'_>>) {
 	support::props(bytes)
 		.into_iter()
