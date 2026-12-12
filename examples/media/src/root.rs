@@ -241,6 +241,7 @@ impl Render for Root {
 	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let session = self.session.read(cx);
 		let full = session.in_picture_in_picture() || window.is_fullscreen();
+		// The app draws under the system bars, so their icons must show on what it draws there.
 		let icons = match window.appearance() {
 			_ if full => SystemBarIcons::Light,
 			WindowAppearance::Light | WindowAppearance::VibrantLight => SystemBarIcons::Dark,

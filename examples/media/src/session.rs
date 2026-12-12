@@ -410,6 +410,7 @@ impl Session {
 			MediaAction::SeekTo(position) => self.seek_to(position, cx),
 			MediaAction::SkipToNext => self.next(cx),
 			MediaAction::SkipToPrevious => self.previous(cx),
+			// The session offers no other.
 			_ => {}
 		}
 	}
