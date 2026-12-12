@@ -14,7 +14,7 @@ serde = "1"
 
 [dev-dependencies]
 gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["components", "material-symbols", "test-support"] }
-gpui-native-wire = { path = "../../crates/wire" }
+gpui-native-wire = { path = "../../crates/gpui-native-wire" }
 
 [lints]
 workspace = true

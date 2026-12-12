@@ -242,11 +242,11 @@ class FakeGit:
 
 class ChangedChecksTest(unittest.TestCase):
     def test_docs_only_skips_all(self) -> None:
-        plan = classify_paths(["README.md", "COMPAT.md", ".github/pull_request_template.md", "LICENSE"])
+        plan = classify_paths(["README.md", "AGENTS.md", ".github/pull_request_template.md", "LICENSE"])
         self.assertEqual(plan, CheckPlan(False, False, False, False))
 
     def test_rust_only_skips_host(self) -> None:
-        plan = classify_paths(["crates/gpui/src/lib.rs", "fixtures/hello/src/lib.rs", "Cargo.toml"])
+        plan = classify_paths(["crates/gpui-native-core/src/lib.rs", "fixtures/hello/src/lib.rs", "Cargo.toml"])
         self.assertEqual(plan, CheckPlan(True, False, False, False))
 
     def test_android_only_skips_rust(self) -> None:
@@ -378,7 +378,7 @@ class PlanAndLandTest(unittest.TestCase):
         )
         git = FakeGit(
             pr_heads={5: pr_conflict.head_sha, 6: pr_good.head_sha},
-            direct_conflicts={pr_conflict.head_sha: ["crates/gpui/src/lib.rs"]},
+            direct_conflicts={pr_conflict.head_sha: ["crates/gpui-native-core/src/lib.rs"]},
         )
 
         out = mq.run_plan(gh, git)
@@ -388,7 +388,7 @@ class PlanAndLandTest(unittest.TestCase):
         self.assertEqual(batch[0]["merge_method"], "SQUASH")
         self.assertEqual(set(gh.disabled_auto_merge), {1, 2, 5})
         conflict_comment = next(body for num, body in gh.comments if num == 5)
-        self.assertIn("crates/gpui/src/lib.rs", conflict_comment)
+        self.assertIn("crates/gpui-native-core/src/lib.rs", conflict_comment)
         self.assertTrue(any(sha == pr_stacked.head_sha and st == "pending" for sha, st, _ in gh.statuses))
 
     def test_plan_posts_one_ejection_comment_per_head_and_reason(self) -> None:

@@ -8,8 +8,8 @@ two halves that ship together. An app takes them as two dependencies, with no co
 - **An Android library**, which the app's Android build depends on. It makes the views of those elements and answers
   the methods and streams.
 
-`plugins/webview` and `plugins/video` are first-party plugins built this way, and their directories are laid out as
-this file describes.
+`webview` and `video` here are first-party plugins built this way, and their directories are laid out as this file
+describes.
 
 ## The Rust crate
 

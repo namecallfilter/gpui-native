@@ -11,13 +11,12 @@ categories.workspace = true
 
 [features]
 components = ["dep:gpui-native-components"]
-material-symbols = ["dep:gpui-native-material-symbols"]
+material-symbols = ["components", "gpui-native-components/material-symbols"]
 test-support = ["gpui/test-support"]
 
 [dependencies]
 gpui.workspace = true
 gpui-native-components = { workspace = true, optional = true }
-gpui-native-material-symbols = { workspace = true, optional = true }
 
 [package.metadata.docs.rs]
 all-features = true

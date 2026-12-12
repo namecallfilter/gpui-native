@@ -11,8 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 gpui = { package = "gpui-native", path = "../../crates/gpui-native" }
-gpui-native-components = { path = "../../crates/components" }
-gpui-native-material-symbols = { path = "../../crates/material-symbols" }
+gpui-native-components = { path = "../../crates/gpui-native-components", features = ["material-symbols"] }
 
 [lints]
 workspace = true

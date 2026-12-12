@@ -15,13 +15,13 @@ use gpui::{
 	App, Application, Div, Entity, ReadGlobal, Result, SharedString, Stateful, Window,
 	WindowHandle, WindowOptions, div, px,
 };
+use gpui_native_components::material_symbols::{CLOSE, EDIT, INFO, MAIL, MaterialSymbols};
 use gpui_native_components::{
 	Button, FloatingActionButton, ListDetailPaneScaffold, ListItem, NavigationSuite,
 	NavigationSuiteItem, PagerState, Scaffold, SizeClass, SnackbarHost, SnackbarHostState,
 	SnackbarVisuals, SwipeToDismissBox, SwipeToDismissBoxState, SwipeToDismissBoxValue, Tab,
 	TabPager, Theme, TopAppBar, TypeStyleExt, WindowSizeClass,
 };
-use gpui_native_material_symbols::{CLOSE, EDIT, INFO, MAIL, MaterialSymbols};
 
 /// How many messages the inbox has at first.
 pub const MESSAGES: usize = 8;

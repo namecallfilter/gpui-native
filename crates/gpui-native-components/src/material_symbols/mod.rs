@@ -23,7 +23,7 @@
 //! use gpui::native::StyledExt;
 //! use gpui::prelude::*;
 //! use gpui::{Svg, px, rgb};
-//! use gpui_native_material_symbols::ARROW_BACK;
+//! use gpui_native_components::material_symbols::ARROW_BACK;
 //!
 //! fn back_icon() -> Svg {
 //! 	ARROW_BACK

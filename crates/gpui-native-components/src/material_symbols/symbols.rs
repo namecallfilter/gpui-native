@@ -16,7 +16,7 @@
 
 //! The symbols, each a constant named after it, and their SVG documents.
 
-use crate::Symbol;
+use super::Symbol;
 
 /// The `account_circle` symbol.
 pub const ACCOUNT_CIRCLE: Symbol = Symbol("account_circle");

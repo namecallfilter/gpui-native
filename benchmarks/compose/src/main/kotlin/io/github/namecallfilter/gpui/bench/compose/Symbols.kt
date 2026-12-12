@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 /**
- * The Material Symbols that the screens show, outlined at weight 400, grade 0 and 24 dp, as `crates/material-symbols`
+ * The Material Symbols that the screens show, outlined at weight 400, grade 0 and 24 dp, as `gpui::material_symbols`
  * has them from Google's material-design-icons, so that both apps draw the same paths. Each is in the symbols' own
  * viewport, which starts 960 units above its origin.
  */

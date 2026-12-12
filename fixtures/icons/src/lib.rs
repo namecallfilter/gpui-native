@@ -1,16 +1,16 @@
 //! SVG icons scaled to the widths of their elements, in their colors, and icons that a touch
 //! changes. The icons are built into the example's library, with the Material Symbols of
-//! `gpui-native-material-symbols`.
+//! `gpui::material_symbols`.
 
 use std::borrow::Cow;
 
+use gpui::material_symbols::{ADD, MaterialSymbols};
 use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
 use gpui::{
 	App, Application, AssetSource, Div, Result, SharedString, Svg, Window, WindowHandle,
 	WindowOptions, div, px, rgb, svg, white,
 };
-use gpui_native_material_symbols::{ADD, MaterialSymbols};
 
 /// 20 by 10: its left half is covered.
 const HALF: &str = "icons/half.svg";

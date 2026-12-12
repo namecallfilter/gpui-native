@@ -29,14 +29,14 @@ Focus review effort on bugs that CI and unit tests easily miss:
 
 - **JNI & Android lifecycle leaks:** leaked local/global JNI refs, Activity/Context/View leaks across configuration change or recreation, stale callbacks/handles invoked after detach or destroy.
 - **API 29 compatibility quirks:** calling API 30+ platform APIs without guards, or Android 10 behavioral differences (insets, focus, ripple, shadows, fonts, `RecyclerView`/scroll behavior).
-- **Rust <-> Android wire-protocol mismatches:** mismatched opcodes/tags, field ordering, units (`px` vs `dp`, signed vs unsigned), or node/ID lifecycle ordering between `crates/wire`, `crates/gpui`, and `android/host`.
+- **Rust <-> Android wire-protocol mismatches:** mismatched opcodes/tags, field ordering, units (`px` vs `dp`, signed vs unsigned), or node/ID lifecycle ordering between `crates/gpui-native-wire`, `crates/gpui-native-core`, and `android/host`.
 - **Main-thread blocking:** synchronous Rust calls, contended locks, or heavy I/O/layout work on the Android UI thread.
 - **Thread-safety & concurrency races:** races between the Rust app thread and Android UI thread, lock-ordering deadlocks, or stale events/frames arriving across unmount or Activity recreation.
 
 ## Risk Tiers & Convergence
 
-- **Low risk** (docs, test-only PRs, routine Material UI component wrappers in `crates/components`): **0 or 1** quick review pass. CI and local tests are the gate.
-- **Medium / High risk** (core engine in `crates/gpui`, `crates/layout`, `crates/wire`, JNI/host in `android/host`, lifecycle, concurrency, CI/release): **1 thorough pass**.
+- **Low risk** (docs, test-only PRs, routine Material UI component wrappers in `crates/gpui-native-components`): **0 or 1** quick review pass. CI and local tests are the gate.
+- **Medium / High risk** (core engine in `crates/gpui-native-core`, `crates/gpui-native-layout`, `crates/gpui-native-wire`, JNI/host in `android/host`, lifecycle, concurrency, CI/release): **1 thorough pass**.
   - Round 2+ must be **diff-only** against round 1 findings — do not re-review unchanged code for new nits.
   - Hard cap: **2 rounds** (3 max for high-risk changes). If unresolved after the cap, stop and escalate to a human.
 

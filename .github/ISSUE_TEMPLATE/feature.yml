@@ -42,7 +42,7 @@ body:
       label: Acceptance Criteria
       description: Measurable conditions and tests required to close this issue.
       placeholder: |
-        - [ ] Public API implemented and documented in COMPAT.md
+        - [ ] Public API implemented and documented in rustdoc
         - [ ] Covered by unit / instrumented tests
     validations:
       required: true
