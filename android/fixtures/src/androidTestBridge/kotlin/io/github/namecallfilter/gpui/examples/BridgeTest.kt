@@ -16,10 +16,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * The app's calls and its stream run the example's Android code, across the Activities that show the app. The battery's
- * level is what the tests tell Android it is.
- */
 @RunWith(AndroidJUnit4::class)
 class BridgeTest {
 	@After
@@ -152,13 +148,11 @@ class BridgeTest {
 
 	private fun tap(scenario: ActivityScenario<GpuiActivity>, button: String) = tap(awaitText(scenario, button))
 
-	/** Has the app ask its question, and waits for the dialog. */
 	private fun ask(scenario: ActivityScenario<GpuiActivity>) {
 		tap(scenario, "Ask")
 		await("the dialog") { "Is it raining?" in accessibleTexts() }
 	}
 
-	/** Clicks [button] of the dialog. */
 	private fun press(button: String) {
 		val window = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
 		val found = window.findAccessibilityNodeInfosByText(button).single { it.text.toString().equals(button, ignoreCase = true) }

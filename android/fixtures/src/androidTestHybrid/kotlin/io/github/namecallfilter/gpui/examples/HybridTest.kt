@@ -67,7 +67,6 @@ class HybridTest {
 		}
 	}
 
-	/** Where the Compose view and the text under it are on the screen, and whether the text is [GAP] dp under it. */
 	private data class LaidOut(val compose: Rect, val below: Rect, val spaced: Boolean)
 
 	private fun laidOut(scenario: ActivityScenario<GpuiActivity>): LaidOut {
@@ -84,7 +83,6 @@ class HybridTest {
 	private fun views(activity: GpuiActivity): List<GpuiView> =
 		(0 until content(activity).childCount).map { content(activity).getChildAt(it) as GpuiView }
 
-	/** Whether [view] shows the app, whose root's view is there beside the layer of overlays. */
 	private fun shows(view: GpuiView) = view.childCount > 1
 
 	private fun <T : View> find(view: View, kind: Class<T>): T? {

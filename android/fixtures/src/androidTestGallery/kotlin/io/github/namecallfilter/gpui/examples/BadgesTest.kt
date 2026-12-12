@@ -9,12 +9,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Looks at the gallery's badges in Material's baseline colors: a dot, and badges with "8" and "999+", over icons 24 dp
- * square, each first in a row with the text that names it, "Inbox", "Mail" and "Chats", and one with "3" over the icon
- * button "Alerts", whose clicks a line counts. Each badged box holds its anchor and then the place of its badge, which
- * is as big as the badge.
- */
 @RunWith(AndroidJUnit4::class)
 class BadgesTest {
 	@Test
@@ -76,11 +70,9 @@ class BadgesTest {
 		}
 	}
 
-	/** The badge in the row of the text [name], after its icon and before the text. */
 	private fun badge(activity: GpuiActivity, name: String): View = neighbor(activity, name, -1)
 
 	private companion object {
-		/** Material's baseline light error color. */
 		const val ERROR = 0xffb3261e.toInt()
 	}
 }

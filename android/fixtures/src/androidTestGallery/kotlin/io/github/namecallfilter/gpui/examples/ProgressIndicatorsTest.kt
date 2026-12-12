@@ -15,13 +15,6 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
 
-/**
- * Looks at the canvases of the gallery's circular progress indicators, each 40 dp square: determinate ones at none, a
- * quarter, half, three quarters and all of the way, and an indeterminate one. Each determinate one strokes its
- * progress clockwise from its top in one color and its track the rest of the way around in another, with a gap
- * between them at each end of the progress. The indeterminate one strokes from the top of its canvas, which its parent
- * turns, as much of the way around as it has grown, with no track.
- */
 @RunWith(AndroidJUnit4::class)
 class ProgressIndicatorsTest {
 	@Test
@@ -81,11 +74,9 @@ class ProgressIndicatorsTest {
 		}
 	}
 
-	/** What the canvas of each indicator draws, once each draws the top of its circle. */
 	private fun awaitIndicators(): List<Drawn> =
 		awaitDrawn(PROGRESSES.size + 1, CENTER.toInt(), (CENTER - RADIUS).toInt())
 
-	/** The color in the middle of the stroke [fraction] of the way around the indicator, clockwise from its top. */
 	private fun Drawn.on(fraction: Float): Int {
 		val angle = 2 * PI * fraction
 		return at(floor(CENTER + RADIUS * sin(angle)).toInt(), floor(CENTER - RADIUS * cos(angle)).toInt())
@@ -94,16 +85,10 @@ class ProgressIndicatorsTest {
 	private companion object {
 		val PROGRESSES = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
 
-		/** The middle of a canvas, in dp along either side. */
 		const val CENTER = 20.0
 
-		/** The radius of the middle of the stroke, in dp. */
 		const val RADIUS = 18.0
 
-		/**
-		 * How much of the way around an indicator a gap is, with the round caps on either side of it: 4 dp, and half the
-		 * 4 dp stroke on each side, around a circle 40 dp across.
-		 */
 		val GAP = (8 / (PI * 40)).toFloat()
 	}
 }

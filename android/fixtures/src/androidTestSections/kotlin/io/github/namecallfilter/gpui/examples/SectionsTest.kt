@@ -11,10 +11,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/** How many rows each section of `fixtures/sections` has under its header. */
 private const val ROWS = 49
 
-/** How long "Block" sleeps the app thread for, from when the app takes the click, in milliseconds. */
 private const val BLOCK = 3_000L
 
 @RunWith(AndroidJUnit4::class)
@@ -137,14 +135,8 @@ class SectionsTest {
 		}
 	}
 
-	/** Where an element is along the list, in pixels from the list's top: the top of the element and its bottom. */
 	private data class Span(val top: Int, val bottom: Int)
 
-	/**
-	 * The heights of a header and of a row once the list is in [lanes] lanes, at its start, and shows its rows. The app
-	 * keeps its state from one activity to the next, so the list is in as many lanes as the test before left it, and where
-	 * that test scrolled it to.
-	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>, lanes: Int): Pair<Int, Int> {
 		val other = if (lanes == 1) 3 else 1
 		val label = texts(scenario) { texts -> texts.any { it.text.endsWith(" lanes") } }.first { it.text.endsWith(" lanes") }
@@ -157,7 +149,6 @@ class SectionsTest {
 		return header.bottom - header.top to row.bottom - row.top
 	}
 
-	/** Where the element that shows [text] is along the list, once the list is at rest and shows each row in sight. */
 	private fun span(scenario: ActivityScenario<GpuiActivity>, text: String): Span {
 		await("the list to show $text at rest") {
 			onActivity(scenario) { shown(it) && !list(it).isLayoutRequested && textViewOrNull(it, text) != null } && atRest(scenario)
@@ -173,10 +164,6 @@ class SectionsTest {
 		return Span(top, top + element.height)
 	}
 
-	/**
-	 * Whether the list shows the node of each row in sight, but the slot of the header at the top, which starts above the
-	 * list and whose node shows at the top over it.
-	 */
 	private fun shown(activity: GpuiActivity): Boolean = given(activity) && slots(activity).all { it.childCount > 0 || it.top < 0 }
 
 	private fun assertEquals(message: String, expected: Int, actual: Int, tolerance: Int) =

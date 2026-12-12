@@ -190,7 +190,6 @@ class InputTest {
 		}
 	}
 
-	/** The paint that the spans over the character [at] of [text] draw it with. */
 	private fun drawn(text: Spanned, at: Int): TextPaint = TextPaint().apply {
 		color = 0
 		for (span in text.getSpans(at, at + 1, CharacterStyle::class.java)) {
@@ -411,10 +410,6 @@ class InputTest {
 		}
 	}
 
-	/**
-	 * A view out of its window hears of no end to the keyboard's moves. Starting over takes focus from the message, so
-	 * nothing brings the keyboard up again once the view is back.
-	 */
 	@Test
 	fun aViewTakenOutOfItsWindowWhileTheKeyboardGoesHasTheButtonsAboveTheBarsOnceItIsBack() = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 		withAnimators(scenario) {
@@ -458,7 +453,6 @@ class InputTest {
 		}
 	}
 
-	/** Holds up the main thread for [each] ms in every frame while [block] runs. */
 	private fun slowFrames(each: Long, block: () -> Unit) {
 		val instrumentation = InstrumentationRegistry.getInstrumentation()
 		var slow = true
@@ -478,11 +472,7 @@ class InputTest {
 		}
 	}
 
-	/**
-	 * Starts the app over and waits until the last button rests 16 dp above the navigation bar, and returns where its bottom is.
-	 * The keyboard that an input with focus from the last activity asks for is let come up first: hidden before it is up,
-	 * it can still come up after.
-	 */
+	// Let any IME request from a previously focused input finish showing before hiding it.
 	private fun resting(scenario: ActivityScenario<GpuiActivity>): Int {
 		until(scenario, "the keyboard was up for the input that has focus from the last activity") { activity ->
 			val inputs = inputs(activity)
@@ -500,17 +490,12 @@ class InputTest {
 		return resting
 	}
 
-	/** Where the bottom of the last button rests, 16 dp above the keyboard or, while it is down, the navigation bar. */
 	private fun restingAbove(activity: GpuiActivity): Int {
 		val window = activity.window.decorView
 		val covered = insets(window, WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.systemBars()).bottom
 		return window.height - covered - (16 * activity.resources.displayMetrics.density).roundToInt()
 	}
 
-	/**
-	 * Checks that [bottoms], where the bottom of a button was in each frame, went from [from] to [to] only that way, and in
-	 * steps from Android 11 on, before which the host pads the button once the keyboard has moved.
-	 */
 	private fun checkMovedWithTheKeyboard(bottoms: List<Int>, from: Int, to: Int) {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			check(bottoms.any { it in min(from, to) + 2 until max(from, to) - 1 }) { "the button never moved with the keyboard: $bottoms" }
@@ -521,35 +506,26 @@ class InputTest {
 
 	private fun bottom(view: View): Int = IntArray(2).also(view::getLocationInWindow)[1] + view.height
 
-	/**
-	 * Starts the app over, which empties every input and takes focus from them, unless it is as it
-	 * starts, and waits until it is. The app keeps what the inputs have from one test's activity to
-	 * the next. Starting over an app that is as it starts changes nothing on the screen, so the wait
-	 * would end before the host had the batch that empties the inputs.
-	 */
+	// Skip clicking reset if already at initial state to avoid racing a no-op batch.
 	private fun startOver(scenario: ActivityScenario<GpuiActivity>) {
 		val shown = texts(scenario, { inputs(it).size == INPUTS }) { it.size == TEXTS }.take(STATUS).map { it.text }
 		if (shown != START || !onActivity(scenario, ::cleared)) scenario.onActivity { click(it, "Start over") }
 		status(scenario, *START.toTypedArray(), settled = ::cleared)
 	}
 
-	/** Whether the message is in a box that outlines it. */
 	private fun outlined(activity: GpuiActivity): Boolean = Drawn(inputs(activity)[MESSAGE].parent as View).at(0, 0) == OUTLINE
 
-	/** Whether every input of [activity] but the date is empty, the date is the first one, and none has input focus. */
 	private fun cleared(activity: GpuiActivity): Boolean {
 		val inputs = inputs(activity)
 		return inputs.none { it.isFocused } && inputs.take(DATE).all { it.text.isEmpty() } && inputs[DATE].text.toString() == FIRST_DATE
 	}
 
-	/** Taps the input [index] and waits until it has input focus. */
 	private fun focus(scenario: ActivityScenario<GpuiActivity>, index: Int) {
 		val bounds = onActivity(scenario) { activity -> Rect().also { inputs(activity)[index].getGlobalVisibleRect(it) } }
 		tap(Text("", bounds))
 		until(scenario, "the input $index took focus") { inputs(it)[index].isFocused }
 	}
 
-	/** Waits until [condition] holds of the activity, which is [what], and fails with what [seen] says if it never does. */
 	private fun until(
 		scenario: ActivityScenario<GpuiActivity>,
 		what: String,
@@ -563,11 +539,9 @@ class InputTest {
 		}
 	}
 
-	/** Waits until the input [index] draws [color] in its padding. */
 	private fun background(scenario: ActivityScenario<GpuiActivity>, index: Int, color: Int) =
 		until(scenario, "the input $index drew #${Integer.toHexString(color)}") { Drawn(inputs(it)[index]).at(1, 1) == color }
 
-	/** Types [text] in the input [index] as an on-screen keyboard does. */
 	private fun type(scenario: ActivityScenario<GpuiActivity>, index: Int, text: String) {
 		scenario.onActivity { type(it, index, text) }
 	}
@@ -576,7 +550,6 @@ class InputTest {
 		commit(inputs(activity)[index], text)
 	}
 
-	/** Presses the Enter key of a keyboard that is plugged in, in the input [index]. */
 	private fun pressEnter(scenario: ActivityScenario<GpuiActivity>, index: Int) {
 		scenario.onActivity {
 			check(inputs(it)[index].requestFocus()) { "the input $index took no focus" }
@@ -584,17 +557,12 @@ class InputTest {
 		}
 	}
 
-	/**
-	 * Waits until the screen's lines of status include [lines] and [settled] accepts the activity,
-	 * which it is asked once the activity has its inputs.
-	 */
 	private fun status(scenario: ActivityScenario<GpuiActivity>, vararg lines: String, settled: (GpuiActivity) -> Boolean = { true }) {
 		texts(scenario, { inputs(it).size == INPUTS && settled(it) }) { texts ->
 			texts.size == TEXTS && texts.take(STATUS).map { it.text }.containsAll(lines.asList())
 		}
 	}
 
-	/** Which keyboard app is in use, and whether the system and the keyboard app say they show its window. */
 	private fun keyboardService(): String {
 		val keyboard = shell("settings get secure default_input_method").trim()
 		val state = shell("dumpsys input_method").lineSequence().map { it.trim() }.filter { line ->
@@ -603,7 +571,6 @@ class InputTest {
 		return "the keyboard app $keyboard reports ${state.joinToString(" ")}"
 	}
 
-	/** The views of the inputs: the message, the password, the notes and the date beside them. */
 	private fun inputs(activity: GpuiActivity): List<EditText> {
 		val inputs = ArrayList<EditText>()
 		collectInputs(activity.findViewById(android.R.id.content), inputs)
@@ -617,7 +584,6 @@ class InputTest {
 		}
 	}
 
-	/** The view of the form, which scrolls the lines of status and the inputs. */
 	private fun form(activity: GpuiActivity): NestedScrollView =
 		generateSequence(inputs(activity)[NOTES].parent) { it.parent }.filterIsInstance<NestedScrollView>().first()
 
@@ -633,20 +599,15 @@ class InputTest {
 		const val OUTLINE = 0xffc23b3b.toInt()
 		const val MENTION = 0xff8ab4f8.toInt()
 
-		/** The lines that say what the app has of each input and how many edits of the message it heard. */
 		const val STATUS = 6
 
-		/** The date that the app starts the date at, as its input shows it once it is formatted. */
 		const val FIRST_DATE = "01/01/2000"
 		const val FIRST_DATE_STATUS = "Date: $FIRST_DATE"
 
-		/** The lines of status of an app that is as it starts. */
 		val START = listOf("Message: ", "Sent: ", "Password: 0 characters", "Notes: 0 lines", "Message edits: 0", FIRST_DATE_STATUS)
 
-		/** A message wider than the screen, which an input of one line does not wrap. */
 		const val LONG = "A message that is much too long to fit on one line of the narrowest of screens"
 
-		/** The lines of status, the inputs, which show their text or their hint, and the buttons. */
 		const val TEXTS = 13
 	}
 }

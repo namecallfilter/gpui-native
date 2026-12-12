@@ -22,12 +22,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The app asks for permissions, opens the system's pickers and its share sheet, reads what was picked, and is given the links that open it. */
 @RunWith(AndroidJUnit4::class)
 class IntentsTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-	/** The one test that changes the permission, as taking it back would end the process that the tests run in. */
+	// Single test that mutates runtime permission; revoking it kills the instrumentation process.
 	@Test
 	fun theUserIsAskedForAPermissionAcrossActivitiesUntilTheyGrantIt() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -155,10 +154,6 @@ class IntentsTest {
 		}
 	}
 
-	/**
-	 * Picks the file [name] among the recent files that the document picker shows, and waits for the app's window to be in
-	 * front again. The app is given the file a little later.
-	 */
 	private fun pick(scenario: ActivityScenario<GpuiActivity>, name: String) {
 		tap(scenario, "Pick a file")
 		var file: AccessibilityNodeInfo? = null
@@ -190,14 +185,12 @@ class IntentsTest {
 		}
 	}
 
-	/** Waits for the app to show the link [name], and returns how many it has been given with it. */
 	private fun awaitLink(scenario: ActivityScenario<GpuiActivity>, name: String): Int {
 		val shown = Regex("Link (\\d+): gpui-intents://$name")
 		return texts(scenario) { texts -> texts.any { shown.matches(it.text) } }
 			.firstNotNullOf { shown.matchEntire(it.text) }.groupValues[1].toInt()
 	}
 
-	/** Runs [block] with [data] as the result of each Activity that the app starts, in its place, and returns their intents. */
 	private fun whileAnswering(data: Intent?, block: () -> Unit): List<Intent> {
 		val started = ArrayList<Intent>()
 		val monitor = object : Instrumentation.ActivityMonitor() {
@@ -215,18 +208,13 @@ class IntentsTest {
 		return started
 	}
 
-	/** Has Android make the Activity again behind the one over it, which `ActivityScenario.recreate` would bring it out of. */
 	private fun makeAgain(scenario: ActivityScenario<GpuiActivity>) {
 		val shown = onActivity(scenario) { it }
 		instrumentation.runOnMainSync { shown.recreate() }
 		await("the Activity to be made again") { shown.isDestroyed }
 	}
 
-	/**
-	 * Counts the host's result fragments, leaving out the one that `androidx.lifecycle` reports the Activity's lifecycle
-	 * with: `ComponentActivity` adds it, and so does `lifecycle-process`, which `androidx.credentials` brings in, to every
-	 * Activity of the app.
-	 */
+	// Excludes androidx.lifecycle's ReportFragment added by ComponentActivity / lifecycle-process.
 	@Suppress("DEPRECATION")
 	private fun fragments(activity: Activity): Int = activity.fragmentManager.fragments.count { it.javaClass.simpleName == "ResultFragment" }
 
@@ -239,7 +227,6 @@ class IntentsTest {
 
 	private fun tap(scenario: ActivityScenario<GpuiActivity>, button: String) = tap(awaitText(scenario, button))
 
-	/** Waits for a button of the system's that is labelled one of [labels], as Android's versions label it. */
 	private fun awaitButton(vararg labels: String): AccessibilityNodeInfo {
 		var found: AccessibilityNodeInfo? = null
 		await("a button ${labels.first()}") {

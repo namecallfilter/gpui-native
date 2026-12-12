@@ -21,11 +21,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * The header follows how far the page is scrolled, and the tool bar and the list's bar how far the user scrolls the page
- * and the list, whether or not the app thread is free. The app outlives the activities of earlier tests, so each test
- * takes the page and the notes to their tops before it starts, and finds the list where the last one left it.
- */
 @RunWith(AndroidJUnit4::class)
 class BarsTest {
 	@Test
@@ -247,12 +242,6 @@ class BarsTest {
 		}
 	}
 
-	/**
-	 * Shows the app's screen, with the page tracking its handle, it and the notes at their tops and the list's messages in
-	 * sight, to [check] once the app has been told so: the host tells it of the page's offset after the page gets there,
-	 * and the app's line changes then. A new host is given the list with no rows, and asks the app for those it shows once
-	 * it has laid the list out.
-	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val texts = texts(scenario) { texts -> texts.any { it.text == "Top" } && texts.any { it.text.startsWith("Message ") } }
@@ -276,13 +265,11 @@ class BarsTest {
 		}
 	}
 
-	/** Has the page stop tracking its handle, and waits for the app to show it has. */
 	private fun untrack(scenario: ActivityScenario<GpuiActivity>) {
 		onActivity(scenario) { click(it, "Untrack") }
 		texts(scenario) { texts -> texts.any { it.text == "Track" } }
 	}
 
-	/** Adds a message at the top of the list, and waits for the host to have laid the list out with it. */
 	private fun addMessage(scenario: ActivityScenario<GpuiActivity>) {
 		val count = line(scenario).substringAfter("messages: ").toInt()
 		onActivity(scenario) { click(it, "Message") }
@@ -290,7 +277,6 @@ class BarsTest {
 		SystemClock.sleep(300)
 	}
 
-	/** Drags the list's messages up by five, which takes the bar all the way out, and returns them as they were before. */
 	private fun scrollListDown(scenario: ActivityScenario<GpuiActivity>): List<Text> {
 		val messages = messages(scenario)
 		drag(messages[7], messages[2])
@@ -298,30 +284,22 @@ class BarsTest {
 		return messages
 	}
 
-	/**
-	 * Drags the list down by two messages, from where [messages] were before [scrollListDown], which brings the bar all the
-	 * way back. The list can fling on past the rows that the app has given, and an app whose thread is blocked gives no
-	 * more, so the rows in sight can be blanks.
-	 */
 	private fun scrollListBackUp(scenario: ActivityScenario<GpuiActivity>, messages: List<Text>) {
 		drag(messages[2], messages[4])
 		await(scenario, "the bar is in") { element(it, "Bar").translationY == 0f }
 	}
 
-	/** The messages in sight, top to bottom. */
 	private fun messages(scenario: ActivityScenario<GpuiActivity>): List<Text> =
 		texts(scenario) { true }.filter { it.text.startsWith("Message ") }.sortedBy { it.bounds.top }
 
 	private fun line(scenario: ActivityScenario<GpuiActivity>): String =
 		texts(scenario) { true }.first { it.text.startsWith("Scrolled: ") }.text
 
-	/** Whether the bar labelled [label] is all the way out. */
 	private fun out(activity: GpuiActivity, label: String): Boolean =
 		abs(element(activity, label).translationY - BAR * density(activity)) < 0.5f
 
 	private fun density(activity: GpuiActivity): Float = activity.resources.displayMetrics.density
 
-	/** Whether the gauge is [width] pixels wide, as wide as [scrolled] pixels of the page up to [FADE], give or take one. */
 	private fun gaugeFollows(activity: GpuiActivity, scrolled: Int, width: Int = element(activity, "Gauge").width): Boolean =
 		abs(width - minOf(scrolled.toFloat(), FADE * density(activity))) <= 1f
 
@@ -330,13 +308,8 @@ class BarsTest {
 	private fun notes(activity: GpuiActivity): NestedScrollView =
 		generateSequence(element(activity, "Note 1")) { it.parent as? View }.filterIsInstance<NestedScrollView>().first()
 
-	/** How far the notes are scrolled and how tall the footer is on a frame, in pixels, and how many layouts there were by then. */
 	private data class Drawn(val scrolled: Int, val footer: Int, val layouts: Int)
 
-	/**
-	 * Whether the footer is as tall on [frame] as how far the notes are scrolled on it asks, give or take one pixel: all the
-	 * way out until the notes come within twice its height of as far as they go with it out, and in once they are there.
-	 */
 	private fun footerFollows(activity: GpuiActivity, frame: Drawn): Boolean {
 		val notes = notes(activity)
 		val bar = BAR * density(activity)
@@ -344,10 +317,6 @@ class BarsTest {
 		return abs(frame.footer - bar * ((end - frame.scrolled) / (2 * bar)).coerceIn(0f, 1f)) <= 1f
 	}
 
-	/**
-	 * Clicks [button], which jumps the notes, and returns the frames in [drawn] from the first that [jumped] accepts, as
-	 * they are once [QUIET] has passed after it.
-	 */
 	private fun jump(
 		scenario: ActivityScenario<GpuiActivity>,
 		button: String,
@@ -368,11 +337,6 @@ class BarsTest {
 
 	private fun List<Text>.named(text: String): Text = first { it.text == text }
 
-	/**
-	 * Puts a finger down in the middle of [from], moves it to the middle of [to] and lifts it there half a second later,
-	 * by the events' times. A scroll view still flings on after the lift, as fast as the moves before it went, however
-	 * long after them the lift comes.
-	 */
 	private fun drag(from: Text, to: Text) {
 		val moves = 10
 		val down = SystemClock.uptimeMillis()
@@ -393,10 +357,6 @@ class BarsTest {
 		}
 	}
 
-	/**
-	 * Scrolls the page down further than the tool bar slides and back up, which takes the bar all the way in wherever it
-	 * was, and leaves the page where it was. Returns how far the bar slides, in pixels.
-	 */
 	private fun toolBarIn(activity: GpuiActivity): Int {
 		val bar = Math.round(BAR * density(activity))
 		page(activity).scrollBy(0, 2 * bar)
@@ -405,7 +365,6 @@ class BarsTest {
 		return bar
 	}
 
-	/** Turns a mouse's wheel down by a step with the mouse in the middle of [over]. */
 	private fun wheel(scenario: ActivityScenario<GpuiActivity>, over: Text) = onActivity(scenario) {
 		val window = IntArray(2).also { at -> it.window.decorView.getLocationOnScreen(at) }
 		val pointer = MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_MOUSE }
@@ -420,10 +379,8 @@ class BarsTest {
 		event.recycle()
 	}
 
-	/** How far the page is scrolled, in dp, and how opaque the header is, read together. */
 	private data class Rested(val scrolled: Float, val headerAlpha: Float)
 
-	/** [Rested] once neither has changed for a tenth of a second, as when a fling has ended. */
 	private fun rested(scenario: ActivityScenario<GpuiActivity>): Rested {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		var last: Rested? = null
@@ -442,7 +399,6 @@ class BarsTest {
 		}
 	}
 
-	/** Waits until [shows] accepts the activity, and fails with [what] if it does not in ten seconds. */
 	private fun await(scenario: ActivityScenario<GpuiActivity>, what: String, shows: (GpuiActivity) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!onActivity(scenario, shows)) {
@@ -452,16 +408,12 @@ class BarsTest {
 	}
 
 	private companion object {
-		/** How far down from its top the page is scrolled once the header has faded out, in dp. */
 		const val FADE = 80f
 
-		/** How far a bar slides out, in dp. */
 		const val BAR = 40f
 
-		/** How long a test waits after a jump of the notes for anything else to be drawn or laid out, in milliseconds. */
 		const val QUIET = 1_000L
 
-		/** How long "Block" sleeps the app thread for, from when the app takes the click, in milliseconds. */
 		const val BLOCK = 3_000L
 	}
 }

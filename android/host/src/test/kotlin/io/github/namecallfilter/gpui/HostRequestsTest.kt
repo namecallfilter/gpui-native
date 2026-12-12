@@ -25,10 +25,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * The app's calls and streams run what is registered with [GpuiHost], across Activities, until they are answered or the
- * app cancels them.
- */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HostRequestsTest {
 	private val mainThread = TestCoroutineScheduler()
@@ -53,7 +49,6 @@ class HostRequestsTest {
 		answers += answer
 	}
 
-	/** What the requests have been answered since the last call, once the main thread has nothing left to run. */
 	private fun answers(): List<String> {
 		mainThread.advanceUntilIdle()
 		return answers.toList().also { answers.clear() }

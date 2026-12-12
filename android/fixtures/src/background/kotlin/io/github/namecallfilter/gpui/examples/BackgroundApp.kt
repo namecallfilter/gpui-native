@@ -6,7 +6,6 @@ import androidx.work.WorkManager
 import io.github.namecallfilter.gpui.GpuiHost
 import java.util.concurrent.TimeUnit
 
-/** Registers the method that has the example's Rust code called later. */
 class BackgroundApp : Application() {
 	override fun onCreate() {
 		super.onCreate()

@@ -16,10 +16,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.ceil
 
-/**
- * Expands, searches with and collapses the gallery's docked search bar for fruits, whose results are the fruits with
- * what is typed in their names. Lines under it say whether it is expanded and what was last searched for.
- */
 @RunWith(AndroidJUnit4::class)
 class SearchBarsTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -90,7 +86,6 @@ class SearchBarsTest {
 		}
 	}
 
-	/** Shows the gallery's search bars, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Search bars")
@@ -99,17 +94,12 @@ class SearchBarsTest {
 		}
 	}
 
-	/** Taps the field and waits until it has focus and the keyboard, and the search bar shows every fruit. */
 	private fun expand(scenario: ActivityScenario<GpuiActivity>) {
 		tap(Text("", onActivity(scenario) { onScreen(field(it)) }))
 		texts(scenario) { texts -> texts.any { it.text == "Search bar: expanded" } && FRUITS.all { fruit -> texts.any { it.text == fruit } } }
 		await("the field to keep focus and the keyboard") { onActivity(scenario) { field(it).let { field -> field.isFocused && keyboardShown(field) } } }
 	}
 
-	/**
-	 * Waits until the search bar is collapsed, with no results but what the field shows, the field has lost focus and
-	 * the keyboard is gone, and [searched] was searched for.
-	 */
 	private fun collapsed(scenario: ActivityScenario<GpuiActivity>, searched: String) {
 		texts(scenario) { texts ->
 			texts.any { it.text == "Search bar: collapsed" } && texts.any { it.text == "Searched: $searched" } && texts.none { it.text in FRUITS - searched }
@@ -124,7 +114,6 @@ class SearchBarsTest {
 	private companion object {
 		val FRUITS = listOf("Apple", "Apricot", "Banana", "Cherry", "Grape", "Mango", "Orange", "Pear")
 
-		/** The fruits with "ap" in their names. */
 		val MATCHES = setOf("Apple", "Apricot", "Grape")
 	}
 }

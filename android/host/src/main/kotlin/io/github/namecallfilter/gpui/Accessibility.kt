@@ -26,12 +26,6 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.CollectionIn
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.CollectionItemInfoCompat
 import kotlin.math.abs
 
-/**
- * What the view of a node tells accessibility services of itself, as the node's props say, beside
- * what Android tells of the view. A list takes only the label and the pane title: it tells services
- * of itself. A vertical scroll container has a delegate of its own, which tells them of its
- * scrolls, and this tells them what that does, and more.
- */
 internal class NodeAccessibility(private val gpui: GpuiView) : View.AccessibilityDelegate() {
 	var clickable = false
 	var label = ""
@@ -46,24 +40,16 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	var dismissable = false
 	var paneTitle = ""
 	var selectableGroup = false
-
-	/** Why the node's value is not valid, if it is not, which is empty if the app does not say. */
 	var error: String? = null
 	var hidden = false
-
-	/** The resource name of the view's node, which UI Automator's `By.res` matches, if it is not empty. */
 	var testTag = ""
-
-	/** The labels of the click and the long click that services are offered, if they are not empty. */
 	var clickLabel = ""
 	var longPressLabel = ""
 
-	/** Whether this tells services nothing that Android does not tell of a view. */
 	val isEmpty: Boolean
 		get() = !describes && !clickable && !adjustable && !dismissable && paneTitle.isEmpty() && !hidden &&
 			!selectableGroup && selected == null
 
-	/** Whether the view needs this as its delegate: while it tells services anything, or has a [testTag] or a label of an action. */
 	val isUsed: Boolean
 		get() = !isEmpty || testTag.isNotEmpty() || clickLabel.isNotEmpty() || longPressLabel.isNotEmpty()
 
@@ -71,18 +57,11 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		get() = label.isNotEmpty() || role != null || toggled != null || expanded != null || disabled || range != null ||
 			stateDescription.isNotEmpty() || error != null
 
-	/**
-	 * Whether the node is told as checked: a node that can be selected and is not a tab is checkable, checked while
-	 * it is selected, whatever [checked] says, as Compose's `AndroidComposeViewAccessibilityDelegateCompat` tells
-	 * `Selected`, where only a tab is told as selected, as Android's own tabs are.
-	 */
+	// Match Compose: non-tab selectable items expose checkable/checked instead of selected.
 	private val toggled: Int?
 		get() = selected?.takeIf { role != Wire.Role.TAB }?.let { if (it) Wire.Toggled.TRUE else Wire.Toggled.FALSE } ?: checked
 
-	/**
-	 * The string that services read as the node's state where the app gives it none, if it has one: the state that
-	 * Compose's `AndroidComposeViewAccessibilityDelegateCompat` gives such a node.
-	 */
+	// Default Compose state descriptions when no explicit stateDescription is set.
 	val ownState: Int?
 		get() {
 			val selected = selected
@@ -97,15 +76,11 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			}
 		}
 
-	/** Makes [view] tell services what this says, and tells them that it changed in the way [changeType] says. */
 	fun applyTo(view: View, changeType: Int) {
-		// A text input's label is in its node, as nameInput puts it.
+		// TextInputView labels are populated via nameInput() rather than contentDescription.
 		val description = label.ifEmpty { null }?.takeIf { view !is TextInputView }
 		val relabelled = view.contentDescription?.toString() != description
-		// Android tells services of a new content description.
 		if (relabelled) view.contentDescription = description
-		// Android tells services that a pane appeared or went as its view is attached, detached,
-		// shown or hidden, or given or cleared its title.
 		view.accessibilityPaneTitle = paneTitle.ifEmpty { null }
 		if (view is ListView) return
 		val own = own(view)
@@ -114,19 +89,14 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			own != null -> ViewCompat.setAccessibilityDelegate(view, own)
 			else -> view.accessibilityDelegate = null
 		}
-		// A view that Android would leave out of what it tells services is told of if it describes
-		// itself, as one with a content description is. A pane is too, as Android makes it, so that
-		// the event of its title being cleared, sent above, still reaches services, and so are a
-		// selectable group, which services read the count of its items from, and a view that they
-		// can dismiss: from API 29 to 34 Android leaves out a view whose only claim is its delegate,
-		// as theirs is.
+		// Mark IMPORTANT_FOR_ACCESSIBILITY_YES so API 29-34 doesn't prune views whose semantics live
+		// only in a delegate (or pane titles when cleared).
 		view.importantForAccessibility = when {
 			hidden -> View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
 			describes || paneTitle.isNotEmpty() || selectableGroup || dismissable -> View.IMPORTANT_FOR_ACCESSIBILITY_YES
 			else -> View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
 		}
-		// A screen reader would otherwise stop at the texts in a view that is neither clickable nor
-		// labelled, and not tell what the view is.
+		// Prevent screen readers from skipping past non-clickable semantic containers into child text.
 		view.isScreenReaderFocusable = describes && !hidden
 		if (!relabelled) notifyAccessibilityChange(view, changeType)
 	}
@@ -162,7 +132,7 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			}
 		}
 		if (role == Wire.Role.TAB && selected == true) info.isSelected = true
-		// A chosen tab or radio button cannot be chosen again, so Compose offers no click on it.
+		// Match Compose: an already-selected tab or radio button does not expose ACTION_CLICK.
 		if ((role == Wire.Role.TAB || role == Wire.Role.RADIO_BUTTON) && selected == true) {
 			info.isClickable = false
 			info.removeAction(AccessibilityAction.ACTION_CLICK)
@@ -185,20 +155,18 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 			info.isContentInvalid = true
 			info.error = error.ifEmpty { gpui.resources.getString(R.string.gpui_invalid_input) }
 		}
-		// Before API 30, which has no state description, the compat node puts it in the node's extras,
-		// as Compose's does.
+		// Compat stores stateDescription in extras on API 29 (before platform API 30).
 		val state = stateDescription.ifEmpty { ownState?.let(gpui.resources::getString) }
 		if (state != null) AccessibilityNodeInfoCompat.wrap(info).stateDescription = state
 		range?.let { range ->
 			info.rangeInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 				RangeInfo(RangeInfo.RANGE_TYPE_FLOAT, range.min, range.max, range.value)
 			} else {
-				@Suppress("DEPRECATION") // Its replacement, a constructor, came in API 30.
+				@Suppress("DEPRECATION") // RangeInfo constructor added in API 30.
 				RangeInfo.obtain(RangeInfo.RANGE_TYPE_FLOAT, range.min, range.max, range.value)
 			}
 			if (adjustable) {
-				// What Android's seek bar offers, in place of the scrolls forward and backward of a view
-				// that scrolls. Its scrolls up and down, or left and right, still scroll it, as Compose's do.
+				// Replace scroll forward/backward with SeekBar-style range stepping while keeping directional scrolls.
 				info.removeAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
 				info.removeAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
 				info.addAction(AccessibilityAction.ACTION_SET_PROGRESS)
@@ -214,13 +182,11 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		if (adjustable && range != null) {
 			when (action) {
 				AccessibilityAction.ACTION_SET_PROGRESS.id -> {
-					// A value that is missing or not a float is read as NaN.
 					val value = args?.getFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, Float.NaN)
 					if (value == null || value.isNaN()) return false
 					gpui.rangeAction(node, Wire.AccessibilityAction.SET_VALUE, value.coerceIn(range.min, range.max))
 					return true
 				}
-				// A view that scrolls is not scrolled by these: they are steps of its range.
 				AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> {
 					if (range.value >= range.max) return false
 					gpui.rangeAction(node, Wire.AccessibilityAction.INCREMENT, 0f)
@@ -249,13 +215,8 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		}
 	}
 
-	/**
-	 * Tells the label of a [TextInputView] with text in its input focus event. TalkBack reads that event by its content
-	 * description, or its text if it has none, and not by the node, and that is all it tells of an input that the app moves
-	 * focus to. The event keeps the text as its text, where a service takes it from, and has the text and the label as its
-	 * content description, or the label alone for a password, whose text is not told. Only the view that sends an event
-	 * initializes it, where the views inside one populate it too.
-	 */
+	// TalkBack announces programmatic focus changes from TYPE_VIEW_FOCUSED's contentDescription/text
+	// rather than the node, so include the label there (omitting text for passwords).
 	override fun onInitializeAccessibilityEvent(host: View, event: AccessibilityEvent) {
 		val own = own(host)
 		if (own == null) super.onInitializeAccessibilityEvent(host, event) else own.onInitializeAccessibilityEvent(host, event)
@@ -268,10 +229,6 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		}
 	}
 
-	/**
-	 * Tells the label of an empty [TextInputView] in the events it populates, its own and those of a view around it, by
-	 * its label and hint in place of the hint that the input itself tells.
-	 */
 	override fun onPopulateAccessibilityEvent(host: View, event: AccessibilityEvent) {
 		val told = event.text.size
 		val own = own(host)
@@ -281,14 +238,9 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		event.text.add(inputHint(host))
 	}
 
-	/**
-	 * Names [input] by the label, and leaves the node's text exactly what the input holds: a screen reader measures an edit
-	 * box by its node's text to select all of it, move the cursor to its end and insert into it. TalkBack reads the hint
-	 * text of an edit box that is empty and does not show its hint as its text, and the tooltip text of any node, so the
-	 * label is the hint text, before the input's own hint, while the input is empty, and the tooltip text once it has
-	 * text. The view has no tooltip, so none shows on a long press or a hover. TalkBack reads a password as its content
-	 * description and a count of its characters, so a password's label is its content description.
-	 */
+	// Keep info.text strictly equal to the editable text so screen readers can measure/select it.
+	// TalkBack reads hintText on empty inputs, tooltipText on non-empty inputs (without triggering a
+	// visual tooltip), and contentDescription on password fields.
 	private fun nameInput(input: TextInputView, info: AccessibilityNodeInfo) {
 		when {
 			info.isPassword -> info.contentDescription = label
@@ -301,19 +253,15 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		}
 	}
 
-	/** What an empty [input] tells in place of its hint: the label, then the hint. */
 	private fun inputHint(input: TextInputView): String =
 		listOfNotNull(label, input.hint?.toString()?.ifEmpty { null }).joinToString(", ")
 
-	/** Labels [action] with [text], if it is not empty and [info] offers the action: an action that is added again replaces it. */
 	private fun labelAction(info: AccessibilityNodeInfo, action: AccessibilityAction, text: String) {
 		if (text.isNotEmpty() && action in info.actionList) info.addAction(AccessibilityAction(action.id, text))
 	}
 
-	/** The delegate that [view] has of its own, which this tells services what it does beside. */
 	private fun own(view: View): AccessibilityDelegateCompat? = (view as? ScrollYView)?.scrollAccessibility
 
-	/** Tells services that [host], a selectable group, is one row or one column of its items, as Compose does. */
 	private fun tellGroup(host: View, info: AccessibilityNodeInfo) {
 		val items = items(host as? ParentView ?: return)
 		if (items.isEmpty()) return
@@ -324,7 +272,6 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		)
 	}
 
-	/** Tells services the place of [host], which can be [selected], among the items of the selectable group it is in. */
 	private fun tellItem(host: View, info: AccessibilityNodeInfo, selected: Boolean) {
 		val group = groupOf(host) ?: return
 		val items = items(group)
@@ -336,10 +283,6 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 		)
 	}
 
-	/**
-	 * Tells services that [host]'s bounds are its [box] for touches, in its coordinates, cut where its parent ends, as
-	 * Compose tells them a control's box.
-	 */
 	private fun widen(host: View, info: AccessibilityNodeInfo, box: Rect) {
 		val parent = host.parent as? View ?: return
 		val inWindow = IntArray(2)
@@ -355,7 +298,6 @@ internal class NodeAccessibility(private val gpui: GpuiView) : View.Accessibilit
 	}
 }
 
-/** The view of the nearest node above [view] that tells services anything, if that node is a selectable group. */
 private fun groupOf(view: View): ParentView? {
 	var parent = view.parent
 	while (parent is View) {
@@ -365,38 +307,22 @@ private fun groupOf(view: View): ParentView? {
 	return null
 }
 
-/**
- * The items of the selectable group [group]: the nearest nodes under it that tell services anything and can be selected,
- * in order.
- */
 private fun items(group: ParentView): List<View> =
 	told(group.content).filter { (it as? InteractiveView)?.accessibility?.selected != null }
 
-/**
- * The views of the nearest nodes under the views that [content] holds that tell services anything, in order, as
- * Compose's semantics have them: a node that tells nothing is passed through.
- */
 private fun told(content: ViewGroup): List<View> =
 	(0 until content.childCount).map(content::getChildAt).flatMap { child ->
 		if (child is ParentView && !tells(child)) told(child.content) else listOf(child)
 	}
 
-/**
- * Whether [view] tells services anything of itself, as a node of Compose's semantics does: what its element tells them,
- * that it scrolls or is a list, or that it is a live region.
- */
 private fun tells(view: View): Boolean =
 	(view as? InteractiveView)?.accessibility?.isEmpty == false || view is ScrollNode || view is ListView ||
 		view.accessibilityLiveRegion != View.ACCESSIBILITY_LIVE_REGION_NONE
 
-/**
- * Whether [items] lie along a row rather than down a column: whether their middles are farther apart across than down,
- * added up from each item to the next, as Compose decides it.
- */
 private fun isRow(items: List<View>): Boolean {
 	var across = 0f
 	var down = 0f
-	// Items can be under boxes that tell services nothing, at different depths, so their middles are compared in the window.
+	// Compare in window coordinates because items may sit at different depths inside non-semantic wrappers.
 	val middles = items.map { item ->
 		val inWindow = IntArray(2).also(item::getLocationInWindow)
 		PointF(inWindow[0] + item.width / 2f, inWindow[1] + item.height / 2f)
@@ -408,14 +334,8 @@ private fun isRow(items: List<View>): Boolean {
 	return items.size < 2 || down < across
 }
 
-/**
- * Tells accessibility services that what [view] tells them of itself changed in the way
- * [changeType], an `AccessibilityEvent.CONTENT_CHANGE_TYPE_`, says, as Android's own views do with
- * a method that it keeps to itself: a view that is a live region tells of the change itself, and
- * any other has the views around it do so. A view tells of a change of its state description or
- * its error itself, as `View.setStateDescription` does, so that the change is not merged with the
- * others in the window and keeps the view as its source.
- */
+// Send directly from the view for live regions, state descriptions, and errors (matching View.setStateDescription)
+// so the event preserves this view as its source instead of coalescing at the parent.
 internal fun notifyAccessibilityChange(view: View, changeType: Int) {
 	if (!view.context.getSystemService(AccessibilityManager::class.java).isEnabled) return
 	if (view.accessibilityLiveRegion == View.ACCESSIBILITY_LIVE_REGION_NONE &&
@@ -424,13 +344,12 @@ internal fun notifyAccessibilityChange(view: View, changeType: Int) {
 	) {
 		view.parent?.notifySubtreeAccessibilityStateChanged(view, view, changeType)
 	} else {
-		@Suppress("DEPRECATION") // Its replacement, a constructor, came in API 30.
+		@Suppress("DEPRECATION") // AccessibilityEvent constructor added in API 30.
 		val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
 		event.contentChangeTypes = changeType
 		view.sendAccessibilityEventUnchecked(event)
 	}
 }
 
-/** The change of a node's error, which is also one of whether its value is valid. */
 internal const val ERROR_CHANGE =
 	AccessibilityEventCompat.CONTENT_CHANGE_TYPE_ERROR or AccessibilityEventCompat.CONTENT_CHANGE_TYPE_CONTENT_INVALID

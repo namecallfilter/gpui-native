@@ -13,10 +13,6 @@ import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Pushes, pops and replaces the numbered screens of the gallery's navigator, each with a button that counts its taps and
- * a note. The navigator shows its top screen and hides the ones under it, which keep what they show.
- */
 @RunWith(AndroidJUnit4::class)
 class NavigatorTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -159,7 +155,6 @@ class NavigatorTest {
 		}
 	}
 
-	/** Shows the gallery's navigator, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Navigator")
@@ -168,10 +163,6 @@ class NavigatorTest {
 		}
 	}
 
-	/**
-	 * Waits until the screens [mounted] are mounted and no others, and the last of them is shown alone. A screen that
-	 * moves out stays mounted, and takes touches, until it is out.
-	 */
 	private fun awaitTop(scenario: ActivityScenario<GpuiActivity>, mounted: List<Int>) {
 		until(scenario, "screens $mounted to be mounted with screen ${mounted.last()} shown alone") { activity ->
 			(1..SCREENS).all { number ->
@@ -181,17 +172,12 @@ class NavigatorTest {
 		}
 	}
 
-	/** Waits until a back gesture has scaled screen 2 down, with screen 1 shown under it. */
 	private fun awaitFollowed(scenario: ActivityScenario<GpuiActivity>) {
 		until(scenario, "the gesture to scale screen 2 down over screen 1") { activity ->
 			screen(activity, 2)!!.scaleX < 0.95f && screen(activity, 1)!!.isShown
 		}
 	}
 
-	/**
-	 * Waits until [done] holds of the activity, and returns how screen [number] was seen on the way, each time it or screen
-	 * [under] changed.
-	 */
 	private fun midway(number: Int, under: Int, done: (GpuiActivity) -> Boolean): List<Seen> {
 		val seen = mutableListOf<Seen>()
 		await("screen $number to finish moving") {
@@ -207,14 +193,11 @@ class NavigatorTest {
 		return seen
 	}
 
-	/** A moving screen's scale and opacity, and whether the screen under it was shown. */
 	private data class Seen(val scale: Float, val alpha: Float, val underShown: Boolean) {
-		/** Whether the screen was scaled and faded part of the way between shown and dismissed, over the one under it. */
 		val partway: Boolean
 			get() = scale > DISMISSED_SCALE && scale < 1f && alpha > 0f && alpha < 1f && underShown
 	}
 
-	/** Taps the note on screen [number] and waits until it has focus. */
 	private fun focus(scenario: ActivityScenario<GpuiActivity>, number: Int) {
 		tap(Text("", onActivity(scenario) { onScreen(note(it, number)) }))
 		until(scenario, "the note on screen $number to take focus") { note(it, number).isFocused }
@@ -223,27 +206,21 @@ class NavigatorTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
 
-	/** What the navigator scales and fades, which holds the element of screen [number] that its title is in, if the screen is mounted. */
 	private fun screen(activity: GpuiActivity, number: Int): View? = elementOrNull(activity, "Screen $number")?.parent as View?
 
-	/** The note on screen [number]. */
 	private fun note(activity: GpuiActivity, number: Int): EditText =
 		views(activity.findViewById(android.R.id.content)).filterIsInstance<EditText>().single {
 			it.hint?.toString() == "Note on screen $number"
 		}
 
-	/** Waits until [condition] holds of the activity, which is [what]. */
 	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, condition: (GpuiActivity) -> Boolean) =
 		await(what) { onActivity(scenario, condition) }
 
 	private companion object {
-		/** More screens than any test mounts. */
 		const val SCREENS = 6
 
-		/** How long a push or a pop takes, in ms: Navigation 3's. */
 		const val MOTION = 700
 
-		/** The scale of a screen that is dismissed all the way: that of Navigation 3's predictive pop. */
 		const val DISMISSED_SCALE = 0.7f
 	}
 }

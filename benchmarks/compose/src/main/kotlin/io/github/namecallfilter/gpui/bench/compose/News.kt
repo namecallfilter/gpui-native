@@ -47,29 +47,14 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The tabs, of every story and of each topic's. */
 private val Tabs = listOf("Top Stories" to null, "Tech" to "Tech", "Design" to "Design", "Science" to "Science")
-
 private val Chips = listOf("Latest", "Popular", "Saved")
-
-/** Every how many stories of a tab one is a card with its artwork across the feed. */
 private const val CARD_EVERY = 8
-
-/** The side of a story row's artwork. */
 private val Thumbnail = 96.dp
-
-/** The width of a card's artwork over its height. */
 private const val ASPECT = 1.6f
 
-/** A story at its place in the feed, by which the feed keeps whether it is saved. */
 private class Entry(val index: Int, val story: Story)
 
-/**
- * The news feed: a masthead, tabs of topics, filter chips and a long list of stories, each with its artwork, an
- * overline, a serif headline, a byline with an avatar, a reading-time badge and a bookmark, over a navigation bar. Every
- * few stories one is a card with its artwork across the feed. The stories load off the main thread, as from a network,
- * and the list is empty until they have, when the Activity reports itself fully drawn.
- */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun News(modifier: Modifier) {
@@ -159,7 +144,6 @@ fun News(modifier: Modifier) {
 	}
 }
 
-/** A story as a row: its overline, headline and byline beside its artwork. */
 @Composable
 private fun StoryRow(entry: Entry, byline: @Composable () -> Unit) {
 	Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -180,7 +164,6 @@ private fun StoryRow(entry: Entry, byline: @Composable () -> Unit) {
 	}
 }
 
-/** A story as a card: its artwork across the feed over its overline, headline, dek and byline. */
 @Composable
 private fun StoryCard(entry: Entry, byline: @Composable () -> Unit) {
 	Column(
@@ -207,7 +190,6 @@ private fun StoryCard(entry: Entry, byline: @Composable () -> Unit) {
 	}
 }
 
-/** The author's avatar and name, the reading-time badge, and the bookmark. */
 @Composable
 private fun Byline(entry: Entry, saved: Boolean, toggle: () -> Unit) {
 	val scheme = MaterialTheme.colorScheme
@@ -238,7 +220,6 @@ private fun Byline(entry: Entry, saved: Boolean, toggle: () -> Unit) {
 	}
 }
 
-/** The topic and date over a headline, after a dot while the story is unread: every third. */
 @Composable
 private fun Overline(entry: Entry) {
 	val scheme = MaterialTheme.colorScheme

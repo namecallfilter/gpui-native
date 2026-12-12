@@ -66,7 +66,6 @@ class CanvasTest {
 		}
 	}
 
-	/** Asserts what the quad's canvas draws once it is drawn at the 120 dp it is held to. */
 	private fun assertQuad(scenario: ActivityScenario<GpuiActivity>) {
 		val drawn = waitFor("the quad drawn at the width of its canvas") {
 			onActivity(scenario) { activity -> canvases(activity).getOrNull(3)?.takeIf { it.width > 0 }?.let(::Drawn) }
@@ -82,7 +81,6 @@ class CanvasTest {
 		assertEquals("in the square top right corner", BLACK, drawn.at(109f, 11f))
 	}
 
-	/** Taps [button], and waits until the canvas in the box is [width] dp wide and drawn at that width. */
 	private fun resize(scenario: ActivityScenario<GpuiActivity>, button: String, width: Float) {
 		tap(texts(scenario) { texts -> texts.any { it.text == button } }.first { it.text == button })
 		waitFor("the canvas drawn $width dp wide") {
@@ -161,13 +159,11 @@ class CanvasTest {
 		}
 	}
 
-	/** What the canvas of images and labels draws, once it has its images. */
 	private fun labelled(scenario: ActivityScenario<GpuiActivity>): Drawn = waitFor("the images loaded") {
 		onActivity(scenario) { activity -> canvases(activity).getOrNull(4)?.takeIf { it.width > 0 }?.let(::Drawn) }
 			?.takeIf { it.at(5f, 20f) == RED && it.at(93f, 20f) == RED && Color.alpha(it.at(49f, 20f)) == 0xff }
 	}
 
-	/** What a canvas view draws, with how many pixels its screen has to the dp. */
 	private class Drawn(val bitmap: Bitmap, val density: Float) {
 		constructor(view: View) : this(snapshot(view), view.resources.displayMetrics.density)
 
@@ -177,10 +173,8 @@ class CanvasTest {
 		fun isDp(width: Float, height: Float): Boolean =
 			kotlin.math.abs(this.width - width * density) <= 1 && kotlin.math.abs(this.height - height * density) <= 1
 
-		/** The color at [x], [y] dp, as `0xAARRGGBB`. */
 		fun at(x: Float, y: Float): Int = bitmap.getPixel((x * density).toInt(), (y * density).toInt())
 
-		/** The bounds in dp of the pixels from [left] to [right] and [top] to [bottom] dp that are more opaque than not. */
 		fun ink(left: Float, right: Float, top: Float, bottom: Float): RectF {
 			val ink = RectF()
 			for (y in (top * density).toInt() until (bottom * density).toInt()) {
@@ -202,10 +196,6 @@ class CanvasTest {
 		const val GOLD = 0xffffcc00.toInt()
 		const val SQUARE = 20f
 
-		/**
-		 * Calls [drawn] with what the first canvas of [activity] draws in the first frame that has it laid out, as the
-		 * frame is drawn.
-		 */
 		fun firstFrame(activity: Activity, drawn: (Drawn) -> Unit) {
 			val observer = activity.window.decorView.viewTreeObserver
 			observer.addOnPreDrawListener(
@@ -225,7 +215,6 @@ class CanvasTest {
 			for (channel in listOf(Color.red(color), Color.green(color), Color.blue(color))) assertEquals(what, level.toFloat(), channel.toFloat(), 2f)
 		}
 
-		/** Whether [color] is about the showcase's dark gray. */
 		fun isDark(color: Int): Boolean =
 			Color.alpha(color) > 0xc0 && Color.red(color) < 0x60 && Color.green(color) < 0x60 && Color.blue(color) < 0x60
 
@@ -235,7 +224,6 @@ class CanvasTest {
 			return bitmap
 		}
 
-		/** What [read] returns once it returns something, within ten seconds. */
 		fun <T : Any> waitFor(what: String, read: () -> T?): T {
 			val deadline = SystemClock.uptimeMillis() + 10_000
 			while (true) {

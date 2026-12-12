@@ -18,13 +18,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Taps, types in and reads the gallery's filled text fields: Name, with only a label; Email, with a placeholder; Username,
- * whose supporting text "Letters and digits only" becomes its error while it holds anything else; PIN, in error with no
- * supporting text while it holds other than four digits; Password, whose trailing button shows and hides it; Search, with
- * no label, a placeholder, a leading icon and a trailing button that clears it while it has text; and Disabled and Read
- * only, which start with a text.
- */
 @RunWith(AndroidJUnit4::class)
 class TextFieldsTest {
 	@Test
@@ -182,7 +175,6 @@ class TextFieldsTest {
 		}
 	}
 
-	/** Shows the gallery's text fields, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Text fields")
@@ -191,13 +183,10 @@ class TextFieldsTest {
 		}
 	}
 
-	/** The drawn label of the field labelled [label], whose only child is its text. */
 	private fun label(activity: GpuiActivity, label: String): View = element(activity, label)
 
-	/** The view that places the drawn label of the field labelled [label], and moves it up as it floats. */
 	private fun placed(activity: GpuiActivity, label: String): View = label(activity, label).parent as View
 
-	/** The field's container, which holds its icons, its input, its placed label and, last, its indicator. */
 	private fun container(activity: GpuiActivity, label: String): ViewGroup = placed(activity, label).parent as ViewGroup
 
 	private fun input(activity: GpuiActivity, label: String): EditText =
@@ -206,44 +195,33 @@ class TextFieldsTest {
 	private fun indicator(activity: GpuiActivity, label: String): View =
 		container(activity, label).let { it.getChildAt(it.childCount - 1) }
 
-	/** The color of the first pixel that [input]'s cursor draws opaque, 64 pixels square, or null if none is. */
 	private fun cursor(input: EditText): Int? {
 		val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
 		checkNotNull(input.textCursorDrawable).apply { setBounds(0, 0, 64, 64) }.draw(Canvas(bitmap))
 		return Drawn(bitmap, input.resources.displayMetrics.density).opaque()
 	}
 
-	/** The text of Username's supporting text. */
 	private fun supporting(activity: GpuiActivity): View = text(element(activity, SUPPORTING.single()))
 
-	/** The text in [element], its only child. */
 	private fun text(element: View): View = (element as ViewGroup).getChildAt(0)
 
-	/** The search's input, which has no label. */
 	private fun search(activity: GpuiActivity): EditText =
 		views(activity.findViewById(android.R.id.content)).filterIsInstance<EditText>().single { it.hint?.toString() == "Search" }
 
-	/** The search's clear button, if it shows. */
 	private fun clear(activity: GpuiActivity): View? =
 		views(activity.findViewById(android.R.id.content)).firstOrNull { it.contentDescription?.toString() == "Clear search" }
 
 	private fun node(scenario: ActivityScenario<GpuiActivity>, label: String) =
 		onActivity(scenario) { input(it, label).createAccessibilityNodeInfo() }
 
-	/** Taps the input of the field labelled [label] and waits until it has focus. */
 	private fun focus(scenario: ActivityScenario<GpuiActivity>, label: String) {
 		tap(Text("", onActivity(scenario) { onScreen(input(it, label)) }))
 		await("$label to take focus") { now { input(it, label).isFocused } }
 	}
 
-	/** Types [text] in the field labelled [label] as an on-screen keyboard does. */
 	private fun commit(scenario: ActivityScenario<GpuiActivity>, label: String, text: String) =
 		onActivity(scenario) { commit(input(it, label), text) }
 
-	/**
-	 * Waits until the field labelled [label] has its label floated above its text or resting in its middle, the label's
-	 * text in [accent], and its indicator [indicator] dp tall in [accent].
-	 */
 	private fun awaitLook(scenario: ActivityScenario<GpuiActivity>, label: String, floated: Boolean, accent: Int, indicator: Int) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
@@ -272,38 +250,28 @@ class TextFieldsTest {
 		}
 	}
 
-	/** Whether each channel of [shown] is within 2 of [expected]'s. */
 	private fun near(shown: Int, expected: Int): Boolean = (0 until 32 step 8).all { abs((shown shr it and 0xff) - (expected shr it and 0xff)) <= 2 }
 
 	private companion object {
-		/** The labels of the fields that have one. */
 		val LABELS = listOf("Name", "Email", "Username", "PIN", "Password", "Disabled", "Read only")
 
-		/** The supporting texts of the fields that have one. */
 		val SUPPORTING = listOf("Letters and digits only")
 
-		/** The width of the box an icon is centered in, in dp. */
 		const val ICON_BOX = 48
 
-		/** How large a floated label is beside one at rest: `bodySmall`'s size over `bodyLarge`'s. */
 		const val FLOATED_SCALE = 0.75f
 
-		/** Material's baseline light `primary`, a focused field's label and indicator. */
 		const val PRIMARY = 0xff6750a4.toInt()
 
-		/** Material's baseline light `onSurfaceVariant`, an unfocused field's label and indicator, and a placeholder. */
 		const val ON_SURFACE_VARIANT = 0xff49454f.toInt()
 
-		/** Material's baseline light `primary` at 0x66 of 0xff opacity, which a field's selected text is on. */
 		const val SELECTION = 0x666750a4
 
-		/** Material's baseline light `error`. */
 		const val ERROR = 0xffb3261e.toInt()
 
-		/** Material's baseline light `onSurface` at 38%, a disabled field's indicator, as it draws over nothing. */
 		const val DISABLED = 0x611d1b20
 
-		/** How many times as long as its own the label's float takes, so that frames 100 to 300 ms apart see it move. */
+		// Scale duration so slow emulator frames (100–300 ms apart) still observe mid-animation state.
 		const val SLOW = 10
 	}
 }

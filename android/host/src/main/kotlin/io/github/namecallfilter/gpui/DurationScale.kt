@@ -13,45 +13,38 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.Choreographer
 
-/**
- * Android's animator duration scale, which developer options and the accessibility setting that removes animations
- * set: how many times as long as its own an animation takes, or 0 while animations are off. Everything the host
- * animates reads it here.
- */
 internal object DurationScale {
-	/** The setting below Android 13, where [ValueAnimator] keeps its scale to itself, as a watch last read it. */
+	// Pre-API 33 fallback; ValueAnimator.getDurationScale() was added in API 33.
 	private var setting = 1f
 
-	/** The scale now. Below Android 13 it follows the setting only while a view [watch]es it. */
 	fun current(): Float {
 		val scale = when {
 			Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> ValueAnimator.getDurationScale()
-			// The window manager turns animators off in battery saver without changing the setting.
+			// Battery saver disables animators without changing Settings.Global.ANIMATOR_DURATION_SCALE.
 			!ValueAnimator.areAnimatorsEnabled() -> 0f
 			else -> setting
 		}
-		// Android lets a setting of NaN through to animators, which then take no time.
+		// Android passes NaN through to ValueAnimator, which treats it as 0 duration.
 		return if (scale.isNaN()) 0f else scale
 	}
 
-	/** Calls [changed] on the main thread each time the scale changes, until the watch this returns is closed. */
 	fun watch(context: Context, changed: () -> Unit): AutoCloseable {
 		val main = Handler(Looper.getMainLooper())
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-			// ValueAnimator tells its listeners on a binder thread, and holds them weakly, so the watch holds this one.
+			// ValueAnimator invokes listeners on a binder thread and stores them weakly, so the AutoCloseable retains this ref.
 			val listener = ValueAnimator.DurationScaleChangeListener { main.post { changed() } }
 			ValueAnimator.registerDurationScaleChangeListener(listener)
 			return AutoCloseable { ValueAnimator.unregisterDurationScaleChangeListener(listener) }
 		}
 		val resolver = context.contentResolver
 		val read = {
-			// The window manager gives animators the setting kept from 0 to 20.
+			// WindowManager clamps ANIMATOR_DURATION_SCALE to [0, 20].
 			setting = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f).coerceIn(0f, 20f)
 		}
 		read()
 		val app = context.applicationContext
 		val power = app.getSystemService(PowerManager::class.java)
-		// Battery saver turns animators off or not as its policy says, which an app cannot read, so in it a look runs.
+		// Battery saver's animator-disable policy isn't readable, so poll via Flip while active.
 		val flip = Flip(changed) { enabled -> !power.isPowerSaveMode && enabled == (setting != 0f) }
 		val observer = object : ContentObserver(main) {
 			override fun onChange(selfChange: Boolean) {
@@ -76,26 +69,17 @@ internal object DurationScale {
 	}
 }
 
-/**
- * Below Android 13, tells of each change of the setting or of battery saver, and of animators turning on or off after
- * it. The window manager pushes the scale to the process some time after either, and tells the process of nothing, so
- * after each, unless [settled] says animators already are as it leaves them, this looks at each frame for animators to
- * turn on or off, until they do or for [LIMIT] at most.
- */
+// Pre-API 33 WindowManager pushes animator scale changes to the app asynchronously without a callback;
+// poll per-frame for up to LIMIT until areAnimatorsEnabled() reflects the setting/battery-saver change.
 private class Flip(
 	private val changed: () -> Unit,
 	private val settled: (enabled: Boolean) -> Boolean,
 ) : Choreographer.FrameCallback {
 	private val choreographer = Choreographer.getInstance()
-
-	/** Whether animators were on as the last change was told, and when, in [System.nanoTime]'s time. */
 	private var enabled = false
 	private var since = 0L
-
-	/** Whether the watch has ended. A change already queued on the main thread for the setting's observer comes after. */
 	private var stopped = false
 
-	/** Tells of a change, and looks for animators to turn on or off after it if they have yet to, in place of a look. */
 	fun lookFor() {
 		if (stopped) return
 		enabled = ValueAnimator.areAnimatorsEnabled()
@@ -119,11 +103,7 @@ private class Flip(
 	}
 
 	private companion object {
-		/**
-		 * On CI's Android 10 emulator, the window manager's push came 1 to 22 ms after the setting or battery saver
-		 * changed, where it came after the change at all. A flip from on to off that the look misses is righted by the
-		 * next frame that reads the scale, but one from off to on leaves a looping value standing, so the look errs long.
-		 */
+		// WindowManager propagation takes ~1-22ms on API 29 emulator; err long so off->on transitions wake loops.
 		const val LIMIT = 2_000_000_000L
 	}
 }

@@ -1,10 +1,6 @@
-//! The gpui-native app of the benchmarks in `benchmarks/`: a greeting, a news feed and a chat, which
-//! the Jetpack Compose app in `benchmarks/compose` draws the same way, for
-//! `benchmarks/macrobenchmark` to measure both.
+//! Benchmark app matching `benchmarks/compose` for `benchmarks/macrobenchmark`.
 //!
-//! The link `bench://news` opens the feed, `bench://chat` the chat, and any other intent, such as
-//! the launcher's, the greeting. Each Activity that shows the app is reported fully drawn, for the
-//! time to full display, once its screen shows all of its content.
+//! `bench://news` opens the feed, `bench://chat` the chat, and any other intent the greeting.
 
 mod avatar;
 mod chat;
@@ -37,7 +33,6 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// A screen of the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Screen {
 	Hello,
@@ -46,8 +41,6 @@ enum Screen {
 }
 
 impl Screen {
-	/// The screen that `link` opens: `bench://news` the feed, `bench://chat` the chat, and any other
-	/// link, or none, the greeting.
 	fn of_link(link: Option<&str>) -> Self {
 		match link {
 			Some("bench://news") => Self::News,
@@ -57,7 +50,6 @@ impl Screen {
 	}
 }
 
-/// The view of a screen.
 enum Shown {
 	Hello(Entity<Hello>),
 	News {
@@ -67,11 +59,9 @@ enum Shown {
 	Chat(Entity<Chat>),
 }
 
-/// The app's window, which shows one screen.
 struct Bench {
 	screen: Screen,
 	shown: Shown,
-	/// Whether the Activity that shows the app waits to hear that its screen is fully drawn.
 	reporting: bool,
 	_appearance: Subscription,
 }
@@ -106,7 +96,6 @@ impl Bench {
 		}
 	}
 
-	/// Shows `screen` in a new Activity, in place of the screen shown unless it is that one.
 	fn show(&mut self, screen: Screen, cx: &mut Context<Self>) {
 		if screen != self.screen {
 			self.screen = screen;
@@ -117,8 +106,6 @@ impl Bench {
 		self.report_if_drawn(cx);
 	}
 
-	/// Tells the Activity that shows the app that its screen is fully drawn, once it shows all of
-	/// its content: the feed's stories have loaded.
 	fn report_if_drawn(&mut self, cx: &mut Context<Self>) {
 		let drawn = match &self.shown {
 			Shown::Hello(_) | Shown::Chat(_) => true,
@@ -128,7 +115,7 @@ impl Bench {
 			return;
 		}
 		self.reporting = false;
-		// A task of its own, so that the host hears of it after the batch that draws the content.
+		// Spawn separately so the host receives the report after the batch that draws the content.
 		let report = cx.call_host(&ReportFullyDrawn);
 		cx.foreground_executor()
 			.spawn(report)
@@ -147,8 +134,6 @@ impl Render for Bench {
 	}
 }
 
-/// Has the Activity that shows the app report itself fully drawn with the next frame, which
-/// `benchmarks/gpui/app` registers.
 #[derive(Debug, Serialize)]
 struct ReportFullyDrawn;
 
@@ -158,8 +143,6 @@ impl HostMethod for ReportFullyDrawn {
 	const NAME: &'static str = "bench.report_fully_drawn";
 }
 
-/// Opens the window on the screen of the intent that started the app, and shows the screen of
-/// each intent after it, which a new Activity is started with.
 fn follow_intents(cx: &mut App) {
 	let mut intents = cx.open_host_stream(&Intents);
 	let follow: Task<Result<()>> = cx.spawn(async move |cx| {
@@ -176,8 +159,6 @@ fn follow_intents(cx: &mut App) {
 	follow.detach_and_log_err(cx);
 }
 
-/// Gives the system bars the icons that show on the screens' surface, which is light or dark as
-/// the system's mode is.
 fn follow_appearance(window: &mut Window) {
 	let icons = match window.appearance() {
 		WindowAppearance::Light | WindowAppearance::VibrantLight => SystemBarIcons::Dark,
@@ -187,13 +168,7 @@ fn follow_appearance(window: &mut Window) {
 	window.set_navigation_bar_icons(icons);
 }
 
-/// Gives the app Material's expressive theme in Material's baseline colors, and opens its window
-/// on `screen`. The colors are not the system's, which the components derive as Compose does only
-/// on Android 12 and 13, so that both apps draw the same colors on every version.
-///
-/// # Errors
-///
-/// Returns an error if the app already has a window.
+// Use baseline colors rather than dynamic system colors so gpui-native and Compose match across all Android versions.
 fn open(screen: Screen, cx: &mut App) -> Result<Entity<Bench>> {
 	let colors = Colors::custom(ColorScheme::expressive_light(), ColorScheme::dark());
 	Theme::set(

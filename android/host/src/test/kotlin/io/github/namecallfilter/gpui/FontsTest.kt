@@ -5,10 +5,6 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * A family is drawn only in its fonts of one width, the one that upstream picks for text of normal width. An app that adds
- * a file that is not a font is told which of the files it is.
- */
 class FontsTest {
 	@Test
 	fun aFamilyWithFontsOfNormalWidthIsDrawnInThemAlone() {

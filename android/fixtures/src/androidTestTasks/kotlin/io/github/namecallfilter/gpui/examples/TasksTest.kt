@@ -19,10 +19,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** How many places "Move" moves the top task down in `fixtures/tasks`. */
 private const val MOVED_BY = 2
 
-/** How many times as long as their own the list's animations take, so that a test sees them run. */
 private const val SLOWER = 10
 
 @RunWith(AndroidJUnit4::class)
@@ -134,10 +132,6 @@ class TasksTest {
 		}
 	}
 
-	/**
-	 * The tasks in sight once the list shows them at its top. The app keeps its tasks from one activity to the next, so
-	 * they are as the test before left them.
-	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<String> {
 		await("the tasks to be shown") { onActivity(scenario) { rowsShown(it) } }
 		scenario.onActivity { list(it).scrollBy(0, -3_000_000) }
@@ -145,11 +139,9 @@ class TasksTest {
 		return onActivity(scenario) { order(it) }
 	}
 
-	/** Whether the list animates nothing, and shows each task in sight where its slot is laid out. */
 	private fun settled(activity: GpuiActivity) =
 		!(list(activity) as RecyclerView).isAnimating && rowsShown(activity) && slots(activity).all { it.alpha == 1f && it.translationY == 0f }
 
-	/** The slot that shows [task]. */
 	private fun slotOf(activity: GpuiActivity, task: String): ViewGroup {
 		val list = list(activity)
 		var view = textView(activity, task)
@@ -157,10 +149,8 @@ class TasksTest {
 		return view as ViewGroup
 	}
 
-	/** The tasks that the list's slots show, from the top. */
 	private fun order(activity: GpuiActivity): List<String> = slots(activity).sortedBy(View::getTop).mapNotNull(::taskIn)
 
-	/** The task that [view] shows, if any. */
 	private fun taskIn(view: View): String? =
 		if (view is ViewGroup) {
 			(0 until view.childCount).firstNotNullOfOrNull { taskIn(view.getChildAt(it)) }

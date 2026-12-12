@@ -1,12 +1,8 @@
-//! The round avatar of a person: their initials on one of the theme's container colors.
-
 use gpui::components::Theme;
 use gpui::native::{Accessibility, AccessibleElement};
 use gpui::prelude::*;
 use gpui::{App, Div, FontWeight, Pixels, ReadGlobal, Window, div};
 
-/// An avatar `size` across of `initials`, on the primary, secondary or tertiary container color
-/// as `tone` is 0, 1 or 2, or more, round again.
 pub fn avatar(initials: String, tone: usize, size: Pixels, window: &Window, cx: &App) -> Div {
 	let scheme = Theme::global(cx).colors.scheme(window);
 	let (container, on) = match tone % 3 {

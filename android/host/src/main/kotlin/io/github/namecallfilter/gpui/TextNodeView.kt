@@ -56,17 +56,12 @@ internal class TextNodeView(
 	context: Context,
 	override val node: Int,
 	private val animatedImages: AnimatedImages,
-	/** Reports a tap on the range of [clickableRanges] at this index. */
 	private val clicked: (range: Int) -> Unit,
 ) : View(context),
 	NodeView,
 	TextFont {
 	class InspectionCompanion : NodeInspection<TextNodeView>()
 
-	/**
-	 * Whether a paragraph with no letter that has a direction runs from right to left, as in Android's own text views. Any
-	 * other runs the way its first such letter does.
-	 */
 	private val rtl get() = layoutDirection == LAYOUT_DIRECTION_RTL
 
 	private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
@@ -74,46 +69,28 @@ internal class TextNodeView(
 	private var text = ""
 	private var runs = emptyList<Wire.TextRun>()
 	private var background = 0
-
-	/** The parts of [text] that a tap clicks. */
 	private var clickable = emptyList<Wire.TextRange>()
 
-	/**
-	 * [text] with a [ClickableSpan] over each of [clickable], which accessibility services click it by. An accessibility
-	 * service finds the span it clicks by the span's id, so the spans are made again only when the text or the ranges
-	 * change.
-	 */
+	// Accessibility services identify ClickableSpans by span ID, so reuse spans until text or ranges change.
 	private var accessibleText: CharSequence? = null
 
-	/** The indexes in [clickable] of the ranges that the finger that is down came down on, until it strays past the slop. */
 	private var pressed = emptyList<Int>()
 	private val down = PointF()
 	private val slop = ViewConfiguration.get(context).scaledTouchSlop
-
-	/** Whether a long press selects the word under the finger. */
 	private var selectable = false
-
-	/** The part of the text that a long press selected, while one did. */
 	private var selection: Selection? = null
 
 	private val longPress = Runnable(::selectWord)
 
-	/** Paints a selection behind its text in the theme's color for highlighted text, as a text view paints one. */
 	private val highlight = Paint().apply {
 		val attributes = context.obtainStyledAttributes(intArrayOf(android.R.attr.textColorHighlight))
 		color = attributes.getColor(0, 0)
 		attributes.recycle()
 	}
 
-	/**
-	 * The text with [lines] and its background over all of it and its style over each of its
-	 * runs, or an image in the place of each run that has one. It is made when it is next measured
-	 * or drawn: a batch sets the text and then its runs, which may be past the end of the text they
-	 * are not of.
-	 */
+	// Built lazily on measure/draw because a batch sets text before updating runs.
 	private var content: SpannableString? = null
 
-	/** The images in [content], or in the last one until it is made again, which load while this view is in a window. */
 	private var images = emptyList<InlineImage>()
 	override var weight = 400f
 		private set
@@ -126,26 +103,15 @@ internal class TextNodeView(
 	private var wrap = true
 	private var ellipsis = false
 	private var lineClamp: Int? = null
-
-	/** [Layout.getDesiredWidth] of the text, rounded up to whole pixels. */
 	private var desired: Int? = null
-
-	/** The width of the widest line of the text when it is broken only where it has line breaks of its own. */
 	private var unbroken: Int? = null
-
-	/** The text broken into lines for one width, which is the layout's own. */
 	private var layout: StaticLayout? = null
 
 	private val linePixels: Int get() = (lineHeight * paint.textSize).roundToInt()
 
 	private val maxLines: Int get() = if (ellipsis && (!wrap || lineClamp == null)) 1 else lineClamp ?: Int.MAX_VALUE
 
-	/**
-	 * Makes each line as high as [lineHeight] says, with half of what that is more than the height
-	 * of the font above the font and the rest under it, as CSS has it. A layout does not ask this
-	 * of a last line that is empty, which is why the height of the text is not taken from its
-	 * layout.
-	 */
+	// CSS half-leading. StaticLayout skips LineHeightSpan on a trailing empty line, so measure() sums heights manually.
 	private val lines = LineHeightSpan { text, start, end, _, _, metrics ->
 		val height = heightOfLine(text as Spanned, start, end)
 		metrics.ascent -= (height - (metrics.descent - metrics.ascent)) / 2
@@ -261,11 +227,9 @@ internal class TextNodeView(
 		invalidate()
 	}
 
-	/** The width and height of the text broken to fit [maxWidth] pixels, as two floats in a long. */
 	fun measure(maxWidth: Float): Long {
 		val most = floor(maxWidth).toInt()
-		// Where [most] is no more than [desired], the text is laid out in [most] whatever [unbroken] is, which saves the
-		// layout that [unbroken] builds.
+		// Skip building unbroken()'s trial layout when most <= desired().
 		val width = if ((wrap || ellipsis) && most <= desired()) most else unbroken()
 		val layout = layoutFor(width)
 		val content = content()
@@ -273,7 +237,6 @@ internal class TextNodeView(
 		return (width.toFloat().toRawBits().toLong() shl 32) or (height.toFloat().toRawBits().toLong() and 0xFFFF_FFFF)
 	}
 
-	/** The height of the line from [start] to [end] of [content]: [linePixels], or that of the highest image on it if that is more. */
 	private fun heightOfLine(content: Spanned, start: Int, end: Int): Int =
 		content.getSpans(start, end, InlineImage::class.java).fold(linePixels) { height, image -> max(height, image.height) }
 
@@ -298,7 +261,7 @@ internal class TextNodeView(
 
 	override fun verifyDrawable(who: Drawable): Boolean = super.verifyDrawable(who) || images.any { it.loaded?.drawable === who }
 
-	// The text that an image takes the place of is what is read in its place.
+	// Keeps the underlying text of inline-image runs as the accessible label.
 	override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
 		super.onInitializeAccessibilityNodeInfo(info)
 		info.text = accessibleText ?: run {
@@ -315,8 +278,6 @@ internal class TextNodeView(
 		override fun onClick(widget: View) = clicked(index)
 	}
 
-	// A touch that comes down on no range is left to the views around this one, as a link's text leaves it, unless a long
-	// press on the text selects it. A touch that comes down on the text ends its selection.
 	override fun onTouchEvent(event: MotionEvent): Boolean {
 		when (event.actionMasked) {
 			MotionEvent.ACTION_DOWN -> {
@@ -343,14 +304,13 @@ internal class TextNodeView(
 		return true
 	}
 
-	/** Selects the word that the finger that is down came down on, which has pressed long. */
 	private fun selectWord() {
 		val layout = layoutFor(width)
 		val end = shownEnd(layout)
 		if (end == 0) return
 		pressed = emptyList()
 		val shown = content()
-		// A finger on the second half of a word's last letter is nearest the offset after the word, and still on the word.
+		// Tapping the second half of a word's last character snaps to the offset after it.
 		var at = min(offsetAt(layout, down.x, down.y), end)
 		if (at == end || at > 0 && !Character.isLetterOrDigit(shown[at]) && Character.isLetterOrDigit(shown[at - 1])) at--
 		val words = BreakIterator.getWordInstance()
@@ -360,13 +320,8 @@ internal class TextNodeView(
 		Selection(words.previous(), wordEnd).show()
 	}
 
-	/** How far right of this view's left edge [layout] is drawn: text wider than the view goes past the edge it ends at. */
 	private fun drawnFrom(layout: Layout): Float = if (rtl) (width - layout.width).toFloat() else 0f
 
-	/**
-	 * Where this view draws the inline image whose run starts at [offset] of the text, with the top and bottom of its line,
-	 * or null if it does not draw it, as where its ellipsis or line clamp cuts the text before the image.
-	 */
 	fun imageBounds(offset: Int): RectF? {
 		val layout = layoutFor(width)
 		val shown = shownOffset(runs, offset, atStart = true)
@@ -378,20 +333,14 @@ internal class TextNodeView(
 		return RectF(left, layout.getLineTop(line).toFloat(), left + image.width, layout.getLineBottom(line).toFloat())
 	}
 
-	/** Where the text that [layout] draws ends in [content]: where its ellipsis or line clamp cuts it, if it has one. */
 	private fun shownEnd(layout: Layout): Int {
 		val last = min(layout.lineCount, maxLines) - 1
 		return if (layout.getEllipsisCount(last) > 0) layout.getLineStart(last) + layout.getEllipsisStart(last) else layout.getLineEnd(last)
 	}
 
-	/** The offset in [content] that is nearest to ([x], [y]) where [layout] is drawn. */
 	private fun offsetAt(layout: Layout, x: Float, y: Float): Int =
 		layout.getOffsetForHorizontal(layout.getLineForVertical(y.toInt()), x - drawnFrom(layout))
 
-	/**
-	 * The indexes in [clickable] of the ranges that are drawn under ([x], [y]), on whichever lines and in whichever
-	 * direction each runs. A range is not under a point where an ellipsis cuts it off.
-	 */
 	private fun rangesAt(x: Float, y: Float): List<Int> {
 		if (clickable.isEmpty()) return emptyList()
 		val layout = layoutFor(width)
@@ -399,8 +348,7 @@ internal class TextNodeView(
 		val shownEnd = shownEnd(layout)
 		val path = Path()
 		val region = Region()
-		// The path of a range that is broken over lines runs on to the edges of the layout beside them, where nothing is
-		// drawn, so a point is tested only against what is drawn of the line it is on.
+		// Multi-line selection paths extend to layout edges, so clip to the tapped line's drawn bounds.
 		val line = layout.getLineForVertical(y.toInt())
 		val bounds = Region(
 			floor(layout.getLineLeft(line)).toInt(),
@@ -421,7 +369,6 @@ internal class TextNodeView(
 		return under
 	}
 
-	/** The theme's text selection handle for [attribute]. */
 	private fun selectionHandle(attribute: Int): Drawable {
 		val attributes = context.obtainStyledAttributes(intArrayOf(attribute))
 		val drawable = checkNotNull(attributes.getDrawable(0)) { "the theme has no text selection handle" }
@@ -429,11 +376,6 @@ internal class TextNodeView(
 		return drawable
 	}
 
-	/**
-	 * The part of [content] from [start] to [end] that a long press selected, drawn over [highlight], with a handle at each
-	 * end that a finger drags to move that end, and Android's floating menu over it, which copies it, shares it or selects
-	 * all of the text.
-	 */
 	private inner class Selection(var start: Int, var end: Int) :
 		ActionMode.Callback2(),
 		ViewTreeObserver.OnPreDrawListener {
@@ -442,11 +384,7 @@ internal class TextNodeView(
 		private val starts = Handle(atStart = true)
 		private val ends = Handle(atStart = false)
 		private var mode: ActionMode? = null
-
-		/** Where this view is in its window, as the handles were last placed. */
 		private val origin = IntArray(2)
-
-		/** The part of the window that this view is seen in. */
 		private val seen = Rect()
 
 		fun show() {
@@ -456,7 +394,6 @@ internal class TextNodeView(
 			invalidate()
 		}
 
-		/** Ends the selection and its menu. */
 		fun close() {
 			val mode = mode
 			if (mode != null) mode.finish() else closed()
@@ -471,14 +408,12 @@ internal class TextNodeView(
 			invalidate()
 		}
 
-		/** The outline of the selection where [layout] draws it. */
 		fun path(layout: Layout): Path {
 			path.reset()
 			layout.getSelectionPath(start, end, path)
 			return path
 		}
 
-		/** Moves the start of the selection if [atStart], or its end if not, to the offset nearest ([x], [y]), keeping a character selected. */
 		fun moveTo(atStart: Boolean, x: Float, y: Float) {
 			val layout = layoutFor(width)
 			val offset = min(offsetAt(layout, x, y), shownEnd(layout))
@@ -491,7 +426,7 @@ internal class TextNodeView(
 			invalidate()
 		}
 
-		// The handles and the menu are in windows of their own, which follow this view as it moves.
+		// Handles and floating ActionMode live in separate windows and must track view movement.
 		override fun onPreDraw(): Boolean {
 			val layout = layoutFor(width)
 			val x = origin[0]
@@ -506,7 +441,7 @@ internal class TextNodeView(
 
 		override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
 			menu.add(Menu.NONE, android.R.id.copy, 0, android.R.string.copy)
-			// The platform keeps its own name for sharing out of its public resources, and a device may have none by it.
+			// Android's "share" string is non-public and may be absent on some builds.
 			val share = Resources.getSystem().getIdentifier("share", "string", "android")
 			if (share != 0) menu.add(Menu.NONE, android.R.id.shareText, 1, share)
 			menu.add(Menu.NONE, android.R.id.selectAll, 2, android.R.string.selectAll)
@@ -549,7 +484,6 @@ internal class TextNodeView(
 			bounds.roundOut(outRect)
 		}
 
-		/** The handle at the start of the selection if [atStart], or at its end if not, which a finger drags to move that end. */
 		private inner class Handle(private val atStart: Boolean) : View.OnTouchListener {
 			private val left = selectionHandle(android.R.attr.textSelectHandleLeft)
 			private val right = selectionHandle(android.R.attr.textSelectHandleRight)
@@ -559,17 +493,13 @@ internal class TextNodeView(
 				windowLayoutType = WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL
 			}
 
-			/** How far right of the handle's left edge the point that it hangs from is. */
 			private var hotspot = 0
-
-			/** Where the finger that drags the handle is from the point that the handle hangs from. */
 			private val grab = PointF()
 			private val screen = IntArray(2)
 
-			/** Hangs the handle from the bottom of the line of [offset] in [layout] where that is in [seen], and hides it where not. */
 			fun place(layout: Layout, offset: Int, seen: Rect?) {
 				var line = layout.getLineForOffset(offset)
-				// The end of a selection that ends with a line is on that line, and not at the start of the next.
+				// A selection ending at a line break belongs at the end of the previous line.
 				val horizontal = if (!atStart && line > 0 && offset == layout.getLineStart(line)) {
 					line--
 					if (layout.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT) layout.getLineLeft(line) else layout.getLineRight(line)
@@ -582,7 +512,6 @@ internal class TextNodeView(
 					popup.dismiss()
 					return
 				}
-				// A handle points away from the selection, as the start of one that runs from left to right points left.
 				val drawable = if (atStart == (layout.getParagraphDirection(line) == Layout.DIR_LEFT_TO_RIGHT)) left else right
 				if (image.drawable !== drawable) image.setImageDrawable(drawable)
 				hotspot = if (drawable === left) drawable.intrinsicWidth * 3 / 4 else drawable.intrinsicWidth / 4
@@ -603,7 +532,7 @@ internal class TextNodeView(
 					}
 					MotionEvent.ACTION_MOVE -> {
 						getLocationOnScreen(screen)
-						// The handle hangs from the bottom of a line, and the finger moves the middle of the line above.
+						// Handle hangs below the line; aim hit-testing at the middle of the line above.
 						moveTo(atStart, event.rawX - grab.x - screen[0], event.rawY - grab.y - screen[1] - linePixels / 2f)
 						mode?.hide(ActionMode.DEFAULT_HIDE_DURATION.toLong())
 					}
@@ -614,8 +543,6 @@ internal class TextNodeView(
 		}
 	}
 
-
-	/** Has the text drawn again in [families], which gained fonts, if it is in one of them, and returns whether it is. */
 	fun fontsAdded(families: Set<String>): Boolean {
 		if (family !in families && runs.none { it.fontFamily in families }) return false
 		fontChanged()
@@ -640,17 +567,15 @@ internal class TextNodeView(
 	}
 
 	private fun content(): SpannableString = content ?: run {
-		// An image takes the place of its run as one character, which a layout neither breaks nor
-		// cuts in two, where a span over several characters can be split across lines and drawn
-		// once on each.
+		// Replace each image run with a single U+FFFC so StaticLayout never splits it across lines.
 		val shown = StringBuilder(text)
 		for (run in runs.asReversed()) if (run.image != null) shown.replace(run.start, run.end, OBJECT_REPLACEMENT)
 		val spanned = SpannableString(shown)
 		spanned.setSpan(lines, 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
-		// A layout draws the background of its paint only behind text that a span styles.
+		// StaticLayout only paints paint.bgColor behind text styled by a span.
 		if (background != 0) spanned.setSpan(BackgroundColorSpan(background), 0, spanned.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 		val images = ArrayList<InlineImage>()
-		// An image that the text still has is kept, as an animated one would be loaded and played from its start again.
+		// Reuse unchanged inline images so animated drawables keep playing without reloading.
 		val before = this.images.toMutableList()
 		var taken = 0
 		for (run in runs) {
@@ -673,11 +598,7 @@ internal class TextNodeView(
 
 	private fun desired(): Int = desired ?: ceil(Layout.getDesiredWidth(content(), paint)).toInt().also { desired = it }
 
-	/**
-	 * [desired], or a pixel more where a layout breaks the text in that width. Where text with letter spacing is a whole
-	 * number of pixels wide, [Layout.getDesiredWidth] can come out a rounding error under that number and a layout's
-	 * line breaker a rounding error over it (Android's b/173574230).
-	 */
+	// Layout.getDesiredWidth can under-measure letter-spaced text by a rounding error vs StaticLayout's line breaker (b/173574230).
 	private fun unbroken(): Int = unbroken ?: run {
 		val content = content()
 		val ownLines = content.count { it == '\n' } + 1
@@ -685,7 +606,6 @@ internal class TextNodeView(
 		if (broken) desired() + 1 else desired()
 	}.also { unbroken = it }
 
-	/** The layout of the text in a node [width] pixels wide. Text that is not cut to that width is as wide as it is. */
 	private fun layoutFor(width: Int): StaticLayout {
 		val lineWidth = if (wrap || ellipsis) width else max(width, unbroken())
 		val content = content()
@@ -699,15 +619,11 @@ internal class TextNodeView(
 				.also { layout = it }
 	}
 
-	/**
-	 * Draws [image] in the place of its run once it is loaded, and nothing until then: as large as
-	 * fits in its size, keeping its ratio, with its middle at the middle of its line.
-	 */
 	private inner class InlineImage(val image: Wire.InlineImage) : ReplacementSpan() {
 		val width = pixels(image.width)
 		val height = pixels(image.height)
 
-		/** The image, unless it has nothing to load. Coil cannot load an image to a size with no area. */
+		// Coil rejects zero-area target sizes.
 		val loaded = if (image.source.isEmpty() || width <= 0 || height <= 0) {
 			null
 		} else {
@@ -736,11 +652,6 @@ internal class TextNodeView(
 
 private const val OBJECT_REPLACEMENT = "\uFFFC"
 
-/**
- * Where [offset] of a text is in what a [TextNodeView] draws of it, in which each of [runs] that has an image takes the
- * place of its run as one character. An offset inside such a run is at the start of that character if [atStart], and at
- * its end if not.
- */
 internal fun shownOffset(runs: List<Wire.TextRun>, offset: Int, atStart: Boolean): Int {
 	var taken = 0
 	for (run in runs) {
@@ -752,7 +663,6 @@ internal fun shownOffset(runs: List<Wire.TextRun>, offset: Int, atStart: Boolean
 	return offset - taken
 }
 
-/** Where [shown], an offset in what a [TextNodeView] draws of a text with [runs], is in the text: [shownOffset] turned around. */
 internal fun textOffset(runs: List<Wire.TextRun>, shown: Int): Int {
 	var taken = 0
 	for (run in runs) {
@@ -763,27 +673,21 @@ internal fun textOffset(runs: List<Wire.TextRun>, shown: Int): Int {
 	return shown + taken
 }
 
-/** The typeface of the font [family] in [weight], italic or not: the app's family of that name, else the device's. */
 internal fun typeface(family: String, weight: Float, italic: Boolean): Typeface {
 	val fontWeight = weight.toInt().coerceIn(1, 1000)
 	return Fonts.typeface(family, fontWeight, italic)
 		?: Typeface.create(Typeface.create(family, Typeface.NORMAL), fontWeight, italic)
 }
 
-/** The font of a text, which a run in another font keeps what it does not change of. */
 internal interface TextFont {
 	val family: String
 	val weight: Float
 	val italic: Boolean
 }
 
-/** A span that draws a run of a text in another style than the text's own. */
 internal interface RunStyle
 
-/**
- * What draws [run] of a text in [font] with what it has of another style than the text's own. Android shapes the
- * letters on each side of a change of font apart, so that only a run in another font is one.
- */
+// Only use MetricAffectingSpan when the font changes so Android does not split text shaping unnecessarily.
 internal fun runSpan(run: Wire.TextRun, font: TextFont): CharacterStyle =
 	if (run.fontFamily != null || run.fontWeight != null || run.fontItalic != null) RunFont(run, font) else RunPaint(run)
 
@@ -806,7 +710,6 @@ private class RunFont(private val run: Wire.TextRun, private val font: TextFont)
 	}
 }
 
-/** Gives [paint] what [run] has of another color and of other lines than the text's own. */
 private fun restyle(paint: TextPaint, run: Wire.TextRun) {
 	run.textColor?.let { paint.color = argb(it) }
 	run.textBackground?.let { paint.bgColor = argb(it) }

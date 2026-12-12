@@ -7,11 +7,6 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
 
-/**
- * A font file names the family of each of its faces in the face's `name` table, gives its width in its `OS/2` table and
- * the weights of its weight axis in its `fvar` table, and the host reads those tables and the directories that lead to
- * them, nothing else, checking each offset and length against what holds it.
- */
 class FontNamesTest {
 	@Test
 	fun aFaceIsOfTheTypographicFamilyItNamesAndElseOfItsFamily() {
@@ -216,7 +211,6 @@ class FontNamesTest {
 		}
 	}
 
-	/** A name record: its platform, encoding, language and id, and its text in that platform's encoding. */
 	private class Name(val platform: Int, val encoding: Int, val language: Int, val id: Int, val text: ByteArray)
 
 	private fun windows(id: Int, text: String, language: Int = 0x0409) =
@@ -226,7 +220,6 @@ class FontNamesTest {
 
 	private fun mac(id: Int, text: String) = Name(MACINTOSH, 0, 0, id, text.toByteArray(Charsets.US_ASCII))
 
-	/** A `name` table of [names]. */
 	private fun name(vararg names: Name): ByteArray {
 		val storage = 6 + names.size * 12
 		val table = ByteBuffer.allocate(storage + names.sumOf { it.text.size })
@@ -242,13 +235,8 @@ class FontNamesTest {
 		return table.array()
 	}
 
-	/** An `OS/2` table of version 0, of [width] class. */
 	private fun os2(width: Int): ByteArray = ByteBuffer.allocate(78).putShort(6, width.toShort()).array()
 
-	/**
-	 * An `fvar` table of [axes], each a tag and the weights from its start to its end, where it is by default, and of no
-	 * named instances.
-	 */
 	private fun fvar(vararg axes: Pair<String, ClosedFloatingPointRange<Float>>): ByteArray {
 		val table = ByteBuffer.allocate(16 + 20 * axes.size)
 		for (field in intArrayOf(1, 0, 16, 2, axes.size, 20, 0, 4 + 4 * axes.size)) table.putShort(field.toShort())
@@ -262,14 +250,9 @@ class FontNamesTest {
 		return table.array()
 	}
 
-	/**
-	 * A face's tables by tag: a `glyf` table of [glyphs], an `OS/2` table, [os2], and an `fvar` table, [fvar], if any,
-	 * before its `name` table, [name].
-	 */
 	private fun face(name: ByteArray, glyphs: ByteArray? = null, os2: ByteArray? = null, fvar: ByteArray? = null) =
 		listOfNotNull(glyphs?.let { "glyf" to it }, os2?.let { "OS/2" to it }, fvar?.let { "fvar" to it }, "name" to name)
 
-	/** A font file of [faces], each a list of its tables, which is a collection if [collection]. */
 	private fun fontFile(vararg faces: List<Pair<String, ByteArray>>, collection: Boolean = faces.size > 1): ByteArray {
 		val header = if (collection) 12 + 4 * faces.size else 0
 		val directories = faces.map { 12 + 16 * it.size }
@@ -292,10 +275,8 @@ class FontNamesTest {
 
 	private fun padded(size: Int) = (size + 3) / 4 * 4
 
-	/** Where the directory record of the `name` table of [face] is in [file], as [fontFile] lays it out. */
 	private fun nameRecord(file: ByteArray, face: Int): Int = record(file, face, "name")
 
-	/** Where the directory record of the table tagged [tag] of [face] is in [file], as [fontFile] lays it out. */
 	private fun record(file: ByteArray, face: Int, tag: String): Int {
 		val buffer = ByteBuffer.wrap(file)
 		val at = if (buffer.getInt(0) == 0x74746366) buffer.getInt(12 + 4 * face) else 0

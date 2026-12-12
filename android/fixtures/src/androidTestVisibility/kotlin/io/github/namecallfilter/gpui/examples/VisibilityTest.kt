@@ -102,24 +102,14 @@ class VisibilityTest {
 		}
 	}
 
-	/** The box that hides, which the box labelled "Middle" is in. */
 	private fun middle(activity: GpuiActivity): View = element(activity, "Middle").parent as View
 
-	/**
-	 * Hides the middle box if [hidden] and shows it otherwise, with the toggle if it is not so
-	 * already, and returns the texts once it is. The app keeps whether it is hidden from one test's
-	 * activity to the next.
-	 */
 	private fun hide(scenario: ActivityScenario<GpuiActivity>, hidden: Boolean): List<Text> {
 		val state = if (hidden) "Middle hidden" else "Middle shown"
 		if (!texts(scenario) { it.size == TEXTS }[STATUS].text.startsWith(state)) scenario.onActivity { click(it, "Toggle") }
 		return texts(scenario) { it.size == TEXTS && it[STATUS].text.startsWith(state) }
 	}
 
-	/**
-	 * How many times the middle box has been clicked, a finger has gone down on it and the first box has been clicked, as
-	 * [texts] say.
-	 */
 	private fun counts(texts: List<Text>): Triple<Int, Int, Int> {
 		val pattern = Regex("""clicked (\d+) times, down on (\d+) times, First clicked (\d+) times""")
 		val (clicks, downs, first) = pattern.find(texts[STATUS].text)!!.destructured
@@ -130,20 +120,12 @@ class VisibilityTest {
 		texts(scenario) { it.size == TEXTS && it[STATUS].text == status }
 	}
 
-	/**
-	 * Waits until the view of the element labelled [label] has input focus, or no view does if it is
-	 * null, and the app's focus status is [status].
-	 */
 	private fun awaitFocus(scenario: ActivityScenario<GpuiActivity>, label: String?, status: String) {
 		texts(scenario, { activity -> activity.currentFocus === label?.let { element(activity, it) } }) {
 			it.size == TEXTS && it[FOCUS_STATUS].text == status
 		}
 	}
 
-	/**
-	 * Waits until accessibility services see a text that is each of [shown] and none that is
-	 * [hidden], and fails if they do not in ten seconds.
-	 */
 	private fun awaitAccessible(shown: List<String>, hidden: String?) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
@@ -155,7 +137,6 @@ class VisibilityTest {
 	}
 
 	private companion object {
-		/** The labels of the three boxes and the two buttons, and the two lines of the app's status. */
 		const val TEXTS = 7
 		const val FIRST = 0
 		const val MIDDLE = 1

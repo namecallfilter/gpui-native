@@ -1,7 +1,3 @@
-//! The chat: a conversation in a list that starts at its latest message, in bubbles grouped by
-//! author with the other person's avatar, a composer whose text is sent with a button, and a
-//! sheet of what to attach that the button beside the text opens.
-
 use gpui::components::{
 	DismissRequest, IconButton, ModalBottomSheet, Scaffold, SheetState, Theme, TopAppBar,
 	TypeStyleExt,
@@ -21,22 +17,12 @@ use crate::avatar::avatar;
 use crate::content;
 use crate::picture::framed;
 
-/// Who the user talks to.
 const NAME: &str = "Maya Lin";
-
-/// The side of the avatar beside the other person's messages, in dp.
 const AVATAR: f32 = 32.;
-
-/// The radius of a bubble's corners, but where it meets the next of its group.
 const ROUND: f32 = 20.;
-
-/// The radius of a bubble's corners where it meets the next of its group.
 const JOINED: f32 = 4.;
-
-/// The most lines the text grows to before it scrolls.
 const LINES: usize = 5;
 
-/// What the sheet offers to attach, in rows of three.
 const ATTACHMENTS: [(&str, Symbol); 6] = [
 	("Camera", PHOTO_CAMERA),
 	("Gallery", IMAGE),
@@ -46,10 +32,8 @@ const ATTACHMENTS: [(&str, Symbol); 6] = [
 	("Event", EVENT),
 ];
 
-/// How many recent photos the sheet shows.
 const PHOTOS: usize = 4;
 
-/// Where a message is in its group of bubbles from one author.
 #[derive(Debug, Clone, Copy)]
 struct Place {
 	first: bool,
@@ -88,7 +72,6 @@ impl Chat {
 		}
 	}
 
-	/// Sends what is typed, unless it is blank, and shows it at the end of the list.
 	fn send(&mut self, cx: &mut Context<Self>) {
 		let text = self.text.read(cx).text().trim().to_owned();
 		if text.is_empty() {
@@ -282,15 +265,12 @@ impl Chat {
 	}
 }
 
-/// The other person's initials.
 fn initials() -> String {
 	NAME.split_whitespace()
 		.filter_map(|word| word.chars().next())
 		.collect()
 }
 
-/// Gives `bubble` round corners, but where it meets the bubbles before and after it in its group,
-/// on the side of its author.
 fn corners(bubble: Div, place: Place, mine: bool) -> Div {
 	let radius = |round: bool| px(if round { ROUND } else { JOINED });
 	let round = px(ROUND);

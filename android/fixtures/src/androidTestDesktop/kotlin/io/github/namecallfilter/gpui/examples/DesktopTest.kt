@@ -140,11 +140,6 @@ class DesktopTest {
 		focused(scenario, "To")
 	}
 
-	/**
-	 * Runs [test] once the app is shown with nothing focused, in touch mode, and then takes focus from what has it. The app
-	 * outlives its Activity and focuses in the next one what had focus in this one, and the keyboard loses a key sent
-	 * while it lets go of the note.
-	 */
 	private fun unfocused(test: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			tap(texts(scenario) { texts -> texts.any { it.text == "Previous stop" } }.first { it.text == "To" })
@@ -155,18 +150,15 @@ class DesktopTest {
 		}
 	}
 
-	/** The middle of the element labelled [label] on the screen. */
 	private fun middleOf(scenario: ActivityScenario<GpuiActivity>, label: String): Point = onActivity(scenario) {
 		val at = Rect().also { rect -> element(it, label).getGlobalVisibleRect(rect) }
 		val window = IntArray(2).also { window -> it.window.decorView.getLocationOnScreen(window) }
 		Point(at.centerX() + window[0], at.centerY() + window[1])
 	}
 
-	/** Waits until the element labelled [label] is lightened as what a pointer hovers over is. */
 	private fun hovered(scenario: ActivityScenario<GpuiActivity>, label: String) =
 		await("$label to be hovered over") { onActivity(scenario) { color(it, label) == HOVERED } }
 
-	/** Presses the key [code] with the modifier keys [meta] held, through Android. */
 	private fun press(code: Int, meta: Int) {
 		val down = SystemClock.uptimeMillis()
 		for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
@@ -174,7 +166,6 @@ class DesktopTest {
 		}
 	}
 
-	/** Types in the note, faster than the app answers for each key, and waits until the note has the text. */
 	private fun typesInNote(scenario: ActivityScenario<GpuiActivity>) {
 		val note = onActivity(scenario) { checkNotNull(note(it.window.decorView)) }
 		scenario.onActivity {
@@ -195,10 +186,6 @@ class DesktopTest {
 		texts(scenario) { texts -> texts.any { it.text == status } }
 	}
 
-	/**
-	 * The codes of the keys pressed with a modifier that Android gives the window as a shortcut, as it does once neither a
-	 * view nor the app has used them.
-	 */
 	private fun shortcutsLeftToAndroid(scenario: ActivityScenario<GpuiActivity>): List<Int> {
 		val shortcuts = ArrayList<Int>()
 		scenario.onActivity { activity ->
@@ -213,7 +200,6 @@ class DesktopTest {
 		return shortcuts
 	}
 
-	/** Waits until the view of the element labelled [label] has input focus and is lightened, or until no view has focus. */
 	private fun focused(scenario: ActivityScenario<GpuiActivity>, label: String?) = await("$label to have focus") {
 		onActivity(scenario) { activity ->
 			val focused = activity.currentFocus

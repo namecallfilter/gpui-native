@@ -158,12 +158,6 @@ class ListTest {
 		}
 	}
 
-	/**
-	 * Runs [act] on the activity that takes the place of [old], at the start of the frame after the
-	 * one that first lays its list out. The list asks for the rows it shows as it is laid out, and the
-	 * host applies the batch that has those it was not given in a callback of a frame that it posts
-	 * after this one's.
-	 */
 	private fun whenNewListIsLaidOut(old: GpuiActivity, act: (GpuiActivity) -> Unit) {
 		Choreographer.getInstance().postFrameCallback(object : Choreographer.FrameCallback {
 			override fun doFrame(frameTimeNanos: Long) {
@@ -177,14 +171,8 @@ class ListTest {
 		})
 	}
 
-	/** The rows among the texts of the screen, which come after what was clicked and the buttons' labels. */
 	private val List<Text>.rows: List<Text> get() = drop(3)
 
-	/**
-	 * The texts in sight with the list long and at its first row. The app keeps its state from one
-	 * activity to the next, so the list is as long as the test before left it, and where that test
-	 * scrolled it to.
-	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
 		val start = texts(scenario) { it.size >= 3 }
 		if (start[1].text != "Show 5 rows") tap(start[1])
@@ -192,10 +180,6 @@ class ListTest {
 		return shown(scenario) { it[1].text == "Show 5 rows" && it.rows.first().text == "Row 0" }
 	}
 
-	/**
-	 * The texts in sight once [ready] accepts them and the list has rows in sight, each of which is
-	 * shown and none a blank.
-	 */
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> =
 		texts(scenario, ::rowsShown) { it.size > 3 && ready(it) }
 }

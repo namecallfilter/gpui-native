@@ -10,47 +10,26 @@ import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/**
- * Channels, numbers that each move on their own, on their way to a target with a timing, or coasting on from how fast they
- * move. A spring's channels come to rest within [precision] of their target and slower than ten of them a second, and a
- * coast's within [precision] of where it ends. Its caller writes where the channels start into [value] before the first
- * [start] or [coast], and how fast they move then into [velocity] if they do.
- *
- * [durationScale] gives Android's animator duration scale: time passes for the motion at the real rate divided by it, and
- * it is 0 while the system's settings turn animations off. [easingOf] gives a tween's easing.
- */
 internal class Motion(
 	channels: Int,
 	private val precision: Float,
 	private val durationScale: () -> Float = DurationScale::current,
 	private val easingOf: (Wire.Timing) -> TimeInterpolator = ::pathEasing,
 ) {
-	/** Each channel as it is shown now. */
 	val value = FloatArray(channels)
-
-	/** How fast each channel moves now, per second. */
 	val velocity = FloatArray(channels)
-
-	/** Where each channel started from, and how fast it moved then. */
 	private val from = FloatArray(channels)
 	private val fromVelocity = FloatArray(channels)
-
 	val target = FloatArray(channels)
-
-	/** The time that the motion last moved to, and how long it had run by then as the scale has time pass, in ms. */
 	private var time = 0L
 	private var elapsed = 0.0
-
 	private lateinit var timing: Wire.Timing
 	private var easing: TimeInterpolator? = null
-
-	/** How fast a coast slows, the rate of its exponential decay per second, which is below 0, or null for a timing. */
 	private var decay: Float? = null
 
 	var done = false
 		private set
 
-	/** Moves from where this is now, at the time [now] in milliseconds, to [target] with [timing]. */
 	fun start(timing: Wire.Timing, target: FloatArray, now: Long) {
 		value.copyInto(from)
 		velocity.copyInto(fromVelocity)
@@ -63,11 +42,6 @@ internal class Motion(
 		done = false
 	}
 
-	/**
-	 * Coasts on from where this is now, at the time [now] in milliseconds, and how fast it moves, slowing as Android's
-	 * `FlingAnimation` does with [friction], until each channel comes to rest or to [min] or [max], where it stops. Its
-	 * [target] is where it stops.
-	 */
 	fun coast(friction: Float, min: Float, max: Float, now: Long) {
 		value.copyInto(from)
 		velocity.copyInto(fromVelocity)
@@ -80,10 +54,6 @@ internal class Motion(
 		done = false
 	}
 
-	/**
-	 * Moves to where this is at the time [now], in milliseconds, with the time since it last moved passing at the real
-	 * rate divided by the duration scale now, or to its target while the scale is 0.
-	 */
 	fun advance(now: Long) {
 		val scale = durationScale()
 		if (scale == 0f) return finish()
@@ -113,7 +83,6 @@ internal class Motion(
 		val fraction = seconds / duration
 		val eased = easing.getInterpolation(fraction)
 		val ahead = min(fraction + SLOPE_STEP, 1f)
-		// How fast the eased fraction grows, per second.
 		val slope = (easing.getInterpolation(ahead) - eased) / (ahead - fraction) / duration
 		for (channel in value.indices) {
 			val distance = target[channel] - from[channel]
@@ -122,11 +91,6 @@ internal class Motion(
 		}
 	}
 
-	/**
-	 * A coast that started [from] at [fromVelocity], [seconds] ago, with its speed falling as e to the power of [decay]
-	 * times the time, as Android's `FlingAnimation` has it. A channel rests where it is within [precision] of its target,
-	 * the end of the coast or the bound it comes to first.
-	 */
 	private fun coast(decay: Float, seconds: Float) {
 		val falloff = exp(decay * seconds)
 		var resting = true
@@ -145,7 +109,6 @@ internal class Motion(
 		if (resting) finish()
 	}
 
-	/** A damped spring of mass 1 that started [from] its target at [fromVelocity], [seconds] ago, solved exactly. */
 	private fun spring(seconds: Float) {
 		val t = seconds.toDouble()
 		val omega = sqrt(timing.stiffness.toDouble())
@@ -193,24 +156,17 @@ internal class Motion(
 	}
 
 	companion object {
-		/** How fast a coast with a friction of 1 slows: Android's `FlingAnimation` and Compose's `exponentialDecay`. */
+		// Matches Android FlingAnimation / Compose exponentialDecay friction multiplier.
 		private const val FLING_FRICTION = -4.2f
-
-		/** The part of a tween's duration over which its speed is measured. */
 		private const val SLOPE_STEP = 0.001f
 
-		/** How near 1 a damping ratio is taken as 1, where the formulas for the other two kinds divide by nearly 0. */
+		// Band around zeta = 1 where under/overdamped closed forms divide by ~0.
 		private const val CRITICAL = 0.001
 
-		/**
-		 * Whether [timing] moves anything now. A tween that takes no time does not, and no timing does while the duration
-		 * scale that [durationScale] gives is 0.
-		 */
 		fun moves(timing: Wire.Timing, durationScale: () -> Float = DurationScale::current): Boolean =
 			!(timing.kind == Wire.TimingKind.TWEEN && timing.duration <= 0f) && durationScale() != 0f
 	}
 }
 
-/** The easing of the tween [timing]: the cubic Bezier curve from (0, 0) to (1, 1) that its two control points shape. */
 private fun pathEasing(timing: Wire.Timing): TimeInterpolator =
 	PathInterpolator(timing.x1, timing.y1, timing.x2, timing.y2)

@@ -4,10 +4,6 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * Rust gives a panic's frames a line each, with the library, the offset, the function, the file and the line between tabs,
- * the last three empty where the library's symbols name none.
- */
 class RustPanicTest {
 	@Test
 	fun eachFrameIsAnElementOfItsLibraryAndItsFunctionWhereSymbolsNameItAndElseItsOffset() {

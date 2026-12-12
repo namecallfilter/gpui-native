@@ -6,11 +6,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.DrawableWrapper
 import android.view.View
 
-/**
- * Android's highlight over a focused view, the theme's `selectableItemBackground`, as the foreground of the view. It is
- * drawn where the view is however far the view's content is scrolled, as Android draws its own, where a foreground is
- * drawn where the content is.
- */
+// Offset by scrollX/scrollY so the focus foreground stays pinned to the viewport like Android's default highlight.
 internal class FocusHighlight(context: Context) : DrawableWrapper(selectableItemBackground(context)) {
 	override fun draw(canvas: Canvas) {
 		val view = callback as? View

@@ -13,10 +13,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Taps, presses and reads the gallery's icon buttons, a row of each kind with one that the kind's name labels and one
- * that is disabled, and a line that counts the clicks and names the icon button clicked last.
- */
 @RunWith(AndroidJUnit4::class)
 class IconButtonsTest {
 	@Test
@@ -80,7 +76,6 @@ class IconButtonsTest {
 		}
 	}
 
-	/** Shows the gallery's icon buttons, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Icon buttons")
@@ -89,11 +84,9 @@ class IconButtonsTest {
 		}
 	}
 
-	/** The container of the icon button labelled [label], where it is on the screen, which a touch goes to the middle of. */
 	private fun container(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		onActivity(scenario) { activity -> Text(label, Rect().also { described(activity, label).getGlobalVisibleRect(it) }) }
 
-	/** Waits for the line that says the icon buttons were clicked [clicks] times, the last on [label]. */
 	private fun clicked(scenario: ActivityScenario<GpuiActivity>, clicks: Int, label: String) {
 		texts(scenario) { texts -> texts.any { it.text == "Clicks: $clicks, the last on $label" } }
 	}
@@ -101,16 +94,10 @@ class IconButtonsTest {
 	private companion object {
 		val KINDS = listOf("Standard", "Filled", "Tonal", "Outlined")
 
-		/** Material's baseline light `surface`, which the gallery is drawn on. */
 		const val SURFACE = 0xfffef7ff.toInt()
 
-		/** Material's baseline light `primary`, a filled icon button's container. */
 		const val PRIMARY = 0xff6750a4.toInt()
 
-		/**
-		 * The dp across and down from an icon button's top left at which its container is drawn while its corners are
-		 * 8 dp, pressed, and not while they are 20 dp.
-		 */
 		const val CORNER = 3
 	}
 }

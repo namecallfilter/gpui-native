@@ -465,15 +465,10 @@ class BackTest {
 		}
 	}
 
-	/** Presses Back through Android, which hands it to the app's back callbacks as it does a user's. */
 	private fun back() {
 		instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 	}
 
-	/**
-	 * Closes every page, so that back closes the activity it is in, and starts a second activity over [scenario]'s,
-	 * whose view takes the app from the first's, and closes it with back once it has the window's focus.
-	 */
 	private fun openAndCloseASecondActivity(scenario: ActivityScenario<GpuiActivity>) {
 		closeEveryPage(scenario)
 		scenario.onActivity { it.startActivity(Intent(it, GpuiActivity::class.java)) }
@@ -483,27 +478,18 @@ class BackTest {
 		awaitState(scenario, Lifecycle.State.RESUMED)
 	}
 
-	/**
-	 * Opens the sheet, with [pages] open beneath it, and returns how wide it is and where it is drawn along x, now and in
-	 * each frame from then on, or null in a frame without it, which only the main thread reads.
-	 */
 	private fun openSheet(scenario: ActivityScenario<GpuiActivity>, pages: Int): Pair<Float, List<Float?>> {
 		scenario.onActivity { click(it, "Sheet") }
 		await(scenario, "Pages: $pages", sheet = "Sheet: open")
 		return drawn(scenario, SHEET_TEXT)
 	}
 
-	/** Opens the card, as [openSheet] opens the sheet, and returns what [openSheet] does of the card. */
 	private fun openCard(scenario: ActivityScenario<GpuiActivity>, pages: Int): Pair<Float, List<Float?>> {
 		scenario.onActivity { click(it, "Card") }
 		await(scenario, "Pages: $pages", card = "Card: open")
 		return drawn(scenario, CARD_TEXT)
 	}
 
-	/**
-	 * Returns how wide the element that shows [text] is and where it is drawn along x, now and in each frame from then on,
-	 * or null in a frame without it, which only the main thread reads.
-	 */
 	private fun drawn(scenario: ActivityScenario<GpuiActivity>, text: String): Pair<Float, List<Float?>> {
 		val drawn = ArrayList<Float?>()
 		val width = onActivity(scenario) { activity ->
@@ -518,11 +504,6 @@ class BackTest {
 		return width to drawn
 	}
 
-	/**
-	 * Has a back gesture from the right if [fromRight], or else from the left, slide the sheet, which is [width] wide and
-	 * drawn where [drawn] says, and checks that back closes it, with [pages] beneath it, once the sheet is all the way off
-	 * that side.
-	 */
 	private fun slideOff(scenario: ActivityScenario<GpuiActivity>, pages: Int, width: Float, drawn: List<Float?>, fromRight: Boolean) {
 		val side = if (fromRight) -1 else 1
 		EdgeFinger(scenario, fromRight).use { finger ->
@@ -534,12 +515,10 @@ class BackTest {
 		assertEquals("the sheet was all the way off the side the gesture came from as back closed it", side * width, last, 1f)
 	}
 
-	/** Waits until what a gesture slides, drawn where [drawn] says, has been drawn moved toward [side], 1 for the right or -1 for the left. */
 	private fun awaitFollowed(scenario: ActivityScenario<GpuiActivity>, drawn: List<Float?>, side: Int) {
 		await("what the gesture slides to follow the finger") { (onActivity(scenario) { drawn.lastOrNull() } ?: 0f) * side > 0 }
 	}
 
-	/** Resets the app, and closes every page with back. */
 	private fun closeEveryPage(scenario: ActivityScenario<GpuiActivity>) {
 		var pages = reset(scenario)
 		while (pages > 0) {
@@ -549,40 +528,27 @@ class BackTest {
 		}
 	}
 
-	/** Closes every page, and opens the veiled page as the only one that takes back. */
 	private fun openVeiledPageAlone(scenario: ActivityScenario<GpuiActivity>) {
 		closeEveryPage(scenario)
 		scenario.onActivity { click(it, "Veiled page") }
 		await(scenario, "Pages: 0", veiled = "Veiled page: open")
 	}
 
-	/**
-	 * Opens the veiled page as the only one that takes back, and has a value that the host moves hide it. Returns once the
-	 * host has hidden it, with no batch from the app since.
-	 */
 	private fun openVeiledPageAndVeil(scenario: ActivityScenario<GpuiActivity>) {
 		openVeiledPageAlone(scenario)
 		scenario.onActivity { click(it, "Veil") }
 		awaitShown(scenario, VEILED_TEXT, shown = false)
 	}
 
-	/** Where the veiled page is drawn along x, or null if it is closed. */
 	private fun veiledSlid(scenario: ActivityScenario<GpuiActivity>): Float? =
 		onActivity(scenario) { elementOrNull(it, VEILED_TEXT)?.translationX }
 
-	/** Waits until the element whose text is [label] is [shown], or hidden. */
 	private fun awaitShown(scenario: ActivityScenario<GpuiActivity>, label: String, shown: Boolean) {
 		await("$label to be ${if (shown) "shown" else "hidden"}") { onActivity(scenario) { element(it, label).isShown } == shown }
 	}
 
 	private fun lastBack(scenario: ActivityScenario<GpuiActivity>): String = texts(scenario) { it.size >= LINES }[LAST_BACK].text
 
-	/**
-	 * Turns the guard off and closes the hidden page, the row list, the sheet, the veiled page and
-	 * the card if they are not so already, and returns how many pages are open once they are. The app
-	 * keeps its pages, its guard, its hidden page, its row list, its sheet, its veiled page and its
-	 * card from one test's activity to the next.
-	 */
 	private fun reset(scenario: ActivityScenario<GpuiActivity>): Int {
 		val texts = texts(scenario) { it.size >= LINES }
 		if (texts[GUARD].text != "Guard: off") scenario.onActivity { click(it, "Guard") }
@@ -603,7 +569,6 @@ class BackTest {
 		return lines[PAGES].text.removePrefix("Pages: ").toInt()
 	}
 
-	/** Waits until the app's lines say [pages], [guard], [hidden], [sheet], [veiled] and [card], and [lastBack] if it is not null. */
 	private fun await(
 		scenario: ActivityScenario<GpuiActivity>,
 		pages: String,
@@ -626,7 +591,6 @@ class BackTest {
 		}
 	}
 
-	/** Waits until the activity is no longer in front, as when back leaves the app. */
 	private fun awaitLeft(scenario: ActivityScenario<GpuiActivity>) {
 		await("the activity to leave the front") { !scenario.state.isAtLeast(Lifecycle.State.RESUMED) }
 	}
@@ -636,7 +600,6 @@ class BackTest {
 	}
 
 	private companion object {
-		/** The lines at the top of the app, which the texts start with. */
 		const val LINES = 9
 		const val PAGES = 0
 		const val LAST_BACK = 1
@@ -648,16 +611,12 @@ class BackTest {
 		const val VEILED = 7
 		const val CARD = 8
 
-		/** What the sheet shows. */
 		const val SHEET_TEXT = "Sheet that back slides off"
 
-		/** What the veiled page shows. */
 		const val VEILED_TEXT = "Page behind the veil"
 
-		/** What the card shows. */
 		const val CARD_TEXT = "Card that slides in"
 
-		/** How many times as long as its own a gesture's settle takes, so that the sheet can close while it does. */
 		const val SLOW = 10
 	}
 }

@@ -16,12 +16,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Taps, scrolls and reads the gallery's toolbars: a floating toolbar with a FAB over the bottom of a list, which leaves
- * the list as it scrolls up; a vertical one with a FAB beside it; one with a leading and a trailing item, which show only
- * while it is expanded; and a docked toolbar under a list, which collapses as the list scrolls up. A switch expands and
- * collapses the floating toolbars, and a line at the top says what was clicked last.
- */
 @RunWith(AndroidJUnit4::class)
 class ToolbarsTest {
 	@Test
@@ -138,7 +132,6 @@ class ToolbarsTest {
 		flingUntil(scenario, "Docked", down = true, "the bar to be back") { now { abs(top(it, "Look up") - shown) <= 1 } }
 	}
 
-	/** Shows the gallery's toolbars, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Toolbars")
@@ -150,14 +143,9 @@ class ToolbarsTest {
 	private fun clicked(scenario: ActivityScenario<GpuiActivity>): String =
 		texts(scenario) { true }.first { it.text.startsWith("Clicked: ") }.text
 
-	/** The lines of the list [list] in sight, top to bottom. */
 	private fun lines(scenario: ActivityScenario<GpuiActivity>, list: String): List<Text> =
 		texts(scenario) { true }.filter { it.text.startsWith("$list line ") }.sortedBy { it.bounds.top }
 
-	/**
-	 * Flings the list [list] up, or [down], from its last line in sight to its first or back, until [done], which is
-	 * [what]. The fling is near the list's left, where no toolbar is over it.
-	 */
 	private fun flingUntil(scenario: ActivityScenario<GpuiActivity>, list: String, down: Boolean, what: String, done: () -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!done()) {
@@ -171,27 +159,19 @@ class ToolbarsTest {
 		}
 	}
 
-	/** Where on the screen 4 dp into the list [list] from its left is, which its lines are as wide as. */
 	private fun beside(activity: GpuiActivity, list: String): Int = onScreen(element(activity, "$list line 1")).left + dp(activity, 4)
 
-	/** The top of the element labelled [label] on the screen. */
 	private fun top(activity: GpuiActivity, label: String): Int = onScreen(described(activity, label)).top
 
-	/** Clicks the switch that expands and collapses the floating toolbars. */
 	private fun toggle(activity: GpuiActivity) {
 		check(described(activity, "Expanded").performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)) { "the switch cannot be clicked" }
 	}
 
-	/** The toolbar with a leading and a trailing item: what holds the place of Find, one of its main items. */
 	private fun toolbar(activity: GpuiActivity): View = described(activity, "Find").parent.parent as View
 
-	/** The vertical toolbar with a FAB: what holds the column of its items, in which Down has its place. */
 	private fun column(activity: GpuiActivity): View = anyLabelled(activity, "Down").parent.parent.parent as View
 
-	/**
-	 * The view labelled [label], shown or hidden: [described] finds only the views that are shown, as
-	 * `findViewsWithText` does not look in hidden ones.
-	 */
+	// findViewsWithText skips hidden views, so walk the view tree directly.
 	private fun anyLabelled(activity: GpuiActivity, label: String): View =
 		views(activity.findViewById(android.R.id.content)).single { it.contentDescription?.toString() == label }
 
@@ -199,19 +179,14 @@ class ToolbarsTest {
 
 	private fun dp(activity: GpuiActivity, dp: Int): Int = (dp * activity.resources.displayMetrics.density).roundToInt()
 
-	/** Asserts that [what], [px] pixels, is [dp] dp, which the layout can round a pixel either way. */
 	private fun near(what: String, dp: Int, px: Int, activity: GpuiActivity) {
 		assertTrue("$what is $px px, not $dp dp", abs(px - dp * activity.resources.displayMetrics.density) <= 1f)
 	}
 
 	private companion object {
-		/** The labels of the FABs of the floating toolbars. */
 		val FABS = listOf("Add", "New")
 
-		/**
-		 * How many times as long as its own the toolbar takes to move: its own spring can settle between two frames of an
-		 * emulator that draws one every 100 to 300 ms.
-		 */
+		// Scale duration so slow emulator frames (100–300 ms apart) still observe mid-animation state.
 		const val SLOW = 10
 	}
 }

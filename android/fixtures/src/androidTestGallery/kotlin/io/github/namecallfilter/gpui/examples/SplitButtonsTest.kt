@@ -12,11 +12,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Taps and reads the gallery's split buttons: a filled one with an icon, a tonal, an elevated and an outlined one,
- * and a tonal one that is disabled, over lines that count the clicks on the leading buttons, name the one clicked
- * last, and name the split buttons that are open.
- */
 @RunWith(AndroidJUnit4::class)
 class SplitButtonsTest {
 	@Test
@@ -103,7 +98,6 @@ class SplitButtonsTest {
 		}
 	}
 
-	/** Shows the gallery's split buttons, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Split buttons")
@@ -115,19 +109,12 @@ class SplitButtonsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** The container of the leading button labelled [label]. */
 	private fun leading(activity: GpuiActivity, label: String): View = element(activity, label)
 
-	/** The trailing button of the split button whose leading button is labelled [label]. */
 	private fun trailing(activity: GpuiActivity, label: String): View = described(activity, "$label options")
 
-	/** The icon of the trailing button of the split button whose leading button is labelled [label]. */
 	private fun icon(activity: GpuiActivity, label: String): View = (trailing(activity, label) as ViewGroup).getChildAt(0)
 
-	/**
-	 * Waits until the icon of the trailing button of [label]'s split button is [dp] dp right of the middle of the button,
-	 * to within a pixel, and fails if it is not in ten seconds.
-	 */
 	private fun awaitOffCenter(scenario: ActivityScenario<GpuiActivity>, label: String, dp: Float) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
@@ -143,18 +130,15 @@ class SplitButtonsTest {
 		}
 	}
 
-	/** Taps the middle of the trailing button of the split button whose leading button is labelled [label]. */
 	private fun tapTrailing(scenario: ActivityScenario<GpuiActivity>, label: String) {
 		val bounds = onActivity(scenario) { onScreen(trailing(it, label)) }
 		tap(bounds.centerX(), bounds.centerY())
 	}
 
-	/** Waits for the line that names the split buttons that are open, [line]. */
 	private fun opened(scenario: ActivityScenario<GpuiActivity>, line: String) {
 		texts(scenario) { texts -> texts.any { it.text == line } }
 	}
 
-	/** Waits until [holds] holds of the activity, and fails, saying it waited for [what], if it does not in ten seconds. */
 	private fun awaitTrue(scenario: ActivityScenario<GpuiActivity>, what: String, holds: (GpuiActivity) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!onActivity(scenario, holds)) {
@@ -164,31 +148,20 @@ class SplitButtonsTest {
 	}
 
 	private companion object {
-		/** The labels of the enabled leading buttons, in the order the gallery shows them. */
 		val ENABLED = listOf("Save", "Share", "Reply", "Edit")
 
-		/** The label of the disabled split button's leading button. */
 		const val DISABLED = "Disabled"
 
-		/** Material's baseline light `surface`, which the gallery is drawn on. */
 		const val SURFACE = 0xfffef7ff.toInt()
 
-		/** Material's baseline light `primary`, a filled button's container. */
 		const val PRIMARY = 0xff6750a4.toInt()
 
-		/** [PRIMARY] under a tenth of `on_primary`, an open filled trailing button's container. */
 		const val LAYERED = 0xff7662ad.toInt()
 
-		/**
-		 * The dp across and down from a trailing button's top left at which its container is drawn while its corners
-		 * there are 4 dp, closed, and not while they are 20 dp, open.
-		 */
 		const val CORNER = 2
 
-		/** The dp down from a trailing button's top to its middle, which is clear of its icon [CORNER] dp in. */
 		const val MIDDLE = 20
 
-		/** How far left of the middle a closed trailing button's icon is, in dp: 0.11 of its corners' 16 dp difference. */
 		const val OPTICAL_OFFSET = 1.76f
 	}
 }

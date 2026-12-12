@@ -66,10 +66,6 @@ class QueueTest {
 		}
 	}
 
-	/**
-	 * Serves the guests the app kept from the last test's activity, then adds two. Returns the
-	 * number of the first, which the second's follows.
-	 */
 	private fun twoWaiting(scenario: ActivityScenario<GpuiActivity>): Int {
 		while (true) {
 			val shown = texts(scenario) { it.isNotEmpty() }

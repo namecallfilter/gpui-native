@@ -3,37 +3,25 @@ package io.github.namecallfilter.gpui
 import android.graphics.Color
 import kotlin.math.roundToInt
 
-/**
- * A value of [prop], a prop that a transition can move, as its [channels]. The channel of a length is in the unit
- * [tag], and another value's tag is 0.
- */
 internal class AnimatedValue(val prop: Int, val tag: Int, val channels: FloatArray) {
 	fun isSameAs(other: AnimatedValue): Boolean =
 		prop == other.prop && tag == other.tag && channels.contentEquals(other.channels)
 }
 
-/**
- * Reads a value of a prop that a transition can move as its channels, which a transition moves each on its own, and
- * shows it nowhere: a number is one channel, and a color is its alpha and then its red, green and blue each times its
- * alpha, each from 0 to 1.
- */
 internal class ChannelReader : Wire.AnimatedPropReader() {
-	/** The prop read last. */
 	var prop = 0
 		private set
 
-	/** The unit of the length read last, or 0 if the value read last is not a length. */
 	var tag = 0
 		private set
 
 	private val numberChannels = FloatArray(1)
 	private val colorChannels = FloatArray(4)
 
-	/** The channels of the value read last, which the next read replaces. */
+	// Reused buffer overwritten by the next read; call value() to snapshot.
 	var channels = numberChannels
 		private set
 
-	/** The value read last, which the next read leaves as it is. */
 	fun value() = AnimatedValue(prop, tag, channels.copyOf())
 
 	override fun width(tag: Int, value: Float) = readNumber(Wire.PropId.WIDTH, value, tag)
@@ -117,19 +105,12 @@ internal class ChannelReader : Wire.AnimatedPropReader() {
 	}
 }
 
-/** How a length that moves goes to one in another unit, as [unitChange] says. */
 internal enum class UnitChange {
-	/** It keeps its unit: the unit is the same, or the new length is 0, which is a length in every unit. */
 	KEEP,
-
-	/** It is at 0, so it takes the new unit and moves from rest. */
 	TAKE,
-
-	/** It goes to the new length at once: auto is no length, and another length is none in the new unit. */
 	JUMP,
 }
 
-/** How a length drawn as [length] in the unit [tag] goes to [target] in the unit [targetTag]. */
 internal fun unitChange(tag: Int, length: Float, targetTag: Int, target: Float): UnitChange = when {
 	tag == targetTag -> UnitChange.KEEP
 	tag == Wire.LengthTag.AUTO || targetTag == Wire.LengthTag.AUTO -> UnitChange.JUMP
@@ -138,13 +119,12 @@ internal fun unitChange(tag: Int, length: Float, targetTag: Int, target: Float):
 	else -> UnitChange.JUMP
 }
 
-/** How many channels a value of [prop], a prop that a transition can move, has. */
 internal fun channelCount(prop: Int): Int = when (prop) {
 	Wire.PropId.BACKGROUND, Wire.PropId.BORDER_COLOR, Wire.PropId.TEXT_COLOR -> 4
 	else -> 1
 }
 
-/** Reads into [into] the channels of the color [argb]: its alpha, then its red, green and blue each times its alpha. */
+// Premultiplied [a, r*a, g*a, b*a] in [0, 1] so color interpolation blends cleanly through transparent.
 internal fun channels(argb: Int, into: FloatArray) {
 	val alpha = Color.alpha(argb) / 255f
 	into[0] = alpha
@@ -153,7 +133,6 @@ internal fun channels(argb: Int, into: FloatArray) {
 	into[3] = Color.blue(argb) / 255f * alpha
 }
 
-/** The color whose [channels] these are, each kept from 0 to 1. */
 internal fun color(channels: FloatArray): Int {
 	val alpha = channels[0].coerceIn(0f, 1f)
 	if (alpha == 0f) return Color.TRANSPARENT

@@ -15,11 +15,6 @@ import org.junit.runner.RunWith
 import kotlin.math.abs
 import kotlin.math.min
 
-/**
- * Taps, holds and reads the gallery's button groups: three filled buttons, a tonal button with an icon before an
- * outlined and a filled button, and three tonal buttons whose middle one is disabled, over a line that counts the
- * clicks and names the button clicked last.
- */
 @RunWith(AndroidJUnit4::class)
 class ButtonGroupsTest {
 	@Test
@@ -122,7 +117,6 @@ class ButtonGroupsTest {
 		}
 	}
 
-	/** Shows the gallery's button groups, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Button groups")
@@ -134,13 +128,11 @@ class ButtonGroupsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** The container of the button labelled [label], the nearest view around the label that draws. */
 	private fun container(activity: GpuiActivity, label: String): View =
 		generateSequence(element(activity, label)) { it.parent as View }.first { it.background != null }
 
 	private fun density(scenario: ActivityScenario<GpuiActivity>): Float = onActivity(scenario) { it.resources.displayMetrics.density }
 
-	/** The left and right of the container of each button labelled one of [labels], in pixels on the screen. */
 	private fun sides(scenario: ActivityScenario<GpuiActivity>, labels: List<String>): List<Pair<Float, Float>> =
 		onActivity(scenario) { activity ->
 			labels.map { onScreen(container(activity, it)) }.map { it.left.toFloat() to it.right.toFloat() }
@@ -148,10 +140,7 @@ class ButtonGroupsTest {
 
 	private fun width(sides: Pair<Float, Float>): Float = sides.second - sides.first
 
-	/**
-	 * Waits until the containers of the buttons labelled [labels] have had the sides [expected], to 2 pixels, for
-	 * [STILL] ms, so that a spring that only passes them on its way is not taken for them.
-	 */
+	// Require sides to hold for STILL ms so a spring passing through the target is not mistaken for settled.
 	private fun awaitSides(scenario: ActivityScenario<GpuiActivity>, labels: List<String>, expected: List<Pair<Float, Float>>) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		var since: Long? = null
@@ -166,7 +155,6 @@ class ButtonGroupsTest {
 		}
 	}
 
-	/** Holds the button labelled [label] down while [check] runs, and then lets it go. */
 	private fun held(scenario: ActivityScenario<GpuiActivity>, label: String, check: () -> Unit) {
 		val down = SystemClock.uptimeMillis()
 		val text = text(scenario, label)
@@ -178,31 +166,23 @@ class ButtonGroupsTest {
 		}
 	}
 
-	/** Waits for the line that says the buttons were clicked [clicks] times, the last on [label]. */
 	private fun clicked(scenario: ActivityScenario<GpuiActivity>, clicks: Int, label: String) {
 		texts(scenario) { texts -> texts.any { it.text == "Clicks: $clicks, the last on $label" } }
 	}
 
 	private companion object {
-		/** The labels of the group of filled buttons. */
 		val FILLED = listOf("One", "Two", "Three")
 
-		/** The labels of the group of a tonal button with an icon, an outlined button and a filled button. */
 		val MIXED = listOf("Add", "Edit", "Share")
 
-		/** The labels of the group whose middle button is disabled. */
 		val WITH_DISABLED = listOf("Back", "Disabled", "Next")
 
-		/** The fraction of its width by which a held button widens. */
 		const val RATIO = 0.15f
 
-		/** The most dp by which a button widens into a neighbor, the neighbor's trailing space. */
 		const val LIMIT = 16
 
-		/** How long, in ms, the sides of the buttons stay where they are awaited. */
 		const val STILL = 300L
 
-		/** How long, in ms, a disabled button is held to see that nothing widens. */
 		const val HELD = 1_000L
 	}
 }

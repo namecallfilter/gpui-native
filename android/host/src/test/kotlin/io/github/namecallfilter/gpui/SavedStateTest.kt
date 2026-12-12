@@ -7,7 +7,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The app gets back the state of the first Activity of its process, which Activities save until the app keeps another. */
 class SavedStateTest {
 	private val state = SavedState()
 

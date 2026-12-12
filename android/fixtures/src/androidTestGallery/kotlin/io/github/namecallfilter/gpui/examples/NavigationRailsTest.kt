@@ -21,14 +21,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Taps and reads the gallery's wide navigation rail: collapsed at first, with a button at its top that expands and
- * collapses it, and four items, the first selected and the last disabled, one of whose labels widens the expanded rail
- * past its least width. Beside it is a modal wide navigation rail, collapsed at first, with a button at its top that
- * expands it over the page and collapses it, and above them a button that shows a modal rail that hides on collapse, a
- * line that counts the clicks on any rail's items and names the item clicked last, and a line that says what asked a
- * modal rail to collapse last. Each modal rail has two items, which collapse it when clicked.
- */
 @RunWith(AndroidJUnit4::class)
 class NavigationRailsTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -220,7 +212,6 @@ class NavigationRailsTest {
 		texts(scenario) { texts -> texts.any { it.text == "Collapse asked by: nothing yet" } }
 	}
 
-	/** Shows the gallery's navigation rail, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Navigation rails")
@@ -229,19 +220,16 @@ class NavigationRailsTest {
 		}
 	}
 
-	/** Whether the rail has got to where it is expanded, where alone the label beside an icon is 68 dp into its item. */
 	private fun expanded(activity: GpuiActivity): Boolean {
 		val add = item(activity, "Add")
 		return abs(left(beside(add)) - left(add) - dp(activity, 68)) <= 1
 	}
 
-	/** Clicks the modal rail's button and waits until the rail is expanded in its layer, 220 dp wide or wider, to a pixel. */
 	private fun expand(scenario: ActivityScenario<GpuiActivity>) {
 		now { toggle(it, "Expand the modal rail") }
 		await("the modal rail to be expanded") { now { activity -> (pane(activity, MODAL)?.width ?: 0) >= dp(activity, 220) - 1 } }
 	}
 
-	/** Waits until the rail that hides on collapse is all in the window, at its left edge. */
 	private fun awaitShown(title: String) {
 		await("the rail titled $title to be shown") {
 			now { activity ->
@@ -251,32 +239,23 @@ class NavigationRailsTest {
 		}
 	}
 
-	/** Waits until the line says [by] asked a modal rail to collapse last, and the pane titled [title] is gone. */
 	private fun collapsed(scenario: ActivityScenario<GpuiActivity>, title: String, by: String) {
 		texts(scenario, { pane(it, title) == null }) { texts -> texts.any { it.text == "Collapse asked by: $by" } }
 	}
 
-	/** The expanded modal rail that accessibility services are told is the pane titled [title], if it is expanded. */
 	private fun pane(activity: GpuiActivity, title: String): View? =
 		views(activity.findViewById(android.R.id.content)).firstOrNull { it.accessibilityPaneTitle?.toString() == title }
 
-	/** The middle of the pane titled [title]. */
 	private fun middle(title: String): Text = now { Text("", onScreen(checkNotNull(pane(it, title)))) }
 
-	/** The part of the pane titled [title] below its last item, labelled [last], where nothing in the rail takes a tap. */
 	private fun belowItems(title: String, last: String): Text = now { activity ->
 		val pane = onScreen(checkNotNull(pane(activity, title)))
 		Text("", Rect(pane.left, onScreen(item(activity, last)).bottom, pane.right, pane.bottom))
 	}
 
-	/** The width of the pane titled [title] in each frame that shows it, from when [start] runs until the screen stands still. */
 	private fun paneWidths(title: String, start: (GpuiActivity) -> Unit): List<Int> =
 		frames({ pane(it, title)?.width }, start).filterNotNull()
 
-	/**
-	 * Drags a finger from the middle of [from] [dx] pixels sideways, in moves 25 ms apart, holds it still for long enough
-	 * that Android sees it stopped, and lifts it.
-	 */
 	private fun dragSlowly(from: Text, dx: Int) {
 		val down = SystemClock.uptimeMillis()
 		val at = { moved: Int -> Text("", Rect(from.bounds).apply { offset(moved, 0) }) }
@@ -293,19 +272,15 @@ class NavigationRailsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** Clicks the button that is labelled [label]. */
 	private fun toggle(activity: GpuiActivity, label: String) {
 		check(described(activity, label).performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)) { "$label cannot be clicked" }
 	}
 
-	/** The item whose label is [label], which services are told is an item of the rail's column. */
 	private fun item(activity: GpuiActivity, label: String): View =
 		generateSequence(element(activity, label)) { it.parent as View }.first { it.createAccessibilityNodeInfo().collectionItemInfo != null }
 
-	/** The indicator of [item], the first of what is in it to draw a box. */
 	private fun pill(item: View): View = views(item).first { it !== item && it.background != null }
 
-	/** What [item] shows: its icon, its label under the icon, and its label beside it. */
 	private fun shown(item: View): List<View> = views(item).filter { it !is ViewGroup }
 
 	private fun icon(item: View): View = shown(item)[0]
@@ -314,7 +289,6 @@ class NavigationRailsTest {
 
 	private fun beside(item: View): View = shown(item)[2]
 
-	/** The rail, which holds its header and the column of its items, among them the one labelled [label]. */
 	private fun rail(activity: GpuiActivity, label: String = "Add"): View = item(activity, label).parent.parent as View
 
 	private fun left(view: View): Int = IntArray(2).also(view::getLocationOnScreen)[0]
@@ -323,12 +297,10 @@ class NavigationRailsTest {
 
 	private fun dp(activity: GpuiActivity, dp: Int): Int = (dp * activity.resources.displayMetrics.density).roundToInt()
 
-	/** Asserts that [what], [px] pixels, is [dp] dp at [density] pixels to the dp, which the layout can round a pixel either way. */
 	private fun near(what: String, dp: Int, px: Int, density: Float) {
 		assertTrue("$what is $px px, not $dp dp", abs(px - dp * density) <= 1f)
 	}
 
-	/** The texts that a service reads in the active window, each as often as it is read. */
 	private fun read(): List<String> {
 		val texts = ArrayList<String>()
 		fun collect(node: AccessibilityNodeInfo) {
@@ -340,25 +312,18 @@ class NavigationRailsTest {
 	}
 
 	private companion object {
-		/** The items' labels, in the rail's order. */
 		val LABELS = listOf("Add", "Search all your files", "Close", "Disabled")
 
 		const val DISABLED = "Disabled"
 
-		/** The pane titles of the modal rail and of the one that hides on collapse. */
 		const val MODAL = "Modal rail"
 		const val HIDING = "Hiding rail"
 
-		/** How far a fling moves the finger, in dp, which is less than half of any expanded rail. */
 		const val FLUNG = 96
 
-		/** How many moves a slow drag takes. */
 		const val DRAG_STEPS = 20
 
-		/**
-		 * How many times as long as its own the rail takes to move: its own half second can fall between two frames of an
-		 * emulator that draws one every 100 to 300 ms.
-		 */
+		// Scale duration so slow emulator frames (100–300 ms apart) still observe mid-animation state.
 		const val SLOW = 10
 	}
 }

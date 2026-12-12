@@ -2,7 +2,7 @@ package io.github.namecallfilter.gpui
 
 import android.content.res.Resources
 
-/** The strings that the app is given in the user's language, in the order of the fields of its `HostStrings`. */
+// Order must match Rust HostStrings fields.
 internal fun hostStrings(resources: Resources): List<String> = HOST_STRINGS.map(resources::getString)
 
 private val HOST_STRINGS = intArrayOf(

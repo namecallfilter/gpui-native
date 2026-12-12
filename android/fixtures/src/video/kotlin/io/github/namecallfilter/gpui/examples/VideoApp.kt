@@ -12,15 +12,10 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import io.github.namecallfilter.gpui.GpuiView
 import io.github.namecallfilter.gpui.video.VideoPlugin
 
-/**
- * Gives the players of the `gpui-native-video` plugin software decoders before hardware ones, and registers the
- * factories of the views that the app's other `native_view` elements show: a "poster" of the video, and a "caption".
- */
 class VideoApp : Application() {
 	override fun onCreate() {
 		super.onCreate()
-		// The hardware decoders of the Android 17 emulator fail on their first input: the emulator's
-		// policy denies their process the app's queue to them.
+		// Prefer software decoders on Android 17 emulators, where hardware decoders fail on first input due to SELinux policy.
 		VideoPlugin.playerBuilder = { context ->
 			val renderers = DefaultRenderersFactory(context).setMediaCodecSelector { mimeType, secure, tunneling ->
 				MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling).sortedBy { it.hardwareAccelerated }
@@ -31,11 +26,9 @@ class VideoApp : Application() {
 		GpuiView.registerNativeView("caption", ::caption)
 	}
 
-	/** Makes the view of a `native_view("poster")` element, which shows the video's quadrants at the video's ratio. */
 	private fun poster(context: Context): ImageView {
 		val view = ImageView(context)
 		view.contentDescription = POSTER
-		// Given its width exactly, it is as high as the image is at that width.
 		view.adjustViewBounds = true
 		val quadrants = IntArray(32 * 18) { pixel ->
 			val right = pixel % 32 >= 16
@@ -52,13 +45,9 @@ class VideoApp : Application() {
 	}
 
 	companion object {
-		/** What the caption says. */
 		const val CAPTION = "Made by the app's Android code"
-
-		/** What the poster says to accessibility services. */
 		const val POSTER = "The video's poster"
 
-		/** Makes the view of a `native_view("caption")` element, which a keyboard can focus. */
 		fun caption(context: Context): TextView {
 			val view = TextView(context)
 			view.isFocusable = true

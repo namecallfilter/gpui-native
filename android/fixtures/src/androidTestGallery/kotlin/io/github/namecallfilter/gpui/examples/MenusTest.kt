@@ -14,11 +14,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Opens and closes the gallery's dropdown menus: one with icons and a disabled item, one of more items than fit, and
- * one in a dialog, each below the button that opens it, with lines that say which item was picked last and what was
- * closed last and how.
- */
 @RunWith(AndroidJUnit4::class)
 class MenusTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -143,7 +138,6 @@ class MenusTest {
 		}
 	}
 
-	/** Shows the gallery's menus, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Menus")
@@ -152,14 +146,12 @@ class MenusTest {
 		}
 	}
 
-	/** Taps the button labelled [button] and waits until what it opens shows [text], once its entrance has ended. */
 	private fun open(scenario: ActivityScenario<GpuiActivity>, button: String, text: String) {
 		tap(text(scenario, button))
 		texts(scenario) { texts -> texts.any { it.text == text } }
 		await("the entrance of what shows $text to end") { onActivity(scenario) { entered(element(it, text)) } }
 	}
 
-	/** Waits until the line says [what] was closed last, and no item of the first menu is shown. */
 	private fun closed(scenario: ActivityScenario<GpuiActivity>, what: String) {
 		texts(scenario) { texts -> texts.any { it.text == "Closed: $what" } && texts.none { it.text in ITEMS } }
 	}
@@ -167,34 +159,23 @@ class MenusTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
 
-	/** The menu item whose text is [item]. */
 	private fun item(activity: GpuiActivity, item: String): View = element(activity, item)
 
-	/**
-	 * The container of the menu with the item [item], which holds the column the item scrolls in: the view that scrolls,
-	 * and in it the view of what it scrolls.
-	 */
 	private fun menu(activity: GpuiActivity, item: String): View =
 		generateSequence(item(activity, item)) { it.parent as? View }.elementAt(3)
 
-	/** The element that the menu of the button labelled [button] is declared in: the button's container and its box are in it. */
 	private fun anchor(activity: GpuiActivity, button: String): View =
 		generateSequence(element(activity, button)) { it.parent as? View }.elementAt(2)
 
 	private companion object {
-		/** The dialog's text. */
 		const val DIALOG = "What to do with the file?"
 
-		/** How many items the long menu has. */
 		const val LONG_ITEMS = 30
 
-		/** The text of the item that is too long for one line. */
 		const val LINK = "Copy a link that anyone who has it can open"
 
-		/** The items of the menu with icons. */
 		val ITEMS = setOf("Add", "Remove", "Sort", "Archive", LINK)
 
-		/** Material's baseline light `surfaceContainer`, a menu's container. */
 		const val SURFACE_CONTAINER = 0xfff3edf7.toInt()
 	}
 }

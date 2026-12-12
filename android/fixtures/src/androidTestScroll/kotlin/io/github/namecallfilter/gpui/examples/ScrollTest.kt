@@ -299,10 +299,6 @@ class ScrollTest {
 		}
 	}
 
-	/**
-	 * The chips, scrolled so that they reach past both ends of the element that scrolls them, are drawn only where the
-	 * element is. Nothing that the element is in cuts what it draws, so it is drawn here with room on each side.
-	 */
 	@Test
 	fun chipsThatReachPastTheElementThatScrollsThemAreDrawnOnlyWhereItIs() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -355,7 +351,6 @@ class ScrollTest {
 		}
 	}
 
-	/** Android shows a scrollbar while its view scrolls and fades it out after, so each is drawn as it scrolls. */
 	@Test
 	fun theRowsAndTheChipsDrawTheirScrollbarsInTheAppsColors() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -532,20 +527,13 @@ class ScrollTest {
 		}
 	}
 
-	/** How far the rows are scrolled and how far they go, in pixels. */
 	private data class Rows(val scrolled: Int, val end: Int)
 
-	/** How far the chips and the rows are scrolled, or can be, in pixels. */
 	private data class Scrolls(val x: Int, val y: Int)
 
-	/** How far the chips and the rows under [content] are scrolled. */
 	private fun scrolls(content: View): Scrolls =
 		Scrolls(find(content, HorizontalScrollView::class.java)!!.scrollX, find(content, NestedScrollView::class.java)!!.scrollY)
 
-	/**
-	 * Has the app glide the chips and the rows to their ends, and once the rows have moved, does [then] to them. A test
-	 * that reads the activity waits for what moves in it to come to rest, so [then] runs from here.
-	 */
 	private fun glide(activity: GpuiActivity, then: (NestedScrollView) -> Unit) {
 		val rows = find(activity.findViewById(android.R.id.content), NestedScrollView::class.java)!!
 		rows.viewTreeObserver.addOnScrollChangedListener(object : ViewTreeObserver.OnScrollChangedListener {
@@ -558,7 +546,6 @@ class ScrollTest {
 		click(activity, "Glide to the ends")
 	}
 
-	/** How far the chips and the rows under [content] can be scrolled. */
 	private fun ends(content: View): Scrolls {
 		val chips = find(content, HorizontalScrollView::class.java)!!
 		val rows = find(content, NestedScrollView::class.java)!!
@@ -570,10 +557,6 @@ class ScrollTest {
 		Rows(rows.scrollY, rows.getChildAt(0).height - rows.height)
 	}
 
-	/**
-	 * The texts in sight with the rows at their top and the chips at their start. The app keeps its
-	 * state from one activity to the next, so both start where the test before left them.
-	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
 		val shown = texts(scenario) { it.size > 4 }
 		scenario.onActivity { activity ->
@@ -585,10 +568,6 @@ class ScrollTest {
 		return saying(scenario, 0)
 	}
 
-	/**
-	 * The texts in sight once the app says that the rows are scrolled by [scrolled] pixels, which it
-	 * says in dp, and the rows are scrolled by that much in the same visit that reads the texts.
-	 */
 	private fun saying(scenario: ActivityScenario<GpuiActivity>, scrolled: Int): List<Text> {
 		val density = onActivity(scenario) { it.resources.displayMetrics.density }
 		var seen: Int? = null
@@ -609,22 +588,16 @@ class ScrollTest {
 
 	private fun List<Text>.named(text: String): Text = first { it.text == text }
 
-	/**
-	 * How far the box around the inner box is scrolled, in pixels. The scroll views around the inner row are the inner box,
-	 * the box and the rows.
-	 */
 	private fun boxScrolled(scenario: ActivityScenario<GpuiActivity>): Int = onActivity(scenario) { activity ->
 		val around = generateSequence(element(activity, "Inner row").parent) { it.parent }
 		around.filterIsInstance<NestedScrollView>().elementAt(1).scrollY
 	}
 
-	/** What [view] draws where it is, scrolled as it is. */
 	private fun drawnScrolled(view: View): Bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
 		// A view's parent moves the canvas back by how far the view scrolls before the view draws itself.
 		view.draw(Canvas(it).apply { translate(-view.scrollX.toFloat(), -view.scrollY.toFloat()) })
 	}
 
-	/** The first view of [type] in or under [view], top to bottom. */
 	private fun <V : View> find(view: View, type: Class<V>): V? {
 		if (type.isInstance(view)) return type.cast(view)
 		if (view !is ViewGroup) return null
@@ -638,14 +611,12 @@ class ScrollTest {
 	private fun chips(activity: GpuiActivity): HorizontalScrollView =
 		find(activity.findViewById(android.R.id.content), HorizontalScrollView::class.java)!!
 
-	/** How far the chips are scrolled from the side that they start at, in pixels. */
 	private fun chipsFromStart(scenario: ActivityScenario<GpuiActivity>): Int = onActivity(scenario) { activity ->
 		val chips = chips(activity)
 		val rtl = activity.findViewById<View>(android.R.id.content).layoutDirection == View.LAYOUT_DIRECTION_RTL
 		if (rtl) chips.getChildAt(0).width - chips.width - chips.scrollX else chips.scrollX
 	}
 
-	/** Waits for the chips to settle [chips] chips from their start, and checks that they rest there. */
 	private fun awaitChipsAt(scenario: ActivityScenario<GpuiActivity>, chips: Int) {
 		val at = onActivity(scenario) { (chips * CHIP * it.resources.displayMetrics.density).roundToInt() }
 		await("the chips to settle $chips chips from their start, at $at px") { chipsFromStart(scenario) == at }
@@ -653,20 +624,12 @@ class ScrollTest {
 		assertEquals("the chips rest $chips chips from their start", at, chipsFromStart(scenario))
 	}
 
-	/**
-	 * Flings the chips from the middle of [from] by a quarter of a chip, which leaves them nearer the chip they were at
-	 * than the next, in a twentieth of a second, to the right if [direction] is 1 and to the left if it is -1.
-	 */
 	private fun flingChips(scenario: ActivityScenario<GpuiActivity>, from: Rect, direction: Int) {
 		val density = onActivity(scenario) { it.resources.displayMetrics.density }
 		val to = Rect(from).apply { offset((direction * CHIP / 4 * density).roundToInt(), 0) }
 		fling(Text("", from), Text("", to))
 	}
 
-	/**
-	 * Puts a finger down in the middle of [from], moves it [dx] pixels sideways, holds it still for long enough that it
-	 * lifts with no speed, and lifts it. Returns how far the chips were scrolled from their start just before it lifted.
-	 */
 	private fun slide(scenario: ActivityScenario<GpuiActivity>, from: Rect, dx: Float): Int {
 		val down = SystemClock.uptimeMillis()
 		val at = { x: Float -> Text("", Rect(x.roundToInt(), from.centerY(), x.roundToInt(), from.centerY())) }
@@ -685,10 +648,6 @@ class ScrollTest {
 		return moved
 	}
 
-	/**
-	 * Puts a finger down in the middle of [from] and moves it to the middle of [to], where it stays
-	 * down. Returns when it went down.
-	 */
 	private fun drag(from: Text, to: Text): Long {
 		val steps = 8
 		val down = SystemClock.uptimeMillis()
@@ -711,16 +670,13 @@ class ScrollTest {
 	private companion object {
 		const val FOCUSED = 0xff2b2d31.toInt()
 
-		/** The colors that the app gives the scrollbars of the rows and of the chips. */
 		const val ROWS_SCROLLBAR = 0xff8ab4f8.toInt()
 		const val CHIPS_SCROLLBAR = 0xfff2b8b5.toInt()
 
-		/** How wide a chip is, in dp, and so how far apart the places that the chips settle at are. */
 		const val CHIP = 120f
 
 		const val SLIDE_MOVES = 4
 
-		/** How many times slower than set the glides go, for frames enough to see them move in. */
 		const val DURATION_SCALE = 10
 	}
 }

@@ -36,10 +36,6 @@ import org.junit.runner.RunWith
 class EnvironmentTest {
 	private val automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
 
-	/**
-	 * The device's night mode, font scale, density, navigation and emulated display cutout before the test, which it
-	 * puts back after.
-	 */
 	private lateinit var nightMode: NightMode
 	private lateinit var fontScale: String
 	private var density: String? = null
@@ -48,7 +44,6 @@ class EnvironmentTest {
 	private var cutout: String? = null
 	private lateinit var cutoutShape: String
 
-	/** The user's accessibility timeouts before the test, by their settings' names, which it puts back after. */
 	private lateinit var timeouts: Map<String, String>
 
 	@Before
@@ -221,10 +216,7 @@ class EnvironmentTest {
 		}
 	}
 
-	/**
-	 * From Android 13 on the view hears of each change of the user's accessibility timeouts. Before that Android tells an
-	 * app of none, and the view reads them again each time its window gains focus.
-	 */
+	// API 33+ notifies timeout changes live; earlier versions re-read them on window focus.
 	@Test
 	fun aChangeOfTheUsersAccessibilityTimeoutsReachesTheApp() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -246,7 +238,6 @@ class EnvironmentTest {
 		}
 	}
 
-	/** The app has the user's accessibility timeouts from its start, though they do not change while it runs. */
 	@Test
 	fun theUsersAccessibilityTimeoutsAsTheAppStartsReachIt() {
 		shell("settings put secure $NON_INTERACTIVE_TIMEOUT 10000")
@@ -283,10 +274,6 @@ class EnvironmentTest {
 		}
 	}
 
-	/**
-	 * The view attaches again at the new density. Its new nodes are padded by the safe area in each frame from the
-	 * first, before the bars it measures change at the new density, if they do.
-	 */
 	@Test
 	fun aNewDensityIsTheScaleInTheSameActivity() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -341,10 +328,6 @@ class EnvironmentTest {
 		}
 	}
 
-	/**
-	 * Three-button navigation has its bar at the right of a phone's screen in landscape. The view stops short of the
-	 * window's right edge by half the bar, which then covers only the other half of the view.
-	 */
 	@Test
 	fun edgeToEdgeTheRightOfTheSafeAreaIsWhatTheBarsCoverOfTheView() {
 		if (navigationMode != THREE_BUTTON_MODE) {
@@ -370,10 +353,6 @@ class EnvironmentTest {
 		}
 	}
 
-	/**
-	 * A phone's display cutout is at the left of its screen in landscape, where no bar is, and the activity's window,
-	 * which has no limits, reaches into it. A device without one is given Android's emulated corner cutout.
-	 */
 	@Test
 	fun theSafeAreaHasWhatTheDisplaysCutoutCoversWhereNoBarIs() {
 		if (cutoutShape.isEmpty()) {
@@ -499,11 +478,7 @@ class EnvironmentTest {
 		}
 	}
 
-	/**
-	 * Waits until the system bars show or not, as [barsShown] says, and the app has the safe area that they and the
-	 * display's cutout then cover, with the root's own padding of 16 dp inside it. The first time that an app hides the
-	 * bars, Android explains it in a window that takes focus, so this does not wait for focus as [awaitStatus] does.
-	 */
+	// Skips window-focus wait because Android's first-time immersive-mode dialog steals focus.
 	private fun awaitSafeArea(scenario: ActivityScenario<GpuiActivity>, barsShown: Boolean) {
 		await("the safe area with the system bars ${if (barsShown) "shown" else "hidden"}") {
 			onActivity(scenario) { activity ->
@@ -520,10 +495,6 @@ class EnvironmentTest {
 		}
 	}
 
-	/**
-	 * Runs [block] once the button labelled [on] is clicked and labelled [off], and then clicks it again, as the app
-	 * outlives the test. A button can be out of sight in landscape, so no finger clicks it.
-	 */
 	private fun whileToggled(scenario: ActivityScenario<GpuiActivity>, on: String, off: String, block: () -> Unit) {
 		fun click(label: String) {
 			await("the button $label") { onActivity(scenario) { textViewOrNull(it, label) != null } }
@@ -537,7 +508,6 @@ class EnvironmentTest {
 		}
 	}
 
-	/** The lines of the status, by their labels, as the app shows them. */
 	private class Status(texts: List<String>) {
 		private val lines = texts.mapNotNull { text ->
 			val label = text.substringBefore(": ", "")
@@ -546,7 +516,6 @@ class EnvironmentTest {
 
 		fun line(label: String): String? = lines[label]
 
-		/** Whether the line [label] shows [values], to the hundredth that it rounds them to. */
 		fun shows(label: String, vararg values: Float): Boolean {
 			val shown = NUMBER.findAll(line(label) ?: return false).map { it.value.toFloat() }.toList()
 			return shown.size == values.size && shown.zip(values.asList()).all { (shown, value) -> abs(shown - value) <= 0.006f }
@@ -555,12 +524,10 @@ class EnvironmentTest {
 		override fun toString() = lines.toString()
 	}
 
-	/** Waits until [shows] accepts the activity and the status as it is at the same moment. */
 	private fun <A : Activity> awaitStatus(scenario: ActivityScenario<A>, shows: (A, Status) -> Boolean) {
 		texts(scenario) { texts -> onActivity(scenario) { shows(it, Status(texts.map(Text::text))) } }
 	}
 
-	/** The status that a frame shows, if any, and the view's size and safe area, in dp, as they are when it is drawn. */
 	private class Frame(val status: Status, private val size: FloatArray, private val safeArea: FloatArray) {
 		val shown: Boolean get() = status.line("Viewport") != null
 		val right: Boolean get() = status.shows("Viewport", *size) && status.shows("Safe area", *safeArea)
@@ -568,10 +535,6 @@ class EnvironmentTest {
 		override fun toString() = "$status, drawn at ${size.contentToString()} with a safe area of ${safeArea.contentToString()}"
 	}
 
-	/**
-	 * Notes in [frames], from now on, each frame drawn in the window of [view], which fills it, with the app's status in
-	 * the view, in sight or not. Read them on the main thread.
-	 */
 	private fun noteFrames(view: GpuiView, frames: MutableList<Frame>) {
 		view.viewTreeObserver.addOnDrawListener {
 			val density = view.density
@@ -584,17 +547,11 @@ class EnvironmentTest {
 		}
 	}
 
-	/** The texts in [view] and its children, whether they are in sight or not. */
 	private fun lines(view: View): List<String> = when (view) {
 		is ViewGroup -> (0 until view.childCount).flatMap { lines(view.getChildAt(it)) }
 		else -> listOfNotNull(view.createAccessibilityNodeInfo().text?.toString())
 	}
 
-	/**
-	 * Notes, from now on, each frame drawn in which the root's own padding of 16 dp is not inside the safe area: in
-	 * which the first line is not that far in from the top and the left of what the bars and the display's cutout
-	 * cover. Each is the line's place in the window and the bars' left and top. Read them on the main thread.
-	 */
 	private fun <A : Activity> unpaddedFrames(scenario: ActivityScenario<A>): List<List<Int>> {
 		val frames = ArrayList<List<Int>>()
 		scenario.onActivity { activity ->
@@ -613,37 +570,26 @@ class EnvironmentTest {
 		return frames
 	}
 
-	/** What the system bars and the display's cutout cover of the window that [view] is in. */
 	private fun bars(view: View): Insets =
 		insets(view, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 
-	/**
-	 * Turns the screen to landscape by the activity's request. On Android 10 a lock of the user's rotation, as
-	 * [UiAutomation.setRotation] asks for, can be undone: SystemUI makes its navigation bar again after a change of
-	 * density or navigation, and then locks a locked rotation at the display's own.
-	 */
+	// Uses requestedOrientation rather than UiAutomation.setRotation, which API 29 SystemUI resets after density/nav overlay changes.
 	private fun <A : Activity> turnToLandscape(scenario: ActivityScenario<A>) {
 		onActivity(scenario) { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
 	}
 
-	/** The overlay that gives the device the navigation it has, such as gestures or three buttons, if one does. */
 	private fun navigation(): String? =
 		shell("cmd overlay list").lineSequence().firstOrNull { "[x] $NAVIGATION" in it }?.substringAfter("[x] ")?.trim()
 
-	/** The overlay that gives the device an emulated display cutout, if one does. */
 	private fun cutout(): String? =
 		shell("cmd overlay list").lineSequence().firstOrNull { "[x] $CUTOUT" in it }?.substringAfter("[x] ")?.trim()
 
-	/** The shape of the display's cutout that the system's resources in the app's process have, empty for none. */
 	private fun cutoutShape(): String {
 		val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 		return resources.getString(resources.getIdentifier("config_mainBuiltInDisplayCutout", "string", "android"))
 	}
 
-	/**
-	 * Waits until the system's resources in the app's process have a cutout's shape that [wanted] accepts. A cutout
-	 * overlay reaches the process after `cmd overlay` returns, and makes the process's activities again.
-	 */
+	// Overlay changes arrive asynchronously after `cmd overlay` returns and recreate activities.
 	private fun awaitCutoutShape(wanted: (String) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!wanted(cutoutShape())) {
@@ -652,13 +598,11 @@ class EnvironmentTest {
 		}
 	}
 
-	/** The navigation that the system's resources in the app's process are for, such as [THREE_BUTTON_MODE]. */
 	private fun navigationMode(): Int {
 		val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 		return resources.getInteger(resources.getIdentifier("config_navBarInteractionMode", "integer", "android"))
 	}
 
-	/** Waits until Android gives the activity's configuration the night mode [night], before the app can hear of it. */
 	private fun <A : Activity> awaitNight(scenario: ActivityScenario<A>, night: Int) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (onActivity(scenario) { it.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK } != night) {
@@ -669,10 +613,7 @@ class EnvironmentTest {
 		}
 	}
 
-	/**
-	 * Waits until the system's resources in the app's process are for the navigation [mode]. A navigation overlay
-	 * reaches the process after `cmd overlay` returns, and makes the process's activities again.
-	 */
+	// Overlay changes arrive asynchronously after `cmd overlay` returns and recreate activities.
 	private fun awaitNavigationMode(mode: Int) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (navigationMode() != mode) {
@@ -683,14 +624,12 @@ class EnvironmentTest {
 
 	private fun gpuiView(activity: Activity): GpuiView = find(activity.findViewById(android.R.id.content)) { it is GpuiView } as GpuiView
 
-	/** The first view in [view] or in its children that is [wanted], depth first. */
 	private fun find(view: View, wanted: (View) -> Boolean): View? = when {
 		wanted(view) -> view
 		view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), wanted) }
 		else -> null
 	}
 
-	/** Taps the text input, which brings the keyboard up. */
 	private fun <A : Activity> showKeyboard(scenario: ActivityScenario<A>) {
 		tap(texts(scenario) { texts -> texts.any { it.text == HINT } }.first { it.text == HINT })
 	}
@@ -699,10 +638,6 @@ class EnvironmentTest {
 
 	private val View.density: Float get() = resources.displayMetrics.density
 
-	/**
-	 * How many seconds the screen's UI that would hide itself after 4 seconds stays with text alone and with controls,
-	 * as Android recommends from the user's accessibility timeouts as [context]'s process has them.
-	 */
 	private fun recommended(context: Context): List<Float> {
 		val accessibility = context.getSystemService(AccessibilityManager::class.java)
 		val text = AccessibilityManager.FLAG_CONTENT_TEXT
@@ -711,15 +646,10 @@ class EnvironmentTest {
 		}
 	}
 
-	/** Waits until the app's process has the user's accessibility timeouts that make the screen's UI stay [seconds]. */
 	private fun awaitTimeouts(scenario: ActivityScenario<GpuiActivity>, seconds: List<Float>) {
 		await("the process to hear of the timeouts that make $seconds") { onActivity(scenario) { recommended(it) } == seconds }
 	}
 
-	/**
-	 * Runs [change]. Below Android 13 it runs while an activity of the test's process in front of the activity has
-	 * window focus, and the activity has focus again after.
-	 */
 	private fun unfocusedBelowAndroid13(scenario: ActivityScenario<GpuiActivity>, change: () -> Unit) {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return change()
 		scenario.moveToState(Lifecycle.State.STARTED)

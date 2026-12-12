@@ -6,16 +6,10 @@ import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewTreeObserver
 
-/**
- * Plays the animated images that the views in [host] show, each only while its view is in sight, the window is visible
- * and the system's animators are on. It looks before each frame is drawn, as what scrolls, moves or hides a view has one
- * drawn. An image that stops stands at the frame it is at, and plays from its first frame when it plays again.
- */
 internal class AnimatedImages(private val host: View) : ViewTreeObserver.OnPreDrawListener {
 	private val views = HashMap<Animatable, View>()
 	private val sight = Rect()
 
-	/** Plays [image] if it is animated, which [view] shows, until it is [remove]d. */
 	fun add(image: Drawable, view: View) {
 		if (image is Animatable) views[image] = view
 	}

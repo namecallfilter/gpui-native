@@ -12,12 +12,6 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Looks at the canvases of the gallery's linear progress indicators, each 240 dp wide and 4 dp tall: determinate ones at
- * none, a quarter, half, three quarters and all of the way, and an indeterminate one. Each determinate one strokes its
- * progress from its left in one color and its track the rest of the way in another, with a gap between them, and has a
- * stop in the progress's color at the right end of its track. The indeterminate one moves its lines across its track.
- */
 @RunWith(AndroidJUnit4::class)
 class LinearProgressIndicatorsTest {
 	@Test
@@ -75,20 +69,16 @@ class LinearProgressIndicatorsTest {
 		}
 	}
 
-	/** What the canvas of each indicator draws, once each draws the right end of its track. */
 	private fun awaitIndicators(): List<Drawn> =
 		awaitDrawn(PROGRESSES.size + 1, STOP, ROW)
 
 	private companion object {
 		val PROGRESSES = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
 
-		/** The width of an indicator, in dp. */
 		const val WIDTH = 240
 
-		/** The row of dp that the test looks along, in the 4 dp tall strokes. */
 		const val ROW = 1
 
-		/** A dp in the stop, a circle 4 dp across whose middle is 2 dp from the right end. */
 		const val STOP = 237
 	}
 }

@@ -13,7 +13,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The app's directories are its Context's, its note is a preference that its Android code shares, and its secret is encrypted. */
 @RunWith(AndroidJUnit4::class)
 class StorageTest {
 	private val context = InstrumentationRegistry.getInstrumentation().targetContext

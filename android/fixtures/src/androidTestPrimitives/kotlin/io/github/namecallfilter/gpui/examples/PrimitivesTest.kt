@@ -24,7 +24,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The app's buttons reach Android's clipboard, its browsers, its vibrator and its toasts. */
 @RunWith(AndroidJUnit4::class)
 class PrimitivesTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -100,7 +99,6 @@ class PrimitivesTest {
 
 	private fun copy(scenario: ActivityScenario<GpuiActivity>, clip: ClipData) = onActivity(scenario) { clipboard(it).setPrimaryClip(clip) }
 
-	/** The intent that [button] has the app start an Activity with, in place of which nothing is started. */
 	private fun started(scenario: ActivityScenario<GpuiActivity>, button: String): Intent {
 		val started = CompletableFuture<Intent>()
 		val monitor = object : Instrumentation.ActivityMonitor() {
@@ -118,7 +116,6 @@ class PrimitivesTest {
 		}
 	}
 
-	/** A line for each of the app's vibrations that Android remembers, of which it remembers only the last few. */
 	private fun vibrations(): Set<String> {
 		val service = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "vibrator_manager" else "vibrator"
 		return shell("dumpsys $service").lines().filterTo(HashSet()) { app.packageName in it }

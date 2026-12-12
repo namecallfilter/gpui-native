@@ -33,11 +33,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 
-/**
- * The app's Android code calls it with no Activity, and the app posts notifications that open it. The tests run in the order
- * of their names: the first needs a process that the app has not started in and an app that may not post yet, and the last
- * turns the app's channel off, which only the user can turn on again.
- */
+// Ordered by method name: first test needs a fresh process/permission state; last disables the
+// notification channel (irreversible without user action).
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class BackgroundTest {
@@ -143,7 +140,6 @@ class BackgroundTest {
 		}
 	}
 
-	/** Whether the process has the thread that keeps the app's timers, which the app starts with. */
 	private fun appRuns(): Boolean = File("/proc/self/task").listFiles()!!.any { File(it, "comm").readText().trim() == "gpui-timers" }
 
 	private fun allow() {
@@ -160,7 +156,6 @@ class BackgroundTest {
 	private fun sendPush(text: String, link: String?) =
 		context.sendBroadcast(Intent(context, PushReceiver::class.java).putExtra("text", text).putExtra("link", link))
 
-	/** Pushes the app a message, and returns its notification once it is shown. */
 	private fun push(text: String, link: String? = null): StatusBarNotification {
 		sendPush(text, link)
 		fun posted() = notifications.activeNotifications.find { it.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() == text }
@@ -168,14 +163,12 @@ class BackgroundTest {
 		return posted()!!
 	}
 
-	/** Opens the notification shade, and taps the notification whose text is [text]. */
 	private fun tapNotification(text: String) {
 		instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
 		// A notification is described with its text on some versions of Android, and has a view with it on others.
 		clickInSystemWindow("the notification $text") { text in "${it.contentDescription} ${it.text}" }
 	}
 
-	/** Waits for a window of the system's with [what], which [matches], and clicks it or what it is in. */
 	private fun clickInSystemWindow(what: String, matches: (AccessibilityNodeInfo) -> Boolean) {
 		var found: AccessibilityNodeInfo? = null
 		await(what) {
@@ -188,13 +181,11 @@ class BackgroundTest {
 		check(found!!.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "$what cannot be clicked" }
 	}
 
-	/** [node] and every node in it. A search by text misses a description that a view makes as it is asked for its node. */
 	private fun nodes(node: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> = sequence {
 		yield(node)
 		for (index in 0 until node.childCount) node.getChild(index)?.let { yieldAll(nodes(it)) }
 	}
 
-	/** Waits for an Activity to show the app. */
 	private fun awaitActivity(): GpuiActivity {
 		await("an Activity") { runCatching { now { it } }.isSuccess }
 		return now { it }

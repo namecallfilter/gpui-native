@@ -16,15 +16,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-/**
- * The app's directories, preferences and secrets. The app's library has the arguments and the values of these methods in
- * `storage.rs`.
- */
+// Matches storage.rs.
 internal class Storage(private val context: Context) {
-	/**
-	 * Where the methods read and write. They run one at a time in the order that they were called, as the main thread starts
-	 * them, so that a read returns what a write before it wrote.
-	 */
+	// Serialized on one thread so reads observe prior writes in call order.
 	private val disk = Dispatchers.IO.limitedParallelism(1)
 
 	private val preferences by lazy { context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE) }
@@ -97,13 +91,12 @@ internal class Storage(private val context: Context) {
 		}
 	}
 
-	/** The file of the secret [key], named by a hash of it so that any key names a file. */
+	// Hash keys so arbitrary key strings map to valid filenames.
 	private fun secretFile(key: String): AtomicFile {
 		val hash = MessageDigest.getInstance("SHA-256").digest(key.toByteArray())
 		return AtomicFile(File(secrets, hash.joinToString("") { "%02x".format(it) }))
 	}
 
-	/** The app's key in the Keystore, which is made the first time a secret is written. */
 	private fun secretKey(): SecretKey {
 		val keys = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 		(keys.getKey(KEY_ALIAS, null) as SecretKey?)?.let { return it }
@@ -115,17 +108,11 @@ internal class Storage(private val context: Context) {
 		return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply { init(spec) }.generateKey()
 	}
 
-	/** The text [name], or null where it is null. */
 	private fun JSONObject.text(name: String): String? = if (isNull(name)) null else getString(name)
 
 	companion object {
-		/** The name of the `SharedPreferences` that the app's preferences are. */
 		const val PREFERENCES = "io.github.namecallfilter.gpui.preferences"
-
-		/** The directory, in the app's no-backup directory, of the files of its secrets. */
 		const val SECRETS = "io.github.namecallfilter.gpui.secrets"
-
-		/** The alias of the app's key in the Keystore. */
 		const val KEY_ALIAS = "io.github.namecallfilter.gpui.secrets"
 
 		private const val KEYSTORE = "AndroidKeyStore"

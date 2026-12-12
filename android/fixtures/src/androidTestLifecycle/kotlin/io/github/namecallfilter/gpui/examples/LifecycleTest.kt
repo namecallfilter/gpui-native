@@ -121,14 +121,12 @@ class LifecycleTest {
 		}
 	}
 
-	/** Waits until the activity saves [note] as the app's state, as Android has it do when it stops. */
 	private fun awaitSaved(scenario: ActivityScenario<GpuiActivity>, note: String) {
 		await({ "the activity to save \"$note\", where it saves \"${onActivity(scenario, ::saved)}\"" }) {
 			onActivity(scenario, ::saved) == note
 		}
 	}
 
-	/** The app's state in the state that [activity] saves, by the key that the host saves it with. */
 	private fun saved(activity: GpuiActivity): String? {
 		val state = Bundle()
 		instrumentation.callActivityOnSaveInstanceState(activity, state)
@@ -175,21 +173,18 @@ class LifecycleTest {
 		}
 	}
 
-	/** Waits until the app's top line says [status] once [settled], whether or not the activity has window focus. */
 	private fun awaitStatus(scenario: ActivityScenario<GpuiActivity>, status: String, settled: (GpuiActivity) -> Boolean = { true }) {
 		await({ "the app to say \"$status\", where it says \"${onActivity(scenario) { text(it.findViewById(android.R.id.content)) }}\"" }) {
 			onActivity(scenario) { settled(it) && text(it.findViewById(android.R.id.content)) == status }
 		}
 	}
 
-	/** The activities in [stage], which the monitor tells only on the main thread. */
 	private fun inStage(stage: Stage): List<Activity> {
 		var activities = emptyList<Activity>()
 		instrumentation.runOnMainSync { activities = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage).toList() }
 		return activities
 	}
 
-	/** What the activity shows of the state that lives in views. */
 	private data class Shown(val itemsScrolled: Int, val firstRow: String?, val firstRowTop: Int, val focused: String?)
 
 	private fun shown(activity: GpuiActivity): Shown {
@@ -198,7 +193,6 @@ class LifecycleTest {
 		return Shown(items(activity).scrollY, text(first), first.top, focused?.text?.toString())
 	}
 
-	/** How many times the app's top line says the activity was resumed, and paused. */
 	private fun counts(status: String): Pair<Int, Int> {
 		val (resumes, pauses) = Regex("""resumed (\d+) times, paused (\d+) times""").find(status)!!.destructured
 		return resumes.toInt() to pauses.toInt()
@@ -217,17 +211,12 @@ class LifecycleTest {
 		return (0 until view.childCount).firstNotNullOfOrNull { search(view.getChildAt(it), kind) }
 	}
 
-	/** The first text in [view]. */
 	private fun text(view: View): String? {
 		if (view is ViewGroup) return (0 until view.childCount).firstNotNullOfOrNull { text(view.getChildAt(it)) }
 		return view.createAccessibilityNodeInfo().text?.toString()
 	}
 
-	/**
-	 * Turns "Don't keep activities" on if [always], and off if not: Android then destroys each
-	 * activity as soon as it leaves the screen. It is what the developer option calls. Writing
-	 * `always_finish_activities` with `settings put` does the same only once Android starts again.
-	 */
+	// Uses IActivityManager rather than `settings put always_finish_activities`, which only takes effect after reboot.
 	private fun alwaysFinish(always: Boolean) {
 		val automation = instrumentation.uiAutomation
 		automation.adoptShellPermissionIdentity("android.permission.SET_ALWAYS_FINISH")
@@ -254,7 +243,6 @@ class LifecycleTest {
 		const val STARTS = 2
 		const val TRIM = 3
 
-		/** How far the items and the list are scrolled, in pixels: neither is a whole number of dp at most densities. */
 		const val ITEMS_SCROLLED = 301
 		const val ROWS_SCROLLED = 3001
 	}

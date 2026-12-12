@@ -16,15 +16,12 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.onSubscription
 import org.json.JSONObject
 
-/**
- * What the app has Android do through intents: ask the user for permissions, open the system's pickers and its share sheet,
- * and open the app. The app's library has the arguments and the values of these methods and of the stream in `intents.rs`.
- */
+// Matches intents.rs.
 @OptIn(ExperimentalCoroutinesApi::class)
 internal object SystemIntents {
 	private const val GRANTED = "granted"
 
-	/** The intents that opened the app, of which it replays those that no stream has been given. */
+	// Replays launch intents emitted before the stream subscribes.
 	private val intents = MutableSharedFlow<Map<String, String?>>(replay = Int.MAX_VALUE)
 
 	fun register() {
@@ -36,7 +33,6 @@ internal object SystemIntents {
 		GpuiHost.registerMethod("gpui.share") { share(it) }
 	}
 
-	/** Gives the app [intent], as [GpuiHost.deliverIntent] says. */
 	fun deliver(intent: Intent) {
 		if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
 		intents.tryEmit(mapOf("action" to intent.action, "data" to intent.dataString))
@@ -55,7 +51,7 @@ internal object SystemIntents {
 
 	private suspend fun requestPermissions(permissions: List<String>): Map<String, String> {
 		val statuses = permissionStatuses(permissions)
-		// Android pauses the Activity to answer even a request of permissions that the app has.
+		// Android pauses the Activity even when requesting already-granted permissions.
 		if (statuses.values.all { it == GRANTED }) return statuses
 		ResultFragment.awaitPermissions(permissions)
 		return permissionStatuses(permissions)
@@ -76,7 +72,7 @@ internal object SystemIntents {
 		} else {
 			ResultFragment.await(PickMultipleVisualMedia(most), request)
 		}
-		// The document picker, which stands in where there is no photo picker, has no limit.
+		// The fallback document picker ignores the photo picker's selection limit.
 		return picked.take(most).map(Uri::toString)
 	}
 

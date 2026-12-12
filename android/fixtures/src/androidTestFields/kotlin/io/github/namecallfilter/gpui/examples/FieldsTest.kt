@@ -309,13 +309,7 @@ class FieldsTest {
 		}
 	}
 
-	/**
-	 * Starts the app over, which empties the code and shows it, takes focus from both inputs and gives
-	 * the code back the kind, edits and colors it starts with, unless it is as it starts, and waits
-	 * until it is. The app keeps all that from one test's activity to the next, and starting over an
-	 * app that is as it starts changes nothing on the screen, so the wait would end before the host had
-	 * its batch.
-	 */
+	// Skip clicking reset if already at initial state to avoid racing a no-op batch.
 	private fun startOver(scenario: ActivityScenario<GpuiActivity>) {
 		val shown = texts(scenario) { it.size == TEXTS }.take(STATUS).map { it.text }
 		if (shown != START || !onActivity(scenario, ::cleared)) scenario.onActivity { click(it, "Start over") }
@@ -327,7 +321,6 @@ class FieldsTest {
 		return !code.isFocused && code.text.isEmpty() && code.isShown && !other(activity).isFocused
 	}
 
-	/** Taps the code and waits until it has input focus. */
 	private fun focus(scenario: ActivityScenario<GpuiActivity>) {
 		tap(Text("", bounds(scenario)))
 		until(scenario, "the code took focus") { code(it).isFocused }
@@ -335,7 +328,6 @@ class FieldsTest {
 
 	private fun bounds(scenario: ActivityScenario<GpuiActivity>): Rect = onActivity(scenario) { activity -> Rect().also { code(activity).getGlobalVisibleRect(it) } }
 
-	/** Waits until [condition] holds of the activity, which is [what]. */
 	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, condition: (GpuiActivity) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!onActivity(scenario, condition)) {
@@ -344,11 +336,6 @@ class FieldsTest {
 		}
 	}
 
-	/**
-	 * Focuses the code, leaves touch mode, out of which Android gives the focus of a view that it disables to another, and clicks
-	 * [button], which disables the code, and checks that the code gives up its focus and the keyboard and no input takes
-	 * them.
-	 */
 	private fun focusedCodeGivesUpFocusToNone(scenario: ActivityScenario<GpuiActivity>, button: String) {
 		focus(scenario)
 		status(scenario, "Focused") { keyboardShown(code(it)) }
@@ -364,15 +351,10 @@ class FieldsTest {
 		awaitKeyboardGone(scenario)
 	}
 
-	/** Types [text] in the code as an on-screen keyboard does. */
 	private fun type(scenario: ActivityScenario<GpuiActivity>, text: String) {
 		scenario.onActivity { commit(code(it), text) }
 	}
 
-	/**
-	 * Focuses the code and does [move], which changes the code so that [changed] accepts the activity and focuses the
-	 * other input, and checks that the keyboard stays up throughout.
-	 */
 	private fun keyboardStaysUpAsTheOtherInputTakesFocus(
 		changed: (GpuiActivity) -> Boolean,
 		move: (GpuiActivity) -> Unit,
@@ -410,18 +392,12 @@ class FieldsTest {
 		}
 	}
 
-	/**
-	 * Waits until the screen's lines of status include [lines] and [settled] accepts the activity.
-	 */
 	private fun status(scenario: ActivityScenario<GpuiActivity>, vararg lines: String, settled: (GpuiActivity) -> Boolean = { true }) {
 		texts(scenario, settled) { texts ->
 			texts.size == TEXTS && texts.take(STATUS).map { it.text }.containsAll(lines.asList())
 		}
 	}
 
-	/**
-	 * The colors of the pixels that [view] draws, with its cursor only while the cursor blinks on.
-	 */
 	private fun drawn(view: View): Set<Int> {
 		val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
 		view.draw(Canvas(bitmap))
@@ -430,13 +406,11 @@ class FieldsTest {
 		return pixels.toSet()
 	}
 
-	/** Whether [input]'s cursor and each of its selection handles are in [cursor], and its selected text on [selection]. */
 	private fun colored(input: EditText, cursor: Int, selection: Int): Boolean {
 		val drawables = listOf(input.textCursorDrawable, input.textSelectHandle, input.textSelectHandleLeft, input.textSelectHandleRight)
 		return input.highlightColor == selection && drawables.all { cursor in drawn(it!!) }
 	}
 
-	/** The colors of the pixels that [drawable], a view's cursor or selection handle, draws 64 pixels square. */
 	private fun drawn(drawable: Drawable): Set<Int> {
 		val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
 		drawable.apply { setBounds(0, 0, 64, 64) }.draw(Canvas(bitmap))
@@ -447,10 +421,8 @@ class FieldsTest {
 
 	private fun code(activity: GpuiActivity): EditText = input(activity, "Code")
 
-	/** The input under the code's. */
 	private fun other(activity: GpuiActivity): EditText = input(activity, "Other")
 
-	/** The input whose hint is [hint]. */
 	private fun input(activity: GpuiActivity, hint: String): EditText =
 		checkNotNull(find(activity.findViewById(android.R.id.content), hint)) { "the app shows no input with the hint $hint" }
 
@@ -461,7 +433,6 @@ class FieldsTest {
 	}
 
 	private companion object {
-		/** Each kind that the "Kind" button gives the code, in turn, and the input type of each. */
 		val KINDS = listOf(
 			"Password" to (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD),
 			"Email" to (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS),
@@ -471,41 +442,29 @@ class FieldsTest {
 			"Text" to InputType.TYPE_CLASS_TEXT,
 		)
 
-		/** The colors of the app's cursor and selection, as `0xAARRGGBB`. */
 		const val CURSOR = 0xff23a55a.toInt()
 		const val SELECTION = 0x665865f2
 
-		/** The selection color that "Mark" gives the code in place of [SELECTION]. */
 		const val MARK = 0x66fee75c
 
-		/** The app's hint color. */
 		const val HINT = 0xff949ba4.toInt()
 
-		/** The app's text color, which a cursor and selection handles without a color are in. */
 		const val TEXT = 0xffdbdee1.toInt()
 
-		/** The app's text color at 0xb3 of 0xff opacity, which a hint without a color has. */
 		const val FAINT_TEXT = 0xb3dbdee1.toInt()
 
-		/** The app's text color at 0x66 of 0xff opacity, which a selection without a color is on. */
 		const val TEXT_SELECTION = 0x66dbdee1
 
-		/** The other input's text color at 0x8f of 0xff opacity, 0.7 of its own 0xcc, which its hint has. */
 		const val FAINT_OTHER_TEXT = 0x8fdbdee1.toInt()
 
-		/** The other input's text color at 0x52 of 0xff opacity, 0.4 of its own 0xcc, which its selection is on. */
 		const val OTHER_TEXT_SELECTION = 0x52dbdee1
 
-		/** The space the app puts between the code's letters, in ems. */
 		const val LETTER_SPACING = 0.1f
 
-		/** The lines that say what the app has of the code. */
 		const val STATUS = 3
 
-		/** The lines of status of an app that is as it starts. */
 		val START = listOf("Code: ", "Kind: Text, Editable, Enabled, Colored", "Not focused")
 
-		/** The lines of status, the code and the other input, which show their text or their hint, and the buttons. */
 		const val TEXTS = 19
 	}
 }

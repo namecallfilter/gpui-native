@@ -14,13 +14,7 @@ import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 
-/**
- * Passes a touch on [parent] that none of its children takes to the child whose box for touches, larger than it,
- * holds the touch, as [GpuiView.childAt] finds it, at the nearest point of the child's bounds. Android asks a view's
- * touch delegate in [View.onTouchEvent], which a parent is given a touch in only once none of its children took it.
- */
 internal class TouchTargets(private val parent: ViewGroup, private val gpui: GpuiView) : TouchDelegate(Rect(), parent) {
-	/** The child that the touch going on was passed to when it went down. */
 	private var target: View? = null
 	private val point = FloatArray(2)
 	private val slop = ViewConfiguration.get(parent.context).scaledTouchSlop.toFloat()
@@ -36,8 +30,7 @@ internal class TouchTargets(private val parent: ViewGroup, private val gpui: Gpu
 		} ?: return false
 		if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) target = null
 		val passed = MotionEvent.obtain(event)
-		// As Android's own touch delegate does, a touch that strays out of the box past the slop is passed on outside
-		// the child's bounds, which unpresses it.
+		// Matches TouchDelegate: moving past touch slop dispatches outside the child so it unpresses.
 		if (action == MotionEvent.ACTION_DOWN || inBox(child, point, slop)) {
 			passed.setLocation(clamp(point[0], child.width), clamp(point[1], child.height))
 		} else {
@@ -49,10 +42,6 @@ internal class TouchTargets(private val parent: ViewGroup, private val gpui: Gpu
 		return taken
 	}
 
-	/**
-	 * The child that the touch going on is passed to, with [point] moved into its coordinates, or none once it has
-	 * left [parent], which cancels the touch on it as removing a view does.
-	 */
 	private fun passedOn(): View? {
 		val child = target ?: return null
 		if (child.parent === parent && gpui.toChild(parent, child, point)) return child
@@ -75,19 +64,16 @@ internal class TouchTargets(private val parent: ViewGroup, private val gpui: Gpu
 			box.offset(-parent.scrollX, -parent.scrollY)
 			targets[Region(box)] = child
 		}
-		// Android takes no info that passes nothing on.
+		// TouchDelegateInfo rejects an empty target map.
 		if (targets.isEmpty()) targets[Region()] = parent
 		return TouchDelegateInfo(targets)
 	}
 }
 
-/** How far a view [size] across that takes touches across [target] takes them past each of its sides. */
 private fun growth(target: Float, size: Int): Float = max(0f, (target - size) / 2)
 
-/** [at], moved into a view [size] across, as a touch passed on to it is. */
 internal fun clamp(at: Float, size: Int): Float = at.coerceIn(0f, size - 1f)
 
-/** The box, in [view]'s coordinates, that it takes touches in, if it is larger than the view. A view of no size takes none. */
 internal fun touchBox(view: View): Rect? {
 	val target = (view as? InteractiveView)?.touchTarget ?: return null
 	if (view.width == 0 || view.height == 0) return null
@@ -97,7 +83,6 @@ internal fun touchBox(view: View): Rect? {
 	return Rect(floor(-x).toInt(), floor(-y).toInt(), ceil(view.width + x).toInt(), ceil(view.height + y).toInt())
 }
 
-/** Whether [point], in [view]'s coordinates, is in the view's box for touches, grown by [slop]. */
 private fun inBox(view: View, point: FloatArray, slop: Float): Boolean {
 	val target = (view as? InteractiveView)?.touchTarget ?: 0f
 	val x = growth(target, view.width) + slop
@@ -105,10 +90,6 @@ private fun inBox(view: View, point: FloatArray, slop: Float): Boolean {
 	return point[0] >= -x && point[0] < view.width + x && point[1] >= -y && point[1] < view.height + y
 }
 
-/**
- * How far [point], in [view]'s coordinates and outside it, is from the view, if it is in the view's box for touches,
- * and infinity if it is not.
- */
 internal fun touchDistance(view: View, point: FloatArray): Float {
 	if (view !is InteractiveView || view.width == 0 || view.height == 0 || !inBox(view, point, 0f)) {
 		return Float.POSITIVE_INFINITY

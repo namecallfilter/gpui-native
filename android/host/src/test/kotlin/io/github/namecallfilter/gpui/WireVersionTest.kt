@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-/** The host loads only an app's library that speaks its version of the wire format. */
 class WireVersionTest {
 	@Test
 	fun aLibraryOfTheHostsVersionLoads() {

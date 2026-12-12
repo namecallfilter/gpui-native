@@ -133,14 +133,8 @@ class MeasureTest {
 		}
 	}
 
-	/** What an element says: the frame it was last told of, in dp. */
 	private data class Said(val text: String, val x: Float, val y: Float, val width: Float, val height: Float)
 
-	/**
-	 * Has the box measure itself, widens the sidebar and narrows it again, and returns what the box says then. The app
-	 * keeps what the box says from one test's activity to the next, so this waits for a wide frame and then a narrow
-	 * one. The narrow one, and the count of frames shown with it, are then from this activity.
-	 */
 	private fun narrow(scenario: ActivityScenario<GpuiActivity>): Said {
 		val measuring = texts(scenario) { texts -> texts.any { it.text == STOP || it.text == MEASURE } }
 		if (measuring.any { it.text == MEASURE }) {
@@ -153,13 +147,8 @@ class MeasureTest {
 		return said(scenario) { it.x < 150 }
 	}
 
-	/** The view of the box, which says [said]. */
 	private fun box(scenario: ActivityScenario<GpuiActivity>, said: Said): View = onActivity(scenario) { element(it, said.text) }
 
-	/**
-	 * Has the bar follow the box and be [shown] or hidden, as the app keeps what it shows of the bar from one test's
-	 * activity to the next, and returns its view if it is shown.
-	 */
 	private fun bar(scenario: ActivityScenario<GpuiActivity>, shown: Boolean): View? {
 		val texts = texts(scenario) { texts -> texts.any { it.text == FOLLOW || it.text == STOP_FOLLOWING } }
 		if (texts.any { it.text == FOLLOW }) {
@@ -171,26 +160,21 @@ class MeasureTest {
 		return onActivity(scenario) { describedOrNull(it, BAR) }
 	}
 
-	/** Where a view is drawn across its window, its translation included, and how wide it is, in pixels. */
 	private data class Span(val left: Int, val width: Int) {
 		constructor(view: View) : this(IntArray(2).also(view::getLocationInWindow)[0], view.width)
 
-		/** Whether this is [other], to the pixel that a frame and a translation are each rounded to. */
 		fun isAt(other: Span): Boolean = abs(left - other.left) <= 1 && abs(width - other.width) <= 1
 	}
 
-	/** Taps the text [label] once it is shown. */
 	private fun tap(scenario: ActivityScenario<GpuiActivity>, label: String) {
 		tap(texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label })
 	}
 
-	/** How many frames the app says the box was told of. */
 	private fun told(scenario: ActivityScenario<GpuiActivity>): Int {
 		val texts = texts(scenario, ::laidOut) { texts -> texts.any { TOLD.matches(it.text) } }
 		return texts.firstNotNullOf { TOLD.matchEntire(it.text) }.groupValues[1].toInt()
 	}
 
-	/** What the box says once it says a frame that [ready] accepts and the app's views are laid out. */
 	private fun said(scenario: ActivityScenario<GpuiActivity>, ready: (Said) -> Boolean): Said {
 		var said: Said? = null
 		texts(scenario, ::laidOut) { texts ->
@@ -205,10 +189,6 @@ class MeasureTest {
 		return Said(text, x.toFloat(), y.toFloat(), width.toFloat(), height.toFloat())
 	}
 
-	/**
-	 * Checks that [said] is the frame that the view of the element that says it is laid out in, from the sidebar at the
-	 * start of its row if there is one before it.
-	 */
 	private fun assertIsFrameOfView(scenario: ActivityScenario<GpuiActivity>, said: Said) {
 		val (sidebar, frame) = onActivity(scenario) {
 			val view = element(it, said.text)
@@ -240,7 +220,6 @@ class MeasureTest {
 		const val ROWS = 3
 		val FRAME = Regex("""([\d.]+) by ([\d.]+) dp at ([\d.]+), ([\d.]+)""")
 
-		/** The views are placed at whole pixels and the frames are said to a tenth of a dp, so a frame is within half a dp of what is said. */
 		const val TOLERANCE = 0.5f
 	}
 }

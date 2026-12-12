@@ -6,10 +6,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
-/**
- * Records each app's baseline profile over every journey that the benchmarks measure. It runs against the apps'
- * `nonMinified` builds, whose code keeps its names; R8 rewrites the profile for the minified build. See README.md.
- */
+// Runs against nonMinified builds so symbols stay intact; R8 rewrites the profile for release.
 @RunWith(Parameterized::class)
 class BaselineProfileGenerator(private val app: App) {
 	@get:Rule

@@ -15,13 +15,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Reads what each frame lays out of the example's boxes as the host draws it. The app outlives the activities of earlier
- * tests, so a test reads where the boxes are before it moves them.
- */
 @RunWith(AndroidJUnit4::class)
 class ReflowTest {
-	/** The system's animator duration scale before the test, which it puts back after. */
 	private lateinit var scale: String
 
 	@Before
@@ -34,7 +29,6 @@ class ReflowTest {
 		shell(if (scale == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $scale")
 	}
 
-	/** "Wide" widens the first box over three seconds, and "Narrow" turns it back on its way. */
 	@Test
 	fun aWidthTurnedBackOnItsWayGoesBackFromWhereItIsAndTheBoxAfterItStaysNextToIt() {
 		show(animations = true) { _, activity, frames ->
@@ -60,7 +54,6 @@ class ReflowTest {
 		}
 	}
 
-	/** "Half" gives the first box half its row, and "Auto" no width of its own. */
 	@Test
 	fun aWidthOfAnotherUnitOrToAutoFromAFractionIsLaidOutAtOnce() {
 		show(animations = true) { _, activity, frames ->
@@ -81,10 +74,6 @@ class ReflowTest {
 		}
 	}
 
-	/**
-	 * "Wide" gives the first box a width in dp once it has none of its own, which moves it there from the width of its
-	 * label over three seconds, and "Auto" takes that width away again, which moves it back to the width of its label.
-	 */
 	@Test
 	fun aWidthMovesFromAutoAndBackFromTheWidthItIsLaidOutAt() {
 		show(animations = true) { _, activity, frames ->
@@ -118,10 +107,6 @@ class ReflowTest {
 		}
 	}
 
-	/**
-	 * "Fold" gives the folded box no height, which it moves to over three seconds, and takes that height away again, which
-	 * moves the box to the height of the boxes in it. No frame lays it out at that height before it gets there.
-	 */
 	@Test
 	fun aBoxFoldsToNoHeightAndUnfoldsToTheHeightOfWhatIsInIt() {
 		show(animations = true) { _, activity, frames ->
@@ -142,10 +127,6 @@ class ReflowTest {
 		}
 	}
 
-	/**
-	 * "More" puts a box more in the folded box once it has unfolded, which it is then as tall as at once: its height is
-	 * auto again, which no transition moves.
-	 */
 	@Test
 	fun anUnfoldedBoxIsAsTallAsWhatIsInItAgain() {
 		show(animations = true) { _, activity, frames ->
@@ -166,7 +147,6 @@ class ReflowTest {
 		}
 	}
 
-	/** "Fold" folds the box again as it unfolds, which moves it back to no height from where it is. */
 	@Test
 	fun aBoxFoldedAsItUnfoldsGoesBackFromWhereItIs() {
 		show(animations = true) { _, activity, frames ->
@@ -188,10 +168,6 @@ class ReflowTest {
 		}
 	}
 
-	/**
-	 * "Pad" pads the padded box over three seconds, from no padding to a fraction of its row, and unpads it, which resets
-	 * its padding, on its way. A length of 0 is one in every unit, so the box moves both ways.
-	 */
 	@Test
 	fun aPaddingTakenAwayOnItsWayMovesBackFromWhereItIs() {
 		show(animations = true) { _, activity, frames ->
@@ -254,7 +230,6 @@ class ReflowTest {
 		}
 	}
 
-	/** "Grow" makes the box in the list's row taller, and the box in the overlay wider, over three seconds. */
 	@Test
 	fun aBoxInAListsRowAndOneInAnOverlayAreLaidOutOnTheirWay() {
 		show(animations = true) { _, activity, frames ->
@@ -270,10 +245,6 @@ class ReflowTest {
 		}
 	}
 
-	/**
-	 * "Shift" takes the margin left of the box after the first one away, which its spring moves to 0 and past it, and the
-	 * gap after the padded box with it, which its spring moves to 0 and no further.
-	 */
 	@Test
 	fun aSpringMovesAMarginPast0AndAGapNoFurtherThan0() {
 		show(animations = true) { _, activity, frames ->
@@ -295,7 +266,6 @@ class ReflowTest {
 		}
 	}
 
-	/** "Pad" pads the box while it is held, and takes away how it looks pressed, which it then shows no longer. */
 	@Test
 	fun aHeldBoxThatNoLongerLooksPressedMovesFromHowItDidToItsOwnPadding() {
 		show(animations = true) { scenario, activity, frames ->
@@ -344,11 +314,6 @@ class ReflowTest {
 		}
 	}
 
-	/**
-	 * What a frame laid out, in dp: how wide the first box is, how far right of it the box after it is, how far the
-	 * padded box's label is in from its left and down from its top, how far right of the padded box the box after it is,
-	 * how tall the box in the list's row is, how tall the folded box is, and how wide the overlay's box is.
-	 */
 	private data class Shown(
 		val width: Float,
 		val margin: Float,
@@ -360,10 +325,6 @@ class ReflowTest {
 		val overlayBox: Float,
 	)
 
-	/**
-	 * Shows the app's boxes, once each has been laid out, the window shown and [animations] turned on or off, to [check],
-	 * with the activity and what each frame lays out from then on, from a frame drawn at once.
-	 */
 	private fun show(animations: Boolean, check: (ActivityScenario<GpuiActivity>, GpuiActivity, MutableList<Shown>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> LABELS.all { label -> texts.any { it.text == label } } }
@@ -399,35 +360,30 @@ class ReflowTest {
 		}
 	}
 
-	/** Gives the first box its narrow width, if it has another, and waits until a frame lays it out so. */
 	private fun narrow(activity: GpuiActivity, frames: List<Shown>) {
 		if (onMain { frames.last().width.isNear(SIZE) }) return
 		onMain { click(activity, "Narrow") }
 		awaitFrame(frames) { it.width.isNear(SIZE) }
 	}
 
-	/** Takes the padded box's padding away, if "Pad" has padded it, and waits until a frame lays it out so. */
 	private fun unpad(activity: GpuiActivity, frames: List<Shown>) {
 		if (onMain { frames.last().padding == 0f }) return
 		onMain { click(activity, "Pad") }
 		awaitFrame(frames) { it.padding == 0f }
 	}
 
-	/** Gives the folded box the height of what is in it, if it has none, and waits until a frame lays it out so. */
 	private fun unfold(activity: GpuiActivity, frames: List<Shown>) {
 		if (onMain { frames.last().folded.isNear(UNFOLDED) }) return
 		onMain { click(activity, "Fold") }
 		awaitFrame(frames) { it.folded.isNear(UNFOLDED) }
 	}
 
-	/** Gives the folded box no height, if it has some, and waits until a frame lays it out so. */
 	private fun fold(activity: GpuiActivity, frames: List<Shown>) {
 		if (onMain { frames.last().folded == 0f }) return
 		onMain { click(activity, "Fold") }
 		awaitFrame(frames) { it.folded == 0f }
 	}
 
-	/** Waits until a frame that [shows] accepts is drawn, and fails if none is in ten seconds. */
 	private fun awaitFrame(frames: List<Shown>, shows: (Shown) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!onMain { frames.lastOrNull()?.let(shows) == true }) {
@@ -436,10 +392,7 @@ class ReflowTest {
 		}
 	}
 
-	/**
-	 * Runs [read] on the main thread and returns what it does. Unlike [onActivity], this does not first wait until the
-	 * thread has nothing to do, which it does not have while a layout moves on a device that takes a frame to lay out.
-	 */
+	// Skips onActivity()'s idle wait while layout transitions run every frame.
 	private fun <T> onMain(read: () -> T): T {
 		var result: T? = null
 		InstrumentationRegistry.getInstrumentation().runOnMainSync { result = read() }
@@ -447,39 +400,27 @@ class ReflowTest {
 		return result as T
 	}
 
-	/** Whether this length in dp is that of [other], which a whole number of pixels can be only so near. */
 	private fun Float.isNear(other: Float): Boolean = abs(this - other) < 0.5f
 
 	private fun Float.isBetween(a: Float, b: Float): Boolean = this > minOf(a, b) + 0.5f && this < maxOf(a, b) - 0.5f
 
 	private companion object {
-		/** The labels of the example's boxes and buttons, which are each laid out once the app has shown them. */
 		val LABELS = listOf("Widened", "After", "Padded", "Gap end", "Row box", "Overlay box", "Narrow", "Fold", "More", "Many")
 
-		/** How wide and tall each box is before it grows, in dp, and how wide the first box is when it is wide. */
 		const val SIZE = 40f
 		const val WIDE = 200f
 
-		/** How wide the first box's row is, in dp. */
 		const val STAGE = 300f
 
-		/** How tall the folded box is when it is unfolded, in dp: the three boxes in it, each [SIZE] tall. */
 		const val UNFOLDED = 3 * SIZE
 
-		/** The margin of the box after the first one and the gap after the padded box, which "Shift" takes away, in dp. */
 		const val MARGIN = 40f
 
-		/**
-		 * The left padding that "Pad" gives the padded box, and that it has while it is pressed unless it is padded, in dp: a
-		 * tenth and a twentieth of its row.
-		 */
 		const val PADDING = STAGE / 10
 		const val PRESSED_PADDING = STAGE / 20
 
-		/** The top padding that the padded box has while it is pressed unless it is padded, in dp. */
 		const val PRESSED_TOP = 12f
 
-		/** More than a tween moves a width in a frame, even one drawn late. */
 		const val STEP = 50f
 	}
 }

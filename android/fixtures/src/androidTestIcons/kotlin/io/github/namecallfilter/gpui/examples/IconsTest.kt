@@ -92,7 +92,6 @@ class IconsTest {
 		}
 	}
 
-	/** Checks that the clicked icon is as [clicks] clicks leave it: red in a square, or blue and twice as wide. */
 	private fun assertShowsClicks(scenario: ActivityScenario<GpuiActivity>, clicks: Int) {
 		texts(scenario, ::laidOut) { it.single().text == "Clicked $clicks" }
 		val (size, drawn) = onActivity(scenario) { activity -> icons(activity)[CLICKED].let { Size(it) to Drawn(it) } }
@@ -105,21 +104,18 @@ class IconsTest {
 		}
 	}
 
-	/** What [read] makes of the views of the app's icons, left to right and top to bottom, once they are laid out. */
 	private fun <T> read(read: (List<View>) -> T): T =
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::laidOut) { true }
 			onActivity(scenario) { read(icons(it)) }
 		}
 
-	/** Where the icon at [index] is on the screen, as something to touch. */
 	private fun icon(scenario: ActivityScenario<GpuiActivity>, index: Int): Text =
 		onActivity(scenario) { activity -> Text("", Rect().also { icons(activity)[index].getGlobalVisibleRect(it) }) }
 
 	private fun laidOut(activity: GpuiActivity): Boolean =
 		icons(activity).size == ICONS && !activity.findViewById<View>(android.R.id.content).isLayoutRequested
 
-	/** The views with no children and no text, which in this app are its icons. */
 	private fun icons(activity: GpuiActivity): List<View> {
 		val icons = ArrayList<View>()
 		collect(activity.findViewById(android.R.id.content), icons)

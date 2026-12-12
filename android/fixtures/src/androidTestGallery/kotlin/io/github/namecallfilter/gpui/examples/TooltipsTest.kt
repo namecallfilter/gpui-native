@@ -17,12 +17,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Presses, hovers over, focuses and reads the gallery's tooltips: an icon button, Add, which counts the notes it adds, with a
- * plain tooltip, "Add a note", that hides itself after a while, and a button that shows it, and an icon button, Search,
- * with a persistent rich tooltip titled Search, whose action Got it dismisses it. A line above them says how many notes
- * were added and whether each tooltip is shown.
- */
 @RunWith(AndroidJUnit4::class)
 class TooltipsTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -137,7 +131,6 @@ class TooltipsTest {
 		awaitHidden(scenario)
 	}
 
-	/** Shows the gallery's tooltips, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Tooltips")
@@ -146,7 +139,6 @@ class TooltipsTest {
 		}
 	}
 
-	/** Touches [button] until the line says [shown], and lifts. */
 	private fun longPress(scenario: ActivityScenario<GpuiActivity>, button: Text, shown: String) {
 		val down = SystemClock.uptimeMillis()
 		touch(button, MotionEvent.ACTION_DOWN, down)
@@ -154,21 +146,17 @@ class TooltipsTest {
 		touch(button, MotionEvent.ACTION_UP, down)
 	}
 
-	/** Waits until both tooltips are hidden, their texts gone, and no note was added. */
 	private fun awaitHidden(scenario: ActivityScenario<GpuiActivity>) {
 		texts(scenario, { tooltip(it, PLAIN) == null && tooltip(it, RICH) == null }) { texts -> texts.any { it.text == HIDDEN } }
 	}
 
-	/** Waits until the line says [said]. */
 	private fun line(scenario: ActivityScenario<GpuiActivity>, said: String) {
 		texts(scenario) { texts -> texts.any { it.text == said } }
 	}
 
-	/** Where the icon button described as [label] is. */
 	private fun button(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		Text("", onActivity(scenario) { onScreen(described(it, label)) })
 
-	/** The pane of the tooltip that shows [text], if it is shown. */
 	private fun tooltip(activity: GpuiActivity, text: String): View? {
 		val view = textViewOrNull(activity, text) ?: return null
 		return generateSequence(view) { it.parent as? View }.firstOrNull { it.accessibilityPaneTitle != null }?.takeIf { it.isShown }
@@ -178,11 +166,9 @@ class TooltipsTest {
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
 	private companion object {
-		/** The texts of the tooltips. */
 		const val PLAIN = "Add a note"
 		const val RICH = "Find notes by their words."
 
-		/** The line while no note was added, with both tooltips hidden, and with one of them shown. */
 		const val HIDDEN = "Notes: 0, the plain tooltip hidden, the rich tooltip hidden"
 		const val PLAIN_SHOWN = "Notes: 0, the plain tooltip shown, the rich tooltip hidden"
 		const val RICH_SHOWN = "Notes: 0, the plain tooltip hidden, the rich tooltip shown"

@@ -14,11 +14,7 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 
-/**
- * How [locale] names the months and the days of the week and writes dates and digits, in the order of the fields of
- * the app's `HostCalendar`, as Compose's `CalendarModelImpl` and `formatWithSkeleton` read them. The patterns of the
- * skeletons are those of the Gregorian calendar, which the app's dates are in, whatever calendar the locale prefers.
- */
+// Order must match Rust HostCalendar fields; force Gregorian skeletons since the app uses Gregorian dates.
 internal fun calendarNames(locale: Locale): List<String> {
 	val gregorian = Locale.Builder().setLocale(locale).setUnicodeLocaleKeyword("ca", "gregory").build()
 	val months = { style: TextStyle -> Month.entries.map { it.getDisplayName(style, locale) } }
@@ -34,10 +30,6 @@ internal fun calendarNames(locale: Locale): List<String> {
 		days(TextStyle.FULL) + days(TextStyle.FULL_STANDALONE) + days(TextStyle.NARROW_STANDALONE) + patterns
 }
 
-/**
- * Calls [changed] on the main thread each time the date, the clock or the time zone changes, until the watch this
- * returns is closed.
- */
 internal fun watchDate(context: Context, changed: () -> Unit): AutoCloseable {
 	val app = context.applicationContext
 	val receiver = object : BroadcastReceiver() {

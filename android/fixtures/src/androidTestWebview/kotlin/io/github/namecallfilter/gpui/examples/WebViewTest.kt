@@ -10,10 +10,6 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * The `WebView` of the `gpui-native-webview` plugin, which the host makes as the plugin's manifest names it, shows the
- * page of the app's button that was tapped last.
- */
 @RunWith(AndroidJUnit4::class)
 class WebViewTest {
 	@Test
@@ -25,7 +21,6 @@ class WebViewTest {
 		}
 	}
 
-	/** Waits until the app's `WebView` has loaded the page titled [title], and returns the view. */
 	private fun awaitPage(scenario: ActivityScenario<GpuiActivity>, title: String): WebView {
 		var shown: WebView? = null
 		await("the web view to show page $title") {

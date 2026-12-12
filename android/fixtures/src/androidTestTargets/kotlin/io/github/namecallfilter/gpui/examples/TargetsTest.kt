@@ -18,11 +18,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Touches each of the example's boxes 24 dp square in its box 48 dp square, and outside it, and reads the counts of
- * the clicks the app had and which box it was told a pointer went down on. The app outlives the activities of
- * earlier tests, so a test counts from what it reads first.
- */
 @RunWith(AndroidJUnit4::class)
 class TargetsTest {
 	@Test
@@ -218,10 +213,6 @@ class TargetsTest {
 		}
 	}
 
-	/**
-	 * Runs [taps], and checks that they click the box labelled [label] [times] times and no other box: a click that
-	 * should not be would come before the last of the ones that should.
-	 */
 	private fun only(scenario: ActivityScenario<GpuiActivity>, label: String, times: Int, taps: () -> Unit) {
 		val before = BOXES.associateWith { count(scenario, it) }
 		taps()
@@ -238,7 +229,6 @@ class TargetsTest {
 	private fun dp(scenario: ActivityScenario<GpuiActivity>, dp: Int): Int =
 		onActivity(scenario) { (dp * it.resources.displayMetrics.density).roundToInt() }
 
-	/** Where the box labelled [label] is on the screen. */
 	private fun bounds(scenario: ActivityScenario<GpuiActivity>, label: String): Rect = onActivity(scenario) {
 		val view = box(it, label)
 		val at = IntArray(2)
@@ -246,10 +236,8 @@ class TargetsTest {
 		Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
 	}
 
-	/** The bounds on the screen that accessibility services are told of [view]. */
 	private fun described(view: View): Rect = Rect().also { view.createAccessibilityNodeInfo().getBoundsInScreen(it) }
 
-	/** The view whose content description is [label]. */
 	private fun box(activity: GpuiActivity, label: String): View =
 		checkNotNull(find(activity.findViewById(android.R.id.content)) { it.contentDescription == label }) {
 			"nothing is labelled $label"
@@ -261,7 +249,6 @@ class TargetsTest {
 		else -> null
 	}
 
-	/** Touches the screen at ([x], [y]) and lifts. */
 	private fun tapAt(x: Int, y: Int) {
 		val down = SystemClock.uptimeMillis()
 		touchAt(x, y, MotionEvent.ACTION_DOWN, down)

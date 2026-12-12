@@ -11,11 +11,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Reads the gallery's button sizes: a row for each size of a filled button with an icon, labelled with the size, and a
- * tonal icon button of each width option, labelled with the size and the option, and an extra large toggle button,
- * checked at first. The smallest and the largest size stand for the five.
- */
 @RunWith(AndroidJUnit4::class)
 class ButtonSizesTest {
 	@Test
@@ -68,10 +63,6 @@ class ButtonSizesTest {
 		}
 	}
 
-	/**
-	 * Shows the gallery's button sizes, chosen anew, to [check]. The gallery keeps where the set was scrolled to, which
-	 * can leave its first rows off the screen.
-	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Button sizes")
@@ -80,16 +71,11 @@ class ButtonSizesTest {
 		}
 	}
 
-	/** The extra large toggle button's container. */
 	private fun toggle(activity: GpuiActivity): View = element(activity, "Checked")
 
 	private fun assertDp(what: String, dp: Int, px: Int, density: Float) =
 		assertTrue("$what is $dp dp: $px px", abs(px - dp * density) <= 1f)
 
-	/**
-	 * The dp of a button of one size: its container's height, the space before its icon, its icon's size, the space
-	 * between its icon and its label and its label's line, and an icon button's width at each of [OPTIONS].
-	 */
 	private class Size(
 		val name: String,
 		val height: Int,
@@ -106,25 +92,14 @@ class ButtonSizesTest {
 			Size("Extra large", height = 136, side = 64, icon = 40, between = 16, line = 40, iconButtonWidths = listOf(104, 136, 184)),
 		)
 
-		/** The icon buttons' width options, in the order the gallery shows them. */
 		val OPTIONS = listOf("narrow", "uniform", "wide")
 
-		/** Material's baseline light `surface`, which the gallery is drawn on. */
 		const val SURFACE = 0xfffef7ff.toInt()
 
-		/** Material's baseline light `primary`, a checked filled toggle button's container. */
 		const val PRIMARY = 0xff6750a4.toInt()
 
-		/**
-		 * The dp across and down from the toggle button's top left at which its container is drawn while its corners are
-		 * Material's extra large shape, 28 dp, and not while they are full, 68 dp.
-		 */
 		const val INSIDE = 10
 
-		/**
-		 * The dp across and down from the toggle button's top left at which its container is not drawn while its corners
-		 * are 28 dp, but is while they are any shape of 20 dp or less.
-		 */
 		const val OUTSIDE = 6
 	}
 }

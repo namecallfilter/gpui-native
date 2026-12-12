@@ -12,7 +12,7 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.process.ExecOperations
 import org.gradle.work.DisableCachingByDefault
 
-/** Builds a package's Rust library for each of `abis` with `cargo ndk`, which finds the NDK itself. */
+/** Runs `cargo ndk` to build a Cargo package's `cdylib` for each requested ABI into [jniLibs]. */
 @DisableCachingByDefault(because = "Cargo decides what is out of date")
 abstract class CargoNdk : DefaultTask() {
 	@get:Input
@@ -21,7 +21,7 @@ abstract class CargoNdk : DefaultTask() {
 	@get:Input
 	abstract val release: Property<Boolean>
 
-	// The app's minSdk. The engine's library calls Android's `ATrace_*`, which no platform library before 23 has.
+	// Matches the app's minSdk; the engine links against ATrace_* (API 23+).
 	@get:Input
 	abstract val platform: Property<Int>
 
@@ -44,7 +44,7 @@ abstract class CargoNdk : DefaultTask() {
 	@TaskAction
 	fun build() {
 		val profile = if (release.get()) listOf("--release") else emptyList()
-		// A library left from a build for other ABIs would be packaged as it was.
+		// Clear stale .so files left over from builds with different ABI sets.
 		jniLibs.get().asFile.deleteRecursively()
 		exec.exec {
 			workingDir = this@CargoNdk.workingDir.get().asFile

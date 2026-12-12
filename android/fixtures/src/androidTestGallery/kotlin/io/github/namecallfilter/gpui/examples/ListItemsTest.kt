@@ -11,11 +11,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Taps and reads the gallery's list items: one of one line, one of two and one of three that is clicked, two
- * selectable items of which the first is chosen, a toggleable item that is not checked and a disabled one, and a line
- * that counts the clicks and names the item clicked last.
- */
 @RunWith(AndroidJUnit4::class)
 class ListItemsTest {
 	@Test
@@ -78,7 +73,6 @@ class ListItemsTest {
 		}
 	}
 
-	/** Shows the gallery's list items, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("List items")
@@ -90,26 +84,17 @@ class ListItemsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** The container of the list item whose main content is the text [item]. */
 	private fun container(activity: GpuiActivity, item: String): View = element(activity, item)
 
 	private companion object {
-		/** Material's baseline light `surface`, which the gallery and a list item that is not selected are drawn on. */
 		const val SURFACE = 0xfffef7ff.toInt()
 
-		/** Material's baseline light `secondaryContainer`, a selected list item's container. */
 		const val SECONDARY_CONTAINER = 0xffe8def8.toInt()
 
-		/** The dp across from a list item's left to a point in its container before its content. */
 		const val LEFT = 8
 
-		/** The dp down from the top of a list item of one line to its middle. */
 		const val MIDDLE = 28
 
-		/**
-		 * The dp across and down from a list item's top left at which its container is drawn while its corners are
-		 * 4 dp, and not while they are 16 dp, selected.
-		 */
 		const val CORNER = 2
 	}
 }

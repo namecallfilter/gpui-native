@@ -10,11 +10,12 @@ import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.register
 
 /**
- * Builds an Android app's Rust library with `cargo ndk` and packages it in each of the app's APKs and bundles.
+ * Gradle plugin (`io.github.namecallfilter.gpui`) that builds an Android app's Rust library with
+ * `cargo ndk` and packages it into each variant's APK and App Bundle.
  *
- * Each variant has a task, `cargo<Variant>`, that builds the library with Cargo's release profile for a variant that
- * is not debuggable and its dev profile for one that is. It builds for the ABIs of the Gradle property `abis`,
- * `arm64-v8a,x86_64` by default, so `-Pabis=x86_64` builds for an emulator alone.
+ * Registers a `cargo<Variant>` task per Android application variant, using Cargo's dev profile for
+ * debuggable variants and `--release` otherwise. Target ABIs default to `arm64-v8a,x86_64` and can
+ * be overridden with `-Pabis=<abi1,abi2>` (for example, `-Pabis=x86_64` for an emulator).
  */
 class GpuiPlugin : Plugin<Project> {
 	override fun apply(project: Project) {
@@ -34,11 +35,13 @@ class GpuiPlugin : Plugin<Project> {
 	}
 }
 
-/** The `gpui` extension of an app's project. */
+/** Configuration extension registered under `gpui { ... }`. */
 interface GpuiExtension {
 	/**
-	 * The Cargo package whose `cdylib` is the app's library. Cargo runs in the app's project directory, so the package
-	 * is there or in the workspace of a directory above it.
+	 * Cargo package name whose `cdylib` target is packaged as the app's native library.
+	 *
+	 * `cargo ndk` runs in the Android project directory, so the package must live there or in an
+	 * enclosing Cargo workspace.
 	 */
 	val cargoPackage: Property<String>
 }

@@ -13,14 +13,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Reads the screen while a finger holds each box down, since a view draws its ripple only while it
- * is pressed. Each box with a ripple is 160 by 80 dp. Where a box has a corner of 40 dp, the dp at
- * 14, 14 from its top left is inside the corner, and the dp at 6, 6 is outside it, where what is
- * behind the box shows. The ripple is black at half, so it darkens what it is over. The pill in the
- * item is 56 by 32 dp with corners of 16 dp, so the dp at 6, 16 is inside it and the dp at 1, 1 is
- * outside it, where the item shows.
- */
 @RunWith(AndroidJUnit4::class)
 class RippleTest {
 	@Test
@@ -94,7 +86,6 @@ class RippleTest {
 		}
 	}
 
-	/** Shows the app's boxes, once the screen shows them, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { it.size == TEXTS }
@@ -105,11 +96,6 @@ class RippleTest {
 		}
 	}
 
-	/**
-	 * Holds a finger down on the middle of the text [label], gives [read] what the screen shows of the box labelled
-	 * [box] once that has changed and then stopped changing, and lifts the finger. A box in one that scrolls is pressed
-	 * a little after the finger goes down.
-	 */
 	private fun whilePressed(
 		scenario: ActivityScenario<GpuiActivity>,
 		label: String,
@@ -135,17 +121,14 @@ class RippleTest {
 		}
 	}
 
-	/** How many times the item says it was clicked, which the app keeps from one test to the next. */
 	private fun clicks(scenario: ActivityScenario<GpuiActivity>): Int =
 		texts(scenario) { true }.single { it.text.startsWith("Clicked ") }.text.removePrefix("Clicked ").toInt()
 
-	/** Asserts that [color] is [base] darkened. */
 	private fun assertDarkened(base: Int, color: Int) {
 		val darker = (0 until 24 step 8).all { (color shr it and 0xff) <= (base shr it and 0xff) }
 		assertTrue("#${Integer.toHexString(color)} is not #${Integer.toHexString(base)} darkened", color != base && darker)
 	}
 
-	/** What the screen shows of the box labelled [label]. */
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, label: String): Bitmap {
 		val (origin, size) = onActivity(scenario) { activity ->
 			val box = element(activity, label)

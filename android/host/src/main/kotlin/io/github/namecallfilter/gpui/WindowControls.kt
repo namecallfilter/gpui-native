@@ -11,13 +11,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONObject
 
-/**
- * What the app asks of the window that shows it, with the methods that the Rust `Window` and `AppExt` call. Each
- * Activity that shows the app is given what the app last asked for with each, and keeps the rest of its window as it is.
- * It belongs to the main thread.
- */
+// Main-thread only; replays the last requested window controls onto each attached Activity.
 internal object WindowControls {
-	/** Gives an Activity what the app last asked for with each method, by the method's name. */
 	private val asked = HashMap<String, (Activity) -> Unit>()
 
 	fun registerMethods() {
@@ -37,17 +32,15 @@ internal object WindowControls {
 		}
 	}
 
-	/** Gives [activity], which shows the app or is about to, what the app asked for. */
 	fun giveTo(activity: Activity) = asked.values.forEach { it(activity) }
 
-	/** Registers a method as [name] that has [control] apply its arguments to each Activity that shows the app. */
 	fun register(name: String, control: (activity: Activity, arguments: JSONObject) -> Unit) {
 		GpuiHost.registerMethod(name) { arguments ->
 			asked[name] = { control(it, arguments) }
 			try {
 				GpuiHost.withActivity { control(it, arguments) }
 			} catch (_: NoActivityException) {
-				// The next Activity is given it as it shows the app.
+				// Replayed when the next Activity attaches.
 			}
 		}
 	}
@@ -63,10 +56,7 @@ internal object WindowControls {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) keepInsetsStable(window.decorView, !fullscreen)
 	}
 
-	/**
-	 * Has Android 10 tell the window of [decor] of the insets of the system bars whether they show or not, if [stable], as
-	 * a window drawn edge to edge has it, or only while they show.
-	 */
+	// Pre-API 30: SYSTEM_UI_FLAG_LAYOUT_STABLE keeps bar insets reported even while bars are hidden.
 	@Suppress("DEPRECATION")
 	private fun keepInsetsStable(decor: View, stable: Boolean) {
 		val flag = View.SYSTEM_UI_FLAG_LAYOUT_STABLE

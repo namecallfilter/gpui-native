@@ -15,11 +15,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Taps, presses and reads the gallery's buttons, a row of each kind with one that shows the kind's name, one with an
- * icon and one that is disabled, a filled button whose label wraps in a parent narrower than it, and a line that counts
- * the clicks and names the button clicked last.
- */
 @RunWith(AndroidJUnit4::class)
 class ButtonsTest {
 	@Test
@@ -129,7 +124,6 @@ class ButtonsTest {
 		}
 	}
 
-	/** Shows the gallery's buttons, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Buttons")
@@ -141,10 +135,8 @@ class ButtonsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** The container of the button labelled [label]. */
 	private fun container(activity: GpuiActivity, label: String): View = element(activity, label)
 
-	/** Waits for the line that says the buttons were clicked [clicks] times, the last on [label]. */
 	private fun clicked(scenario: ActivityScenario<GpuiActivity>, clicks: Int, label: String) {
 		texts(scenario) { texts -> texts.any { it.text == "Clicks: $clicks, the last on $label" } }
 	}
@@ -152,34 +144,20 @@ class ButtonsTest {
 	private companion object {
 		val KINDS = listOf("Elevated", "Filled", "Tonal", "Outlined", "Text")
 
-		/** The label of the filled button in a parent 160 dp wide, which is too long for one line there. */
 		const val WRAPPED = "Filled with a label that wraps"
 
-		/** The height of a line of a button's label, `LabelLarge`'s, in dp at the system's font scale of 1. */
 		const val LINE = 20
 
-		/** Material's baseline light `surface`, which the gallery is drawn on. */
 		const val SURFACE = 0xfffef7ff.toInt()
 
-		/** Material's baseline light `primary`, a filled button's container. */
 		const val PRIMARY = 0xff6750a4.toInt()
 
-		/**
-		 * The dp across and down from a button's top left at which its container is drawn while its corners are
-		 * 8 dp, pressed, and not while they are 20 dp.
-		 */
 		const val CORNER = 3
 
-		/** The dp across from a button's left to a point just above the straight part of its bottom edge. */
 		const val ACROSS = 29
 
-		/**
-		 * The dp down from the top of a button's container to the first dp under it, in its box, where a 1 dp shadow is
-		 * as dark as it gets at a density of 1.
-		 */
 		const val UNDER = 40
 
-		/** How much darker than the surface each channel of a shadow cast on it is, at the least. */
 		const val SHADED = 4
 	}
 }

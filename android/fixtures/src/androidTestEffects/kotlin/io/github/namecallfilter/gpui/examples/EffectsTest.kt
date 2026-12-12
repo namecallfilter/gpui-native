@@ -13,7 +13,6 @@ import io.github.namecallfilter.gpui.GpuiActivity
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Reads the screen, since the views are cut by the canvas that the screen is drawn with. Each box is 120 by 60 dp. */
 @RunWith(AndroidJUnit4::class)
 class EffectsTest {
 	@Test
@@ -27,10 +26,6 @@ class EffectsTest {
 		}
 	}
 
-	/**
-	 * GPUI turns a gradient's direction as its box is stretched from a square, so this one, at 45 degrees, goes twice as
-	 * far across as up: from 6.33, 56.83 to 113.67, 3.17, which is a gradient of 120 dp across the box's middle.
-	 */
 	@Test
 	fun aLinearGradientIsTurnedAsItsBoxIsStretched() {
 		show { scenario ->
@@ -42,7 +37,6 @@ class EffectsTest {
 		}
 	}
 
-	/** The gradient goes out from 30, 30 for 30 dp. */
 	@Test
 	fun aRadialGradientGoesOutFromItsCenterAsFarInEachDirection() {
 		show { scenario ->
@@ -70,10 +64,6 @@ class EffectsTest {
 		}
 	}
 
-	/**
-	 * The diamond is drawn in a box 10 dp square, and reaches the middles of the sides of the box it is stretched to. Its
-	 * hole is from 48, 24 to 72, 36.
-	 */
 	@Test
 	fun aShapeStretchedToABoxCutsItsBorderAndWhatIsInIt() {
 		show { scenario ->
@@ -96,7 +86,6 @@ class EffectsTest {
 		}
 	}
 
-	/** The click that takes the shape also turns the gradient of the first box around, which changes nothing else of it. */
 	@Test
 	fun aBoxThatLosesItsShapeAndItsGradientIsDrawnWholeAndGetsThemBack() {
 		show { scenario ->
@@ -115,10 +104,6 @@ class EffectsTest {
 		}
 	}
 
-	/**
-	 * The blur is a Gaussian with a standard deviation of 6 dp. It leaves half of the black at the edge of its box, and
-	 * 46.7%, 18.0% and 2.8% in the middles of the first, the sixth and the twelfth dp past it.
-	 */
 	@Test
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
 	fun aBlurSpreadsPastItsBox() {
@@ -131,10 +116,6 @@ class EffectsTest {
 		}
 	}
 
-	/**
-	 * The blur is of the box with its corners cutting what is in it, and they do not cut the blur. A click blurs the box,
-	 * which was drawn sharp, and another takes the blur away.
-	 */
 	@Test
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
 	fun aBlurOfARoundBoxSpreadsPastItsCornersAndComesAndGoes() {
@@ -165,7 +146,6 @@ class EffectsTest {
 		}
 	}
 
-	/** Waits until the screen shows the black box labelled [label] up to its top edge and no further. */
 	private fun awaitSharp(scenario: ActivityScenario<GpuiActivity>, label: String) {
 		awaitShown(scenario, Color.WHITE, 60, -2) { element(it, label) }
 		awaitShown(scenario, Color.BLACK, 60, 1) { element(it, label) }
@@ -182,7 +162,6 @@ class EffectsTest {
 		}
 	}
 
-	/** The text input, which is the last of the views on the screen. */
 	private fun input(activity: GpuiActivity): View =
 		(element(activity, "Across").parent as ViewGroup).let { it.getChildAt(it.childCount - 1) }
 
@@ -191,7 +170,6 @@ class EffectsTest {
 		texts(scenario) { texts -> texts.any { it.text == other } }
 	}
 
-	/** Waits until the screen shows red with [blue] of it turned blue, as a gradient mixes them. */
 	private fun awaitMix(scenario: ActivityScenario<GpuiActivity>, blue: Float, x: Int, y: Int, label: String) {
 		val color = Color.rgb(1 - blue, 0f, blue)
 		// A pixel's middle can be half a dp off, which is 4 levels where a gradient goes from red to blue in 30 dp.
@@ -199,7 +177,6 @@ class EffectsTest {
 	}
 
 	private companion object {
-		/** The label of each box, and the input's text. */
 		const val TEXTS = 9
 		val BLUE = Color.BLUE
 		val GREEN = 0xff30a050.toInt()

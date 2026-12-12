@@ -11,10 +11,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** How many pages `fixtures/pager` has. */
 private const val PAGES = 10
 
-/** How long "Block" sleeps the app thread for, from when the app takes the click, in milliseconds. */
 private const val BLOCK = 3_000L
 
 @RunWith(AndroidJUnit4::class)
@@ -96,14 +94,8 @@ class PagerTest {
 		}
 	}
 
-	/** The width and the height of the pager in pixels. */
 	private data class Size(val width: Int, val height: Int)
 
-	/**
-	 * The size of the pager once its pages are laid out one above another if [vertical] and side by side otherwise, and
-	 * it is at its first page. The app keeps its state from one activity to the next, so the pager is laid out as the
-	 * test before left it, and at the page that test left it at.
-	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>, vertical: Boolean): Size {
 		val turn = if (vertical) "Side by side" else "One above another"
 		val other = if (vertical) "One above another" else "Side by side"
@@ -115,7 +107,6 @@ class PagerTest {
 		return onActivity(scenario) { Size(list(it).width, list(it).height) }
 	}
 
-	/** Flings the pager from near its end to near its start, along it. */
 	private fun flingAlong(scenario: ActivityScenario<GpuiActivity>, vertical: Boolean) {
 		val bounds = onActivity(scenario) { activity ->
 			val at = IntArray(2).also { list(activity).getLocationOnScreen(it) }
@@ -131,7 +122,6 @@ class PagerTest {
 		fling(Text("", from), Text("", to))
 	}
 
-	/** Where the page that shows [text] is in the pager, in pixels, once the pager shows it and stays where it is for a tenth of a second. */
 	private fun settled(scenario: ActivityScenario<GpuiActivity>, text: String): Rect {
 		var frame: Rect? = null
 		await("the pager to show $text at rest") {
@@ -143,13 +133,11 @@ class PagerTest {
 		return checkNotNull(frame)
 	}
 
-	/** Where each slot that the pager shows any of is in it, in pixels. */
 	private fun slotsInSight(activity: GpuiActivity): List<Rect> {
 		val list = list(activity)
 		return slots(activity).map { Rect(it.left, it.top, it.right, it.bottom) }.filter { it.intersects(0, 0, list.width, list.height) }
 	}
 
-	/** Where the page that shows [text] is in the pager, in pixels, if the pager shows it. */
 	private fun frameOf(activity: GpuiActivity, text: String): Rect? {
 		val page = elementOrNull(activity, text) ?: return null
 		val list = IntArray(2).also { list(activity).getLocationOnScreen(it) }

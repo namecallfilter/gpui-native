@@ -19,14 +19,7 @@ import androidx.core.view.WindowInsetsCompat
 import java.util.Locale
 import kotlin.math.max
 
-/**
- * Shows, over [view] and once a second, what its window's frames cost: how many it drew and how many missed their
- * deadline, how long they took, and their layout and drawing on the main thread; how long applying the app's batches and
- * the app's turns took; and how many views [view] holds. It is drawn in the view's overlay, so it is no view of its
- * own: it moves none of the app's views and takes no touches.
- *
- * [window] is the window whose frames it times, or null for a view in none, whose frames it does not show.
- */
+// Drawn in view.overlay so it adds no View to the hierarchy and intercepts no input.
 internal class PerformanceOverlay(private val view: GpuiView, private val window: Window?) :
 	Drawable(),
 	Window.OnFrameMetricsAvailableListener {
@@ -55,7 +48,7 @@ internal class PerformanceOverlay(private val view: GpuiView, private val window
 	fun show() {
 		window?.addOnFrameMetricsAvailableListener(this, Handler(Looper.getMainLooper()))
 		Bridge.nativeTurnTimes()
-		// Adding it redraws the bounds it has then, which while they are empty is nothing.
+		// Set bounds before adding so ViewOverlay invalidates a non-empty rect.
 		place()
 		view.overlay.add(this)
 		view.postDelayed(refresh, PERIOD)
@@ -67,7 +60,6 @@ internal class PerformanceOverlay(private val view: GpuiView, private val window
 		window?.removeOnFrameMetricsAvailableListener(this)
 	}
 
-	/** Counts a batch that took [nanos] to apply. */
 	fun applied(nanos: Long) = apply.add(nanos)
 
 	override fun onFrameMetricsAvailable(window: Window, metrics: FrameMetrics, dropCountSinceLastInvocation: Int) {
@@ -83,10 +75,7 @@ internal class PerformanceOverlay(private val view: GpuiView, private val window
 		if (total > deadline) late++
 	}
 
-	/**
-	 * Shows what the last second cost and starts counting again. A second in which only this overlay drew, as it does
-	 * once after each update, keeps showing the last one that the app was busy in.
-	 */
+	// Keep the last active second visible when the only frame drawn was this overlay's own refresh.
 	private fun update() {
 		val turns = Bridge.nativeTurnTimes()
 		if (frame.count > 1 || apply.count > 0 || turns[0] > 0) {
@@ -101,7 +90,6 @@ internal class PerformanceOverlay(private val view: GpuiView, private val window
 		late = 0
 	}
 
-	/** What the overlay shows of what was counted since the last update, and of [turns], the app's turns in that time. */
 	private fun lines(turns: LongArray) = listOf(
 		"${frame.count} frames/s, $late late",
 		"         avg ms  max ms",
@@ -113,7 +101,6 @@ internal class PerformanceOverlay(private val view: GpuiView, private val window
 		"views ${views(view) - 1}",
 	)
 
-	/** Sizes the overlay to its lines, in the top right of [view] below what covers it. */
 	private fun place() {
 		val covered = ViewCompat.getRootWindowInsets(view)
 			?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -142,7 +129,6 @@ internal class PerformanceOverlay(private val view: GpuiView, private val window
 	@Deprecated("Deprecated in Java")
 	override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 
-	/** Durations in nanoseconds, of which the overlay shows the average and the longest. */
 	private class Times {
 		var count = 0
 		private var total = 0L
@@ -166,13 +152,11 @@ internal class PerformanceOverlay(private val view: GpuiView, private val window
 	private companion object {
 		const val PERIOD = 1000L
 
-		/** A line of [count] durations named [name] that took [total] nanoseconds together, the longest [longest]. */
 		fun line(name: String, count: Long, total: Long, longest: Long): String {
 			val average = if (count == 0L) 0.0 else total / count / 1e6
 			return "%-7s %6.2f  %6.2f  x%d".format(Locale.ROOT, name, average, longest / 1e6, count)
 		}
 
-		/** How many views [view] is, with those in it. */
 		fun views(view: View): Int =
 			if (view is ViewGroup) 1 + (0 until view.childCount).sumOf { views(view.getChildAt(it)) } else 1
 	}

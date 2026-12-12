@@ -170,10 +170,8 @@ class ChatTest {
 		}
 	}
 
-	/** How many messages the screen says the log has. */
 	private val List<Text>.count: Int get() = this[0].text.removeSuffix(" messages").toInt()
 
-	/** The messages among the texts of the screen. */
 	private val List<Text>.rows: List<Text>
 		get() = filter { it.text.startsWith("Message ") || it.text.startsWith("Earlier message ") }
 
@@ -192,10 +190,6 @@ class ChatTest {
 		assertEquals("the last message ends where the log does", height, bottom)
 	}
 
-	/**
-	 * What the log has in sight: how many rows it has and how high it is, where each of its slots
-	 * is, and whether the slot shows a blank or its row, where in the slot and whether in sight.
-	 */
 	private fun sight(activity: GpuiActivity): String {
 		val log = list(activity) as RecyclerView
 		val slots = slots(activity).joinToString("; ") { slot ->
@@ -211,14 +205,6 @@ class ChatTest {
 		return "the log has ${log.adapter?.itemCount} rows and is ${log.height} px high, with slots at $slots"
 	}
 
-	/**
-	 * The texts in sight with the log as it starts: at the last of the messages it starts with, and
-	 * none coming. The app keeps its state from one activity to the next, so the log is as the test
-	 * before left it until it is reset.
-	 *
-	 * A log that is already as it starts is not reset. The screen would read the same before the
-	 * reset as after it, so the test could go on before the reset's batch comes.
-	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
 		val before = shown(scenario) { it.size >= 5 }
 		if (atItsStart(before)) return before
@@ -232,18 +218,12 @@ class ChatTest {
 			texts.rows.last().text == "Message ${START - 1}" &&
 			texts.none { it.text == "Latest" }
 
-	/**
-	 * The texts in sight once [ready] accepts them and the log has messages in sight, each of which
-	 * is shown and none a blank.
-	 */
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> =
 		texts(scenario, ::rowsShown) { it.rows.isNotEmpty() && ready(it) }
 
 	private companion object {
-		/** How many messages the log starts with. */
 		const val START = 10_000
 
-		/** How many older messages the log is given at a time. */
 		const val BROUGHT = 50
 
 		const val OLDER = 1

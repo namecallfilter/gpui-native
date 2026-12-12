@@ -18,12 +18,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Taps, drags and reads the gallery's side sheets: a modal side sheet, closed at first, with a button that opens it,
- * whose heading is Filters and whose close button, Apply and Cancel close it, and a standard side sheet, closed at
- * first, whose heading is Details, beside a box that shows Main content, with a button that opens and closes it. A line
- * above them says whether each sheet is open.
- */
 @RunWith(AndroidJUnit4::class)
 class SideSheetsTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -133,7 +127,6 @@ class SideSheetsTest {
 		}
 	}
 
-	/** Shows the gallery's side sheets, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Side sheets")
@@ -142,7 +135,6 @@ class SideSheetsTest {
 		}
 	}
 
-	/** Waits until the modal side sheet is open, its sheet all in the window, and the line says so. */
 	private fun awaitOpen(scenario: ActivityScenario<GpuiActivity>) {
 		texts(scenario) { texts -> texts.any { it.text == "The modal side sheet open, the standard side sheet closed" } }
 		await("the modal side sheet to be all in the window") {
@@ -155,21 +147,15 @@ class SideSheetsTest {
 		}
 	}
 
-	/** Waits until the modal side sheet is closed, its sheet hidden, and the line says so. */
 	private fun awaitClosed(scenario: ActivityScenario<GpuiActivity>) {
 		texts(scenario, { sheet(it, MODAL) == null }) { texts -> texts.any { it.text == CLOSED } }
 	}
 
-	/** The sheet whose heading is [heading], which services are told is a pane and a back gesture scales, if it is shown. */
 	private fun sheet(activity: GpuiActivity, heading: String): View? {
 		val text = textViewOrNull(activity, heading) ?: return null
 		return generateSequence(text) { it.parent as? View }.firstOrNull { it.accessibilityPaneTitle != null }?.takeIf { it.isShown }
 	}
 
-	/**
-	 * Drags a finger from the middle of [from] [dx] pixels sideways, in moves 25 ms apart, holds it still for long enough
-	 * that Android sees it stopped, and lifts it.
-	 */
 	private fun dragSlowly(from: Text, dx: Int) {
 		val down = SystemClock.uptimeMillis()
 		val at = { moved: Int -> Text("", Rect(from.bounds).apply { offset(moved, 0) }) }
@@ -189,14 +175,11 @@ class SideSheetsTest {
 	private fun dp(activity: GpuiActivity, dp: Int): Int = (dp * activity.resources.displayMetrics.density).roundToInt()
 
 	private companion object {
-		/** The headings of the sheets. */
 		const val MODAL = "Filters"
 		const val STANDARD = "Details"
 
-		/** The line while both sheets are closed. */
 		const val CLOSED = "The modal side sheet closed, the standard side sheet closed"
 
-		/** How many moves a slow drag takes. */
 		const val DRAG_STEPS = 20
 	}
 }

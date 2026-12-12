@@ -5,10 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * A drag that the app has yet to answer shows its rows where the drag left them, and what the app tells of a row, or is
- * told of one, is of the row where the app has it.
- */
 class DragTest {
 	@Test
 	fun eachRowIsShownWhereTheDragLeftItAndTheAppHasItWhereItWas() {

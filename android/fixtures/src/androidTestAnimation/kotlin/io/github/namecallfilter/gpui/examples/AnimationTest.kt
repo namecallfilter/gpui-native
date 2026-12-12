@@ -13,10 +13,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Reads, at each frame, how far the example's spinner is turned and how far its box has faded in. The app outlives the
- * activities of earlier tests, so a test shows or stops the spinner as it needs.
- */
 @RunWith(AndroidJUnit4::class)
 class AnimationTest {
 	@Test
@@ -93,11 +89,8 @@ class AnimationTest {
 		}
 	}
 
-	/**
-	 * Below Android 13 Android can tell the app that battery saver is on or off before the window manager turns
-	 * animators off or on, so the app hears of that only by looking for it after. The spinner is stopped first, as the
-	 * view also tells the app of the scale at each layout of the window.
-	 */
+	// Pre-API 33 Android can deliver battery-saver broadcasts before WindowManager updates animators;
+	// stop the spinner first so layout passes don't report the scale independently.
 	@Test
 	fun batterySaverTurningAnimatorsOffAndOnReachesTheApp() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -135,13 +128,8 @@ class AnimationTest {
 		}
 	}
 
-	/** What a frame showed of what a test reads, at the frame's time in nanoseconds. */
 	private data class Frame(val time: Long, val value: Float)
 
-	/**
-	 * Shows the app with its spinner turning, with animators on, to [check]. They are on only inside the scenario, which
-	 * launches and closes with the spinner standing still where they are off.
-	 */
 	private fun spinning(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			withAnimators(scenario) {
@@ -155,7 +143,6 @@ class AnimationTest {
 		}
 	}
 
-	/** What [read] reads at each frame for [millis] from now, during which [during] runs on the main thread. */
 	private fun record(
 		millis: Long,
 		during: (GpuiActivity) -> Unit = {},
@@ -180,28 +167,20 @@ class AnimationTest {
 		}
 	}
 
-	/** The frames that show another value than the frame before. */
 	private fun changes(frames: List<Frame>): List<Frame> = frames.filterIndexed { index, frame -> index == 0 || frame.value != frames[index - 1].value }
 
-	/** The runs of frames that show one value. */
 	private fun runs(frames: List<Frame>): List<List<Frame>> = frames.fold(mutableListOf<MutableList<Frame>>()) { runs, frame ->
 		if (runs.lastOrNull()?.last()?.value == frame.value) runs.last().add(frame) else runs.add(mutableListOf(frame))
 		runs
 	}
 
-	/** How far the spinner turned from [earlier] to [later], in degrees from 0 to 360. */
 	private fun turned(earlier: Frame, later: Frame): Float = ((later.value - earlier.value) % 360f + 360f) % 360f
 
-	/**
-	 * How far, in nanoseconds, the time between the first of [frames] and the last is from the time that the spinner
-	 * turned through between them, either way. The spinner turns less than once between two frames.
-	 */
 	private fun offBy(frames: List<Frame>): Long {
 		val turned = frames.zipWithNext().sumOf { (earlier, later) -> turned(earlier, later).toDouble() }
 		return abs(frames.last().time - frames.first().time - (turned / 360 * TURN).toLong())
 	}
 
-	/** How many times the screen has been rendered, as it says. */
 	private fun renders(activity: GpuiActivity): Int {
 		val line = find(activity.findViewById(android.R.id.content)) { it.text()?.startsWith("Renders: ") == true }
 		return checkNotNull(line) { "nothing says how many times the screen was rendered" }.text()!!.removePrefix("Renders: ").toInt()
@@ -216,13 +195,8 @@ class AnimationTest {
 	private fun View.text(): String? = createAccessibilityNodeInfo().text?.toString()
 
 	private companion object {
-		/** How long the spinner takes to turn once, in nanoseconds. */
 		const val TURN = 2_000_000_000L
 
-		/**
-		 * How much further, in nanoseconds, one frame can be drawn behind the frame it was rendered for than another: the
-		 * app's thread renders for a frame once the host has told of it, and the host applies the batch at a later frame.
-		 */
 		const val LAG = 400_000_000L
 	}
 }

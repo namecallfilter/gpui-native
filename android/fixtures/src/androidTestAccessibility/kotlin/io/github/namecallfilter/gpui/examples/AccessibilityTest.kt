@@ -715,7 +715,6 @@ class AccessibilityTest {
 		}
 	}
 
-	/** Waits until the app shows [text]. */
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, text: String) {
 		texts(scenario) { texts -> texts.any { it.text == text } }
 	}
@@ -723,7 +722,6 @@ class AccessibilityTest {
 	// The app's state outlasts an activity, so each test starts by putting what it reads in a known
 	// state, as a service would.
 
-	/** Leaves Remember me unchecked, by the clicks that the status line then tells of. */
 	private fun startUnchecked(scenario: ActivityScenario<GpuiActivity>) {
 		shown(scenario, "Settings")
 		if (!isChecked(onActivity(scenario) { element(it, "Remember me").createAccessibilityNodeInfo() })) {
@@ -734,13 +732,11 @@ class AccessibilityTest {
 		shown(scenario, "Status: Remember me off")
 	}
 
-	/** Makes the box of sample text a slider of the text's size, by a click on its checkbox unless it is one. */
 	private fun startSizeSlider(scenario: ActivityScenario<GpuiActivity>) {
 		shown(scenario, "Settings")
 		setCheckbox(scenario, "Size slider", true, "Size slider")
 	}
 
-	/** Turns every notification on, by a click on the checkbox for all of them unless they are. */
 	private fun startNotificationsOn(scenario: ActivityScenario<GpuiActivity>) {
 		shown(scenario, "Settings")
 		if (isChecked(onActivity(scenario) { element(it, "Notifications").createAccessibilityNodeInfo() })) return
@@ -774,12 +770,6 @@ class AccessibilityTest {
 		shown(scenario, "Status: Units Metric")
 	}
 
-	/**
-	 * Takes focus from the input of a name and waits until its keyboard, which would cover it and take a touch on it, is
-	 * gone. Then it requires a name or not, as [required] says, hides it or not, as [hidden] says, and labels it or not,
-	 * as [labelled] says, by clicks on the checkboxes, and gives the input [name], as the user would type it, and waits
-	 * until the app has shown them all.
-	 */
 	private fun startName(
 		scenario: ActivityScenario<GpuiActivity>,
 		required: Boolean,
@@ -811,14 +801,12 @@ class AccessibilityTest {
 		}
 	}
 
-	/** Checks the checkbox [label] or not, as [on] says, by a click that the status line then tells of as [status]. */
 	private fun setCheckbox(scenario: ActivityScenario<GpuiActivity>, label: String, on: Boolean, status: String) {
 		if (isChecked(onActivity(scenario) { element(it, label).createAccessibilityNodeInfo() }) == on) return
 		scenario.onActivity { click(it, label) }
 		shown(scenario, "Status: $status ${if (on) "on" else "off"}")
 	}
 
-	/** The view of the input of a name, the app's only text input. */
 	private fun nameInput(activity: GpuiActivity): EditText =
 		checkNotNull(firstInput(activity.findViewById(android.R.id.content))) { "the app shows no text input" }
 
@@ -828,7 +816,6 @@ class AccessibilityTest {
 		return (0 until view.childCount).firstNotNullOfOrNull { firstInput(view.getChildAt(it)) }
 	}
 
-	/** Where the first letter of the name input is on screen, or its hint's while it is empty. */
 	private fun firstLetter(scenario: ActivityScenario<GpuiActivity>): Text {
 		scenario.onActivity { activity ->
 			val input = nameInput(activity)
@@ -843,10 +830,8 @@ class AccessibilityTest {
 		}
 	}
 
-	/** What an event tells: its text and its content description. */
 	private data class Told(val text: List<String>, val description: String?)
 
-	/** What the first event of [type] that [act] makes tells. */
 	private fun told(scenario: ActivityScenario<GpuiActivity>, type: Int, act: () -> Unit): Told {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 		servicesOn(scenario)
@@ -856,10 +841,6 @@ class AccessibilityTest {
 		return Told(event.text.map { it.toString() }, event.contentDescription?.toString())
 	}
 
-	/**
-	 * What an input focus event of the view around the name input tells, which the view sends with the text "Around",
-	 * as a pane does with its title, before the views in it add theirs.
-	 */
 	private fun toldAround(scenario: ActivityScenario<GpuiActivity>): Told =
 		onActivity(scenario) { activity ->
 			@Suppress("DEPRECATION") // Its replacement, a constructor, came in API 30.
@@ -869,16 +850,13 @@ class AccessibilityTest {
 			Told(event.text.map { it.toString() }, event.contentDescription?.toString())
 		}
 
-	/** What the input focus event tells as the app focuses the name input. */
 	private fun toldAsTheAppFocuses(scenario: ActivityScenario<GpuiActivity>): Told =
 		told(scenario, AccessibilityEvent.TYPE_VIEW_FOCUSED) { scenario.onActivity { click(it, "Edit name") } }
 
-	/** Whether [node], or a node under it, has the tooltip text [tooltip]. */
 	private fun tooltipped(node: AccessibilityNodeInfo, tooltip: String): Boolean =
 		node.tooltipText?.toString() == tooltip ||
 			(0 until node.childCount).any { index -> node.getChild(index)?.let { tooltipped(it, tooltip) } == true }
 
-	/** Has a service select [start] to [end] of the text of [input], and returns whether the input took the action. */
 	private fun select(input: View, start: Int, end: Int): Boolean {
 		val arguments = Bundle()
 		arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
@@ -886,7 +864,6 @@ class AccessibilityTest {
 		return input.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, arguments)
 	}
 
-	/** The node of the element whose only child is the text [label] that the tests' own service sees, once it sees one. */
 	private fun seenShowing(label: String): AccessibilityNodeInfo {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 		val deadline = SystemClock.uptimeMillis() + 10_000
@@ -901,21 +878,17 @@ class AccessibilityTest {
 		node.takeIf { shows(it, label) }
 			?: (0 until node.childCount).firstNotNullOfOrNull { index -> node.getChild(index)?.let { showingIn(it, label) } }
 
-	/** Whether [event] tells that the pane titled Advanced settings changed as [change] says. */
 	private fun paneChanged(event: AccessibilityEvent, change: Int): Boolean =
 		event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
 			event.contentChangeTypes and change != 0 &&
 			event.text.map { it.toString() } == listOf("Advanced settings")
 
-	/** Whether [node], or a node under it, is the element whose only child is the text [label]. */
 	private fun holds(node: AccessibilityNodeInfo, label: String): Boolean =
 		shows(node, label) || (0 until node.childCount).any { index -> node.getChild(index)?.let { holds(it, label) } == true }
 
-	/** Whether [node] is the element whose only child is the text [label]. */
 	private fun shows(node: AccessibilityNodeInfo, label: String): Boolean =
 		node.childCount == 1 && node.getChild(0)?.text?.toString() == label
 
-	/** The view of the slider, which is labelled rather than given a text of its own. */
 	private fun volume(activity: GpuiActivity): View =
 		checkNotNull(labelled(activity.findViewById(android.R.id.content), "Volume")) { "nothing is labelled Volume" }
 
@@ -925,15 +898,12 @@ class AccessibilityTest {
 		return (0 until view.childCount).firstNotNullOfOrNull { labelled(view.getChildAt(it), label) }
 	}
 
-	/** What [view] tells services as its state in place of what they would make of it, if it tells anything. */
 	private fun stateDescription(view: View): String? =
 		stateDescription(view.createAccessibilityNodeInfo())
 
-	/** The view of the box of sample text, which scrolls and is a slider of the text's size. */
 	private fun textSize(activity: GpuiActivity): NestedScrollView =
 		checkNotNull(labelled(activity.findViewById(android.R.id.content), "Text size")) { "nothing is labelled Text size" } as NestedScrollView
 
-	/** The view of the box of sample text, the app's only view that scrolls. */
 	private fun sample(activity: GpuiActivity): NestedScrollView =
 		checkNotNull(firstScroll(activity.findViewById(android.R.id.content))) { "the app shows no view that scrolls" }
 
@@ -943,21 +913,18 @@ class AccessibilityTest {
 		return (0 until view.childCount).firstNotNullOfOrNull { firstScroll(view.getChildAt(it)) }
 	}
 
-	/** Has a service scroll [box] by [action] from its top, which the box is taken to in the same pass, and checks it took it. */
 	private fun scrollFromItsTop(box: NestedScrollView, action: Int) {
 		box.scrollTo(0, 0)
 		val took = box.performAccessibilityAction(action, null)
 		assertTrue("the box, ${box.height} px high at ${box.scrollY} of ${box.getChildAt(0).height - box.height} px, takes a scroll", took)
 	}
 
-	/** Has a service set the value of [slider] to [value], and returns whether the slider took the action. */
 	private fun setValue(slider: View, value: Float): Boolean {
 		val arguments = Bundle()
 		arguments.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, value)
 		return slider.performAccessibilityAction(AccessibilityAction.ACTION_SET_PROGRESS.id, arguments)
 	}
 
-	/** The actions that [info] offers to set its value, step it or scroll it up or down. */
 	private fun moves(info: AccessibilityNodeInfo): Set<AccessibilityAction> =
 		info.actionList.intersect(
 			setOf(
@@ -969,10 +936,6 @@ class AccessibilityTest {
 			),
 		)
 
-	/**
-	 * Whether each of the metric and the imperial units is told as the one chosen: checked, as Compose tells an element
-	 * that can be selected and is not a tab, and so checkable and never selected, with the state that Compose gives it.
-	 */
 	private fun units(activity: GpuiActivity): List<Boolean> =
 		listOf("Metric", "Imperial").map { unit ->
 			val info = element(activity, unit).createAccessibilityNodeInfo()
@@ -983,7 +946,6 @@ class AccessibilityTest {
 			chosen
 		}
 
-	/** Checks that the tab [chosen] is told as selected and offers no click, and the tab [other] as not and offers one. */
 	private fun assertTabs(scenario: ActivityScenario<GpuiActivity>, chosen: String, other: String) {
 		for ((tab, selected) in listOf(chosen to true, other to false)) {
 			val info = onActivity(scenario) { element(it, tab).createAccessibilityNodeInfo() }
@@ -1005,11 +967,9 @@ class AccessibilityTest {
 		assertEquals(value, range.current)
 	}
 
-	/** The label of the click that services are offered on [view]. */
 	private fun clickLabel(view: View): String? =
 		view.createAccessibilityNodeInfo().actionList.single { it.id == AccessibilityNodeInfo.ACTION_CLICK }.label?.toString()
 
-	/** Whether [info] is checked, as Android tells it from API 36 on, and before. */
 	private fun isChecked(info: AccessibilityNodeInfo): Boolean =
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
 			info.checked == AccessibilityNodeInfo.CHECKED_STATE_TRUE
@@ -1019,7 +979,6 @@ class AccessibilityTest {
 		}
 
 	private companion object {
-		/** The text of the tip in the expanded section, which a service can dismiss. */
 		const val TIP = "Tip: a service steps the volume by 5"
 	}
 }

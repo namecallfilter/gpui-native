@@ -8,11 +8,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Looks at the canvases of the gallery's shapes, each 56 dp square, with one of Material's 35 shapes centered on it,
- * as large as it along the shape's longer side. Each shape covers the middle of its canvas and leaves the canvas's
- * corners clear.
- */
 @RunWith(AndroidJUnit4::class)
 class MaterialShapesTest {
 	@Test
@@ -35,12 +30,10 @@ class MaterialShapesTest {
 	private companion object {
 		const val SHAPES = 35
 
-		/** The dp in the middle of a canvas, along either side. */
 		const val MIDDLE = 28
 
 		val CORNERS = listOf(0 to 0, 55 to 0, 0 to 55, 55 to 55)
 
-		/** A dp every 4 dp across and down a canvas. */
 		val GRID = (0 until 56 step 4).flatMap { x -> (0 until 56 step 4).map { y -> x to y } }
 	}
 }

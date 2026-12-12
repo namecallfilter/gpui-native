@@ -4,7 +4,6 @@ import android.util.SparseArray
 import android.view.View
 import android.view.ViewGroup
 
-/** The order that a keyboard moves focus in: the places in it that the app gave nodes, and the nodes it keeps out of it. */
 internal class TabOrder(private val overlays: ViewGroup) {
 	private val places = SparseArray<Place>()
 
@@ -18,11 +17,6 @@ internal class TabOrder(private val overlays: ViewGroup) {
 
 	fun clear() = places.clear()
 
-	/**
-	 * Takes out of [views], which a key finds the next view to focus in, those from [from] on that no key moves focus to,
-	 * apart from the one that has focus, which it goes on from. If the key goes through them in order, as Tab does and
-	 * [direction] says, puts them in the order of the app's tab indexes, and those with the same one as Android has them.
-	 */
 	fun arrange(views: ArrayList<View>, from: Int, direction: Int) {
 		if (places.size() == 0) return
 		val added = views.subList(from, views.size)
@@ -34,12 +28,8 @@ internal class TabOrder(private val overlays: ViewGroup) {
 		added.sortWith { one, other -> compare(paths.getValue(one), paths.getValue(other)) }
 	}
 
-	/**
-	 * Where [view] comes, which Android has at [at]: the place of the overlay it is in, which is after the content, then
-	 * that of each group and list it is in, from the outermost in, and its own. Such a place is an index and then where it
-	 * comes among those with the same one: a view where Android has it, a list where Android has the first view in it, as
-	 * [firstIn] tells, and what is in a group after both, as in GPUI.
-	 */
+	// Sort key: [overlay, ancestor group/list (index, tiebreak)..., own (index, androidOrder)].
+	// Groups sort after siblings with the same index, matching GPUI.
 	private inline fun path(view: View, at: Int, firstIn: (View) -> Int): List<Int> {
 		val path = ArrayDeque<Int>()
 		var child = view
@@ -72,7 +62,6 @@ internal class TabOrder(private val overlays: ViewGroup) {
 		return one.size.compareTo(other.size)
 	}
 
-	/** Whether the app keeps the node of [view], or of the nearest view around one that its own code made, out of the order. */
 	private fun isKeptOut(view: View): Boolean {
 		val node = generateSequence(view) { it.parent as? View }.firstNotNullOfOrNull { it as? NodeView }
 		return node != null && places[node.node]?.isStop == false

@@ -16,7 +16,6 @@ import coil3.request.Options
 import java.io.IOException
 import okio.Buffer
 
-/** Has Coil read the images that the app has in memory at the URIs that the app gives them. */
 internal object InMemoryImages : Fetcher.Factory<Uri> {
 	override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
 		if (data.scheme != "gpui-image") return null

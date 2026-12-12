@@ -19,27 +19,13 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * A node's box: its fill, its corners, its border, its clip, its shadows and its elevation, with lengths in pixels. It
- * is the background of the view of a node that has any of them or that hears of the view's state, and
- * the view draws the fill as its background.
- *
- * The view draws the rest with [drawBox] and its parent with [drawShadows]: what the view shows is
- * cut to the corners, the border is drawn over it, and the shadows under the view, past its
- * bounds, where Android cuts what a view draws.
- *
- * [drawFill] and [drawBorder] draw the box at any size, from the canvas's origin, in the canvas's units. A canvas
- * node draws each of its quads with them, from a box that is no view's background.
- */
 internal class Box : Drawable() {
-	/** As `0xAARRGGBB`. */
 	var color = Color.TRANSPARENT
 		set(value) {
 			field = value
 			invalidateSelf()
 		}
 
-	/** What fills the box under [color], if anything does. */
 	var gradient: Wire.Gradient? = null
 		set(value) {
 			field = value
@@ -47,7 +33,6 @@ internal class Box : Drawable() {
 			invalidateSelf()
 		}
 
-	/** What everything that the view draws is cut to, stretched to the box, if it is cut. */
 	var clipShape: Wire.Outline? = null
 		set(value) {
 			field = value
@@ -55,7 +40,6 @@ internal class Box : Drawable() {
 			invalidateSelf()
 		}
 
-	/** Is told on each change of the view's state whether the view is pressed and whether it is focused, while it is set. */
 	var onState: ((pressed: Boolean, focused: Boolean) -> Unit)? = null
 
 	var borderColor = Color.TRANSPARENT
@@ -64,91 +48,69 @@ internal class Box : Drawable() {
 			invalidateSelf()
 		}
 
-	/** Whether the border is an overlay, which takes no room in layout and so does not inset what the view cuts. */
 	var borderOverlay = false
 		set(value) {
 			field = value
 			invalidateSelf()
 		}
 
-	/** The edge whose border has the gap, as a [Wire.Edge], which is also the edge's index here. */
 	var gapEdge = TOP
 		set(value) {
 			field = value
 			invalidateSelf()
 		}
 
-	/** Whether [gapStart] is from the right end of a top or a bottom edge, as it is where the app is shown from right to left. */
 	var gapFromRight = false
 
-	/** How far along its edge, from the edge's left or top end, or from its right as [gapFromRight] says, the gap in the border starts. */
 	var gapStart = 0f
 		set(value) {
 			field = value
 			invalidateSelf()
 		}
 
-	/** How long the gap in the border is, which is none while it is 0. */
 	var gapLength = 0f
 		set(value) {
 			field = value
 			invalidateSelf()
 		}
 
-	/** The shadows, the one drawn first first. */
 	var shadows = emptyList<Shadow>()
 		set(value) {
 			field = value
 			changed = true
 		}
 
-	/** How far above its parent the box is, which casts a shadow under it. */
 	var elevation = 0f
 
-	/** Whether the box is above its parent, where Android casts its shadow. */
 	val raised: Boolean get() = elevation > 0f
 
-	/** The standard deviation of the blur that [blur] gives the view, which decides whether [drawBox] cuts its corners. */
 	var blur = 0f
 		set(value) {
 			field = value
 			invalidateSelf()
 		}
 
-	/** Whether the box casts any shadow, which the view's parent draws. */
 	val castsShadows: Boolean get() = shadows.isNotEmpty() || raised
 
-	/** What casts the shadow of the box's [elevation], from when it first draws one. */
 	private var caster: ShadowCaster? = null
 
-	/** The radius of each corner, top left, top right, bottom right and bottom left, as the node's props give it. */
 	private val radii = FloatArray(4)
 
-	/** The width of the border along each edge: top, right, bottom and left. */
 	private val borderWidths = FloatArray(4)
 
-	/** Whether the box has every value that a new node's box has, which draws nothing. */
 	val isEmpty: Boolean
 		get() = color == Color.TRANSPARENT && onState == null && borderColor == Color.TRANSPARENT &&
 			shadows.isEmpty() && elevation == 0f && blur == 0f && radii.all { it == 0f } && borderWidths.all { it == 0f } &&
 			!borderOverlay && gapEdge == TOP && gapStart == 0f && gapLength == 0f && gradient == null && clipShape == null
 
-	/**
-	 * Whether the view's outline is its box with its corners, which cuts what the view shows to them.
-	 * An outline can cut only to corners of one radius before Android 13, and cuts a blur too, which spreads past the
-	 * box, so a box with corners of more than one radius or with a blur is cut by [drawBox].
-	 */
+	// Outline clipping only supports uniform corner radii pre-API 33 and clips blur spread, so fall back to drawBox path clipping otherwise.
 	val roundsOutline: Boolean get() = radii[0] > 0 && hasOneRadius && blur == 0f
 
 	private val hasOneRadius: Boolean get() = radii.all { it == radii[0] }
 
 	private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 	private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-	/** Paints [gradient] at the size that the shapes are for. */
 	private val gradientPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-	/** The radii drawn at the size that the shapes are for, as `Path.addRoundRect` takes them. */
 	private val corners = FloatArray(8)
 	private val innerCorners = FloatArray(8)
 	private val outline = Path()
@@ -157,8 +119,6 @@ internal class Box : Drawable() {
 	private val gapped = Path()
 	private val clip = Path()
 	private val rect = RectF()
-
-	/** The size that [outline], [border], [clip], [gradientPaint] and each shadow's shape are for, until [changed]. */
 	private var shapedWidth = 0f
 	private var shapedHeight = 0f
 	private var changed = true
@@ -179,8 +139,7 @@ internal class Box : Drawable() {
 		invalidateSelf()
 	}
 
-	// A view tells its background each change of its state only if the background is stateful, and
-	// draws it again when `onStateChange` returns true.
+	// Stateful so the host view forwards pressed/focused state changes; returning false avoids redrawing.
 	override fun isStateful(): Boolean = true
 
 	override fun onStateChange(state: IntArray): Boolean {
@@ -190,7 +149,6 @@ internal class Box : Drawable() {
 
 	override fun draw(canvas: Canvas) = drawFill(canvas, bounds.width().toFloat(), bounds.height().toFloat())
 
-	/** Fills a box [width] by [height] to its corners. */
 	fun drawFill(canvas: Canvas, width: Float, height: Float) {
 		if (gradient != null) {
 			shape(width, height)
@@ -207,10 +165,6 @@ internal class Box : Drawable() {
 		if (hasOneRadius) outline.setRoundRect(bounds, corners[0]) else outline.setRect(bounds)
 	}
 
-	/**
-	 * Cuts what [canvas] draws next to the corners of a box [width] by [height], where its outline does not, and to its
-	 * [clipShape].
-	 */
 	fun clip(canvas: Canvas, width: Float, height: Float) {
 		val cutsCorners = !roundsOutline && radii.any { it > 0f }
 		if (!cutsCorners && clipShape == null) return
@@ -226,16 +180,8 @@ internal class Box : Drawable() {
 		canvas.drawPath(if (gapLength > 0f) cutGap(width, height) else border, borderPaint)
 	}
 
-	/**
-	 * The border of a box [width] by [height] shaped for that size, with its gap cut out. The gap cuts across its edge's
-	 * width, and where it reaches a corner, across the corner's arc, which ends as far in as the corner's radius or the
-	 * edge's width, whichever is more. It never cuts the straight part of another edge, which starts past the corner's
-	 * radius and past that edge's width.
-	 *
-	 * The gap is cut out of the border's path, not clipped out of what the canvas draws, as a clip of a shape the GPU has
-	 * not drawn yet can take programs of its own, which an emulator compiled for about a fifth of a second on the first
-	 * frame that drew it.
-	 */
+	// Subtract the gap from the border path rather than using canvas clipOutPath, which triggers
+	// expensive GPU shader compilation (~200ms on emulator) on first draw.
 	private fun cutGap(width: Float, height: Float): Path {
 		val edge = gapEdge
 		val horizontal = edge == TOP || edge == BOTTOM
@@ -261,7 +207,6 @@ internal class Box : Drawable() {
 		return gapped
 	}
 
-	/** Adds to [gap] the gap's edge from [from] to [to] along it, [depth] in from the edge. */
 	private fun cut(width: Float, height: Float, from: Float, to: Float, depth: Float) {
 		if (to <= from) return
 		when (gapEdge) {
@@ -272,32 +217,26 @@ internal class Box : Drawable() {
 		}
 	}
 
-	/**
-	 * Draws the shadows of a box [width] by [height] whose view is drawn with [alpha], in views that fade it by
-	 * [fadedBy]: the one that its [elevation] casts, on a canvas that the GPU draws, and then [shadows].
-	 */
 	fun drawShadows(canvas: Canvas, width: Float, height: Float, alpha: Float, fadedBy: Float) {
 		shape(width, height)
 		if (raised && canvas.isHardwareAccelerated) {
 			val caster = caster ?: ShadowCaster().also { caster = it }
 			outline(caster.outline)
-			// The views that fade the box fade what they draw, but not a shadow that Android casts.
+			// Ancestor view alpha does not automatically attenuate RenderNode elevation shadows.
 			caster.draw(canvas, width.toInt(), height.toInt(), elevation, alpha * fadedBy)
 		}
 		for (shadow in shadows) shadow.draw(canvas, alpha)
 	}
 
-	/** Gives [to] the box's shape, at the size it was shaped for last, with each of its corners. */
 	private fun outline(to: Outline) {
 		when {
 			hasOneRadius -> to.setRoundRect(0, 0, shapedWidth.toInt(), shapedHeight.toInt(), corners[0])
 			Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> to.setPath(outline)
-			// A box's outline is convex, which is all that Android 10 casts a shadow from.
+			// API 29 only casts shadows from convex paths; a rounded rect is always convex.
 			else -> @Suppress("DEPRECATION") to.setConvexPath(outline)
 		}
 	}
 
-	/** Shapes the box for a size of [width] by [height], with its corners no rounder than half its shorter side, as GPUI has them. */
 	private fun shape(width: Float, height: Float) {
 		if (!changed && width == shapedWidth && height == shapedHeight) return
 		changed = false
@@ -313,9 +252,7 @@ internal class Box : Drawable() {
 		outline.rewind()
 		outline.addRoundRect(rect, corners, Path.Direction.CW)
 
-		// The border's inner edge is the outer one moved in by the width of each side, with each
-		// corner an ellipse that is as much less wide and high as its sides are. It goes the other
-		// way around, so what is inside it is outside the border.
+		// Inner edge winds CCW so non-zero fill punches out the interior.
 		val (top, right, bottom, left) = borderWidths
 		border.rewind()
 		border.addPath(outline)
@@ -326,7 +263,7 @@ internal class Box : Drawable() {
 			border.addRoundRect(rect, innerCorners, Path.Direction.CCW)
 		}
 
-		// A gradient has no direction in a box with no area, and Android throws on one.
+		// LinearGradient/RadialGradient throw on zero-area bounds.
 		gradientPaint.shader = gradient?.takeIf { width > 0f && height > 0f }?.let { shader(it, width, height) }
 		clipShape?.let { shape ->
 			shape.segments.transform(Matrix().apply { setScale(width / shape.width, height / shape.height) }, clip)
@@ -361,10 +298,6 @@ internal class Box : Drawable() {
 	}
 }
 
-/**
- * A shadow of a box: the box moved by [dx] and [dy] and grown by [spread] on each side, with the
- * box's corners, blurred with a standard deviation of [blur], all in pixels.
- */
 internal class Shadow(private val color: Int, val dx: Float, val dy: Float, blur: Float, val spread: Float) {
 	private val path = Path()
 
@@ -386,18 +319,12 @@ internal class Shadow(private val color: Int, val dx: Float, val dy: Float, blur
 	}
 }
 
-/**
- * Casts the shadow of a box that is raised above its parent, as Android casts a raised view's: a render node with the
- * box's outline and nothing in it, at the box's height. `disableZ` right after the node has Android draw it and its
- * shadow there, under the view drawn next, and not after the parent's other views, as it would a raised view.
- */
+// Draws an elevation shadow in-order immediately under the child via an empty RenderNode;
+// disableZ() flushes the shadow right here instead of deferring it after siblings.
 private class ShadowCaster {
 	private val node = RenderNode("shadow")
-
-	/** The box's shape, which the shadow is cast from. */
 	val outline = Outline()
 
-	/** Draws the shadow of a box [width] by [height], [elevation] above its parent, faded by [alpha]. */
 	fun draw(canvas: Canvas, width: Int, height: Int, elevation: Float, alpha: Float) {
 		node.setPosition(0, 0, width, height)
 		node.elevation = elevation
@@ -406,15 +333,11 @@ private class ShadowCaster {
 		canvas.enableZ()
 		canvas.drawRenderNode(node)
 		canvas.disableZ()
-		// A view group draws its children with Z enabled, which `disableZ` ended.
+		// Restore Z-enabled state expected by ViewGroup.dispatchDraw for subsequent children.
 		canvas.enableZ()
 	}
 }
 
-/**
- * Draws this view with [drawView], which is the view's own `draw`, cut to the corners of its box,
- * and then its border over it, all cut to the box's clip shape.
- */
 internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
 	val box = background as? Box
 	if (box == null) {
@@ -422,7 +345,7 @@ internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
 		return
 	}
 	val saved = canvas.save()
-	// The canvas is moved by how far the view is scrolled, and the view's box is not.
+	// Undo scroll offset so clip and border stay pinned to the view frame rather than scrolling content.
 	val x = scrollX.toFloat()
 	val y = scrollY.toFloat()
 	val width = this.width.toFloat()
@@ -436,11 +359,6 @@ internal inline fun View.drawBox(canvas: Canvas, drawView: (Canvas) -> Unit) {
 	canvas.restoreToCount(saved)
 }
 
-/**
- * Draws the shadows of [child], the view that a view group draws next on [canvas], under where it
- * is drawn, moved, scaled and turned as it is. A view group calls this as it draws each of its
- * children, so a shadow is cut to the view group as anything in it is.
- */
 internal fun drawShadows(canvas: Canvas, child: View) {
 	val box = child.background as? Box ?: return
 	if (!box.castsShadows) return
@@ -451,7 +369,6 @@ internal fun drawShadows(canvas: Canvas, child: View) {
 	canvas.restoreToCount(saved)
 }
 
-/** How much the views of the nodes that [view] is in fade it, each by its opacity. */
 private fun fadedBy(view: View): Float {
 	var alpha = 1f
 	var parent = view.parent
@@ -462,17 +379,11 @@ private fun fadedBy(view: View): Float {
 	return alpha
 }
 
-/**
- * Has the shadows of [view], which its parent draws, and those that Android casts for the views in it, drawn again as
- * faded as its opacity now fades them. The views in it are faded by its opacity as it is drawn, with their other
- * shadows.
- */
 internal fun fadeShadows(view: View) {
 	(view.parent as? View)?.invalidate()
 	if (view is ViewGroup) drawCastShadowsAgain(view)
 }
 
-/** Has [group], and each view group in it, that draws a shadow that Android casts draw again. */
 private fun drawCastShadowsAgain(group: ViewGroup) {
 	for (index in 0 until group.childCount) {
 		val child = group.getChildAt(index)

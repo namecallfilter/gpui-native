@@ -3,10 +3,6 @@ package io.github.namecallfilter.gpui
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * An anchored overlay's content goes to the first place along each axis that fits inside the margins of the area, as
- * Compose places a menu, and scales about the point of it that faces its anchor.
- */
 class AnchorPlacementTest {
 	private val area = AnchorArea(0f, 1000f, 48f)
 

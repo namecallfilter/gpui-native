@@ -7,10 +7,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
-/**
- * In each app's chat, typing and sending messages, each of which the list adds and scrolls to, and dragging the sheet
- * of what to attach, which springs back open when let go.
- */
 @RunWith(Parameterized::class)
 class ChatBenchmark(private val app: App) {
 	@get:Rule

@@ -5,12 +5,7 @@ import android.view.inspector.InspectionCompanion
 import android.view.inspector.PropertyMapper
 import android.view.inspector.PropertyReader
 
-/**
- * What Android Studio's Layout Inspector shows of the node of a view: `gpuiNode`, the node's id, and `gpuiName`, the type
- * of the app's view that rendered the node and its element's id, while the app names its nodes. Layout Inspector finds a
- * view class's companion as the class nested in it named `InspectionCompanion`, and reads those of the classes it
- * extends too.
- */
+// Discovered reflectively by Android Studio Layout Inspector via nested `InspectionCompanion` classes on node views.
 internal abstract class NodeInspection<V> : InspectionCompanion<V> where V : View, V : NodeView {
 	private var mapped = false
 	private var nodeProperty = 0
@@ -28,7 +23,6 @@ internal abstract class NodeInspection<V> : InspectionCompanion<V> where V : Vie
 		reader.readObject(nameProperty, hostOf(view)?.debugName(view.node))
 	}
 
-	/** The host whose node [view] shows, if the view is in one. */
 	private fun hostOf(view: View): GpuiView? {
 		var parent = view.parent
 		while (parent != null && parent !is GpuiView) parent = parent.parent

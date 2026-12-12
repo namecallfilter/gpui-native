@@ -1,13 +1,9 @@
-//! The app headless: the screen that each link opens, and when the Activity that shows it hears
-//! that it is fully drawn.
-
 use futures_channel::oneshot;
 use gpui::material_symbols::MaterialSymbols;
 use gpui::native::{HostEvent, HostRequest, RequestId, TestApp};
 
 use crate::{Screen, Shown, follow_intents, open};
 
-/// The tag of a node that only `screen` shows.
 fn tag(screen: Screen) -> &'static str {
 	match screen {
 		Screen::Hello => "count",
@@ -16,7 +12,6 @@ fn tag(screen: Screen) -> &'static str {
 	}
 }
 
-/// How many times the app asked to be reported fully drawn since the last call.
 fn reports(app: &mut TestApp) -> usize {
 	app.take_host_requests()
 		.into_iter()
@@ -29,8 +24,6 @@ fn reports(app: &mut TestApp) -> usize {
 		.count()
 }
 
-/// Starts the app as Android does, and returns it with the stream of the intents that start its
-/// Activities.
 fn start() -> (TestApp, RequestId) {
 	let mut app = TestApp::with_assets(MaterialSymbols);
 	app.update(follow_intents);
@@ -49,7 +42,6 @@ fn start() -> (TestApp, RequestId) {
 	(app, intents)
 }
 
-/// Starts an Activity with `link`, or with the launcher's intent if there is none.
 fn follow(app: &mut TestApp, intents: RequestId, link: Option<&str>) {
 	let data = link.map_or("null".to_owned(), |link| format!(r#""{link}""#));
 	app.send(HostEvent::StreamItem {
@@ -92,7 +84,6 @@ fn the_feed_is_reported_drawn_once_its_stories_have_loaded() {
 	let mut loaded = Some(loaded);
 	let mut tell = move || {
 		if let Some(loaded) = loaded.take() {
-			// The receiver is waited on below.
 			let _ = loaded.send(());
 		}
 	};

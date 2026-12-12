@@ -11,7 +11,6 @@ import coil3.size.Size
 import kotlin.math.max
 import kotlin.math.min
 
-/** The view of an image node. It shows the node's children in the place of the image until it has the image. */
 internal class ImageNodeView(context: Context, node: Int, private val host: GpuiView, drags: Drags) :
 	ContainerView(context, node, drags),
 	DrawingView {
@@ -25,21 +24,15 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 	private var image: LoadedImage? = null
 	private var fit = Wire.ObjectFit.CONTAIN
 	private var grayscale = false
-
-	/** Where the next image that is loaded is kept, a [Wire.ImageCachePolicy]. */
 	var cachePolicy = Wire.ImageCachePolicy.MEMORY_AND_DISK
-
-	/** Where the image is drawn in the view, at the size that its bounds have. */
 	private val placement = Matrix()
 
-	/** Whether the app is told how the load of the image stands, which it is told at once where that is known. */
 	var reportsLoad = false
 		set(value) {
 			field = value
 			load?.let(::report)
 		}
 
-	/** How the load of the image stands, a [Wire.ImageLoad], once the app can be told. */
 	private var load: Int? = null
 
 	private val stillLoading = Runnable { report(Wire.ImageLoad.LOADING) }
@@ -59,7 +52,7 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 		}
 	}
 
-	// The app takes the children away once it hears that the image is loaded, which is after the image is drawn.
+	// Hide placeholder children immediately once the image loads, before Rust removes them on the next batch.
 	override fun dispatchDraw(canvas: Canvas) {
 		if (image?.drawable == null) super.dispatchDraw(canvas)
 	}
@@ -68,7 +61,6 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 
 	override fun getAccessibilityClassName(): CharSequence = ImageView::class.java.name
 
-	/** Shows the image at the URI [value] once it is loaded. An empty [value] is no image. */
 	fun source(value: String) {
 		detachImage()
 		source = value
@@ -138,28 +130,20 @@ internal class ImageNodeView(context: Context, node: Int, private val host: Gpui
 		image?.drawable?.let(::show)
 	}
 
-	/** Draws [drawable] in the view as [fit] has it. */
 	private fun show(drawable: Drawable) {
-		// The drawables of one resource share their color filter until they are told not to.
+		// Mutate before setting colorFilter so shared resource drawables are not tinted globally.
 		drawable.mutate().colorFilter = if (grayscale) GRAY else null
 		invalidate()
 		place(drawable, fit, width, height, resources.displayMetrics.density, layoutDirection == LAYOUT_DIRECTION_RTL, placement)
 	}
 
 	private companion object {
-		/** How long an image loads, in milliseconds, before the app is told that it is loading, as in GPUI. */
 		const val LOADING_DELAY = 200L
 	}
 }
 
-/** What draws an image in grayscale. */
 internal val GRAY = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
 
-/**
- * Has [drawable] drawn with [placement] in a box [width] by [height] pixels as the [Wire.ObjectFit] [fit] has it. An image
- * that is not scaled to the box has [natural] pixels for each of its own, and is against the box's right edge if
- * [fromRight] or else its left. One with no size of its own, like a color, fills the box.
- */
 internal fun place(drawable: Drawable, fit: Int, width: Int, height: Int, natural: Float, fromRight: Boolean, placement: Matrix) {
 	placement.reset()
 	val imageWidth = drawable.intrinsicWidth

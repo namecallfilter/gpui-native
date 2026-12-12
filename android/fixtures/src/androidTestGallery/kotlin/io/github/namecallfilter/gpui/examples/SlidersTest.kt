@@ -24,12 +24,6 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 
-/**
- * Touches and reads the gallery's sliders: one from 0 to 1 that starts at 0.5 and one from 0 to 100 with four stops
- * that starts at 40, which the app moves, one at 0.3 that the app does not move, a disabled one at 0.7, a line that
- * counts the changes and says what was changed last, and to what, and "Block", which blocks the app thread for three
- * seconds.
- */
 @RunWith(AndroidJUnit4::class)
 class SlidersTest {
 	@Test
@@ -169,7 +163,6 @@ class SlidersTest {
 		}
 	}
 
-	/** Shows the gallery's sliders, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Sliders")
@@ -178,23 +171,18 @@ class SlidersTest {
 		}
 	}
 
-	/** Where the slider labelled [label] takes touches on the screen, which is along its track. */
 	private fun track(scenario: ActivityScenario<GpuiActivity>, label: String): Rect = onActivity(scenario) { onScreen(described(it, label)) }
 
-	/** Where on the screen [fraction] of the way along [track] is. */
 	private fun x(track: Rect, fraction: Float): Float = track.left + track.width() * fraction
 
-	/** Where on the screen the thumb of a slider with stops whose track is [track] has its middle at [fraction] of its range. */
 	private fun stop(track: Rect, fraction: Float): Float =
 		if (fraction == 0f || fraction == 1f) x(track, fraction) else track.left + 8 * DP + (track.width() - 16 * DP) * fraction
 
-	/** The point on the screen [fraction] of the way along [track], down its middle. */
 	private fun at(track: Rect, fraction: Float): Text {
 		val x = x(track, fraction).toInt()
 		return Text("", Rect(x, track.centerY(), x, track.centerY()))
 	}
 
-	/** Waits for the line that says the last change, the [changes]th if it is not null, was of [label] to a value that [value] takes. */
 	private fun changed(scenario: ActivityScenario<GpuiActivity>, changes: Int?, label: String, value: (Float) -> Boolean) {
 		texts(scenario) { texts ->
 			texts.any { text ->
@@ -204,12 +192,6 @@ class SlidersTest {
 		}
 	}
 
-	/**
-	 * Waits until the screen shows the thumb of the slider whose track is [track] [width] dp wide with its middle at [x],
-	 * the gap on either side of it, and its track in [left] and [right] beside it, where those are 4 dp clear of the
-	 * track's ends.
-	 * Where the thumb is is measured as the screen blends it into the gap, to a fraction of a pixel.
-	 */
 	private fun awaitThumb(track: Rect, x: Float, width: Float, left: Int = PRIMARY, right: Int = SECONDARY_CONTAINER) {
 		val y = floor(track.exactCenterY()).toInt()
 		val deadline = SystemClock.uptimeMillis() + 10_000
@@ -242,7 +224,6 @@ class SlidersTest {
 		}
 	}
 
-	/** The colors of [row], pixels from [left] on, as the runs of each. */
 	private fun runs(left: Int, row: List<Int>): String {
 		val runs = ArrayList<String>()
 		var start = 0
@@ -257,7 +238,6 @@ class SlidersTest {
 
 	private fun near(shown: Int, color: Int): Boolean = (0 until 32 step 8).all { abs((shown shr it and 0xff) - (color shr it and 0xff)) <= 2 }
 
-	/** A finger that comes down at ([x], [y]) on the screen and moves along the screen's width, sent through Android as a finger's events are. */
 	private class Finger(x: Float, private val y: Float) {
 		private val down = SystemClock.uptimeMillis()
 
@@ -268,11 +248,7 @@ class SlidersTest {
 			send(MotionEvent.ACTION_DOWN)
 		}
 
-		/**
-		 * Moves the finger [dx] pixels. Android resamples the moves of a finger that come less than 20 ms apart to the time
-		 * of the frame they are drawn in, which can put the finger past where it is, so this comes 25 ms after the event
-		 * before.
-		 */
+		// Moves are spaced 25 ms apart to stay above Android's 20 ms touch-resampling window.
 		fun moveBy(dx: Float) {
 			x += dx
 			SystemClock.sleep(25)
@@ -289,7 +265,6 @@ class SlidersTest {
 		}
 	}
 
-	/** What accessibility services are told of a slider: the end of its range, its value and its value as text. */
 	private data class Told(val max: Float, val value: Float, val state: String)
 
 	private companion object {
@@ -298,7 +273,6 @@ class SlidersTest {
 		const val FIXED = "Unmoved slider"
 		const val DISABLED = "Disabled slider"
 
-		/** What each slider is told as at first, by its label. */
 		val TOLD = linkedMapOf(
 			SLIDER to Told(1f, 0.5f, "0.5"),
 			STEPS to Told(100f, 40f, "40.0"),
@@ -306,25 +280,18 @@ class SlidersTest {
 			DISABLED to Told(1f, 0.7f, "0.7"),
 		)
 
-		/** Material's baseline light `surface`, which the gallery is drawn on and shows in the gap beside a thumb. */
 		const val SURFACE = 0xfffef7ff.toInt()
 
-		/** Material's baseline light `primary`, a slider's thumb and its track up to it. */
 		const val PRIMARY = 0xff6750a4.toInt()
 
-		/** Material's baseline light `secondaryContainer`, a slider's track after its thumb. */
 		const val SECONDARY_CONTAINER = 0xffe8def8.toInt()
 
-		/** How far from the middle of a thumb the screen shows the gap beside it, in dp: past the thumb, short of the track. */
 		const val GAP = 5f
 
-		/** How many pixels a dp is on the screen the tests run on. */
 		val DP = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
 
-		/** Android's touch slop, in pixels. */
 		val TOUCH_SLOP = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledTouchSlop.toFloat()
 
-		/** Further than Android's touch slop, in pixels. */
 		val SLOP = TOUCH_SLOP * 1.5f
 	}
 }

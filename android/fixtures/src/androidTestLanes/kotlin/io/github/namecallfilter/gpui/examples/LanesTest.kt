@@ -16,16 +16,12 @@ import org.junit.runner.RunWith
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** The width in dp of a card in `fixtures/lanes` and the gap after it. */
 private const val CARD = 128f
 
-/** The height in dp of the strip of cards. */
 private const val STRIP = 96f
 
-/** The margin in dp around a tile or a note. */
 private const val TILE_MARGIN = 4f
 
-/** The height in dp of each tile, and each note, by its number. */
 private val TILE_HEIGHTS = floatArrayOf(40f, 60f, 80f, 100f)
 
 private const val LANES = 3
@@ -99,7 +95,6 @@ class LanesTest {
 		}
 	}
 
-	/** Where a list has the slot of the item [index], in pixels in the list, what it shows and the height of that. */
 	private data class Slot(
 		val index: Int,
 		val label: String?,
@@ -111,19 +106,12 @@ class LanesTest {
 		val itemHeight: Int,
 	)
 
-	/** The list of cards, which is the first in the app's root. */
 	private fun strip(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(0) as RecyclerView
 
-	/** The grid of tiles, which is the second in the app's root. */
 	private fun grid(activity: GpuiActivity): RecyclerView = (masonry(activity).parent as ViewGroup).getChildAt(1) as RecyclerView
 
-	/** The staggered grid of notes, which is the last in the app's root. */
 	private fun masonry(activity: GpuiActivity): RecyclerView = list(activity) as RecyclerView
 
-	/**
-	 * The slots in sight of the list that [which] finds, scrolled back to its start, which is at the right of a horizontal
-	 * list shown from right to left: the app keeps where a test left it.
-	 */
 	private fun atStart(scenario: ActivityScenario<GpuiActivity>, which: (GpuiActivity) -> RecyclerView): List<Slot> {
 		shown(scenario, which)
 		scenario.onActivity {
@@ -133,7 +121,6 @@ class LanesTest {
 		return shown(scenario, which) { it.first().index == 0 }
 	}
 
-	/** The slots in sight of the list that [which] finds once each shows its item and [ready] accepts them, in order. */
 	private fun shown(
 		scenario: ActivityScenario<GpuiActivity>,
 		which: (GpuiActivity) -> RecyclerView,
@@ -174,7 +161,6 @@ class LanesTest {
 		view.createAccessibilityNodeInfo().text?.toString()
 	}
 
-	/** Checks that [slots] of cards [card] pixels wide follow on from each other, each showing its own card. */
 	private fun sideBySide(slots: List<Slot>, card: Int) {
 		assertEquals((slots.first().index..slots.last().index).toList(), slots.map { it.index })
 		for (slot in slots) assertEquals("Card ${slot.index}", slot.label)
@@ -184,11 +170,6 @@ class LanesTest {
 		}
 	}
 
-	/**
-	 * Checks that [slots], of a grid [width] pixels wide, fill its lanes from the left, or the right if not [fromLeft], a
-	 * line at a time: that the slots of a line share a top and are as tall as the tallest tile in the line and its
-	 * margins, that each line is under the last, and that each tile is at the top of its slot and as tall as its own.
-	 */
 	private fun lines(scenario: ActivityScenario<GpuiActivity>, slots: List<Slot>, width: Int, fromLeft: Boolean) {
 		val margin = dp(scenario, TILE_MARGIN)
 		assertEquals((slots.first().index..slots.last().index).toList(), slots.map { it.index })
@@ -211,10 +192,6 @@ class LanesTest {
 		lines.zipWithNext { above, below -> assertEquals("a line is under the one before", above[0].bottom, below[0].top) }
 	}
 
-	/**
-	 * Checks [stacked] of [slots] of the staggered grid at its start, and that from its first note on each note is in
-	 * the lane that ends nearest the top, or the first of those from the left, or the right if not [fromLeft].
-	 */
 	private fun staggered(scenario: ActivityScenario<GpuiActivity>, slots: List<Slot>, width: Int, fromLeft: Boolean) {
 		stacked(scenario, slots, width, fromLeft)
 		val lane = width / LANES
@@ -230,11 +207,6 @@ class LanesTest {
 		}
 	}
 
-	/**
-	 * Checks that [slots] of the staggered grid, [width] pixels wide, are each in a lane from the left, or the right if
-	 * not [fromLeft], show their own note at the top and are as tall as it and its margins, and that the slots in a lane
-	 * follow on from each other.
-	 */
 	private fun stacked(scenario: ActivityScenario<GpuiActivity>, slots: List<Slot>, width: Int, fromLeft: Boolean) {
 		val margin = dp(scenario, TILE_MARGIN)
 		val lane = width / LANES
@@ -255,7 +227,6 @@ class LanesTest {
 		}
 	}
 
-	/** Asserts that [actual] is within a pixel of [expected], which rounding moves it by. */
 	private fun assertNear(message: String, expected: Int, actual: Int) =
 		assertTrue("$message is $actual, not $expected", abs(expected - actual) <= 1)
 

@@ -24,16 +24,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * A tap on a part of a paragraph that the app made clickable clicks that part wherever it is drawn: on any line it is
- * broken over, as an image, or from right to left. A tap on the rest of the paragraph goes to what is around it, and a
- * finger that scrolls the page from a part clicks nothing. A long press on a word of a paragraph that the app made
- * selectable selects the word, with handles that move its ends and a floating menu that copies it, and a finger that
- * scrolls the page from it selects nothing. An element that the app shows in the place of a part of a paragraph is
- * drawn there, between the words of its line, and a tap on it clicks it, while one on a line that a clamp cuts is not
- * shown. The app outlives the activities of earlier tests, so each test clears the line and scrolls the page back
- * before it starts.
- */
 @RunWith(AndroidJUnit4::class)
 class ParagraphsTest {
 	@Test
@@ -191,17 +181,12 @@ class ParagraphsTest {
 		}
 	}
 
-	/** The accessibility node in [node] that reads [text]. */
 	private fun find(node: AccessibilityNodeInfo?, text: String): AccessibilityNodeInfo? {
 		if (node == null) return null
 		if (node.text?.toString() == text) return node
 		return (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it), text) }
 	}
 
-	/**
-	 * Has the tests' own accessibility service see the windows of floating menus, which it then does in the tests after
-	 * too, and empties the clipboard, which keeps what an earlier run copied.
-	 */
 	private fun menusOn(scenario: ActivityScenario<GpuiActivity>) {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 		val info = automation.serviceInfo
@@ -211,7 +196,6 @@ class ParagraphsTest {
 		onActivity(scenario) { clipboard(it).clearPrimaryClip() }
 	}
 
-	/** The item of a floating menu that reads [label], if the tests' own service sees one. */
 	private fun menuItem(label: Int): AccessibilityNodeInfo? {
 		val text = InstrumentationRegistry.getInstrumentation().targetContext.getString(label)
 		return InstrumentationRegistry.getInstrumentation().uiAutomation.windows.firstNotNullOfOrNull { find(it.root, text) }
@@ -226,14 +210,12 @@ class ParagraphsTest {
 		return checkNotNull(item)
 	}
 
-	/** Clicks the item of a floating menu that reads [label], once it shows: its text is in a view in the button. */
 	private fun clickMenu(label: Int) {
 		generateSequence(awaitMenu(label)) { it.parent }.first { it.isClickable }.performAction(AccessibilityNodeInfo.ACTION_CLICK)
 	}
 
 	private fun clipboard(activity: Activity) = activity.getSystemService(ClipboardManager::class.java)
 
-	/** Waits until the clipboard holds [text]. */
 	private fun copied(scenario: ActivityScenario<GpuiActivity>, text: String) = await("$text on the clipboard") {
 		onActivity(scenario) { clipboard(it).primaryClip?.getItemAt(0)?.text?.toString() } == text
 	}
@@ -245,7 +227,6 @@ class ParagraphsTest {
 		send(MotionEvent.ACTION_UP, down, x, y)
 	}
 
-	/** Scrolls the page with a finger that comes down at ([x], [y]) and moves up, and waits until the page stops. */
 	private fun scrollFrom(scenario: ActivityScenario<GpuiActivity>, x: Float, y: Float) {
 		val down = SystemClock.uptimeMillis()
 		send(MotionEvent.ACTION_DOWN, down, x, y)
@@ -262,7 +243,6 @@ class ParagraphsTest {
 		}
 	}
 
-	/** Runs [test] with the texts on screen, once nothing is clicked and the page is scrolled to its top. */
 	private fun show(test: (ActivityScenario<GpuiActivity>, List<Text>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val line = texts(scenario) { it.isNotEmpty() }[0].text
@@ -275,12 +255,10 @@ class ParagraphsTest {
 		}
 	}
 
-	/** Waits until the line names [parts], and nothing else. */
 	private fun clicked(scenario: ActivityScenario<GpuiActivity>, parts: String) {
 		texts(scenario) { it.isNotEmpty() && it[0].text == parts }
 	}
 
-	/** Waits until the line names [parts], and checks that a tap that clicked nothing named nothing late. */
 	private fun clickedAndNoMore(scenario: ActivityScenario<GpuiActivity>, parts: String) {
 		clicked(scenario, parts)
 		SystemClock.sleep(300)
@@ -289,13 +267,11 @@ class ParagraphsTest {
 
 	private fun List<Text>.of(text: String): Text = single { it.text == text }
 
-	/** The view of the page that the paragraphs scroll in. */
 	private fun page(activity: GpuiActivity): NestedScrollView =
 		generateSequence(textView(activity, MENTION).parent) { it.parent }.firstNotNullOf { it as? NestedScrollView }
 
 	private fun tapAt(x: Float, y: Float) = tap(x.roundToInt(), y.roundToInt())
 
-	/** Sends one event of a touch that went down at [down], at ([x], [y]) on the screen. */
 	private fun send(action: Int, down: Long, x: Float, y: Float) {
 		val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
 		event.source = InputDevice.SOURCE_TOUCHSCREEN

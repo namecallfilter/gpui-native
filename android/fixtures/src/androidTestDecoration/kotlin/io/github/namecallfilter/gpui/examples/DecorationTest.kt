@@ -16,10 +16,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.roundToInt
 
-/**
- * Reads the screen, since a box's shadows are drawn by its parent, and a view's own drawing, as
- * [Drawn] reads it, has neither them nor its fading.
- */
 @RunWith(AndroidJUnit4::class)
 class DecorationTest {
 	@Test
@@ -57,11 +53,6 @@ class DecorationTest {
 		}
 	}
 
-	/**
-	 * A gap leaves no ink along its edge, whichever edge it is on, and takes the arc of a corner it reaches, but no
-	 * straight part of another edge. The bottom box's gap runs past its edge's right end, and the left box's starts at its
-	 * edge's top end. The bottom box is taller than it is wide, so that its edge ends short of where a side's would.
-	 */
 	@Test
 	fun aGapInABorderTakesItsEdgeAndTheArcOfACornerItReachesButNotTheOtherEdge() {
 		show { scenario ->
@@ -79,10 +70,6 @@ class DecorationTest {
 		}
 	}
 
-	/**
-	 * A click slides the right box's gap 8 dp down its edge, which changes nothing but where the gap starts, and the
-	 * screen shows the gap where it now is and the edge's ink where the gap was. Another click slides it back.
-	 */
 	@Test
 	fun aGapThatSlidesAlongItsEdgeIsDrawnWhereItNowIs() {
 		show { scenario ->
@@ -275,7 +262,6 @@ class DecorationTest {
 		}
 	}
 
-	/** Shows the app's boxes, once each has been laid out and the window shown, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { it.size == BOXES }
@@ -283,19 +269,15 @@ class DecorationTest {
 		}
 	}
 
-	/** Clicks the box labelled [label], and waits until it is labelled [other]. */
 	private fun toggle(scenario: ActivityScenario<GpuiActivity>, label: String, other: String) {
 		onActivity(scenario) { click(it, label) }
 		texts(scenario) { texts -> texts.any { it.text == other } }
 	}
 
-	/** The app's root, whose shadow the host's view draws around it. */
 	private fun screen(activity: GpuiActivity): View = element(activity, "Border").parent as View
 
-	/** The box with a border that scrolls the box labelled "Bordered". */
 	private fun bordered(activity: GpuiActivity): View = element(activity, "Bordered").parent as View
 
-	/** Waits until the screen shows a gray whose level is in [levels], where [awaitShown] would wait for its color. */
 	private fun awaitGray(scenario: ActivityScenario<GpuiActivity>, levels: IntRange, x: Int, y: Int, view: (GpuiActivity) -> View) =
 		awaitScreen(scenario, x, y, "a gray of $levels, #${levels.first.toString(16)} to #${levels.last.toString(16)},", view) { shown ->
 			(0 until 24 step 8).all { (shown shr it and 0xff) in levels }
@@ -304,7 +286,6 @@ class DecorationTest {
 	private companion object {
 		const val BOXES = 19
 
-		/** How far a color can be from what is drawn where an edge or a half covers part of a pixel. */
 		const val ANTIALIASED = 2
 
 		val WHITE = Color.WHITE
@@ -313,7 +294,6 @@ class DecorationTest {
 		val RED = 0xffc03030.toInt()
 		val GREEN = 0xff30a050.toInt()
 
-		/** Black at half over [GRAY]. */
 		val HALF = 0xff6e6e6e.toInt()
 	}
 }

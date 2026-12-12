@@ -31,17 +31,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * The scrim, the panel, the bar and the colors of a text and two icons follow the one value that the buttons set and
- * animate, the spinner turns on a looping value, and the squeezed box follows the value that two buttons press. The app
- * outlives the activities of earlier tests, so each test closes the panel and stops the spinner before it starts.
- */
 @RunWith(AndroidJUnit4::class)
 class ValuesTest {
-	/** The system's animator duration scale before the test, which it puts back after. */
 	private lateinit var scale: String
 
-	/** Battery saver as it was before the test, which it puts back after. */
 	private lateinit var batterySaver: BatterySaver
 
 	@Before
@@ -121,7 +114,7 @@ class ValuesTest {
 		}
 	}
 
-	/** Android lets a setting of NaN through to animators, which then take no time, so the host's take none either. */
+	// Android forwards NaN duration scale to animators (making them instant); verify host matches.
 	@Test
 	fun atADurationScaleOfNaNASlideCompletesAtOnce() {
 		show { scenario ->
@@ -212,10 +205,6 @@ class ValuesTest {
 		}
 	}
 
-	/**
-	 * The app's window has rendered for the screen that the new host shows it, so the host is sent the views the app
-	 * has, with no render.
-	 */
 	@Test
 	fun anActivityMadeAgainAtTheSameSizeCostsTheAppNoRender() {
 		show { scenario ->
@@ -345,10 +334,7 @@ class ValuesTest {
 		}
 	}
 
-	/**
-	 * Five times over, as below Android 13 the process can hear of the setting before the window manager turns its
-	 * animators on.
-	 */
+	// Repeats 5x because pre-API 33 processes can observe the setting before WindowManager updates animators.
 	@Test
 	fun aSpinnerStandsAtAWholeTurnWhileAnimationsAreOffAndTurnsWhileTheyAreOn() {
 		show { scenario ->
@@ -369,10 +355,7 @@ class ValuesTest {
 		}
 	}
 
-	/**
-	 * Battery saver turns animators off without a change to the setting, and on again once it is off. The spinner starts
-	 * in battery saver, as reading the screen while it turns can wait for an idle main thread that never comes.
-	 */
+	// Starts spinner while battery saver is on so idle waits don't hang on an active frame loop.
 	@Test
 	fun aSpinnerStandsAtAWholeTurnInBatterySaverAndTurnsAgainOnceItIsOff() {
 		show { scenario ->
@@ -637,12 +620,7 @@ class ValuesTest {
 		}
 	}
 
-	/**
-	 * Shows the app's screen, with the panel out, the spinner hidden, "Right" pressing the value, the box to rest nearer
-	 * the buttons while it does not, and the bar growing with the panel's value, to [check], and turns animations off
-	 * before the screen closes. Launching and closing the screen wait for the main thread to be idle, which a turning
-	 * spinner, drawn every frame, can keep it from being, so a test turns animations on in [check].
-	 */
+	// Keeps animations off during ActivityScenario launch/close so idle waits don't hang on the spinner.
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
@@ -655,10 +633,6 @@ class ValuesTest {
 		}
 	}
 
-	/**
-	 * Puts the panel out, hides the spinner, has "Right" press the value, the box rest nearer the buttons while it does
-	 * not, and the bar grow with the panel's value, and waits until the screen shows them so.
-	 */
 	private fun reset(scenario: ActivityScenario<GpuiActivity>) {
 		val texts = texts(scenario) { texts -> texts.any { it.text == "Close" } }
 		onActivity(scenario) {
@@ -674,11 +648,6 @@ class ValuesTest {
 		texts(scenario) { texts -> texts.any { it.text == "Spin" } }
 	}
 
-	/**
-	 * Waits until the app has been told the number that the hidden spinner stands at. The "Turned" line reads the
-	 * spinner's value, so each number the host tells the app of renders the screen again: those the spinner turned
-	 * through before the host hid it, and the 0 that a new host starts it at, or 1 while animations are off.
-	 */
 	private fun awaitTold(scenario: ActivityScenario<GpuiActivity>) {
 		val standsAt = onActivity(scenario) { element(it, "Spinner").rotation / 360f }
 		texts(scenario) { texts ->
@@ -686,7 +655,6 @@ class ValuesTest {
 		}
 	}
 
-	/** Waits until the spinner stands at a whole turn, as it does while animations are off, and stays there. */
 	private fun awaitStandsAtAWholeTurn(scenario: ActivityScenario<GpuiActivity>) {
 		texts(scenario) { texts -> texts.any { it.text == "Turned: 1.00" } }
 		assertEquals("the spinner stands at a whole turn", 360f, onActivity(scenario) { element(it, "Spinner").rotation }, 0f)
@@ -694,7 +662,6 @@ class ValuesTest {
 		assertEquals("the spinner stands still", 360f, onActivity(scenario) { element(it, "Spinner").rotation }, 0f)
 	}
 
-	/** Sets the animator duration scale to [scale], and waits until this process sees it, as [awaitAnimators] says. */
 	@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 	private fun scale(scenario: ActivityScenario<GpuiActivity>, scale: Float) {
 		shell("settings put global animator_duration_scale $scale")
@@ -705,28 +672,21 @@ class ValuesTest {
 		}
 	}
 
-	/** Waits until the spinner turns: until the app is told of a number other than the whole turn it stands at. */
 	private fun awaitTurns() = until("the spinner turns") { turned(it) != "Turned: 1.00" }
 
 	private fun slidesLine(scenario: ActivityScenario<GpuiActivity>): String =
 		texts(scenario) { true }.first { it.text.startsWith("Slides: ") }.text
 
-	/** How many slides of the panel the app has heard the end of. */
 	private fun slides(scenario: ActivityScenario<GpuiActivity>): Int =
 		slidesLine(scenario).removePrefix("Slides: ").substringBefore(',').toInt()
 
 	private fun turned(activity: GpuiActivity): String = checkNotNull(line(activity.findViewById(android.R.id.content), "Turned: "))
 
-	/** The first text in [view] or in its views that starts with [start], depth first. */
 	private fun line(view: View, start: String): String? = when (view) {
 		is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { line(view.getChildAt(it), start) }
 		else -> view.createAccessibilityNodeInfo().text?.toString()?.takeIf { it.startsWith(start) }
 	}
 
-	/**
-	 * How many messages the main thread handles in a second once the screen settles: one for each frame, and one for
-	 * each other thing it is asked to do.
-	 */
 	private fun messages(scenario: ActivityScenario<GpuiActivity>): Int {
 		SystemClock.sleep(500)
 		var messages = 0
@@ -740,17 +700,14 @@ class ValuesTest {
 		}
 	}
 
-	/** Waits until [shows] accepts the panel and the scrim, and fails with [what] if they are not so in ten seconds. */
 	private fun await(what: String, shows: (panel: View, scrim: View) -> Boolean) =
 		until(what) { shows(element(it, "Panel"), element(it, "Scrim")) }
 
-	/** Waits until the squeezed box is drawn at [scale] of its width, and fails with [what] if it is not in ten seconds. */
 	private fun awaitSqueezed(scale: Float, what: String) =
 		until("the box is at $scale of its width as $what") { activity ->
 			elementOrNull(activity, "Squeezed")?.let { abs(it.scaleX - scale) < 0.01f } ?: false
 		}
 
-	/** Waits until [shows] accepts the activity, and fails with [what] if it does not in ten seconds. */
 	private fun until(what: String, shows: (GpuiActivity) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!now(shows)) {
@@ -759,13 +716,11 @@ class ValuesTest {
 		}
 	}
 
-	/** How much of the stage's width the bar is laid out across, from 0 to 1. */
 	private fun barAcross(activity: GpuiActivity): Float {
 		val bar = element(activity, "Bar")
 		return bar.width.toFloat() / (bar.parent as View).width
 	}
 
-	/** How far the squeezed box is laid out from the button beside it, in dp. */
 	private fun apart(activity: GpuiActivity): Float {
 		val box = element(activity, "Squeezed")
 		val row = box.parent as ViewGroup
@@ -773,24 +728,16 @@ class ValuesTest {
 		return (box.left - beside.right) / activity.resources.displayMetrics.density
 	}
 
-	/** The colors that the text and the two icons that follow how far the panel is in are drawn in, in that order. */
 	private fun tints(activity: GpuiActivity): List<Int?> =
 		listOf(Drawn(textView(activity, "Tinted")).opaque()) +
 			listOf("Bluing", "Reddening").map { Drawn(neighbor(activity, it, 1)).at(TINT / 2, TINT / 2) }
 
-	/** How far round the spinner went on from where it stood in the first frame that drew it turned, and how far it can. */
 	private class Turn {
-		/** In degrees, or NaN until a frame draws the spinner turned. */
 		var went = Float.NaN
 
-		/** In degrees, as far as the spinner turns in the time since the frame before that one, or since it stood. */
 		var frames = Float.NaN
 	}
 
-	/**
-	 * Keeps the [Turn] from [from] of the first frame from here on that draws the spinner elsewhere. Without a frame before
-	 * it, the time it can turn in is from now.
-	 */
 	private fun firstTurn(activity: GpuiActivity, from: Float): Turn = Turn().also { turn ->
 		var since = AnimationUtils.currentAnimationTimeMillis()
 		activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
@@ -807,13 +754,11 @@ class ValuesTest {
 		}
 	}
 
-	/** Waits for the spinner to go on in [turn], and checks it went no further than its frames since it stood turn it. */
 	private fun awaitGoesOnFromWhereItStood(turn: Turn) {
 		until("the spinner turns again") { !turn.went.isNaN() }
 		assertTrue("the spinner went on ${turn.went} degrees round where its frames turn it ${turn.frames}", turn.went <= turn.frames + 1f)
 	}
 
-	/** Keeps how much of its width the squeezed box is drawn at in each frame from here on. */
 	private fun squeezes(activity: GpuiActivity): List<Float> = ArrayList<Float>().also { scales ->
 		activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
 			scales += element(activity, "Squeezed").scaleX
@@ -827,23 +772,18 @@ class ValuesTest {
 	private fun Int.channel(shift: Int): Int = (this shr shift) and 0xff
 
 	private companion object {
-		/** The shifts of a color's red, green and blue. */
 		val CHANNELS = listOf(16, 8, 0)
 
 		val RED = 0xffc03030.toInt()
 		val BLUE = 0xff3b6ea5.toInt()
 		val WHITE = 0xffffffff.toInt()
 
-		/** An animator duration scale that has animations take ten times as long. */
 		const val SLOW = 10f
 
-		/** How long the spinner takes to turn once, in milliseconds. */
 		const val TURN = 1_000f
 
-		/** How much further from the buttons, in dp, the box is laid out while they are held. */
 		const val PUSH = 16f
 
-		/** How wide and tall each icon is, in dp. */
 		const val TINT = 32
 	}
 }

@@ -83,6 +83,5 @@ class HelloTest {
 		}
 	}
 
-	/** The app's two texts, top to bottom. */
 	private fun shown(scenario: ActivityScenario<GpuiActivity>): List<Text> = texts(scenario) { it.size == 2 }
 }

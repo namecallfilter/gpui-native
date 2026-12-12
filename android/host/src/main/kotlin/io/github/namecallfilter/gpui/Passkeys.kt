@@ -20,7 +20,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import org.json.JSONObject
 
-/** Passkeys, which Android's Credential Manager makes and signs in with, as the app reaches them with the Rust `CreatePasskey` and `GetPasskey`. */
 internal object Passkeys {
 	fun registerMethods() {
 		GpuiHost.registerMethod("gpui.create_passkey") { arguments ->
@@ -50,11 +49,7 @@ internal object Passkeys {
 		}
 	}
 
-	/**
-	 * What the Credential Manager gives the callback of the request that [start] makes in the Activity that shows the app.
-	 * The request goes on if Android makes that Activity again, as the Credential Manager's own Activity hands back the
-	 * user's choice, and is cancelled once the app drops the call.
-	 */
+	// Await outside withActivity so Activity recreation does not cancel the in-flight CredentialManager flow.
 	private suspend fun <R, E : Exception> ask(start: (Activity, CancellationSignal, CredentialManagerCallback<R, E>) -> Unit): R {
 		val done = CompletableDeferred<R>()
 		val signal = CancellationSignal()
