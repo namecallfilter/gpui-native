@@ -1,15 +1,7 @@
-//! A gpui-native app for a tablet with a keyboard: a mail whose buttons are drawn first and come
-//! last as Tab goes through it, with a button for help that no key moves focus to, a list of its
-//! files, and drafts that scroll, the second of which is locked and is passed over too. Two more
-//! buttons move focus as the app does, to the next stop and to the one before. What a keyboard
-//! focuses lightens.
-//!
-//! Ctrl+Enter sends the mail, Ctrl+K and then Ctrl+D discards it, and X archives the draft that has
-//! focus. Everywhere else X is a letter, as in the note at the bottom. A third button has the app say
-//! which key went down, before Android does with it what it does.
-//!
-//! What a mouse or a stylus hovers over lightens less than what has focus, and hovering over the
-//! button for help shows the shortcuts.
+//! Exercises desktop and tablet keyboard/pointer features: `tab_group`/`tab_index`/`tab_stop`
+//! focus traversal across buttons, inputs, `uniform_list`, and scroll containers, programmatic
+//! `focus_next`/`focus_prev`, scoped and multi-chord `KeyBinding` actions, raw `on_key_down`, and
+//! hover and `focus_visible` styles.
 
 use gpui::native::{SafeAreaElement, TextInputState, text_input};
 use gpui::prelude::*;
@@ -36,7 +28,6 @@ const LOCKED_DRAFT: usize = 1;
 #[derive(Debug)]
 pub struct Mail {
 	note: Entity<TextInputState>,
-	/// What the app did last.
 	status: String,
 	says_keys: bool,
 	shows_help: bool,

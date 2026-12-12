@@ -12,19 +12,14 @@ use gpui::{
 	WindowOptions, div, px, rgb, svg, white,
 };
 
-/// 20 by 10: its left half is covered.
 const HALF: &str = "icons/half.svg";
 
-/// 10 by 20, all of it covered.
 const TALL: &str = "icons/tall.svg";
 
-/// The example has no such icon.
 const MISSING: &str = "icons/missing.svg";
 
-/// Text that is not an SVG.
 const NOT_AN_SVG: &str = "icons/not-an-svg.txt";
 
-/// The icons of the example, by path.
 const ICONS: [(&str, &str); 3] = [
 	(HALF, include_str!("../assets/icons/half.svg")),
 	(TALL, include_str!("../assets/icons/tall.svg")),
@@ -57,10 +52,7 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// The app's one screen: a row of icons, then three icons that a click on the last of them changes,
-/// and how many clicks it has had. The first gets the other asset, the second the other color, and
-/// the last turns from red to blue and twice as wide, and back. Last, the tall icon in an element
-/// that hides what overflows it, and Material's `add` symbol.
+/// The app's one screen.
 #[derive(Debug)]
 pub struct Screen {
 	clicks: u32,
@@ -119,8 +111,6 @@ fn icon(path: &'static str) -> Svg {
 	svg().path(path)
 }
 
-/// A row with each of `icons` in an element of its own, which is as large as the icon and the
-/// room around it.
 fn row<const N: usize>(icons: [Svg; N]) -> Div {
 	div()
 		.flex()

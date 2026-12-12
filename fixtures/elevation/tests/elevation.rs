@@ -1,6 +1,3 @@
-//! The raised boxes are 8 dp up, "Lifted" is not until the button lifts it, and the pressed one
-//! rises from 2 dp to 8 dp while it is pressed, moved there by its transition.
-
 use gpui::native::TestApp;
 use gpui_native_wire::Batch;
 

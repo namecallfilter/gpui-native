@@ -1,6 +1,3 @@
-//! The page's scrolls move the header's and the tool bar's values, the list's scrolls the bar's,
-//! which the app observes, and the notes' scrolls the footer's.
-
 use gpui::native::TestApp;
 use gpui_native_wire::Batch;
 

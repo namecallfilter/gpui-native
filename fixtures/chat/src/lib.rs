@@ -31,11 +31,8 @@ gpui::native::android_entry!(main);
 #[derive(Debug)]
 pub struct Chat {
 	messages: ListState,
-	/// How many of the messages are older ones that the log was given after it started.
 	older: usize,
-	/// Sends a message every [`EVERY`] while the log has it.
 	stream: Option<Task<()>>,
-	/// Whether the log is away from its last message.
 	reading_older: bool,
 }
 
@@ -99,7 +96,6 @@ impl Chat {
 		cx.notify();
 	}
 
-	/// The message that is the log's item `item`. Every third message is a tall one.
 	fn message(&self, item: usize) -> AnyElement {
 		let (name, number) = match item.checked_sub(self.older) {
 			Some(number) => ("Message", number),

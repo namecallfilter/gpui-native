@@ -1,7 +1,3 @@
-//! A list of items: one of one line with a leading icon, one of two lines with trailing text, one
-//! of three lines that is clicked, two selectable items of which one is chosen, a toggleable item
-//! and a disabled one. A line under them counts the clicks and says which item was clicked last.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, ReadGlobal, Window, div, px, svg};
 use gpui_native_components::{ListItem, Theme};
@@ -13,7 +9,6 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// The selectable items' contents.
 const SIZES: [&str; 2] = ["Small", "Large"];
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -27,13 +22,9 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct ListItems {
-	/// How many times the items that are clicked were clicked.
 	clicks: u32,
-	/// The main content of the item that was clicked last.
 	clicked: Option<&'static str>,
-	/// The selectable item that is chosen, by its place in [`SIZES`].
 	size: usize,
-	/// Whether the toggleable item is checked.
 	wifi: bool,
 }
 
@@ -87,7 +78,6 @@ impl Render for ListItems {
 	}
 }
 
-/// Counts a click on the item whose main content is `item`.
 fn count(
 	item: &'static str,
 ) -> impl Fn(&mut ListItems, &ClickEvent, &mut Window, &mut Context<ListItems>) + 'static {

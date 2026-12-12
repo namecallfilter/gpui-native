@@ -1,7 +1,3 @@
-//! A row of each kind of icon button, after the kind's name: one that the kind's name labels and
-//! one that is disabled, each showing the gallery's icon. A line under them counts the clicks and
-//! says which icon button was clicked last, by its label.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, ElementId, SharedString, Svg, Window, div, px, svg};
 use gpui_native_components::IconButton;
@@ -13,10 +9,8 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// What makes an icon button of one kind, from its id, its label and its icon.
 type Kind = fn(ElementId, SharedString, Svg) -> IconButton;
 
-/// The kinds of icon button, by name.
 const KINDS: [(&str, Kind); 4] = [
 	("Standard", IconButton::standard),
 	("Filled", IconButton::filled),
@@ -33,9 +27,7 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct IconButtons {
-	/// How many times the icon buttons were clicked.
 	clicks: u32,
-	/// The label of the icon button that was clicked last.
 	clicked: Option<SharedString>,
 }
 

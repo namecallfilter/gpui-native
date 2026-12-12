@@ -1,5 +1,3 @@
-//! Notifications of new messages, and the links in them that open a conversation.
-
 use std::time::Duration;
 
 use gpui::components::{Links, Navigator, Route as _};
@@ -12,11 +10,9 @@ use gpui::{App, Entity, Result, Task, WeakEntity};
 use crate::Screen;
 use crate::conversation::{Body, Conversation, ConversationId};
 
-/// The channel that notifications of messages are in.
 const CHANNEL: &str = "messages";
-/// The permission to post notifications, which Android asks the user for from Android 13 on.
 const PERMISSION: &str = "android.permission.POST_NOTIFICATIONS";
-/// How long a simulated message takes to come, long enough to leave the app.
+// Long enough for the user to background the app before the notification arrives.
 const DELAY: Duration = Duration::from_secs(2);
 
 /// Creates the channel of messages, or names it again if the app has it.
@@ -32,12 +28,10 @@ pub fn create_channel(cx: &App) {
 		.detach_and_log_err(cx);
 }
 
-/// The link that opens the conversation `id`, which [`links`] follows.
 fn link(id: ConversationId) -> String {
 	format!("gpui-chat://conversation/{id}")
 }
 
-/// The links that open one of `conversations`.
 fn links(conversations: &[Entity<Conversation>], cx: &App) -> Links<Screen> {
 	let known: Vec<(ConversationId, Entity<Conversation>)> = conversations
 		.iter()

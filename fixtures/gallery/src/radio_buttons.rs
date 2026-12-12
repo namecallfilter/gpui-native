@@ -1,10 +1,3 @@
-//! Radio buttons, each beside the text it is labelled with: a group of three, of which the app
-//! selects the one clicked, at first the first, and a disabled one unselected and selected. Two
-//! selectable list items under them, of which the one clicked is chosen, show radio buttons that
-//! are only drawn. A line under them counts the clicks and says what was clicked last. The five
-//! radio buttons are one selectable group, and the list items another in it. A third selectable
-//! group, under the line, has nothing in it to select.
-
 use gpui::native::{Accessibility, AccessibleElement};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div};
@@ -17,19 +10,15 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// The labels of the group of radio buttons that the app selects from.
 const COLORS: [&str; 3] = ["Red", "Green", "Blue"];
 
-/// The disabled radio buttons, by label, and whether each is selected.
 const DISABLED: [(&str, bool); 2] = [
 	("Disabled radio button", false),
 	("Disabled selected radio button", true),
 ];
 
-/// The selectable list items' headlines.
 const ITEMS: [&str; 2] = ["First item", "Second item"];
 
-/// The label of the selectable group that has nothing in it to select.
 const EMPTY: &str = "Nothing to select";
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -43,13 +32,9 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct RadioButtons {
-	/// The radio button selected, by its place in [`COLORS`].
 	color: usize,
-	/// The list item chosen, by its place in [`ITEMS`].
 	item: usize,
-	/// How many times the radio buttons and the list items were clicked.
 	clicks: u32,
-	/// The label of what was clicked last.
 	clicked: Option<&'static str>,
 }
 

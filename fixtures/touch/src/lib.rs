@@ -23,7 +23,6 @@ pub struct Touch {
 }
 
 impl Touch {
-	/// Shows that the finger did `what` at `position`.
 	fn show(&mut self, what: &str, position: Point<Pixels>, cx: &mut Context<Self>) {
 		let x = f32::from(position.x);
 		let y = f32::from(position.y);

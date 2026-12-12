@@ -1,7 +1,3 @@
-//! Buttons that show an alert dialog, one with an icon, and a basic dialog of the app's own
-//! content, and a line under them that says what closed the dialog last: one of its buttons, a
-//! tap outside it or back.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, ReadGlobal, Window, div, px, svg};
 use gpui_native_components::{
@@ -23,7 +19,6 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	.into()
 }
 
-/// A dialog that the set shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Dialog {
 	Alert,
@@ -32,9 +27,7 @@ enum Dialog {
 }
 
 struct Dialogs {
-	/// The dialog that is shown, if one is.
 	shown: Option<Dialog>,
-	/// What closed the dialog last.
 	closed_by: &'static str,
 }
 

@@ -1,8 +1,3 @@
-//! The example's boxes have their transitions, and a click on "Move" gives them only their targets.
-//! The tweened box is moved by a fraction of its width, the faded box's background is taken away by
-//! a reset, as the outlined box's outline is by one, and the tinted text is given its new color.
-//! The pressed box is sent what it shows while it is pressed before it is.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 

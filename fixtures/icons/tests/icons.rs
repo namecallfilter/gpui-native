@@ -1,5 +1,3 @@
-//! The example builds against the crate the way an app does, and its icons reach the host.
-
 use gpui::material_symbols::MaterialSymbols;
 use gpui::native::TestApp;
 use gpui_native_wire::{Batch, NodeKind, Op, Prop, PropChange};

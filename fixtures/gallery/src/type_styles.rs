@@ -1,5 +1,3 @@
-//! A line in each style of the theme's type scale, which is the style's name.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, ReadGlobal, Window, div};
 use gpui_native_components::{Theme, TypeStyle, TypeStyleExt, Typography};
@@ -24,7 +22,6 @@ impl Render for Styles {
 	}
 }
 
-/// Each style of `typography`, by its name.
 fn styles(typography: &Typography) -> [(&'static str, TypeStyle); 30] {
 	[
 		("display_large", typography.display_large),

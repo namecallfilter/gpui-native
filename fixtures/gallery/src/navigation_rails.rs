@@ -1,14 +1,3 @@
-//! A wide navigation rail, collapsed at first, whose header is a button that expands and collapses
-//! it, and each of whose items selects itself when it is clicked, at first the first. Its last item
-//! is disabled, and one label is long enough to widen the expanded rail past its least width.
-//!
-//! Beside it, a modal wide navigation rail, collapsed at first, whose header is a button that
-//! expands it over the page and collapses it. Above the rails, a button that shows a modal rail
-//! that hides on collapse, a line that counts the clicks on any rail's items and says which item was
-//! clicked last, and a line that says what asked a modal rail to collapse last. Each modal rail has
-//! two items, which select themselves and collapse the rail when they are clicked, and collapses
-//! when it asks to be.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, px, svg};
 use gpui_native_components::{
@@ -23,10 +12,8 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// The label of the disabled item.
 const DISABLED: &str = "Disabled";
 
-/// The labels of the items and their icons, of which the last is disabled.
 const ITEMS: [(&str, &str); 4] = [
 	("Add", "icons/add.svg"),
 	("Search all your files", "icons/search.svg"),
@@ -34,16 +21,13 @@ const ITEMS: [(&str, &str); 4] = [
 	(DISABLED, "icons/close.svg"),
 ];
 
-/// The labels of the modal rail's items and their icons.
 const MODAL_ITEMS: [(&str, &str); 2] = [
 	("Visible", "icons/visibility.svg"),
 	("Hidden", "icons/visibility_off.svg"),
 ];
 
-/// The labels of the items of the modal rail that hides on collapse, and their icons.
 const HIDING_ITEMS: [(&str, &str); 2] = [("New", "icons/add.svg"), ("Find", "icons/search.svg")];
 
-/// How tall the rails in the page are, in dp.
 const HEIGHT: f32 = 480.;
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -61,24 +45,17 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 
 struct NavigationRails {
 	expanded: bool,
-	/// The selected item, by its place in the rail.
 	selected: usize,
-	/// The modal rail that collapses into the page.
 	modal: ModalRail,
-	/// The modal rail that hides on collapse.
 	hiding: ModalRail,
-	/// How many times the items were clicked.
 	clicks: u32,
-	/// The label of the item clicked last.
 	clicked: Option<&'static str>,
-	/// What asked a modal rail to collapse last.
 	collapse_asked_by: &'static str,
 }
 
 #[derive(Default)]
 struct ModalRail {
 	expanded: bool,
-	/// The selected item, by its place in the rail.
 	selected: usize,
 }
 
@@ -155,8 +132,6 @@ impl Render for NavigationRails {
 }
 
 impl NavigationRails {
-	/// The modal rail with `id` and `items` whose state `rail` picks, which collapses when it asks
-	/// to and when one of its items is clicked.
 	fn modal(
 		&mut self, id: &'static str, rail: fn(&mut Self) -> &mut ModalRail,
 		items: [(&'static str, &'static str); 2], cx: &mut Context<Self>,

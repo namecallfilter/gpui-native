@@ -1,7 +1,3 @@
-//! A card in the first render has no entrance, and a click on "Add" adds one whose entrance starts
-//! it faded out, below where it is laid out and red. Each card, and the note, tells the host where
-//! its exit goes, and a card that a full row drops is deleted with its badge in that batch.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 
@@ -14,7 +10,6 @@ const FIRST_BADGE: NodeId = NodeId(7);
 const ADD: NodeId = NodeId(12);
 const NOTE: NodeId = NodeId(16);
 
-/// Where a card's entrance starts it and its exit takes it.
 const AWAY: &str = "[Background(Rgba(0xc03030ff)), Opacity(0.0), TranslateY(Fraction(0.6))]";
 
 fn ops(app: &mut TestApp) -> Vec<String> {

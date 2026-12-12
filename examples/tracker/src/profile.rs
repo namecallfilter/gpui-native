@@ -1,10 +1,3 @@
-//! The profile: the account's name and email, whose fields tell autofill services what they hold,
-//! a passkey made and signed in with through Android's Credential Manager, and the daily goals.
-//!
-//! A real app gets the JSON of each passkey request from its server, which checks the response.
-//! Here the challenge is fixed, for `example.com`, which has no Digital Asset Links for this app,
-//! so Credential Manager turns the requests down, and the profile says so.
-
 use gpui::components::{Button, MaterialShape, Slider, Theme, TypeStyleExt};
 use gpui::material_symbols::{
 	CANCEL, CHECK_CIRCLE, ERROR, HISTORY, INFO, LOCK, LOCK_OPEN, LOGIN, PERSON, SYNC,
@@ -25,7 +18,8 @@ use crate::field::Field;
 use crate::journal::Journal;
 use crate::metric::{Metric, snapped};
 
-/// The WebAuthn `PublicKeyCredentialRequestOptions` that the profile signs in with a passkey with.
+// Fixed demo challenge for example.com; without Digital Asset Links, Android Credential Manager
+// rejects these requests and the UI surfaces the error.
 const SIGN_IN: &str = r#"{"challenge":"dHJhY2tlci1kZW1vLWNoYWxsZW5nZQ","rpId":"example.com","userVerification":"preferred"}"#;
 
 pub struct Profile {
@@ -37,7 +31,6 @@ pub struct Profile {
 	_inputs: [Subscription; 3],
 }
 
-/// How the last passkey request went.
 #[derive(Debug, Clone, PartialEq)]
 enum Passkey {
 	Unasked,
@@ -401,7 +394,6 @@ impl Render for Profile {
 	}
 }
 
-/// A card titled `title` that holds a section of the profile.
 fn card(title: &'static str, window: &Window, cx: &App) -> Div {
 	let theme = Theme::global(cx);
 	let scheme = theme.colors.scheme(window);

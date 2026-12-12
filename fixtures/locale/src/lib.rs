@@ -1,18 +1,6 @@
-//! A gpui-native app in the user's locale: it greets them in the first of their languages that it
-//! knows, and shows their locales, how many times they changed and which way the window is laid out,
-//! and a character that Android draws as Japanese or as Chinese writes it, by their language.
-//!
-//! Where that is from right to left, Android shows the mirror image of everything else on the
-//! screen, with no code of the app's: a box with a border and a round corner where it starts, more
-//! padding there than at its end, two parts in a row, one moved from its place and a badge, a strip
-//! of items that scrolls, a column narrower than what it scrolls in, a slider, the menus of a button,
-//! a grid of a wide cell and a narrow one, and an input with a year in it. Pressing an item says how
-//! far it is from where the window starts and how far the strip is scrolled, "Jump" and "Back"
-//! scroll the strip on and back to its start, and "Fewer" and "More" take items from its end and
-//! put them back.
-//!
-//! An SVG, a canvas and an image are mirrored only where the app says so: beside "Drawn" is one of each
-//! that is, and one that is not, and last a canvas that is, which writes an L that still reads as one.
+//! Locale and RTL mirroring fixture exercising locale negotiation, CJK glyph localization,
+//! automatic right-to-left mirroring of layout, scrolling, drag, grids, and anchored overlays, and
+//! explicit `auto_mirrored()` opt-in for SVGs, canvases, and images.
 
 use std::borrow::Cow;
 
@@ -28,10 +16,8 @@ use gpui::{
 	img, point, px, relative, rgb, size, svg, white,
 };
 
-/// 20 by 10: its left half is covered.
 const HALF: &str = "half.svg";
 
-/// 20 by 10: its left half is red and its right half blue.
 const HALVES: &str = "file:///android_asset/halves.png";
 
 /// The example's assets: its icon.
@@ -64,11 +50,9 @@ const GRAY: u32 = 0xdd_dddd;
 const RED: u32 = 0xc0_3030;
 const BLUE: u32 = 0x3b_6ea5;
 
-/// How many items the strip has, and how many "Fewer" leaves.
 const ITEMS: usize = 20;
 const FEWER: usize = 6;
 
-/// How far "Jump" scrolls the strip.
 const JUMP: Pixels = px(250.);
 
 /// The app's one screen.
@@ -85,7 +69,6 @@ pub struct Screen {
 	_level: Subscription,
 }
 
-/// The greeting in the first language of `locales` that the app knows, or else in English.
 fn greeting(locales: &[SharedString]) -> &'static str {
 	locales
 		.iter()
@@ -258,7 +241,6 @@ impl Render for Screen {
 	}
 }
 
-/// A box whose left is all its own: its border, its round corner, the more padding and the badge.
 fn boxes() -> Div {
 	div()
 		.relative()
@@ -277,8 +259,6 @@ fn boxes() -> Div {
 		.child(part("Badge").absolute().bottom_0().left(px(2.)))
 }
 
-/// Drawings whose left half is another color than their right half, in pairs of one that is mirrored
-/// and one that is not.
 fn drawings() -> Div {
 	div()
 		.flex()
@@ -309,7 +289,6 @@ fn half_canvas() -> Canvas<()> {
 	.h(px(20.))
 }
 
-/// A canvas that writes an L at its left end.
 fn letter() -> Canvas<()> {
 	canvas(
 		|_, _, _| (),
@@ -326,7 +305,6 @@ fn letter() -> Canvas<()> {
 	.h(px(20.))
 }
 
-/// An image at its own size in an element twice as wide.
 fn halves() -> Img {
 	img(SharedUri::from(HALVES))
 		.object_fit(ObjectFit::None)

@@ -1,9 +1,3 @@
-//! A FAB of each size, which its size labels, an extended FAB of each size, which its size names,
-//! an extended FAB whose text wraps in a parent narrower than it, and an extended FAB that a button
-//! beside it, "Collapse" or "Expand", collapses and expands, each showing the gallery's icon. A
-//! line under them counts the FABs' clicks and says which was clicked last, by its label or its
-//! text.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, ElementId, SharedString, Svg, Window, div, px, svg};
 use gpui_native_components::{Button, ExtendedFloatingActionButton, FloatingActionButton};
@@ -12,10 +6,8 @@ use crate::Section;
 
 pub(crate) const SECTION: Section = Section { name: "FABs", view };
 
-/// What makes a FAB of one size, from its id, its label and its icon.
 type Size = fn(ElementId, SharedString, Svg) -> FloatingActionButton;
 
-/// The sizes of FAB, by label.
 const SIZES: [(&str, Size); 4] = [
 	("FAB", FloatingActionButton::new),
 	("Small FAB", FloatingActionButton::small),
@@ -23,10 +15,8 @@ const SIZES: [(&str, Size); 4] = [
 	("Large FAB", FloatingActionButton::large),
 ];
 
-/// What makes an extended FAB of one size, from its id, its text and its icon.
 type ExtendedSize = fn(ElementId, SharedString, Svg) -> ExtendedFloatingActionButton;
 
-/// The sizes of extended FAB, by text.
 const EXTENDED_SIZES: [(&str, ExtendedSize); 4] = [
 	("Extended", ExtendedFloatingActionButton::new),
 	("Small extended", ExtendedFloatingActionButton::small),
@@ -34,10 +24,8 @@ const EXTENDED_SIZES: [(&str, ExtendedSize); 4] = [
 	("Large extended", ExtendedFloatingActionButton::large),
 ];
 
-/// The text of the extended FAB in a parent 160 dp wide, which is too long for one line there.
 const WRAPPED: &str = "Extended with a text that wraps";
 
-/// The text of the extended FAB that the button beside it collapses and expands.
 const COLLAPSIBLE: &str = "Collapsible";
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -50,16 +38,12 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct Fabs {
-	/// How many times the FABs were clicked.
 	clicks: u32,
-	/// The label or the text of the FAB or the extended FAB that was clicked last.
 	clicked: Option<&'static str>,
-	/// Whether the collapsible extended FAB is collapsed.
 	collapsed: bool,
 }
 
 impl Fabs {
-	/// What `label` clicked tells the app.
 	fn clicked(
 		label: &'static str, cx: &mut Context<Self>,
 	) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {

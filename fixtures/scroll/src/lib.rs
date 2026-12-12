@@ -1,12 +1,6 @@
-//! A gpui-native app that scrolls: chips that scroll sideways and settle at the start of a chip,
-//! rows that scroll up and down, how far the rows are scrolled, which chip or row a finger last
-//! went down on, and the buttons that scroll the rows to their ends and past them, that glide the
-//! chips and the rows to their ends and that make the rows taller. After the last row is a box that
-//! scrolls, and at its top an inner box that scrolls what is in it, a row that fits, which a click
-//! names and a drag on scrolls the box around it. The rows lighten while a keyboard focuses them,
-//! where Alt and the arrows scroll them. Under the rows, "Light the chips" has each chip lighten
-//! from then on while a keyboard focuses the chips. The chips' scrollbar is pink and the rows'
-//! blue.
+//! Exercises horizontal snap scrolling, vertical scrolling with custom scrollbar colors,
+//! programmatic jumps and animated scroll-to-end, nested scroll containers, pointer-down/up-out
+//! tracking, and keyboard `group_focus` highlighting.
 
 use std::iter;
 use std::time::Duration;
@@ -23,15 +17,11 @@ use gpui::{
 
 /// How many chips the app shows.
 pub const CHIPS: usize = 8;
-/// How wide a chip is.
 const CHIP: f32 = 120.;
 /// How many rows the app shows.
 pub const ROWS: usize = 30;
-/// The color of the chips' scrollbar.
 const CHIPS_SCROLLBAR: u32 = 0xf2_b8_b5;
-/// The color of the rows' scrollbar.
 const ROWS_SCROLLBAR: u32 = 0x8a_b4_f8;
-/// How long the chips and the rows take to glide to their ends.
 const GLIDE: Duration = Duration::from_millis(500);
 
 fn main() {
@@ -47,10 +37,8 @@ gpui::native::android_entry!(main);
 pub struct Scroll {
 	chips: ScrollHandle,
 	rows: ScrollHandle,
-	/// What the finger did last on the chips or the rows.
 	last: SharedString,
 	tall: bool,
-	/// Whether the chips lighten while a keyboard focuses them.
 	chips_light: bool,
 }
 
@@ -148,8 +136,6 @@ impl Render for Scroll {
 	}
 }
 
-/// The two rows of buttons: those that scroll the rows to their ends and past them, and those that
-/// make the rows taller and that glide the chips and the rows to their ends.
 fn buttons(cx: &Context<Scroll>) -> [Div; 2] {
 	let to_the_end = cx.listener(|scroll: &mut Scroll, _, _, _| scroll.rows.scroll_to_bottom());
 	let to_the_top = cx.listener(|scroll: &mut Scroll, _, _, cx| {
@@ -193,7 +179,6 @@ fn buttons(cx: &Context<Scroll>) -> [Div; 2] {
 	]
 }
 
-/// A box that scrolls, with an inner box at its top that scrolls a row that fits in it.
 fn nested_box(
 	clicked_inner: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {

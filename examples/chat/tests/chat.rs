@@ -1,7 +1,3 @@
-//! The inbox lists the latest conversation first and opens one with a tap or a link, the composer
-//! highlights mentions, suggests people and sends, and a long press on a message reacts to it. The
-//! test answers in the place of Android, and finds the nodes it touches by what they show.
-
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::iter;
@@ -10,7 +6,6 @@ use std::ops::Range;
 use gpui::native::{HostEvent, HostRequest, NodeId, RequestId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-/// The app, and what its batches have built of its tree.
 struct Chat {
 	app: TestApp,
 	intents: RequestId,
@@ -19,10 +14,9 @@ struct Chat {
 	labels: HashMap<NodeId, String>,
 	clickable: HashSet<NodeId>,
 	long_pressable: HashSet<NodeId>,
-	/// The ranges of each text that are drawn bold, in UTF-16 code units.
 	bold: HashMap<NodeId, Vec<Range<u32>>>,
 	revisions: HashMap<NodeId, u32>,
-	/// The list that was spliced last, with the version and the number of rows the splices gave it.
+	// Last spliced list: (node, version, row count).
 	list: Option<(NodeId, u32, u32)>,
 }
 
@@ -56,8 +50,6 @@ impl Chat {
 		}
 	}
 
-	/// The texts that the batches submitted since the last call set, in order, after taking in
-	/// what they did to the tree.
 	fn shown(&mut self) -> Vec<String> {
 		let mut shown = Vec::new();
 		for bytes in self.app.take_batches() {
@@ -122,15 +114,12 @@ impl Chat {
 		shown
 	}
 
-	/// Has the host ask the list that was spliced last for all of its rows, as it does for those
-	/// in sight, and returns the texts they show.
 	fn rows(&mut self) -> Vec<String> {
 		let (list, version, rows) = self.list.expect("a thread is open");
 		self.app.list_range(list, version, 0..rows);
 		self.shown()
 	}
 
-	/// The nodes that show `text`, the latest first.
 	fn showing(&self, text: &str) -> Vec<NodeId> {
 		let mut nodes: Vec<NodeId> = self
 			.texts
@@ -142,12 +131,10 @@ impl Chat {
 		nodes
 	}
 
-	/// `node` and the nodes it is in, from it out.
 	fn ancestry(&self, node: NodeId) -> impl Iterator<Item = NodeId> + '_ {
 		iter::successors(Some(node), |node| self.parents.get(node).copied())
 	}
 
-	/// The node that a tap on `text` clicks.
 	fn tap_target(&self, text: &str) -> NodeId {
 		self.showing(text)
 			.into_iter()
@@ -163,7 +150,6 @@ impl Chat {
 		self.app.click(target);
 	}
 
-	/// Clicks the button that accessibility services read as `label`.
 	fn press(&mut self, label: &str) {
 		let button = self
 			.labels
@@ -187,7 +173,6 @@ impl Chat {
 		self.app.long_press(target, 0., 0.);
 	}
 
-	/// Types `text` in the input tagged `tag` as the user does, in place of what it had.
 	fn type_in(&mut self, tag: &str, text: &str) -> NodeId {
 		let input = self
 			.app

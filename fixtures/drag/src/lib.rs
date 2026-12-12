@@ -1,54 +1,7 @@
-//! A sheet at the bottom of the screen that a finger drags up to open and down to close, over a
-//! scrim that darkens as it opens, each keeping the pointer from what is under it, and rows in a
-//! list that scrolls, each of which a finger swipes sideways to dismiss. The host moves each with
-//! the finger, whether or not the app thread is free, and the app hears where each drag ended.
-//!
-//! The sheet opens upward, so its drag's travel is negative: moving up raises its value. It settles
-//! open or closed as Compose's sheet does: on the nearer side if the finger rests before it lifts,
-//! on the side the finger moves it toward if the finger flings it at 125 dp a second or more or has
-//! moved it 56 dp from the side it left, and back on that side otherwise. In it, the note swipes
-//! sideways and springs back, and the level slider in the note has no snap points, so it stays
-//! where the finger leaves it. A finger on the slider moves it and not the note, as the innermost
-//! drag along an axis takes the touch, and one that moves up or down on either moves the sheet.
-//!
-//! The sheet's list of items scrolls once the sheet is open: a finger on the list opens the sheet
-//! before it scrolls the list, and scrolls the list back to its top before it closes the sheet.
-//! A mouse wheel over the list does too, except while a finger that may drag the sheet is down.
-//! Each item swipes sideways and springs back. In the same way, the rows have a header above them
-//! that a pull down at their top shows, and a push up hides before the rows scroll. The header
-//! settles shown or hidden, and the app counts each time it settles shown as a refresh. Both drags
-//! are declared on an element around the content that scrolls, as one that scrolls cannot have
-//! it.
-//!
-//! A row that settles off to either side is dismissed, and a tap on a row clicks it, where a swipe
-//! does not. The volume slider puts the volume where the finger is along it, as a tap does too,
-//! and settles it on the nearest tenth, and the app is told the volume as the finger moves it. The
-//! brightness slider moves in steps: the brightness is on the quarter nearest to the finger, as
-//! the finger moves and where a tap lands. The zoom slider beside them stands on end: it puts the
-//! zoom where the finger is along it and settles it, as the volume slider does the volume. A
-//! slider's fill dims while a finger is on it, from when the finger comes down until the drag it
-//! starts ends. "Undim" has the sliders no longer dim their fills, and "Dim" has them dim again,
-//! even while a finger drags one.
-//!
-//! Lines say how many times the app has been reset, how the last drag ended, which row was last
-//! clicked, and how many refreshes there have been. "Open" and "Close" set the sheet's value,
-//! which stops a drag of it, "Reset" closes, unpins and unlocks the sheet, hides the header, puts
-//! the sliders back and brings back every row and item, scrolled to the first, "Few" leaves three
-//! rows and one item, which fit, and "Block" blocks the app thread for three seconds. "Shrink", at
-//! the end of the line above the rows, draws the screen at half its size, about its middle, until
-//! "Reset".
-//!
-//! Beside the line of resets, "Pin" has the sheet's list no longer move the sheet: a finger on the
-//! list drags the sheet, and a mouse wheel over it scrolls the list alone. "Lock" takes the sheet's
-//! drag away, which settles the sheet where a finger or its list holds it, as a lift at rest
-//! would. "Unpin" and "Unlock" put each back.
-//!
-//! "Glide" moves the level slider to its end over four seconds at an even speed, and a line reads
-//! the level and counts the times the app was told the level again at the number it had, which
-//! "Reset" puts back to none.
-//!
-//! Beside the row last clicked, a line names the row the app last heard a finger lift from, which
-//! it does not hear once a drag takes the touch, and "Reset" puts back to none.
+//! Exercises host-driven `Drag` and `DrivenValue` interactions: a bottom sheet with
+//! Compose-matching snap thresholds and a nested scrolling list, swipe-to-dismiss rows with a
+//! pull-to-refresh header, nested horizontal and vertical drags, position and stepped sliders with
+//! press-dimming, scaled coordinates, and animated value glides.
 
 use std::thread;
 use std::time::Duration;
@@ -75,40 +28,22 @@ gpui::native::android_entry!(main);
 const GRAY: u32 = 0xdd_dddd;
 const RED: u32 = 0xc0_3030;
 const BLUE: u32 = 0x3b_6ea5;
-
-/// How tall the sheet is, in dp.
 const SHEET: f32 = 320.;
-
-/// How much of the sheet shows while it is closed, in dp.
 const PEEK: f32 = 64.;
 
-/// How fast a finger flings the sheet, in dp a second, and how far it moves the sheet from the side
-/// it left to settle it on the other, in dp, as Compose's sheet has them.
+// Match Compose's bottom-sheet velocity (dp/s) and positional (dp) snap thresholds.
 const SHEET_VELOCITY_THRESHOLD: f32 = 125.;
 const SHEET_POSITIONAL_THRESHOLD: f32 = 56.;
 
-/// How many rows the list starts with.
 const ROWS: usize = 20;
-
-/// How many items the sheet's list has, and how tall it is and each item in it, in dp.
 const ITEMS: usize = 100;
 const ITEMS_HEIGHT: f32 = 120.;
 const ITEM: f32 = 48.;
-
-/// How tall the header above the rows is, in dp, which is as far as a pull moves it.
 const HEADER: f32 = 96.;
-
-/// The snap points of a row's drag that dismiss it.
 const SWIPED_LEFT: usize = 0;
 const SWIPED_RIGHT: usize = 2;
-
-/// How opaque a slider's fill is while a finger is on it.
 const PRESSED_OPACITY: f32 = 0.6;
-
-/// How long "Glide" takes to move the level slider to its end.
 const GLIDE: Duration = Duration::from_secs(4);
-
-/// How many times its size "Shrink" draws the screen.
 const SHRUNK: f32 = 0.5;
 
 /// The app's one screen.
@@ -118,59 +53,37 @@ const SHRUNK: f32 = 0.5;
 	reason = "dims, shrunk, pinned and locked are each set by buttons of their own, in any combination"
 )]
 pub struct Screen {
-	/// How far the sheet is open, from 0 for closed to 1 for open.
 	sheet: Entity<DrivenValue>,
-	/// How far the note is swiped, from -1 for out to the left to 1 for out to the right.
 	note: Entity<DrivenValue>,
-	/// Where the level slider is, from 0 to 1.
 	level: Entity<DrivenValue>,
-	/// The level the app last had, and how many times it was told the level again at that number.
 	level_heard: Option<f32>,
 	level_repeats: u32,
-	/// Where the volume slider is, from 0 to 1.
 	volume: Entity<DrivenValue>,
-	/// Where the brightness slider is, from 0 to 1 in quarters.
 	brightness: Entity<DrivenValue>,
-	/// Where the zoom slider is, from 0 at its top to 1 at its bottom.
 	zoom: Entity<DrivenValue>,
-	/// Whether a finger is on the volume slider, which dims its fill.
 	volume_pressed: Entity<DrivenValue>,
-	/// Whether a finger is on the brightness slider, which dims its fill.
 	brightness_pressed: Entity<DrivenValue>,
-	/// Whether a finger is on the zoom slider, which dims its fill.
 	zoom_pressed: Entity<DrivenValue>,
-	/// Whether a finger on a slider dims its fill.
 	dims: bool,
-	/// Whether the screen is drawn at [`SHRUNK`] times its size.
 	shrunk: bool,
-	/// Whether the sheet's list no longer moves the sheet.
 	pinned: bool,
-	/// Whether the sheet has no drag.
 	locked: bool,
 	rows: Vec<Row>,
 	scroll: ScrollHandle,
-	/// How far the header above the rows is shown, from 0 for hidden to 1 for shown.
 	header: Entity<DrivenValue>,
 	refreshes: u32,
-	/// How far each item of the sheet's list is swiped, from -1 for out to the left to 1 for out
-	/// to the right.
 	items: Vec<Entity<DrivenValue>>,
-	/// The sheet's list, which shows the first of the items.
 	item_list: ListState,
 	resets: u32,
-	/// How many drags have ended, and what the last one moved and how it ended.
 	ends: u32,
 	ended: Option<(String, DragEnded)>,
-	/// The number of the row last clicked.
 	clicked: Option<usize>,
-	/// The number of the row the app last heard a finger lift from.
 	lifted: Option<usize>,
 }
 
 #[derive(Debug)]
 struct Row {
 	number: usize,
-	/// How far the row is swiped, from -1 for out to the left to 1 for out to the right.
 	swiped: Entity<DrivenValue>,
 }
 
@@ -252,13 +165,11 @@ impl Screen {
 		}
 	}
 
-	/// A value that a finger on a slider presses, which jumps to 1 and back.
 	fn new_pressed(cx: &mut Context<Self>) -> Entity<DrivenValue> {
 		let jump = Timing::tween(Duration::ZERO, CubicBezier::LINEAR);
 		cx.new(|cx| DrivenValue::pressed(jump, jump, cx))
 	}
 
-	/// Every row in place, each with a value of its own.
 	fn new_rows(cx: &mut Context<Self>) -> Vec<Row> {
 		(1..=ROWS)
 			.map(|number| {
@@ -279,8 +190,6 @@ impl Screen {
 			.collect()
 	}
 
-	/// Closes, unpins and unlocks the sheet, hides the header, puts the note and the sliders back,
-	/// and brings back every row and item, scrolled to the first.
 	fn reset(&mut self, cx: &mut Context<Self>) {
 		for value in [
 			&self.sheet,
@@ -346,14 +255,12 @@ impl Screen {
 		}
 	}
 
-	/// Leaves three rows and one item, which fit in the rows and in the sheet's list.
 	fn few(&mut self, cx: &mut Context<Self>) {
 		self.rows.truncate(3);
 		self.item_list.reset(1);
 		cx.notify();
 	}
 
-	/// The rows, under the header that a pull down at their top shows.
 	fn rows(&self, cx: &mut Context<Self>) -> Div {
 		let rows = self.rows.iter().map(|row| {
 			let number = row.number;
@@ -437,7 +344,6 @@ impl Screen {
 			)
 	}
 
-	/// The item at `index` in the sheet's list.
 	fn item(&self, index: usize) -> Stateful<Div> {
 		let swiped = &self.items[index];
 		div()
@@ -463,9 +369,6 @@ impl Screen {
 			)
 	}
 
-	/// A line that says `label`'s number, which reading it here has the app told of as it changes,
-	/// and its slider along `axis`, which `drag` moves, and whose fill dims while a finger presses
-	/// it or the drag, as `pressed` says, if the sliders dim.
 	fn slider(
 		&self, label: &'static str, value: &Entity<DrivenValue>, pressed: &Entity<DrivenValue>,
 		axis: Axis, drag: Drag, cx: &App,
@@ -497,7 +400,6 @@ impl Screen {
 			.child(track)
 	}
 
-	/// "Dim" or "Undim", "Glide", and the line that reads the level.
 	fn dim_and_glide(&self, cx: &mut Context<Self>) -> Div {
 		let level = format!(
 			"Level: {:.2}, told again {}",
@@ -523,7 +425,6 @@ impl Screen {
 			.child(level)
 	}
 
-	/// The line that counts resets, "Pin" or "Unpin", and "Lock" or "Unlock".
 	fn resets_pin_and_lock(&self, cx: &mut Context<Self>) -> Div {
 		div()
 			.flex()
@@ -547,7 +448,6 @@ impl Screen {
 			)
 	}
 
-	/// The zoom slider, and beside it the volume and brightness sliders.
 	fn sliders(&self, cx: &App) -> Div {
 		div()
 			.flex()

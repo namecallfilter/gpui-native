@@ -1,5 +1,3 @@
-//! Badges on icons: a dot, a count and a count too long to show, and a count that changes.
-
 use gpui::components::{Badge, BadgedBox, Button, IconButton};
 use gpui::material_symbols::{self as symbols, Symbol};
 use gpui::prelude::*;
@@ -7,14 +5,12 @@ use gpui::{AnyView, App, Window, div, px};
 
 use crate::ui::Ui;
 
-/// The badged icons: a label, an icon and the badge's text, or none for a dot.
 const BADGED: [(&str, Symbol, Option<&str>); 3] = [
 	("Updates", symbols::NOTIFICATIONS, None),
 	("Mail", symbols::MAIL, Some("8")),
 	("Chats", symbols::CHAT, Some("999+")),
 ];
 
-/// The most unread messages that a badge counts before it shows a plus.
 const MOST: u32 = 999;
 
 pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {

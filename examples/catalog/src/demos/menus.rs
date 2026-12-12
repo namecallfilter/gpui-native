@@ -1,6 +1,3 @@
-//! Dropdown menus anchored to the buttons that open them: an overflow menu of actions with icons,
-//! and a menu that picks how a list is sorted.
-
 use gpui::components::{Button, DismissRequest, DropdownMenu, DropdownMenuItem, IconButton};
 use gpui::material_symbols::{self as symbols, Symbol};
 use gpui::prelude::*;
@@ -8,7 +5,6 @@ use gpui::{AnyView, App, SharedString, Window, div, px};
 
 use crate::ui::Ui;
 
-/// The overflow menu's actions: a label, an icon and whether it is enabled.
 const ACTIONS: [(&str, Symbol, bool); 5] = [
 	("Edit", symbols::EDIT, true),
 	("Share", symbols::SHARE, true),
@@ -17,7 +13,6 @@ const ACTIONS: [(&str, Symbol, bool); 5] = [
 	("Delete", symbols::DELETE, true),
 ];
 
-/// The orders that the sort menu picks from.
 const ORDERS: [&str; 4] = ["Newest", "Oldest", "Name", "Size"];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -37,9 +32,7 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 
 struct Menus {
 	open: Option<Menu>,
-	/// The overflow menu's action picked last.
 	picked: Option<SharedString>,
-	/// The picked order, by its place in [`ORDERS`].
 	order: usize,
 }
 

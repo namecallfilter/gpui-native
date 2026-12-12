@@ -1,6 +1,3 @@
-//! Each kind of top app bar on a screen of its own, scrolling with the content under it as its
-//! scroll behavior says.
-
 use gpui::components::{IconButton, ListItem, TopAppBar, TopAppBarScroll};
 use gpui::material_symbols::{self as symbols, Symbol};
 use gpui::native::{BackHandlingElement, Overlay, SafeAreaElement, Sides, StyledExt};
@@ -76,7 +73,6 @@ struct TopAppBars {
 	open: Option<Open>,
 }
 
-/// The screen of a bar that is open.
 struct Open {
 	bar: Bar,
 	page: ScrollHandle,

@@ -1,9 +1,6 @@
-//! Each box asks the host for a box 48 dp square to take touches in, and a click on a box counts.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-/// The props that each node in `bytes` is set, by node, in the order the batch sets them.
 fn props(bytes: &[u8]) -> Vec<(NodeId, Vec<Prop<'_>>)> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let mut nodes = Vec::new();

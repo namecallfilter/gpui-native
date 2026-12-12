@@ -1,5 +1,3 @@
-//! Standard button groups, whose buttons give way to the one that is pressed.
-
 use gpui::components::{Button, ButtonGroup, ButtonSize};
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, SharedString, Window, div, material_symbols as symbols, px};

@@ -1,6 +1,3 @@
-//! The example says how far the host has its rows scrolled, and its buttons ask the host to scroll
-//! them.
-
 use fixture_scroll::{CHIPS, ROWS};
 use gpui::native::{NodeId, PointerPhase, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -13,24 +10,19 @@ const PAST_THE_END: NodeId = NodeId(12);
 const GLIDE: NodeId = NodeId(18);
 const CHIP_LIST: u32 = 20;
 
-/// The node of chip `chip`, counted from 1: the chips are an element and a text each.
 fn chip(chip: u32) -> NodeId {
 	NodeId(CHIP_LIST + 2 * chip - 1)
 }
 
-/// The node of the rows, which comes after the chips.
 fn rows() -> NodeId {
 	let chips = u32::try_from(CHIPS).expect("the example has a handful of chips");
 	NodeId(CHIP_LIST + 2 * chips + 1)
 }
 
-/// The node of row `row`, counted from 1: the rows are an element and a text each.
 fn row(row: u32) -> NodeId {
 	NodeId(rows().0 + 2 * row - 1)
 }
 
-/// The ops of the batches submitted since the last call that are not the first render's: the
-/// texts they set, and where they scroll or glide a node to.
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
 	for bytes in app.take_batches() {

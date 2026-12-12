@@ -1,6 +1,3 @@
-//! List items of one, two and three lines, selectable and toggleable items, and items that a swipe
-//! dismisses.
-
 use gpui::components::{
 	Button, ListItem, SwipeToDismissBox, SwipeToDismissBoxState, SwipeToDismissBoxValue, Switch,
 };
@@ -9,7 +6,6 @@ use gpui::{AnyView, App, Div, Entity, Window, div, material_symbols as symbols, 
 
 use crate::ui::Ui;
 
-/// The messages that a swipe archives.
 const MESSAGES: [(&str, &str); 4] = [
 	("Ali Connors", "Brunch this weekend?"),
 	("Sandra Adams", "Paris recommendations"),
@@ -17,7 +13,6 @@ const MESSAGES: [(&str, &str); 4] = [
 	("Britta Holt", "Taco night on Friday"),
 ];
 
-/// The sizes that the selectable items choose from.
 const SIZES: [&str; 3] = ["Compact", "Comfortable", "Spacious"];
 
 pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -29,7 +24,6 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	.into()
 }
 
-/// A swipe state for each message, with the message's place in [`MESSAGES`].
 fn messages(cx: &mut App) -> Vec<(usize, Entity<SwipeToDismissBoxState>)> {
 	(0..MESSAGES.len())
 		.map(|index| {
@@ -42,10 +36,8 @@ fn messages(cx: &mut App) -> Vec<(usize, Entity<SwipeToDismissBoxState>)> {
 }
 
 struct Lists {
-	/// The chosen size, by its place in [`SIZES`].
 	size: usize,
 	wifi: bool,
-	/// The messages not yet archived.
 	messages: Vec<(usize, Entity<SwipeToDismissBoxState>)>,
 }
 

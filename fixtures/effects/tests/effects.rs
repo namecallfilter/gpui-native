@@ -1,6 +1,3 @@
-//! The example builds against the crate the way an app does, and its boxes send the gradients that
-//! fill them, the shapes they are cut to and their blurs.
-
 use gpui::native::TestApp;
 use gpui_native_wire::Batch;
 

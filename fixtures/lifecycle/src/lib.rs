@@ -1,9 +1,6 @@
-//! A gpui-native app whose state lives in views that a new Activity gets back from the app: a
-//! column of items that scrolls, a long list, and a note, which can have the focus. The line at the
-//! top says whether the Activity is resumed, and how many times it was resumed and paused. Under the
-//! note, a line says the same of its starts and stops, and another what Android last asked the app
-//! to free of its memory. The app keeps the note for the process that Android starts again after it
-//! killed this one, and puts it back there.
+//! Android lifecycle fixture tracking Activity start/stop and resume/pause counts, memory trims,
+//! scroll and focus preservation across Activity recreation, and process-death state restoration
+//! for a text note.
 
 use std::ops::Range;
 
@@ -25,9 +22,7 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// How many items the column has.
 const ITEMS: usize = 40;
-/// How many rows the list has.
 const ROWS: usize = 1000;
 
 const FIELD: u32 = 0xdd_e4ee;
@@ -150,7 +145,6 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Screen>> {
 	})
 }
 
-/// Shows each memory trim that Android asks for.
 fn hear_trims(cx: &mut Context<Screen>) -> Task<Result<()>> {
 	let mut trims = cx.open_host_stream(&MemoryTrims);
 	cx.spawn(async move |screen, cx| {
@@ -165,7 +159,6 @@ fn hear_trims(cx: &mut Context<Screen>) -> Task<Result<()>> {
 	})
 }
 
-/// Puts the note that the app kept before Android killed its process back in the note.
 fn restore_note(cx: &mut Context<Screen>) -> Task<Result<()>> {
 	let restored = cx.call_host(&RestoredState);
 	cx.spawn(async move |screen, cx| {

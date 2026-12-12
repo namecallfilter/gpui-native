@@ -1,38 +1,8 @@
-//! A panel that slides in over a stage as one driven value goes from 0 to 1, turning from red to
-//! blue, with a scrim over the stage that darkens as the panel goes from a quarter in to all the
-//! way in. The panel is hidden while the value is at 0, and back closes it while it is shown.
-//! A bar along the bottom of the stage grows with the value from nothing to the stage's whole
-//! width, laid out again on each frame the value moves.
-//! Buttons set the value to 0, 0.5 and 1, and a line says how many times the app has rendered,
-//! which the buttons leave as it is.
-//!
-//! "Slide in" animates the value to 1 over two seconds at an even speed, and a line counts the
-//! animations that have ended and says how the last one did: completed, or interrupted by a later
-//! command, at the value's number then.
-//!
-//! Below them, a spinner that "Spin" shows and "Stop" hides turns on a looping value, which a line
-//! reads, and "Block" blocks the app thread for two seconds, through which the spinner turns on. The
-//! value also hides the spinner while it is at 0, as it is before the spinner first turns, so the
-//! value runs while it hides the only node bound to it.
-//!
-//! At the bottom, "Left" and "Right" press one value, which squeezes a box beside them to half its
-//! width and moves it further from them on a spring while either is held, and puts it back on a
-//! slower one once neither is, whether or not the app thread is free. A line reads the value. The
-//! value fades "Right" to half its opacity as it goes to 1 while "Right" presses it. "Unhook" has
-//! "Right" stop pressing the value, which no longer fades it, rounds its corners, and moves the box
-//! over two seconds to half as far further from the buttons, where the value no longer moves it.
-//! While it is unhooked, "Further" moves the box over two seconds to three quarters as far, and
-//! "Nearer" moves it back.
-//! "Hook" has "Right" press it again, and "Hide" and "Show" take "Right" away and bring it back.
-//! "Right" takes touches in a box wider than it, which reaches into the gaps beside it.
-//! "Follow press" has the bar grow with the value that the buttons press in place of the panel's,
-//! and "Follow panel" has it grow with the panel's again.
-//!
-//! Last, a text and two icons change color as the panel comes in: the text and the first icon from
-//! red to blue, and the second icon from blue to red.
-//!
-//! The scrim, the panel, the bar, the spinner and the squeezed box each have a label, by which the
-//! example's tests find them, in a color that cannot be seen.
+//! Exercises host-driven `DrivenValue` bindings (free, looping, and press-driven) across
+//! translation, opacity, background, visibility, width, rotation, scale, margin, and text/SVG
+//! tinting. Covers animation settlement (`Settled::Completed`/`Interrupted`), rebinding between
+//! values and transitions, unhooking/hiding press sources, and blocking the app thread while host
+//! values keep running.
 
 use std::borrow::Cow;
 use std::thread;
@@ -49,7 +19,6 @@ use gpui::{
 	transparent_black, white,
 };
 
-/// An icon that is covered all over.
 const SQUARE: &str = "icons/square.svg";
 
 /// The example's assets: its icon.
@@ -79,41 +48,22 @@ const GRAY: u32 = 0xdd_dddd;
 const RED: u32 = 0xc0_3030;
 const BLUE: u32 = 0x3b_6ea5;
 
-/// How wide and tall the box is that "Right" takes touches in, in dp: wider than it, so it reaches
-/// into the gaps beside it.
 const TARGET: f32 = 96.;
-
-/// How wide and tall the stage is, in dp.
 const STAGE: f32 = 300.;
-
-/// How wide and tall the panel is, in dp.
 const PANEL: f32 = 200.;
-
-/// How tall the bar is, in dp.
 const BAR: f32 = 8.;
-
-/// How wide and tall the spinner is, in dp.
 const SPINNER: f32 = 48.;
-
-/// How wide and tall each icon is, and how large the text beside them, in dp.
 const TINT: f32 = 32.;
-
-/// How much further from the buttons the squeezed box is while they are held, in dp.
 const PUSH: f32 = 16.;
-
-/// How long the panel takes to slide in.
 const SLIDE: Duration = Duration::from_secs(2);
 
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Values {
-	/// How far the panel is in, from 0 for out to 1 for in.
 	shown: Entity<DrivenValue>,
-	/// How far the spinner has turned, from 0 to 1 for a whole turn.
 	turned: Entity<DrivenValue>,
-	/// How far "Left" or "Right" is pressed in, from 0 for up to 1 for held.
 	pressed: Entity<DrivenValue>,
-	/// A view of its own, which the renders of each turn of the spinner keep as it is.
+	// Separate view so spinner re-renders in Values leave these bindings untouched.
 	tints: Entity<Tints>,
 	right_presses: bool,
 	rest: Rest,
@@ -121,26 +71,19 @@ pub struct Values {
 	bar: Bar,
 	spinning: bool,
 	renders: u32,
-	/// How many slides of the panel have ended, and how the last one did.
 	slides: u32,
 	slid: Option<Settled>,
 }
 
-/// How far further from the buttons the box rests while "Right" does not press it.
 #[derive(Clone, Copy, Debug)]
 enum Rest {
-	/// Half the push.
 	Near,
-	/// Three quarters of the push.
 	Far,
 }
 
-/// The value that the bar grows with.
 #[derive(Clone, Copy, Debug)]
 enum Bar {
-	/// How far the panel is in.
 	Panel,
-	/// How far the buttons are pressed in.
 	Press,
 }
 
@@ -156,7 +99,6 @@ impl Values {
 			.update(cx, |shown, cx| shown.animate_to(1., timing, cx));
 		cx.spawn(async move |values, cx| {
 			let slid = slid.await;
-			// Nothing is changed once the window is gone.
 			values
 				.update(cx, |values, cx| {
 					values.slides += 1;
@@ -221,7 +163,6 @@ impl Values {
 			.child(self.controls(cx))
 	}
 
-	/// The buttons that hook "Right", move the box, hide "Right", and pick the value that the bar follows.
 	fn controls(&self, cx: &mut Context<Self>) -> Div {
 		div()
 			.flex()
@@ -276,7 +217,6 @@ impl Values {
 			)
 	}
 
-	/// The stage, with the scrim and the panel that follow how far the panel is in, and the bar.
 	fn stage(&self, cx: &mut Context<Self>) -> Div {
 		let shown = &self.shown;
 		let grown = match self.bar {
@@ -392,7 +332,6 @@ impl Render for Values {
 	}
 }
 
-/// A text and two icons in colors that follow how far the panel is in.
 #[derive(Debug)]
 struct Tints {
 	shown: Entity<DrivenValue>,
@@ -431,7 +370,6 @@ fn button(label: &'static str) -> Stateful<Div> {
 	div().id(label).p(px(16.)).bg(rgb(GRAY)).child(label)
 }
 
-/// An element with the text `label` in it, drawn in no color.
 fn labelled(label: &'static str) -> Div {
 	div().text_color(transparent_black()).child(label)
 }

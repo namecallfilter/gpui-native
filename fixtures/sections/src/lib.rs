@@ -1,8 +1,6 @@
-//! A gpui-native app that shows a list in sections: [`SECTIONS`] sections of [`ROWS`] rows, each
-//! under a header that stays at the top of the list while the section is in sight, and says which
-//! header was tapped last. A button lays the list out in [`LANES`] lanes or in one, a button brings
-//! the middle row of section [`REVEALED`] to the middle of the list, and a button blocks the app's
-//! thread for three seconds.
+//! Exercises a `uniform_list` with [`SECTIONS`] sticky-header sections of [`ROWS`] rows,
+//! toggling between 1 and [`LANES`] grid lanes, programmatic centered scroll to section
+//! [`REVEALED`], header clicks, and blocking the app thread.
 
 use std::ops::Range;
 use std::thread;
@@ -74,7 +72,6 @@ impl Sections {
 	}
 }
 
-/// A button with `label` that calls `click`.
 fn button(
 	id: &'static str, label: String, click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {

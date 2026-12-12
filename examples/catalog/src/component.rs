@@ -1,10 +1,6 @@
-//! What the catalog shows: Material's component categories, each component in them, and the
-//! search that finds them.
-
 use gpui::components::MaterialShape;
 use gpui::material_symbols::{self as symbols, Symbol};
 
-/// A group of components, as Material's guidelines group them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Category {
 	Actions,
@@ -17,7 +13,6 @@ pub(crate) enum Category {
 }
 
 impl Category {
-	/// The categories, in the catalog's order.
 	pub(crate) const ALL: [Self; 7] = [
 		Self::Actions,
 		Self::Containment,
@@ -28,7 +23,6 @@ impl Category {
 		Self::Foundations,
 	];
 
-	/// The category's name.
 	pub(crate) fn name(self) -> &'static str {
 		match self {
 			Self::Actions => "Actions",
@@ -54,7 +48,6 @@ impl Category {
 	}
 }
 
-/// A component, or a foundation of the theme, that the catalog has a screen for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Component {
 	Buttons,
@@ -98,17 +91,14 @@ pub(crate) enum Component {
 	Shapes,
 }
 
-/// What the catalog shows of a component.
 struct Info {
 	name: &'static str,
 	category: Category,
 	icon: Symbol,
 	summary: &'static str,
-	/// Other words that find the component.
 	keywords: &'static str,
 }
 
-/// The shapes that the components' tiles take in turn, in the catalog's order.
 const SHAPES: [MaterialShape; 12] = [
 	MaterialShape::Cookie9Sided,
 	MaterialShape::Clover4Leaf,
@@ -125,7 +115,6 @@ const SHAPES: [MaterialShape; 12] = [
 ];
 
 impl Component {
-	/// Every component, in the catalog's order.
 	pub(crate) const ALL: [Self; 39] = [
 		Self::Buttons,
 		Self::SplitButtons,
@@ -168,12 +157,10 @@ impl Component {
 		Self::Shapes,
 	];
 
-	/// The component's name.
 	pub(crate) fn name(self) -> &'static str {
 		self.info().name
 	}
 
-	/// The category the component is in.
 	pub(crate) fn category(self) -> Category {
 		self.info().category
 	}
@@ -182,19 +169,14 @@ impl Component {
 		self.info().icon
 	}
 
-	/// A line on what the component is for.
 	pub(crate) fn summary(self) -> &'static str {
 		self.info().summary
 	}
 
-	/// The shape of the component's tile.
 	pub(crate) fn shape(self) -> MaterialShape {
 		SHAPES[self as usize % SHAPES.len()]
 	}
 
-	/// Whether the component is found by `query`: whether each of its words starts a word of the
-	/// component's name, its category's or its keywords, whatever their case and the punctuation
-	/// between them.
 	pub(crate) fn matches(self, query: &str) -> bool {
 		let info = self.info();
 		let words = [info.name, info.category.name(), info.keywords];
@@ -500,7 +482,6 @@ impl Component {
 	}
 }
 
-/// The words of `text`: its runs of letters and digits.
 fn words_of(text: &str) -> impl Iterator<Item = &str> + Clone {
 	text.split(|c: char| !c.is_alphanumeric())
 		.filter(|word| !word.is_empty())

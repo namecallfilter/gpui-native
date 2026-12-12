@@ -26,9 +26,7 @@ gpui::native::android_entry!(main);
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Feed {
-	/// The number of each post, newest first.
 	posts: Vec<usize>,
-	/// How many posts the feed has been given.
 	brought: usize,
 	list: ListState,
 }
@@ -56,14 +54,12 @@ impl Feed {
 		}
 	}
 
-	/// Brings post [`REVEALED`] into full sight, unless it is hidden.
 	fn reveal(&self) {
 		if let Some(item) = self.posts.iter().position(|&post| post == REVEALED) {
 			self.list.scroll_to_reveal_item(item);
 		}
 	}
 
-	/// The post that is the feed's item `item`. Every third post is a tall one.
 	fn post(&self, item: usize) -> AnyElement {
 		let number = self.posts[item];
 		div()

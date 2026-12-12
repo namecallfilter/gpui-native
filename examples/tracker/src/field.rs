@@ -1,13 +1,10 @@
-//! A text field in the app's style, around a text input that the caller sets up, as with a mask
-//! or autofill hints, which Material's `TextField` does not take.
-
 use gpui::components::{IconButton, Theme, TypeStyleExt};
 use gpui::native::{AccessibleElement, TextInput};
 use gpui::prelude::*;
 use gpui::{App, ReadGlobal, SharedString, Window, div, px, transparent_black};
 
-/// A label over `input` in a tonal container, with a button after them if it has
-/// one, and a line under it that says what is wrong, or helps.
+/// Tonal text field around a caller-configured [`TextInput`] (Material's `TextField` does not
+/// expose input masks or autofill hints), with optional trailing action and error/help text.
 #[derive(IntoElement)]
 pub struct Field {
 	label: SharedString,

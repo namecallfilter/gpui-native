@@ -1,7 +1,3 @@
-//! Outlined text fields, in a column: one with only a label, a search with a label and a leading
-//! icon, one whose supporting text becomes its error while it holds more than letters and digits,
-//! and a disabled field with a text of its own.
-
 use gpui::native::TextInputState;
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, ReadGlobal, Window, div, px, svg};

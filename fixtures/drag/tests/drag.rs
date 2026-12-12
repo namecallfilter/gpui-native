@@ -1,9 +1,7 @@
-//! The sheet's drag opens it upward, and a row whose drag settles off to one side is dismissed.
-
 use gpui::native::{DragEnded, TestApp, ValueId};
 use gpui_native_wire::Batch;
 
-/// The value of the first row, after those of the sheet, the note and the four sliders.
+// First row value, after the sheet, note, and four sliders.
 const ROW_1: ValueId = ValueId(6);
 
 fn ops(app: &mut TestApp) -> Vec<String> {

@@ -1,9 +1,6 @@
-//! A gpui-native app of three tabs, the inbox, the contacts and the notes, each with a stack of
-//! screens of its own that stays as it is while another tab is shown. A message in the inbox opens a
-//! reply, whose text the message shows once it is sent. Links of the scheme `gpui-navigation` open a
-//! message, a reply or a contact in its tab, with the screens under it that back goes down through.
-//! The app keeps the selected tab and the stack of each tab for the process that Android starts
-//! again after it killed this one, and puts them back there.
+//! Exercises `TabNavigator` with independent per-tab stacks, `push_for_result` replies,
+//! `gpui-navigation://` deep links with synthesized parent back-stacks, and saving/restoring
+//! navigation state across Android process death.
 
 use anyhow::ensure;
 use gpui::native::{
@@ -27,9 +24,7 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// How many messages the inbox lists, more than fit on the screen.
 const MESSAGES: u32 = 40;
-/// How many contacts the contacts tab lists.
 const CONTACTS: u32 = 5;
 
 const FIELD: u32 = 0xdd_e4ee;
@@ -47,7 +42,6 @@ pub enum Page {
 }
 
 impl Page {
-	/// What the screen shows at its top.
 	fn title(self) -> String {
 		match self {
 			Self::Inbox => "Messages".to_owned(),
@@ -71,7 +65,6 @@ impl Route for Page {
 	}
 }
 
-/// The tabs, each with its name and the route at the bottom of its stack.
 const TABS: [(&str, Page); 3] = [
 	("Inbox", Page::Inbox),
 	("Contacts", Page::Contacts),
@@ -100,8 +93,6 @@ pub fn links() -> Links<Page> {
 		})
 }
 
-/// What the app keeps for the process that Android starts again: the selected tab, and the routes
-/// of each tab's stack from the first up.
 #[derive(Debug, Serialize, Deserialize)]
 struct Saved {
 	tab: usize,
@@ -119,7 +110,6 @@ impl Saved {
 		}
 	}
 
-	/// Puts `tabs` as they were kept.
 	fn restore(self, tabs: &mut TabNavigator<Page>, cx: &mut Context<TabNavigator<Page>>) {
 		for (tab, stack) in tabs.tabs().iter().zip(self.stacks) {
 			tab.update(cx, |navigator, cx| navigator.set_stack(stack, cx));
@@ -177,8 +167,6 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Navigation>> {
 	})
 }
 
-/// Keeps the selected tab and the tabs' stacks, as they change, for the process that Android
-/// starts again.
 fn save(tabs: &Entity<TabNavigator<Page>>, cx: &mut App) {
 	let saved = Saved::of(tabs.read(cx), cx);
 	let state = serde_json::to_string(&saved).expect("routes are written as JSON");
@@ -188,7 +176,6 @@ fn save(tabs: &Entity<TabNavigator<Page>>, cx: &mut App) {
 	cx.foreground_executor().spawn(save).detach_and_log_err(cx);
 }
 
-/// Puts the tabs back as the app kept them before Android killed its process.
 fn restore(tabs: WeakEntity<TabNavigator<Page>>, cx: &mut App) -> Task<Result<()>> {
 	let restored = cx.call_host(&RestoredState);
 	cx.spawn(async move |cx| {
@@ -206,7 +193,6 @@ fn restore(tabs: WeakEntity<TabNavigator<Page>>, cx: &mut App) -> Task<Result<()
 	})
 }
 
-/// Opens the route of each link that opens the app in its tab.
 fn follow_links(tabs: WeakEntity<TabNavigator<Page>>, cx: &mut App) -> Task<Result<()>> {
 	let links = links();
 	let mut intents = cx.open_host_stream(&Intents);
@@ -220,7 +206,6 @@ fn follow_links(tabs: WeakEntity<TabNavigator<Page>>, cx: &mut App) -> Task<Resu
 	})
 }
 
-/// The view of `page`, which pushes onto the stack of `cx`'s navigator.
 fn screen(page: Page, cx: &mut Context<Navigator<Page>>) -> AnyView {
 	let navigator = cx.weak_entity();
 	match page {
@@ -261,7 +246,6 @@ fn screen(page: Page, cx: &mut Context<Navigator<Page>>) -> AnyView {
 	}
 }
 
-/// A screen of `page`, with its title at its top.
 fn titled(page: Page) -> gpui::Div {
 	div()
 		.flex()
@@ -273,7 +257,6 @@ fn titled(page: Page) -> gpui::Div {
 		.child(page.title())
 }
 
-/// A screen that lists the screens that it opens, more than fit on the screen in the inbox.
 struct List {
 	page: Page,
 	rows: Vec<Page>,
@@ -289,7 +272,6 @@ impl Render for List {
 				.p_4()
 				.child(format!("Open {}", row.title().to_lowercase()))
 				.on_click(move |_, _, cx| {
-					// Nothing opens once the navigator is gone.
 					let _ = navigator.update(cx, |navigator, cx| navigator.push(row, cx));
 				})
 		});
@@ -297,7 +279,6 @@ impl Render for List {
 	}
 }
 
-/// A message, which shows the reply that was sent to it last.
 struct Message {
 	id: u32,
 	navigator: WeakEntity<Navigator<Page>>,
@@ -305,7 +286,6 @@ struct Message {
 }
 
 impl Message {
-	/// Opens a reply, and shows its text once it is sent.
 	fn reply(&mut self, cx: &mut Context<Self>) {
 		let reply = Page::Reply(self.id);
 		let Ok(sent) = self.navigator.update(cx, |navigator, cx| {
@@ -315,7 +295,6 @@ impl Message {
 		};
 		cx.spawn(async move |message, cx| {
 			if let Some(text) = sent.await {
-				// A message that has left the stack shows no reply.
 				let _ = message.update(cx, |message, cx| {
 					message.reply = Some(text);
 					cx.notify();
@@ -339,7 +318,6 @@ impl Render for Message {
 	}
 }
 
-/// A reply to a message, which returns its text to the message once it is sent.
 struct Reply {
 	id: u32,
 	navigator: WeakEntity<Navigator<Page>>,
@@ -353,7 +331,6 @@ impl Render for Reply {
 			.child(
 				Button::filled("send", "Send").on_click(cx.listener(|reply, _, _, cx| {
 					let text = reply.text.read(cx).text().to_string();
-					// Nothing is sent once the navigator is gone.
 					let _ = reply.navigator.update(cx, |navigator, cx| {
 						navigator.pop_with_result(text, cx);
 					});
@@ -362,7 +339,6 @@ impl Render for Reply {
 	}
 }
 
-/// A screen that shows its title alone.
 struct Titled(Page);
 
 impl Render for Titled {
@@ -371,7 +347,6 @@ impl Render for Titled {
 	}
 }
 
-/// A note, which keeps its text while another tab is shown.
 struct Notes {
 	note: Entity<TextInputState>,
 }

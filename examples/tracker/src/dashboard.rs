@@ -1,7 +1,3 @@
-//! The dashboard: chips that pick the period, rings of the day's goals, a card for each metric
-//! that picks the one the charts show, its trend, which the user scrubs, its categories, and its
-//! latest entries.
-
 use std::time::Duration;
 
 use gpui::components::{FilterChip, Theme, TypeStyleExt};
@@ -22,29 +18,18 @@ use crate::day::Day;
 use crate::journal::{Entry, Journal, MINUTES_IN_DAY, MINUTES_PER_POINT, Period, clock};
 use crate::metric::{Metric, whole};
 
-/// How long the rings take to sweep in.
 const SWEEP: Duration = Duration::from_millis(1100);
-
-/// Material's emphasized decelerate easing, which the rings sweep in along.
 const EMPHASIZED_DECELERATE: CubicBezier = CubicBezier::new(0.05, 0.7, 0.1, 1.);
-
-/// How many of the latest entries the dashboard lists.
 const RECENT: usize = 4;
-
-/// How see-through each category's color is, from the first: shades of the metric's color.
 const CATEGORY_SHADES: [f32; 4] = [1., 0.7, 0.45, 0.25];
 
 pub struct Dashboard {
 	journal: Entity<Journal>,
 	period: Period,
 	metric: Metric,
-	/// The point of the trend that the user scrubbed to.
 	selected: usize,
-	/// Where along the trend the user's finger is, which the host moves.
 	scrub: Entity<DrivenValue>,
-	/// How far the rings have swept in, which the host animates.
 	reveal: Entity<DrivenValue>,
-	/// Where `reveal` ends the rings' latest sweep.
 	sweep: f32,
 	scroll: ScrollHandle,
 	_scrubbing: Subscription,
@@ -117,7 +102,6 @@ impl Dashboard {
 			.update(cx, |scrub, cx| scrub.set(small(last), cx));
 	}
 
-	/// Selects the point at `index`, with a tick under the finger.
 	fn scrub_to(&mut self, index: usize, cx: &mut Context<Self>) {
 		if index != self.selected {
 			self.selected = index;
@@ -126,7 +110,6 @@ impl Dashboard {
 		}
 	}
 
-	/// Moves the selected point as an accessibility service asks.
 	fn step(&mut self, action: RangeAction, cx: &mut Context<Self>) {
 		let last = self.period.points() - 1;
 		let index = match action {
@@ -140,7 +123,6 @@ impl Dashboard {
 			.update(cx, |scrub, cx| scrub.set(small(index), cx));
 	}
 
-	/// Has the rings sweep in from nothing, as the host animates them.
 	fn sweep_rings(&mut self, cx: &mut Context<Self>) {
 		// Each sweep draws the rings from nothing at the last sweep's end to full at its own, so
 		// that one animation, with no jump back first, moves them.
@@ -610,7 +592,6 @@ impl Render for Dashboard {
 	}
 }
 
-/// A row of the latest entries.
 fn recent_row(
 	entry: &Entry, today: Day, calendar: &HostCalendar, window: &Window, cx: &App,
 ) -> impl IntoElement {
@@ -659,7 +640,6 @@ fn recent_row(
 		)
 }
 
-/// The index of the point nearest to `number` of a trend of `count` points.
 fn nearest(number: f32, count: usize) -> usize {
 	(0..count)
 		.min_by(|&a, &b| {
@@ -670,7 +650,6 @@ fn nearest(number: f32, count: usize) -> usize {
 		.expect("a trend has points")
 }
 
-/// The days that `period` covers, as "Last 7 days".
 fn span_of(period: Period) -> &'static str {
 	match period {
 		Period::Day => "Today",
@@ -679,7 +658,6 @@ fn span_of(period: Period) -> &'static str {
 	}
 }
 
-/// What the rings show over `period`.
 fn average_of(period: Period) -> &'static str {
 	match period {
 		Period::Day => "So far today",
@@ -688,7 +666,6 @@ fn average_of(period: Period) -> &'static str {
 	}
 }
 
-/// The labels under the x axis of a trend over `period`, which ends `today`.
 fn axis_labels(period: Period, today: Day, calendar: &HostCalendar) -> Vec<(usize, SharedString)> {
 	match period {
 		Period::Day => ["12 AM", "6 AM", "12 PM", "6 PM", "12 AM"]
@@ -709,7 +686,6 @@ fn axis_labels(period: Period, today: Day, calendar: &HostCalendar) -> Vec<(usiz
 	}
 }
 
-/// What the point at `index` of a trend over `period` is, as "Yesterday" or "By 9:00 AM".
 fn point_name(period: Period, today: Day, index: usize, calendar: &HostCalendar) -> String {
 	match period {
 		Period::Day => {
@@ -737,7 +713,6 @@ fn point_name(period: Period, today: Day, index: usize, calendar: &HostCalendar)
 	}
 }
 
-/// The day of the point at `index` of a trend over `period`, which ends `today`.
 fn day_of(period: Period, today: Day, index: usize) -> Day {
 	let from_end = period.points() - 1 - index;
 	today.minus(i64::try_from(from_end).expect("a period is a few days long"))

@@ -1,5 +1,3 @@
-//! Mentions of people in a message: an `@` and then a first name.
-
 use std::ops::Range;
 
 /// The ranges of `text` that mention one of `names`: an `@` that follows no letter or digit, and

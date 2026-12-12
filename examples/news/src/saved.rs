@@ -1,6 +1,3 @@
-//! The Saved screen: the stories saved for later, the last saved first, or a word on how to save
-//! one while there are none.
-
 use gpui::components::{Button, Theme, TypeStyleExt};
 use gpui::material_symbols::BOOKMARK;
 use gpui::prelude::*;

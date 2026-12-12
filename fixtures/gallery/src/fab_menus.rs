@@ -1,7 +1,3 @@
-//! A toggleable FAB that expands and collapses a FAB menu of three items at the end of the set,
-//! which back and a click on an item collapse too, under a line that says which item was clicked
-//! last.
-
 use gpui::native::{BackEvent, BackHandlingElement};
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, Window, div, px, svg};
@@ -26,7 +22,6 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 
 struct FabMenus {
 	expanded: bool,
-	/// The text of the item clicked last.
 	clicked: &'static str,
 }
 

@@ -1,9 +1,6 @@
-//! The example's buttons change the count the host is shown, and it is shown what clicked them.
-
 use gpui::native::TestApp;
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-/// The texts set by the batches submitted since the last call.
 fn texts(app: &mut TestApp) -> Vec<String> {
 	let mut texts = Vec::new();
 	for bytes in app.take_batches() {

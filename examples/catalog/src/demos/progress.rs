@@ -1,6 +1,3 @@
-//! Linear and circular progress indicators, flat and wavy, determinate and indeterminate, with a
-//! download that fills the determinate ones.
-
 use std::time::Duration;
 
 use gpui::components::{
@@ -12,7 +9,6 @@ use gpui::{AnyView, App, Task, Window, div, material_symbols as symbols, px};
 
 use crate::ui::Ui;
 
-/// How often the download moves on, and how far each time.
 const TICK: Duration = Duration::from_millis(50);
 const STEP: f32 = 0.01;
 
@@ -26,7 +22,6 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 
 struct Progress {
 	progress: f32,
-	/// The download that is filling the indicators, while it runs.
 	download: Option<Task<()>>,
 }
 

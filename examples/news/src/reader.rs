@@ -1,6 +1,3 @@
-//! A story, read: its picture as a hero that the top bar takes over as the story scrolls, and its
-//! headline, byline and body set for reading.
-
 use gpui::components::{Divider, IconButton, SizeClass, Theme, TypeStyleExt, WindowSizeClass};
 use gpui::material_symbols::{ARROW_BACK, FULLSCREEN, SHARE};
 use gpui::native::{
@@ -17,23 +14,12 @@ use crate::article::{Article, Block, articles};
 use crate::cards::{self, SERIF};
 use crate::library::Library;
 
-/// How tall the hero picture is, in dp, and how tall in a window of compact height.
 const HERO: f32 = 300.;
 const SHORT_HERO: f32 = 180.;
-
-/// How tall the top bar is under the status bar, in dp.
 const BAR: f32 = 64.;
-
-/// How far the story scrolls while the bar fades in, in dp, before it covers the hero's end.
 const BAR_FADE: f32 = 72.;
-
-/// How many times slower than the story the hero moves as the story scrolls.
 const PARALLAX: f32 = 0.4;
-
-/// The widest a column of the story's text gets, in dp, for lines that are easy to follow.
 const MEASURE: f32 = 680.;
-
-/// How many other stories of its topic the end of a story suggests.
 const MORE: usize = 2;
 
 /// What a reader asks of the app.
@@ -49,7 +35,6 @@ pub struct Reader {
 	article: &'static Article,
 	library: Entity<Library>,
 	scroll: ScrollHandle,
-	/// How far the story is scrolled from its top, which the hero and the bar follow.
 	scrolled: Entity<DrivenValue>,
 	_library: Subscription,
 }
@@ -83,8 +68,6 @@ impl Reader {
 			.detach_and_log_err(cx);
 	}
 
-	/// The bar over the hero: a way back where the story fills the window, the headline once the
-	/// hero has scrolled under it, and the actions.
 	fn top_bar(&self, hero: f32, full_screen: bool, window: &Window, cx: &Context<Self>) -> Div {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
@@ -287,7 +270,6 @@ impl Reader {
 		}
 	}
 
-	/// Other stories of the topic, which the end of the story suggests.
 	fn more(&self, window: &Window, cx: &Context<Self>) -> Vec<AnyElement> {
 		let article = self.article;
 		articles()

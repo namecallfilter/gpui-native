@@ -1,6 +1,3 @@
-//! Date pickers, in a column: one that shows a calendar, and one that starts with the field that
-//! a date is typed in. A line under each says which date it has selected.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, Window, div, px, svg};
 use gpui_native_components::{DatePicker, DatePickerIcons, DatePickerState, DisplayMode};
@@ -29,7 +26,6 @@ struct DatePickers {
 	field: Entity<DatePickerState>,
 }
 
-/// The icons of a date picker's buttons.
 fn icons() -> DatePickerIcons {
 	DatePickerIcons {
 		previous_month: svg().path("icons/arrow_left.svg"),

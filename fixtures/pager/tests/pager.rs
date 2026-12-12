@@ -1,6 +1,3 @@
-//! The example tells the host that its list is a horizontal pager, is given the first two pages to
-//! start with, and says which page the host last told was in sight.
-
 use fixture_pager::PAGES;
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -9,8 +6,6 @@ use gpui_native_wire::{Batch, Op, Prop, PropChange};
 // each in an element.
 const LIST: NodeId = NodeId(10);
 
-/// What the batches submitted since the last call did: the texts they set, the list's props
-/// that make it a horizontal pager, and the rows they gave the host.
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
 	for bytes in app.take_batches() {

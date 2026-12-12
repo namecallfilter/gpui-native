@@ -1,6 +1,3 @@
-//! The queue: the episode that is on, which a tap opens in the now playing sheet, and the episodes
-//! that play after it, each of which a tap plays and a button takes out.
-
 use gpui::components::{IconButton, Theme, TypeStyleExt};
 use gpui::material_symbols::{CLOSE, PAUSE, PLAY_ARROW};
 use gpui::native::RippleElement;
@@ -13,7 +10,6 @@ use crate::icons;
 use crate::root::{Root, heading};
 use crate::session::{self, Session};
 
-/// What the queue shows under its bar.
 pub(crate) fn content(
 	entity: &Entity<Session>, session: &Session, window: &Window, cx: &Context<Root>,
 ) -> Div {
@@ -71,8 +67,6 @@ pub(crate) fn content(
 		.child(up_next)
 }
 
-/// The card of the episode that is on, which a tap opens in the now playing sheet, with a button
-/// that plays or pauses it.
 fn now_playing(
 	episode: EpisodeId, entity: &Entity<Session>, session: &Session, window: &Window,
 	cx: &Context<Root>,

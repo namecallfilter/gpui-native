@@ -1,19 +1,6 @@
-//! A screen as large as what is in it, inside a 12 dp margin, that casts a blue shadow 6 dp past
-//! its edges. On it are boxes that their styles decorate: a box with a rounded border, a border
-//! over what reaches under it, beside boxes whose rounded borders have a gap along the right, the
-//! bottom and the left edge, the right one's sliding down its edge at a click, and the bottom one,
-//! taller than it is wide, running past its edge's end, a round box and a box with one corner
-//! rounder than half its height, which cut what is in them, beside a button that raises and lowers
-//! a box below. Then, in a gray area, boxes with a shadow under them, a shadow grown past its box,
-//! a blurred shadow, a shadow drawn past the area, a box with nothing but a shadow, a box and its
-//! shadow faded to half, which a click fades and shows in turn, and the box that the button raises,
-//! with a shadow, and lowers, without one.
-//! Below them are a box with a shadow past the end of what scrolls it, a box with a border that
-//! scrolls a green band and a box under it, and a list whose rows cast their shadows into the
-//! margins under them and turn blue while a keyboard focuses the list.
-//!
-//! Each box shows its label, by which the example's tests find it, but for those with a gap, whose
-//! labels, in a color that cannot be seen, would reach over their borders.
+//! Exercises borders (rounded, gapped, overlapping children), corner clipping, box shadows
+//! (offset, spread, blur, overflow, opacity, dynamic toggle, inside scroll containers and
+//! `uniform_list`), and `group_focus` styling.
 
 use std::ops::Range;
 
@@ -32,13 +19,10 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// The color of the areas behind the boxes, of the box with a border and of the button.
 const GRAY: u32 = 0xdd_dddd;
 const BLUE: u32 = 0x3b_6ea5;
 const RED: u32 = 0xc0_3030;
 const GREEN: u32 = 0x30_a050;
-
-/// The labels of the list's rows.
 const ROWS: [&str; 2] = ["Top row", "Next row"];
 
 /// The app's one screen.
@@ -144,7 +128,6 @@ impl Render for Boxes {
 }
 
 impl Boxes {
-	/// The gray area, with the boxes in it that cast shadows.
 	fn shadows(&self, cx: &mut Context<Self>) -> Div {
 		let fade = cx.listener(|boxes: &mut Self, _: &ClickEvent, _, cx| {
 			boxes.faded = !boxes.faded;
@@ -193,14 +176,10 @@ impl Boxes {
 	}
 }
 
-/// A box with the text `label` in it.
 fn labelled(label: &'static str) -> Div {
 	div().child(label)
 }
 
-/// A row of a box with a border that a child is drawn over, and boxes with a gap in their border
-/// along each edge but the top. The right one's gap is 8 dp further down its edge while it is
-/// `slid`, which a click on it toggles with `slide`.
 fn over_and_gapped(
 	slid: bool, slide: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Div {
@@ -232,9 +211,6 @@ fn over_and_gapped(
 		.child(gapped("Left gap", Edge::Left, 0., 20.))
 }
 
-/// A box 40 dp square with the text `label` in it, in no color, and a blue border 4 dp wide with
-/// corners of 8 dp, which has a gap `length` dp long along `edge`, `start` dp from its left or top
-/// end.
 fn gapped(label: &'static str, edge: Edge, start: f32, length: f32) -> Div {
 	labelled(label)
 		.size(px(40.))
@@ -242,10 +218,10 @@ fn gapped(label: &'static str, edge: Edge, start: f32, length: f32) -> Div {
 		.border_color(rgb(BLUE))
 		.rounded(px(8.))
 		.border_gap(edge, px(start), px(length))
+		// Transparent label lets UI tests locate the box without overlapping its border.
 		.text_color(transparent_black())
 }
 
-/// An 80 dp square with the text `label` in it, filled by a green box that reaches its edges.
 fn filled(label: &'static str) -> Div {
 	labelled(label)
 		.relative()
@@ -253,8 +229,6 @@ fn filled(label: &'static str) -> Div {
 		.child(div().absolute().inset_0().bg(rgb(GREEN)))
 }
 
-/// A white box 40 dp square with the text `label` in it, `left` and `top` dp from the top left of
-/// its parent, that casts `shadow`.
 fn shadowed(label: &'static str, left: f32, top: f32, shadow: BoxShadow) -> Div {
 	labelled(label)
 		.absolute()
@@ -265,7 +239,6 @@ fn shadowed(label: &'static str, left: f32, top: f32, shadow: BoxShadow) -> Div 
 		.shadow(vec![shadow])
 }
 
-/// A black shadow `x` and `y` dp from its box, blurred by `blur` and grown by `spread` dp.
 fn shadow(x: f32, y: f32, blur: f32, spread: f32) -> BoxShadow {
 	BoxShadow {
 		color: black(),

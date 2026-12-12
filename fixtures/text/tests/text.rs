@@ -1,6 +1,3 @@
-//! The example builds against the crate the way an app does, and its styles and images reach the
-//! host.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, InlineImage, Op, Prop, PropChange, Rgba, TextAlign, TextRun};
 
@@ -8,14 +5,12 @@ use gpui_native_wire::{Batch, InlineImage, Op, Prop, PropChange, Rgba, TextAlign
 // text's: the button's, and then those of the other texts in the order they are on the screen.
 const RESTYLE_BUTTON: NodeId = NodeId(1);
 
-/// The one batch submitted since the last call.
 fn batch(app: &mut TestApp) -> Vec<u8> {
 	let mut batches = app.take_batches();
 	assert_eq!(batches.len(), 1, "expected one batch");
 	batches.remove(0)
 }
 
-/// The batch that opens the app.
 fn opened() -> Vec<u8> {
 	let mut app = TestApp::new();
 	app.update(fixture_text::open)
@@ -23,7 +18,6 @@ fn opened() -> Vec<u8> {
 	batch(&mut app)
 }
 
-/// The props that each text in `bytes` is given besides its words, in the order of the texts.
 fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let mut texts = Vec::new();
@@ -44,7 +38,6 @@ fn texts(bytes: &[u8]) -> Vec<Vec<Prop<'_>>> {
 	texts
 }
 
-/// The runs that `text` is sent, which are none if it is sent no `TextRuns`.
 fn runs<'text>(text: &[Prop<'text>]) -> Vec<TextRun<'text>> {
 	text.iter()
 		.find_map(|prop| match prop {

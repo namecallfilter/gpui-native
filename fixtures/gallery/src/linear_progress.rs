@@ -1,6 +1,3 @@
-//! Linear progress indicators at none, a quarter, half, three quarters and all of the way, and an
-//! indeterminate one.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, px};
 use gpui_native_components::LinearProgressIndicator;

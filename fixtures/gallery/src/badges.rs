@@ -1,7 +1,3 @@
-//! Icons with a badge with no content, and with badges with "8" and "999+", each before a text that
-//! names it, "Inbox", "Mail" and "Chats", and an icon button labelled "Alerts" with a badge with
-//! "3". A line under them counts the button's clicks.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, ReadGlobal, Window, div, px, svg};
 use gpui_native_components::{Badge, BadgedBox, IconButton, Theme};
@@ -18,7 +14,6 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct Badges {
-	/// How many times the icon button was clicked.
 	clicks: u32,
 }
 

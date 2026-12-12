@@ -1,8 +1,7 @@
-//! A gpui-native app that uses what Android offers through intents: it asks for the permission to read
-//! the user's contacts, lets the user pick photos and a file in the system's pickers, reads the file
-//! and keeps its access to it across restarts, shares the photos that were picked, or a text if none
-//! were, and shows the last link that opened it. The example's manifest names the permission and has
-//! links of the scheme `gpui-intents` open the app.
+//! Android intents and host-bridge fixture exercising runtime permissions, media and file pickers,
+//! persisted content access, sharing, and deep-link intent streams.
+//!
+//! The fixture's manifest declares `READ_CONTACTS` and registers the `gpui-intents` URI scheme.
 
 use std::collections::BTreeMap;
 use std::io::{self, Read as _};
@@ -34,7 +33,6 @@ pub struct Screen {
 	contacts: SharedString,
 	photos: Vec<String>,
 	photos_line: SharedString,
-	/// The file that was picked last, or else the first that the app kept.
 	file: Option<String>,
 	file_line: SharedString,
 	read: SharedString,
@@ -121,7 +119,6 @@ impl Screen {
 		});
 	}
 
-	/// Reads the file, and shows what Android says of it and its first line.
 	fn read_file(&self, cx: &mut Context<Self>) {
 		let Some(uri) = &self.file else {
 			return;
@@ -157,7 +154,6 @@ impl Screen {
 		}
 	}
 
-	/// Shows the files that the app keeps once `call` returns, or why it failed.
 	fn show_kept_after(call: HostCall<()>, cx: &mut Context<Self>) {
 		cx.spawn(async move |screen, cx| {
 			let kept = match call.await {
@@ -198,7 +194,6 @@ impl Screen {
 	}
 }
 
-/// What the read line says of a file that Android said `info` of and that had `bytes`.
 fn describe(info: Result<ContentInfo, HostError>, bytes: io::Result<Vec<u8>>) -> SharedString {
 	let (info, bytes) = match (info, bytes) {
 		(Ok(info), Ok(bytes)) => (info, bytes),
@@ -215,7 +210,6 @@ fn describe(info: Result<ContentInfo, HostError>, bytes: io::Result<Vec<u8>>) ->
 	format!("Read: {name}, {mime_type}, {size}: {first_line}").into()
 }
 
-/// Gives the screen what `call` returns with `show`.
 fn show<T: 'static>(
 	cx: &mut Context<Screen>, call: HostCall<T>,
 	show: impl FnOnce(&mut Screen, Result<T, HostError>) + 'static,
@@ -232,7 +226,6 @@ fn show<T: 'static>(
 	.detach_and_log_err(cx);
 }
 
-/// Shows each link that opens the app, from the one that started it.
 fn follow_links(cx: &mut Context<Screen>) {
 	let mut intents = cx.open_host_stream(&Intents);
 	let followed: Task<Result<()>> = cx.spawn(async move |screen, cx| {
@@ -292,7 +285,6 @@ impl Render for Screen {
 	}
 }
 
-/// A button labelled `label` that has the screen do `click`.
 fn button(
 	cx: &mut Context<Screen>, label: &'static str, click: fn(&Screen, &mut Context<Screen>),
 ) -> impl IntoElement + use<> {

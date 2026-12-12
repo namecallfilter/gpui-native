@@ -1,7 +1,3 @@
-//! A multi-browse carousel of ten items, each "Browse N", with 8 dp between them, and a centered
-//! hero carousel of ten items, each "Hero N". A tap on an item opens it, and a line under them says
-//! which item was opened last.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, ElementId, ReadGlobal, Rgba, SharedString, Window, div, px};
 use gpui_native_components::{Carousel, Theme};
@@ -20,7 +16,6 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct Carousels {
-	/// The label of the item that was opened last.
 	opened: Option<SharedString>,
 }
 
@@ -63,7 +58,6 @@ impl Render for Carousels {
 	}
 }
 
-/// An item labelled `label` in its middle, which a tap opens.
 fn item(
 	label: SharedString, background: Rgba, text: Rgba, cx: &mut Context<Carousels>,
 ) -> impl IntoElement + use<> {

@@ -1,5 +1,3 @@
-//! A conversation: its people, its messages, and the rows of its thread.
-
 use std::fmt;
 use std::time::{Duration, Instant};
 
@@ -9,9 +7,7 @@ use gpui::{EventEmitter, ListAlignment, ListState, SharedString, SharedUri, Task
 use crate::people::Person;
 use crate::sent::Sent;
 
-/// How long after the user sends a message the other side starts typing.
 const READ: Duration = Duration::from_millis(900);
-/// How long the other side types a reply.
 const TYPING: Duration = Duration::from_millis(1800);
 
 /// Names a conversation in links and in notifications.
@@ -72,14 +68,11 @@ pub type Reply = (usize, &'static str);
 pub struct Conversation {
 	id: ConversationId,
 	title: SharedString,
-	/// The people the user talks to here: one, or the members of a group.
 	members: Vec<Person>,
 	messages: Vec<Message>,
 	rows: Vec<Row>,
-	/// The state of the thread's list, which has an item for each row.
 	list: ListState,
 	unread: usize,
-	/// The member who is typing a reply.
 	typing: Option<usize>,
 	replies: &'static [Reply],
 	next_reply: usize,
@@ -249,8 +242,6 @@ impl Conversation {
 		cx.notify();
 	}
 
-	/// Has the next member in the replies type and then send theirs. A reply that is coming
-	/// makes way for this one.
 	fn reply_later(&mut self, cx: &mut Context<Self>) {
 		if self.replies.is_empty() {
 			return;
@@ -268,7 +259,6 @@ impl Conversation {
 				return;
 			}
 			timer.timer(TYPING).await;
-			// A conversation that is gone gets no reply.
 			let _ = conversation.update(cx, |conversation, cx| {
 				conversation.typing = None;
 				conversation.receive(member, Body::Text(text.into()), cx);
@@ -277,8 +267,6 @@ impl Conversation {
 	}
 }
 
-/// Adds the row of `message`, the message at `index` after `earlier`, to `rows`, after the header
-/// of its day if it is the first of its day.
 fn push_row(rows: &mut Vec<Row>, earlier: &[Message], index: usize, message: &Message) {
 	let day = message.sent.day();
 	if earlier.last().is_none_or(|last| last.sent.day() != day) {

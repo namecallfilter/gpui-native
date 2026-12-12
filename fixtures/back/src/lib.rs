@@ -1,32 +1,6 @@
-//! Pages that a button opens one above the other and back closes, the last opened first. A guard,
-//! which a button turns on, takes back once it is on, though it is around the pages, and asks
-//! before it leaves the app: the first back says so, and the next finishes the Activity. A page that
-//! a button opens hidden takes no back, and nor do the rows of the list in it. A button opens a list
-//! whose rows each take back, those that the list holds out of sight as well as those in sight. With
-//! no page open and the guard off, back leaves the app as Android has it.
-//!
-//! A button opens a sheet, above every page, that the back gesture slides off the side it comes
-//! from as the finger moves. Back closes the sheet once the gesture has slid it all the way off,
-//! and a gesture that is cancelled slides it back. Another button slides the sheet off to the right
-//! as a gesture does and closes it, with no back.
-//!
-//! A button opens a veiled page, which the back gesture slides as it does the sheet, and which
-//! hides once it is slid all the way off to the right. The page is in a box that a value the host
-//! moves, the veil, hides at 1: a button has the host move the veil to 1, and another back to 0.
-//! The app reads neither value, so it renders nothing as the host moves them. Opening the page puts
-//! the veil at 0. The page takes no back while the veil hides it, and a back gesture that slides it
-//! goes nowhere once the veil hides it, but one that slides it off and so hides it goes to it.
-//!
-//! A button opens a card, above the sheet, that slides in as a navigator's screen does, and that
-//! the back gesture slides off as it does the sheet. Back closes the card at once if a gesture has
-//! slid it all the way off, and otherwise slides it off first, as after the back button or a
-//! gesture that starts while the card slides in. Nothing the app shows reads how far the card is
-//! slid off, so the app is not told as it moves, but is told where a gesture settles it.
-//!
-//! The lines at the top say how many pages are open, what took the last back and how, what the
-//! guard, the hidden page, the row list and the sheet are, how far the sheet is slid off, which
-//! the app is told as it moves, and what the veiled page and the card are. Each button shows its
-//! label, by which the example's tests find it.
+//! Exercises Android back handling and predictive back gestures across stacked pages, a
+//! confirmation guard, hidden views, `uniform_list` rows, and `DrivenValue`-bound sheets, veiled
+//! pages, and sliding cards.
 
 use std::ops::Range;
 use std::time::Duration;
@@ -51,24 +25,16 @@ gpui::native::android_entry!(main);
 
 const GREEN: u32 = 0x30_a050;
 const PAGE: u32 = 0xdd_e4ee;
-
-/// How long the sheet takes to slide off once a back gesture completes, or the button slides it.
 const SLIDE: Duration = Duration::from_millis(400);
-
-/// How long the card takes to slide in.
 const PUSH: Duration = Duration::from_secs(2);
 
-/// How tall a row of a list is. A list shows a blank of 48 dp for each row that the app has yet to
-/// give it, and asks for rows by how many of those are in sight. With rows no shorter, no more are
-/// in sight once the rows come, so the list holds all it wants from the first rows it is given.
+// At least the 48 dp uniform_list placeholder height so the initial batch fills the viewport.
 const ROW_HEIGHT: f32 = 64.;
 
-/// Where the guard is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Guard {
 	Off,
 	On,
-	/// It took back and said that the next leaves the app.
 	Asked,
 }
 
@@ -80,27 +46,20 @@ pub struct Pages {
 	hidden_page: bool,
 	row_list: bool,
 	sheet: bool,
-	/// How far the sheet is slid off, from -1 off to the left to 1 off to the right.
 	slid: Entity<DrivenValue>,
-	/// What took the last back and how.
 	last_back: SharedString,
 	veiled: VeiledPage,
-	/// How far the card is slid off, as `slid` is the sheet, while the card is open.
 	card: Option<Entity<DrivenValue>>,
 }
 
-/// The veiled page, and the values that move it.
 #[derive(Debug)]
 struct VeiledPage {
 	open: bool,
-	/// How far the page is slid, as `Pages::slid` is for the sheet.
 	slid: Entity<DrivenValue>,
-	/// Hides the box the page is in at 1.
 	veil: Entity<DrivenValue>,
 }
 
 impl Pages {
-	/// The sheet, which the back gesture slides off, and back closes.
 	fn sheet(&self, cx: &mut Context<Self>) -> Stateful<Div> {
 		let close = cx.listener(|pages: &mut Self, event: &BackEvent, _, cx| {
 			pages.close_sheet(cx);
@@ -119,8 +78,6 @@ impl Pages {
 			)
 	}
 
-	/// The veiled page, which the back gesture slides and hides once it has slid it all the way off
-	/// to the right, and back closes, in the box that the veil hides.
 	fn veiled_page(&self, cx: &mut Context<Self>) -> Div {
 		let close = cx.listener(|pages: &mut Self, event: &BackEvent, _, cx| {
 			pages.veiled.open = false;
@@ -144,7 +101,6 @@ impl Pages {
 		div().child(page).bind(veil, Bound::hidden_at(1.))
 	}
 
-	/// Has the host move the veil to `number` on its own frames.
 	fn move_veil(&mut self, number: f32, cx: &mut Context<Self>) {
 		self.veiled
 			.veil
@@ -152,7 +108,6 @@ impl Pages {
 			.detach();
 	}
 
-	/// The row of buttons, each of which shows its label.
 	fn buttons(cx: &mut Context<Self>) -> Div {
 		let open_page = cx.listener(|pages: &mut Self, _: &ClickEvent, _, cx| {
 			pages.open += 1;
@@ -209,8 +164,6 @@ impl Pages {
 			.child(button("card-button", "Card").on_click(toggle_card))
 	}
 
-	/// Slides the sheet off to the right, as a back gesture from the left does, and closes it
-	/// once it is off.
 	fn slide_sheet(&mut self, cx: &mut Context<Self>) {
 		let slid = self
 			.slid
@@ -230,8 +183,6 @@ impl Pages {
 		cx.notify();
 	}
 
-	/// The card, slid off as `slid` says, which back closes once a gesture has slid it off, and
-	/// otherwise slides off first.
 	fn card(slid: &Entity<DrivenValue>, cx: &mut Context<Self>) -> Stateful<Div> {
 		let close = cx.listener(|pages: &mut Self, event: &BackEvent, _, cx| {
 			if !event.settled {
@@ -255,7 +206,6 @@ impl Pages {
 			)
 	}
 
-	/// Opens the card if it is closed, sliding it in from the right, and closes it if not.
 	fn toggle_card(&mut self, cx: &mut Context<Self>) {
 		if self.card.take().is_none() {
 			let slid = cx.new(|cx| DrivenValue::back(slide(), cx));
@@ -268,7 +218,6 @@ impl Pages {
 		cx.notify();
 	}
 
-	/// Slides the card off to the right and closes it once it is off.
 	fn slide_card_off(&mut self, cx: &mut Context<Self>) {
 		let Some(slid) = &self.card else {
 			return;
@@ -364,8 +313,6 @@ impl Render for Pages {
 	}
 }
 
-/// The rows of a list, each of which shows `label` and its index and says that it took back and
-/// how.
 fn back_rows(
 	label: &'static str, rows: Range<usize>, cx: &mut Context<Pages>,
 ) -> Vec<Stateful<Div>> {
@@ -383,7 +330,6 @@ fn back_rows(
 	rows.map(row).collect()
 }
 
-/// The line that says whether `what` is open.
 fn line(what: &str, open: bool) -> String {
 	format!("{what}: {}", if open { "open" } else { "closed" })
 }
@@ -406,7 +352,6 @@ fn how(event: BackEvent) -> &'static str {
 	}
 }
 
-/// A button with the text `label` in it.
 fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 	div().id(id).p(px(8.)).bg(rgb(GREEN)).child(label)
 }

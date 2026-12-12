@@ -1,31 +1,7 @@
-//! A gpui-native app with overlays: a modal dialog over a text field, a menu anchored to a button
-//! in rows that scroll, a snackbar that is not modal, a box that a button hides, which declares an
-//! overlay of its own, a list with a row whose button has a menu of its own, and a button at the
-//! bottom right with a menu too. A transform draws the list's button a little right of where it is
-//! laid out.
-//!
-//! The dialog takes every touch, the keys and focus while it is open, and gives focus back when it
-//! closes. Its own background is the scrim, with no child under it: a touch there is outside the
-//! dialog and closes it, as back and its Close button do. Its card is at the bottom, and its field
-//! stays above the keyboard. The menu follows the button as the rows scroll, kept 48 dp inside the
-//! top and bottom of the safe area and 8 dp inside its sides, as Compose keeps a menu, and back
-//! closes it. The low menu is placed under its button and lined up by its start, where it does
-//! not fit, so it opens above the button, lined up by its end, kept inside the same margins and
-//! above the keyboard. A click on it closes it, and its item lights while a keyboard focuses it. A
-//! touch beside the snackbar reaches the box beneath it, which counts it, and the snackbar counts
-//! it as outside it as it goes down. One on the snackbar is neither. The box's overlay is shown
-//! only while the box is, and the box says how many times a finger has gone down on the overlay.
-//! The list's menu opens against another side of where its button is drawn each time, follows the
-//! row as the list scrolls, and is shown only while the row is. Its overlay pads it, and the box
-//! that it is in, not the padding, is placed against the button, which keeps the menu 4 dp from
-//! it. The dialog grows from 0.8 of its size as it opens, taking every touch from its first frame,
-//! and shrinks back to 0.8 as it closes, taking none. A modal overlay that the app keeps hidden takes nothing.
-//!
-//! The lines at the top say what is open, how the dialog last closed, how many times the menu was
-//! picked from, how many touches reached the box beneath and what the dialog's field holds. The
-//! line above the list says how the list's menu is placed while it is open, and the lines under the
-//! box beneath say how many times the app was told of a finger going down on it, and of one going
-//! down outside the snackbar. Each button shows its label, by which the example's tests find it.
+//! Exercises `overlay` windows: a modal dialog with scrim, focus/back/outside-click handling,
+//! keyboard avoidance, and scale transitions; anchored menus in scroll/list containers and near
+//! screen edges with margin clamping and group focus; a non-modal snackbar with outside-touch
+//! pass-through; and visibility-coupled nested overlays.
 
 use std::ops::Range;
 use std::time::Duration;
@@ -52,18 +28,12 @@ gpui::native::android_entry!(main);
 const GREEN: u32 = 0x30_a050;
 const PAGE: u32 = 0xdd_e4ee;
 const FIELD: u32 = 0xc8_d0dc;
-/// Black at half alpha, which dims what is beneath the dialog.
 const SCRIM: u32 = 0x0000_0080;
-/// How long the dialog takes to grow to its size as it opens, and to shrink as it closes.
 const DIALOG_SCALING: Duration = Duration::from_millis(500);
-/// How many rows scroll, and the row the menu's button is in.
 const ROWS: u32 = 20;
 const MENU_ROW: u32 = 2;
-/// How many rows the list has, and the row the button of the list's menu is in.
 const LIST_ROWS: usize = 5;
 const LIST_MENU_ROW: usize = 1;
-/// How the list's menu is placed against its button, with the name the line above the list gives
-/// it, in the order the menu opens with them.
 const PLACEMENTS: [(AnchorSide, AnchorAlign, &str); 4] = [
 	(AnchorSide::Bottom, AnchorAlign::Start, "bottom start"),
 	(AnchorSide::Right, AnchorAlign::Center, "right center"),
@@ -71,7 +41,6 @@ const PLACEMENTS: [(AnchorSide, AnchorAlign, &str); 4] = [
 	(AnchorSide::Left, AnchorAlign::Start, "left start"),
 ];
 
-/// A part of the screen that a button opens, or shows in the case of the box.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Part {
 	Dialog,
@@ -87,17 +56,12 @@ pub struct Screen {
 	name: Entity<TextInputState>,
 	note: Entity<TextInputState>,
 	open: Vec<Part>,
-	/// How the dialog last closed.
 	closed_by: SharedString,
 	picked: u32,
 	beneath: u32,
-	/// How many times the app was told of a finger going down on the box beneath.
 	pressed_beneath: u32,
-	/// How many times a finger has gone down on the box's overlay.
 	box_overlay_pressed: u32,
-	/// How many times a finger has gone down outside the snackbar.
 	outside_snackbar: u32,
-	/// Where in [`PLACEMENTS`] the list's menu is placed while it is open, or next opens.
 	placement: usize,
 }
 
@@ -219,7 +183,6 @@ impl Screen {
 		cx.notify();
 	}
 
-	/// The rows `rows` of the list, of which [`LIST_MENU_ROW`] has the button of the list's menu.
 	fn list_rows(&self, rows: Range<usize>, cx: &mut Context<Self>) -> Vec<Div> {
 		rows.map(|row| {
 			let row_box = div()
@@ -245,7 +208,6 @@ impl Screen {
 		.collect()
 	}
 
-	/// The list's menu, placed against its button as [`PLACEMENTS`] says, which back closes.
 	fn list_menu(&self, cx: &Context<Self>) -> AnyElement {
 		let (side, align, _) = PLACEMENTS[self.placement];
 		let close = cx.listener(|screen: &mut Self, _, _, cx| screen.shut(Part::ListMenu, cx));
@@ -262,7 +224,6 @@ impl Screen {
 			.into_any_element()
 	}
 
-	/// The row `row` of those that scroll, which has the menu's button if it is the menu's row.
 	fn row(&self, row: u32, cx: &mut Context<Self>) -> Div {
 		let row_box = div().h(px(48.)).px(px(16.)).flex().items_center();
 		if row != MENU_ROW {
@@ -274,7 +235,6 @@ impl Screen {
 		row_box.child(button("menu", "Menu").on_click(toggle).children(menu))
 	}
 
-	/// The box beneath the snackbar, which counts clicks on it and fingers going down on it.
 	fn beneath(&self, cx: &mut Context<Self>) -> Stateful<Div> {
 		let count = cx.listener(|screen: &mut Self, _: &ClickEvent, _, cx| {
 			screen.beneath += 1;
@@ -294,7 +254,6 @@ impl Screen {
 			.child(format!("Beneath: {}", self.beneath))
 	}
 
-	/// The modal dialog, with its card at the bottom and the scrim over the rest.
 	fn dialog(&self, cx: &mut Context<Self>) -> AnyElement {
 		let close = |how: &'static str| {
 			cx.listener(move |screen: &mut Self, _: &ClickEvent, _, cx| screen.close(how, cx))
@@ -337,8 +296,6 @@ impl Screen {
 	}
 }
 
-/// The menu under the button that opens it, which is picked from with a click and closed with one
-/// or with back.
 fn menu(cx: &Context<Screen>) -> AnyElement {
 	let pick = cx.listener(|screen: &mut Screen, _: &ClickEvent, _, cx| {
 		screen.picked += 1;
@@ -361,8 +318,6 @@ fn menu(cx: &Context<Screen>) -> AnyElement {
 		.into_any_element()
 }
 
-/// The menu of the button at the bottom right, placed as the menu is, which is wider than the
-/// button and closed with a click or with back. Its item is white while a keyboard focuses it.
 fn low_menu(cx: &Context<Screen>) -> AnyElement {
 	let click = cx.listener(|screen: &mut Screen, _: &ClickEvent, _, cx| {
 		screen.shut(Part::LowMenu, cx);
@@ -386,8 +341,6 @@ fn low_menu(cx: &Context<Screen>) -> AnyElement {
 		.into_any_element()
 }
 
-/// The snackbar at the bottom of the window, which takes no click and counts each finger that goes
-/// down outside it.
 fn snackbar(cx: &Context<Screen>) -> AnyElement {
 	let count_outside = cx.listener(|screen: &mut Screen, _, _, cx| {
 		screen.outside_snackbar += 1;
@@ -410,7 +363,6 @@ fn snackbar(cx: &Context<Screen>) -> AnyElement {
 		.into_any_element()
 }
 
-/// A button with the text `label` in it.
 fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 	div().id(id).p(px(8.)).bg(rgb(GREEN)).child(label)
 }

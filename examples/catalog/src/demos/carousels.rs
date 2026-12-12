@@ -1,12 +1,9 @@
-//! A multi-browse carousel and a centered hero carousel of expressive tiles.
-
 use gpui::components::{Carousel, MaterialShape, TypeStyleExt};
 use gpui::prelude::*;
 use gpui::{AnyElement, AnyView, App, ElementId, Rgba, SharedString, Window, div, px};
 
 use crate::ui::{Ui, filled};
 
-/// The items of each carousel, and the shape each shows.
 const ITEMS: [(&str, MaterialShape); 8] = [
 	("Coast", MaterialShape::Sunny),
 	("Forest", MaterialShape::Clover8Leaf),

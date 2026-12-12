@@ -1,6 +1,3 @@
-//! The example's dialog is a modal overlay that a touch outside it and back close, the box's
-//! overlay is declared in the box, and the menu is anchored under its button.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 
@@ -9,7 +6,6 @@ use gpui_native_wire::Batch;
 const DIALOG_BUTTON: NodeId = NodeId(8);
 const MENU_BUTTON: NodeId = NodeId(18);
 
-/// The ops of the batches submitted since the last call, as text.
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
 	for bytes in app.take_batches() {
@@ -19,7 +15,6 @@ fn ops(app: &mut TestApp) -> Vec<String> {
 	ops
 }
 
-/// The overlay that `ops` create, and the props they give it.
 fn created_overlay(ops: &[String]) -> (NodeId, &str) {
 	let node = ops
 		.iter()

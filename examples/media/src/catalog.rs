@@ -27,7 +27,6 @@ pub struct Show {
 	pub title: &'static str,
 	pub author: &'static str,
 	pub description: &'static str,
-	/// The cover, as the path of the app's Android asset.
 	cover: &'static str,
 	/// The color that the cover is mostly in, which tints the now playing sheet.
 	pub accent: u32,

@@ -1,6 +1,3 @@
-//! The buttons give the input its kind, make it read only, disable it, take its colors off and mark
-//! its selection, and the line about it says so.
-
 use gpui::native::{InputType, NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange, PropId, Rgba};
 
@@ -15,8 +12,6 @@ const COLORS: NodeId = NodeId(15);
 const MARK: NodeId = NodeId(17);
 const START_OVER: NodeId = NodeId(21);
 
-/// The changes of the props that the buttons set of the input, and the texts shown, in the
-/// batches submitted since the last call.
 fn changes(app: &mut TestApp) -> (Vec<String>, Vec<String>) {
 	let mut input = Vec::new();
 	let mut texts = Vec::new();

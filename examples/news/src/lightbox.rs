@@ -1,6 +1,3 @@
-//! A story's picture over the whole window, which two fingers zoom and one finger pans once it is
-//! zoomed. A double tap zooms in or back out, and a swipe down while it is not zoomed closes it.
-
 use gpui::components::{IconButton, Theme, TypeStyleExt};
 use gpui::material_symbols::CLOSE;
 use gpui::native::{
@@ -17,19 +14,11 @@ use gpui::{
 use crate::article::Article;
 use crate::cards;
 
-/// How far in two fingers zoom the picture.
 const MAX_SCALE: f32 = 5.;
-
-/// How far in a double tap zooms the picture.
 const DOUBLE_TAP_SCALE: f32 = 2.5;
-
-/// How far either way the picture can be panned while a finger holds it, in dp.
 const PAN: f32 = 4000.;
-
-/// How far down a swipe moves the picture before it closes it, in dp.
 const DISMISS: f32 = 160.;
 
-/// Springs `value` to `to`, as the picture comes back once the fingers let go of it out of bounds.
 fn animate(value: &Entity<DrivenValue>, to: f32, cx: &mut App) {
 	value
 		.update(cx, |value, cx| {
@@ -69,8 +58,6 @@ impl Lightbox {
 		}
 	}
 
-	/// Closes the lightbox after a swipe down of the unzoomed picture, or else brings the picture
-	/// back within the window.
 	fn settle(&mut self, window: &Window, cx: &mut Context<Self>) {
 		let scale = self.scale.read(cx).number();
 		let (x, y) = (self.x.read(cx).number(), self.y.read(cx).number());

@@ -1,6 +1,3 @@
-//! A component's screen: a medium top app bar with the way back, over the component's summary and
-//! its live demos, which scroll under the bar.
-
 use gpui::components::{IconButton, TopAppBar, TopAppBarScroll, TypeStyleExt};
 use gpui::native::{SafeAreaElement, Sides, StyledExt};
 use gpui::prelude::*;
@@ -15,8 +12,7 @@ pub(crate) struct Detail {
 	shell: Shell,
 	page: ScrollHandle,
 	bar: Entity<TopAppBarScroll>,
-	/// The component's demos, made on the screen's first render, which has the window that some
-	/// of them start from.
+	// Lazily created on first render because some demos need &mut Window to initialize.
 	demo: Option<AnyView>,
 }
 

@@ -1,14 +1,7 @@
-//! The stories the app shows, each a text file in `articles/` that is parsed once.
-//!
-//! A file starts with `key: value` lines, then a blank line, then its body: a line that starts with
-//! `## ` is a heading, one that starts with `> ` is a pull quote whose attribution follows ` — `,
-//! and any other line is a paragraph.
-
 use std::sync::LazyLock;
 
 use gpui::SharedUri;
 
-/// How many words a reader gets through in a minute, for a story's reading time.
 const WORDS_PER_MINUTE: usize = 200;
 
 /// The desk of the paper that a story belongs to.
@@ -155,7 +148,7 @@ macro_rules! stories {
 	};
 }
 
-/// Every story, the newest first.
+// Newest first.
 static ARTICLES: LazyLock<Vec<Article>> = LazyLock::new(|| {
 	stories![
 		"small-models",

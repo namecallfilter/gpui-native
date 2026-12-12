@@ -1,9 +1,6 @@
-//! The page names the gestures made on its cards in the order they were made in.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-/// The node that `bytes` sets a prop on that `matches`.
 fn node(bytes: &[u8], matches: impl Fn(&Prop<'_>) -> bool) -> Option<NodeId> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	batch.ops().find_map(|op| match op {
@@ -14,7 +11,6 @@ fn node(bytes: &[u8], matches: impl Fn(&Prop<'_>) -> bool) -> Option<NodeId> {
 	})
 }
 
-/// Whether the app has sent the host `text` since the last call.
 fn shows(app: &mut TestApp, text: &str) -> bool {
 	app.take_batches()
 		.iter()

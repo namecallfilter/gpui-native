@@ -1,5 +1,3 @@
-//! The conversations the app starts with.
-
 use gpui::prelude::*;
 use gpui::{App, Entity, SharedUri};
 
@@ -7,9 +5,7 @@ use crate::conversation::{Author, Body, Conversation, ConversationId, Message, R
 use crate::people::{Person, Tone};
 use crate::sent::Sent;
 
-/// A photo in the app's assets.
 const LAKE: &str = "file:///android_asset/lake.jpg";
-/// An animated GIF in the app's assets.
 const HEART: &str = "file:///android_asset/heart.gif";
 
 const MAYA: Person = Person {

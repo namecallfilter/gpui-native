@@ -1,6 +1,3 @@
-//! What the app tracks: sleep, steps and spending, each with its categories, its colors and the
-//! way its amounts are written.
-
 use gpui::components::{ColorScheme, MaterialShape};
 use gpui::material_symbols::{DARK_MODE, FAVORITE, SHOPPING_CART, Symbol};
 use gpui::{Hsla, Rgba};
@@ -148,7 +145,6 @@ pub fn whole(amount: f32) -> u32 {
 	amount.round().max(0.) as u32
 }
 
-/// `number` with a comma between each group of three digits, as "12,480".
 fn grouped(number: u32) -> String {
 	let digits = number.to_string();
 	let mut grouped = String::with_capacity(digits.len() + digits.len() / 3);

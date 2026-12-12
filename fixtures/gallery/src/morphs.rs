@@ -1,7 +1,3 @@
-//! Morphs between pairs of Material's shapes, a row for each: the first shape, the morph at none,
-//! a quarter, half, three quarters and all of the way, and the second shape, each filled in the
-//! theme's primary color on a canvas 40 dp square, under the pair's names.
-
 use std::rc::Rc;
 
 use gpui::prelude::*;
@@ -16,7 +12,6 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// The side of each canvas, in dp.
 const SIDE: f32 = 40.;
 
 const PAIRS: [(MaterialShape, MaterialShape); 3] = [

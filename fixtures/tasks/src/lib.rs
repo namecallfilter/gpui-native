@@ -27,9 +27,7 @@ gpui::native::android_entry!(main);
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Tasks {
-	/// The number of each task, top first.
 	numbers: Vec<usize>,
-	/// The number of the next task that is added.
 	next: usize,
 	list: ListState,
 }
@@ -57,7 +55,6 @@ impl Tasks {
 	}
 }
 
-/// The task numbered `number`.
 fn task(number: usize) -> AnyElement {
 	div()
 		.id(("task", number))
@@ -69,7 +66,6 @@ fn task(number: usize) -> AnyElement {
 		.into_any_element()
 }
 
-/// A button with `label` that makes `change` to the tasks.
 fn button(label: &'static str, change: fn(&mut Tasks), cx: &Context<Tasks>) -> Stateful<Div> {
 	div()
 		.id(label)

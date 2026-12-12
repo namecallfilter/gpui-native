@@ -1,6 +1,3 @@
-//! The example's inputs tell the host what autofill services may fill them with, and its buttons
-//! ask the host for passkeys. The test answers in the place of Android.
-
 use gpui::native::{HostEvent, HostRequest, NodeId, RequestId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
@@ -17,7 +14,6 @@ fn opened() -> TestApp {
 	app
 }
 
-/// The props that the batches submitted since the last call set, in order.
 fn props(app: &mut TestApp, mut each: impl FnMut(NodeId, Prop<'_>)) {
 	for bytes in app.take_batches() {
 		let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
@@ -34,8 +30,6 @@ fn props(app: &mut TestApp, mut each: impl FnMut(NodeId, Prop<'_>)) {
 	}
 }
 
-/// What the passkey's line says after the host answers the call that a click on `button` makes,
-/// which is of `method` with `arguments`, with `value`.
 fn passkey_line(button: NodeId, method: &str, arguments: &str, value: &str) -> String {
 	let mut app = opened();
 	app.take_batches();

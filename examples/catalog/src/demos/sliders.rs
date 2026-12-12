@@ -1,5 +1,3 @@
-//! Continuous and stepped sliders, with what they set shown as they move.
-
 use gpui::components::Slider;
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, material_symbols as symbols, px};

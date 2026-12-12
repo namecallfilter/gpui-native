@@ -1,21 +1,6 @@
-//! A row of cards, each of which enters as a render adds it and exits as one removes it, with no
-//! frame from the app: it rises from below where it is laid out by a fraction of its height and
-//! fades in, turning from red to its own blue, and leaves the way it came. "Add" adds a card after
-//! the others, and "Add and block" adds one and then blocks the app's thread for two seconds. The
-//! row holds the five cards added last, so a card added to a full row has the first one exit.
-//! "Undo" takes the last card added away again, which then exits, unless it is the only one. The
-//! first card is there from the first render, which runs no entrance. Lines say how many cards have
-//! been added and how many times the app has woken from being blocked.
-//!
-//! Each card has a white stripe along its bottom, inset in a box of its own, which stays as it is
-//! in the card as it exits. The box would fade in, but is there at once, since it has no
-//! transition. Under each card is its badge, an overlay declared in the card. A badge would fade
-//! out as it goes, but goes at once when its card exits, since only the exit of the outermost
-//! element runs. "Note" shows a note at the bottom of the window, an overlay that fades out when
-//! "Note" hides it.
-//!
-//! Each card has its label, "Card" and its number, and each badge "Badge" and the number, by which
-//! the example's tests find them, in a color that cannot be seen.
+//! Exercises host-driven entrance and exit transitions on dynamically added/removed cards (up to
+//! five visible), nested overlays whose exit is superseded by their parent card's exit, a
+//! standalone exiting overlay, and blocking the app thread while transitions run.
 
 use std::thread;
 use std::time::Duration;
@@ -41,22 +26,11 @@ const GRAY: u32 = 0xdd_dddd;
 const RED: u32 = 0xc0_3030;
 const BLUE: u32 = 0x3b_6ea5;
 
-/// How wide and tall each card is, in dp.
 const SIZE: f32 = 40.;
-
-/// How far below where it is laid out a card's entrance starts it, and its exit takes it, in dp.
 const RISE: f32 = 24.;
-
-/// How tall the stripe along the bottom of each card is, in dp.
 const STRIPE: f32 = 8.;
-
-/// How long a card takes to enter and to exit, and the note to fade out.
 const TWEEN: Duration = Duration::from_secs(1);
-
-/// How long the app's thread is blocked for, after it has sent the render that adds a card.
 const BLOCKED: Duration = Duration::from_secs(2);
-
-/// How many of the cards added last the row holds.
 const SHOWN: u32 = 5;
 
 /// The app's one screen.
@@ -91,10 +65,9 @@ impl Render for Presence {
 			presence.add(cx);
 			let timers = cx.background_executor().clone();
 			cx.spawn(async move |presence, cx| {
-				// The render that adds the card reaches the host first.
+				// Let the render that adds the card reach the host first.
 				timers.timer(Duration::from_millis(50)).await;
 				thread::sleep(BLOCKED);
-				// Nothing is woken once the window is gone.
 				presence.update(cx, Self::wake).ok();
 			})
 			.detach();
@@ -141,8 +114,6 @@ impl Render for Presence {
 	}
 }
 
-/// The card numbered `number`, which enters from below where it is laid out, faded out and red, and
-/// exits there, with its badge under it.
 fn card(number: u32) -> Stateful<Div> {
 	let tween = Timing::tween(TWEEN, CubicBezier::LINEAR);
 	let away = |style: StyleRefinement| {
@@ -188,7 +159,6 @@ fn card(number: u32) -> Stateful<Div> {
 		.transition(Animated::Background, tween)
 }
 
-/// The note at the bottom of the window, which fades out as it goes.
 fn note_overlay() -> AnyElement {
 	overlay()
 		.flex()

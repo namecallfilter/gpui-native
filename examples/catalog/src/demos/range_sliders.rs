@@ -1,5 +1,3 @@
-//! Range sliders, whose two handles pick the ends of a range.
-
 use std::ops::RangeInclusive;
 
 use gpui::components::RangeSlider;

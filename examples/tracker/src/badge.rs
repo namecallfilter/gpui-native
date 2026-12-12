@@ -1,5 +1,3 @@
-//! Badges in Material's expressive shapes, which an element is cut to.
-
 use gpui::components::{ColorScheme, MaterialShape};
 use gpui::native::ClippedElement;
 use gpui::prelude::*;

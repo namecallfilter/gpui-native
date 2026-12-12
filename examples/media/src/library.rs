@@ -1,6 +1,3 @@
-//! The library: the episodes the user is part way through, the shows, each of which a tap opens on
-//! a page of its own with its episodes.
-
 use gpui::components::{Button, Theme, TypeStyleExt};
 use gpui::material_symbols::PLAY_ARROW;
 use gpui::native::{RippleElement, StyledExt};
@@ -13,11 +10,8 @@ use crate::icons;
 use crate::root::{Root, heading};
 use crate::session::{self, Progress, Session};
 
-/// How wide a column of the grid of shows is at least, in dp, but for the two that a phone held
-/// upright has.
 const SHOW_CARD_WIDTH: f32 = 240.;
 
-/// What the library shows under its bar.
 pub(crate) fn content(
 	entity: &Entity<Session>, session: &Session, window: &Window, cx: &Context<Root>,
 ) -> Div {
@@ -95,8 +89,6 @@ pub(crate) fn content(
 		.child(div().flex().flex_wrap().px(px(10.)).children(shows))
 }
 
-/// The page of `show`: its cover, author and description, a button that plays its latest episode
-/// and one that queues all of its episodes, and its episodes.
 pub(crate) fn show_page(
 	show: ShowId, entity: &Entity<Session>, session: &Session, window: &Window, cx: &Context<Root>,
 ) -> Div {
@@ -168,7 +160,6 @@ pub(crate) fn show_page(
 		)
 }
 
-/// The top of `show`'s page: its cover, its author, and what it is.
 fn header(show: ShowId, window: &Window, cx: &Context<Root>) -> Div {
 	let theme = Theme::global(cx);
 	let scheme = theme.colors.scheme(window);

@@ -1,6 +1,3 @@
-//! The example's canvases have transitions of their drawings, a click on "Star" sends the shape's
-//! canvas only its new drawing, and a click on "Space" adds a node with no props.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 

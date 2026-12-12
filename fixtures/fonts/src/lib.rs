@@ -1,25 +1,6 @@
-//! Text in families of fonts that the app brings in its APK, under `assets/fonts/`, and that it
-//! adds to its text system as it runs, each made from Ahem, a font for tests whose glyphs are
-//! squares as wide as the text's size.
-//!
-//! The APK brings Ahem and a bold face of it whose glyphs are twice as wide. Lines ask for the
-//! family at weights 400, 500, 600, 700 and 900, and in italic, which it has no face of. A text
-//! gives its parts the family's fonts by runs, an input and its hint are in the family, and a line
-//! asks for a family that neither the app nor the device has. The APK brings a variable face of a
-//! family of its own too, "Ahem Variable", whose glyphs widen along its weight axis from 100 to
-//! 600, and a line asks for that family at weights 400, 600 and 900.
-//!
-//! Each button adds fonts of a family of its own, as fonts stay added for as long as the app
-//! runs. "Add early" adds "Ahem Early", whose glyphs are three times as wide, and shows a line in
-//! it in the same turn. "Add fonts" adds "Ahem Late", whose glyphs are three times as wide too,
-//! which a line, a run, an input and a list's row ask for from the start, and a regular face of
-//! Ahem three times as wide, which the face that the APK brings is drawn in place of. "Add
-//! unreadable" adds "Ahem Never", which a line asks for from the start, with a face of it that
-//! Android cannot build, which adds neither. "Add without cmap" adds a face of "Ahem Never" whose
-//! `cmap` table is renamed, which Android builds but cannot make a family of, so it is not added
-//! either. A line says what the last adding did. "Add quietly" adds a bold face of "Ahem Quiet",
-//! whose glyphs are three times as wide, which a line asks for from the start, and shows nothing
-//! new: the APK brings a regular face of that family, which the line is drawn in until then.
+//! Exercises custom font loading from APK `assets/fonts/` and runtime `TextSystem::add_fonts`
+//! using Ahem-based test fonts: weights, italic fallback, variable font axes, `StyledText` runs,
+//! `text_input`, `list` rows, unknown families, and malformed font rejection.
 
 use std::borrow::Cow;
 
@@ -39,48 +20,21 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// The family of the fonts that the app brings.
 const AHEM: &str = "Ahem";
-
-/// The family of the variable face that the app brings.
 const AHEM_VARIABLE: &str = "Ahem Variable";
-
-/// The family of [`EARLY`].
 const AHEM_EARLY: &str = "Ahem Early";
-
-/// The family of [`LATE`].
 const AHEM_LATE: &str = "Ahem Late";
-
-/// The family of [`NEVER`].
 const AHEM_NEVER: &str = "Ahem Never";
-
-/// The family of a regular face that the app brings, and of [`QUIET_BOLD`].
 const AHEM_QUIET: &str = "Ahem Quiet";
-
-/// A face of "Ahem Early" whose glyphs are three times as wide as the text's size.
 const EARLY: &[u8] = include_bytes!("../fonts/AhemEarly.ttf");
-
-/// A face of "Ahem Late" whose glyphs are three times as wide as the text's size.
 const LATE: &[u8] = include_bytes!("../fonts/AhemLate.ttf");
-
-/// A face of "Ahem Never" whose glyphs are three times as wide as the text's size.
 const NEVER: &[u8] = include_bytes!("../fonts/AhemNever.ttf");
-
-/// A face of "Ahem Never" whose `name` table reads and whose `head` table, which every font has,
-/// is renamed, so Android cannot build it.
+// Renamed `head` table so Android cannot build the font.
 const BROKEN: &[u8] = include_bytes!("../fonts/AhemNeverBroken.ttf");
-
-/// A face of "Ahem Never" whose `cmap` table, which maps characters to glyphs, is renamed, so
-/// Android builds it but cannot make a family of it.
+// Renamed `cmap` table so Android builds the font but cannot build a family from it.
 const NO_CMAP: &[u8] = include_bytes!("../fonts/AhemNeverNoCmap.ttf");
-
-/// A regular face of Ahem whose glyphs are three times as wide as the text's size.
 const WIDE: &[u8] = include_bytes!("../fonts/AhemWide.ttf");
-
-/// A bold face of "Ahem Quiet" whose glyphs are three times as wide as the text's size.
 const QUIET_BOLD: &[u8] = include_bytes!("../fonts/AhemQuietBold.ttf");
-
-/// The size of the text, in dp, which is how wide each glyph of Ahem's regular face is.
 const SIZE: f32 = 20.;
 
 /// The app's one screen.
@@ -89,9 +43,7 @@ pub struct Fonts {
 	input: Entity<TextInputState>,
 	late_input: Entity<TextInputState>,
 	rows: ListState,
-	/// Whether "Ahem Early" is added.
 	early: bool,
-	/// What the last adding of fonts did.
 	added: SharedString,
 }
 
@@ -195,12 +147,10 @@ impl Render for Fonts {
 	}
 }
 
-/// A line of `text`, as wide as the text.
 fn line(text: impl Into<SharedString>) -> Div {
 	div().flex().child(text.into())
 }
 
-/// `text`, whose first three characters are in Ahem's regular face and the rest in `rest`.
 fn runs(text: &'static str, rest: Font) -> StyledText {
 	StyledText::new(text).with_runs(vec![
 		TextRun {
@@ -214,7 +164,6 @@ fn runs(text: &'static str, rest: Font) -> StyledText {
 	])
 }
 
-/// A button that shows `label`.
 fn button(label: &'static str) -> Stateful<Div> {
 	div().id(label).p(px(8.)).bg(rgb(0x00dd_dddd)).child(label)
 }

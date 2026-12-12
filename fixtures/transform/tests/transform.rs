@@ -1,5 +1,3 @@
-//! The example draws its boxes moved, turned and grown.
-
 use gpui::native::TestApp;
 use gpui_native_wire::Batch;
 

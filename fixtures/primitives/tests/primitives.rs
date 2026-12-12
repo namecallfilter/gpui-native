@@ -1,6 +1,3 @@
-//! The example's line shows what its button pastes, from the clipboard that a test's app has to
-//! itself.
-
 use gpui::ClipboardItem;
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -10,7 +7,6 @@ const LINE: NodeId = NodeId(1);
 const COPY: NodeId = NodeId(2);
 const PASTE: NodeId = NodeId(4);
 
-/// Pastes, and returns the text that gives the line, if it changes it.
 fn paste(app: &mut TestApp) -> Option<String> {
 	app.take_batches();
 	app.click(PASTE);

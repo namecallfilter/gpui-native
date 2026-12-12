@@ -1,12 +1,8 @@
-//! Days as the host counts them, which the date picker shows as calendar dates and the entry form
-//! takes typed as `MM/DD/YYYY`.
-
 use gpui::components::CalendarDate;
 use gpui::native::HostCalendar;
 use serde::{Deserialize, Serialize};
 
-/// The days from 1 March of year 0 to 1 January 1970, from which Howard Hinnant's
-/// `days_from_civil` counts.
+// Howard Hinnant's civil-date epoch offset (days from 0000-03-01 to 1970-01-01).
 const EPOCH_FROM_MARCH_OF_0: i64 = 719_468;
 
 const DAYS_IN_400_YEARS: i64 = 146_097;
@@ -115,7 +111,6 @@ impl Day {
 	}
 }
 
-/// Where `date`'s month is in [`HostCalendar`]'s lists of months.
 fn month_index(date: CalendarDate) -> usize {
 	usize::from(date.month() - 1)
 }

@@ -1,12 +1,5 @@
-//! A spinner that `with_animation` turns once every two seconds, and a box that it fades in each
-//! time "Fade" is clicked. Each frame of either is a render on the app's thread, for the time of a
-//! frame that the host drew: "Block" blocks that thread for a second, in which the spinner stands
-//! still, and the frame after shows it where the time says. "Stop" takes the spinner away and
-//! "Spin" shows it again. A line says how many times the screen has been rendered, which stops
-//! once nothing on it moves, and another says the animator duration scale that the app has.
-//!
-//! The spinner has its label, "Spinner", and the box "Fade box", by which the example's tests find
-//! them, in a color that cannot be seen.
+//! Exercises `with_animation` via a repeating spinner, a click-triggered fade box, a
+//! thread-blocking button, and render-count and animator-duration-scale readouts.
 
 use std::thread;
 use std::time::Duration;
@@ -28,17 +21,9 @@ gpui::native::android_entry!(main);
 
 const RED: u32 = 0xc0_3030;
 const BLUE: u32 = 0x3b_6ea5;
-
-/// How wide and tall the spinner and the box are, in dp.
 const SIZE: f32 = 40.;
-
-/// How long the spinner takes to turn once.
 const TURN: Duration = Duration::from_secs(2);
-
-/// How long the box takes to fade in.
 const FADE: Duration = Duration::from_secs(1);
-
-/// How long "Block" blocks the app's thread for.
 const BLOCKED: Duration = Duration::from_secs(1);
 
 /// The app's one screen.
@@ -52,6 +37,7 @@ pub struct Animations {
 impl Render for Animations {
 	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		self.renders += 1;
+		// Transparent labels let UI tests locate the animated boxes.
 		let spinner = div()
 			.size(px(SIZE))
 			.bg(rgb(BLUE))

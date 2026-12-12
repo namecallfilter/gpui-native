@@ -1,7 +1,3 @@
-//! The example tells the host that its list is animated and that its tasks can be dragged, and its
-//! buttons add a task at the top, move the top task down and remove the top task, each as one
-//! change to the list's rows that keeps each task's node with it, as a drag of a task does.
-
 use fixture_tasks::{MOVED_BY, TASKS};
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -12,8 +8,6 @@ const REMOVE: NodeId = NodeId(4);
 const MOVE: NodeId = NodeId(6);
 const LIST: NodeId = NodeId(8);
 
-/// What the batches submitted since the last call did: the texts they set, whether they made the
-/// list animated and its tasks draggable, and how they changed its rows.
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
 	for bytes in app.take_batches() {

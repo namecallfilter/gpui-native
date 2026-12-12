@@ -1,6 +1,3 @@
-//! A service's actions on the example change its state, and the host is sent the texts and the
-//! accessibility props that follow from it.
-
 use gpui::native::{NodeId, RangeAction, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
@@ -13,8 +10,6 @@ const TEXT_SIZE: NodeId = NodeId(21);
 const IMPERIAL: NodeId = NodeId(31);
 const ADVANCED: NodeId = NodeId(38);
 
-/// The texts and the states set by the batches submitted since the last call, in the order they
-/// were set.
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
 	for bytes in app.take_batches() {
@@ -155,7 +150,6 @@ fn a_service_dismisses_the_tip_in_the_section_which_comes_back_when_the_section_
 	);
 }
 
-/// The one node that `batches` make dismissable.
 fn dismissable(batches: &[Vec<u8>]) -> NodeId {
 	let mut found = Vec::new();
 	for bytes in batches {

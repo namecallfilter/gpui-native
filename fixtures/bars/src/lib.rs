@@ -1,29 +1,6 @@
-//! Bars that move as the user scrolls, with no render from the app.
-//!
-//! A page of lines has a header over its top, which fades out as the page is scrolled down from
-//! its top, and a tool bar over its bottom, which slides out as the user scrolls the page down and
-//! back in as the user scrolls it up. "Top" scrolls the page to its top, which fades the header
-//! back in and leaves the tool bar where it is. "Untrack" has the page stop tracking its scroll
-//! handle, so that its scrolls move neither the header nor the tool bar, and "Track" has it track
-//! the handle again. Under the page, a gauge is as wide as the page is scrolled down from its top,
-//! up to as far as the header fades over, laid out again on each frame the page moves, a jump to
-//! its top included.
-//!
-//! Under the gauge, a box of notes has a footer under them, which gives the notes its room as they
-//! near their end. "End" jumps the notes as far as they go, which takes the footer in; the notes,
-//! taller then, go less far, so they come back up, which brings some of the footer back out on
-//! the next frame. "Top" scrolls the notes to their top too.
-//!
-//! Below the page, a list of messages has a bar over its bottom that slides out and back in the
-//! same way as the user scrolls the list. "Message" adds a message at the top of the list, which
-//! moves the messages without the user scrolling them, so the bar stays where it is. "Block"
-//! blocks the app thread for three seconds, through which the header and the bars follow the
-//! scrolls. A line reads how far the page is scrolled and how far the list's bar is out, so the
-//! app observes those values.
-//!
-//! The header and the bars each take every touch that starts on them, so a drag on one scrolls
-//! nothing under it. Each has a label, by which the example's tests find them, in a color that
-//! cannot be seen.
+//! Exercises host-driven scroll bindings (`DrivenValue` for scroll offset, scroll movement, and
+//! list movement) across a fading header, sliding toolbars, a width-animated gauge, a collapsing
+//! footer, and a `list` bar that continue moving while the app thread is blocked.
 
 use std::thread;
 use std::time::Duration;
@@ -45,51 +22,27 @@ gpui::native::android_entry!(main);
 
 const GRAY: u32 = 0xdd_dddd;
 const BLUE: u32 = 0x3b_6ea5;
-
-/// How tall the page is, in dp.
 const PAGE: f32 = 280.;
-
-/// How many lines the page has.
 const LINES: usize = 30;
-
-/// How many messages the list starts with.
 const MESSAGES: usize = 40;
-
-/// How tall each line of the page and each message is, in dp.
 const LINE: f32 = 40.;
-
-/// How far down from its top the page is scrolled once the header has faded out, in dp.
 const FADE: f32 = 80.;
-
-/// How tall the header and each bar are, in dp, which is as far as a bar slides out.
 const BAR: f32 = 40.;
-
-/// How tall the gauge is, in dp.
 const GAUGE: f32 = 16.;
-
-/// How many notes there are.
 const NOTES: u8 = 10;
-
-/// How tall the notes and their footer are together, in dp.
 const NOTE_BOX: f32 = 80.;
 
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Bars {
 	page: ScrollHandle,
-	/// Whether the page tracks `page`, so that its scrolls move the header and the tool bar.
 	tracked: bool,
-	/// How far the page is scrolled down from its top.
 	scrolled: Entity<DrivenValue>,
-	/// How far the tool bar is out.
 	tools: Entity<DrivenValue>,
 	notes: ScrollHandle,
-	/// How far the notes are scrolled down from their top, which the footer's height follows.
 	notes_scrolled: Entity<DrivenValue>,
 	messages: ListState,
-	/// How far the list's bar is out.
 	bar: Entity<DrivenValue>,
-	/// How many messages the list has.
 	count: usize,
 }
 
@@ -194,9 +147,6 @@ impl Render for Bars {
 	}
 }
 
-/// The notes, which track `handle`, and their footer, whose height follows `scrolled`, how far the
-/// notes are scrolled: all the way out until they near as far as they go with it out, and in once
-/// they are there.
 fn notes(handle: &ScrollHandle, scrolled: &Entity<DrivenValue>) -> Div {
 	let end = f32::from(NOTES) * LINE - (NOTE_BOX - BAR);
 	div()
@@ -229,8 +179,7 @@ fn row(text: String) -> Div {
 	div().h(px(LINE)).px(px(16.)).child(text)
 }
 
-/// A bar over the width of what it is in, which occludes it, with the text `label` in it, drawn
-/// in no color.
+// Transparent labels on bars, gauge, and footer let UI tests locate them.
 fn bar(label: &'static str) -> Div {
 	div()
 		.occlude()
@@ -243,8 +192,6 @@ fn bar(label: &'static str) -> Div {
 		.child(label)
 }
 
-/// A bar's translation down, which slides it out of what it is in as its value goes from 0 to
-/// [`BAR`].
 fn slide() -> Bound {
 	Bound::translate_y([(0., px(0.)), (BAR, px(BAR))])
 }

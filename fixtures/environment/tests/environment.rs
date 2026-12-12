@@ -1,13 +1,9 @@
-//! The example shows what the host tells it of its view and its screen, and counts the changes of
-//! appearance.
-
 use std::time::Duration;
 
 use gpui::native::{Environment, TestApp};
 use gpui::{Edges, WindowAppearance, px, size};
 use gpui_native_wire::Batch;
 
-/// The ops of the batches submitted since the last call, as text.
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
 	for bytes in app.take_batches() {
@@ -17,7 +13,6 @@ fn ops(app: &mut TestApp) -> Vec<String> {
 	ops
 }
 
-/// The op that sets `text` in white on node `node`.
 fn white_text(node: u32, text: &str) -> String {
 	format!(
 		"SetProps {{ node: NodeId({node}), props: [Set(Text({text:?})), Set(TextColor(Rgba(0xffffffff)))] }}"

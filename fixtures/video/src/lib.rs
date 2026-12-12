@@ -1,18 +1,6 @@
-//! A video that the `gpui-native-video` plugin plays in a Media3 view, [`LARGE`] dp wide at the
-//! video's ratio or [`SMALL`] dp wide, with buttons under it: one changes its width, one shows a
-//! poster in its place, as wide as the video and as high as the poster's view measures, and one
-//! frames it with [`FRAME`] dp of padding inside the room it takes. Under them is a caption that the
-//! app's Android code also makes, as large as it measures inside its padding, which a keyboard can
-//! focus, a line that says whether it has focus, and a button that focuses it.
-//!
-//! The last buttons play and pause the video, show it in picture-in-picture, where it is alone, and
-//! have the app go there as the user leaves it while the video plays. Under them, one opens another
-//! player of the video, paused at [`REOPENED_AT`], in place of the one the app has. Android's media session tells
-//! of the video, which the user can also play, pause and seek with the controls that Android has for
-//! that, and the screen stays on while it plays.
-//!
-//! The video is a player of the `gpui-native-video` plugin. The example's Android code registers
-//! the factories of the views named "poster" and "caption".
+//! Exercises the `gpui-native-video` Media3 player plugin alongside custom native views
+//! (`"poster"` and `"caption"`), dynamic width/padding layout, focus tracking, Android media
+//! session controls, keep-screen-on, picture-in-picture, and replacing the player instance.
 
 use std::time::Duration;
 
@@ -43,18 +31,15 @@ pub const LARGE: f32 = 240.;
 pub const SMALL: f32 = 200.;
 /// The padding that frames the video, in dp.
 pub const FRAME: f32 = 8.;
-/// How many times as wide as it is high the video is.
 const RATIO: f32 = 16. / 9.;
 /// Where in the video a player that the app opens again starts.
 pub const REOPENED_AT: Duration = Duration::from_secs(1);
-/// The video, which plays at once and from the start again as it ends.
 const VIDEO: Media<'static> = Media {
 	uri: "asset:///quadrants.mp4",
 	looping: true,
 	playing: true,
 };
 
-/// The player that the app has open, and the task that follows its playback, which keeps it open.
 struct Opened {
 	player: Player,
 	_playback: Task<()>,
@@ -70,12 +55,10 @@ impl Opened {
 	}
 }
 
-/// What the app knows of the player and has it do.
 struct Controls {
 	opened: Opened,
 	playing: bool,
 	in_picture_in_picture: bool,
-	/// Whether the app goes into picture-in-picture as the user leaves it while the video plays.
 	pops_out_on_leaving: bool,
 	_followed: [Task<()>; 2],
 }
@@ -85,7 +68,6 @@ pub struct Video {
 	large: bool,
 	poster: bool,
 	framed: bool,
-	/// The handle that the caption's element tracks.
 	caption: FocusHandle,
 	controls: Controls,
 }
@@ -144,7 +126,6 @@ impl Video {
 		self.pop_out_on_leaving(cx);
 	}
 
-	/// Opens another player of the video, paused at [`REOPENED_AT`], and closes the one the app had.
 	fn reopen(&mut self, cx: &mut Context<Self>) {
 		let opened = Opened::new(cx, &Media {
 			playing: false,
@@ -198,7 +179,6 @@ impl Video {
 	}
 }
 
-/// Has the view do `on_item` with each of `items` until the task is dropped.
 fn follow<T: DeserializeOwned + 'static>(
 	cx: &mut Context<Video>, mut items: HostItems<T>,
 	on_item: fn(&mut Video, T, &mut Context<Video>),
@@ -217,7 +197,6 @@ fn follow<T: DeserializeOwned + 'static>(
 	})
 }
 
-/// Lets `call` of the player run to its end.
 fn tell(cx: &App, call: HostCall<()>) {
 	cx.foreground_executor().spawn(call).detach_and_log_err(cx);
 }
@@ -302,7 +281,6 @@ impl Render for Video {
 	}
 }
 
-/// A button labelled `label` that has the view do `click`.
 fn button(
 	cx: &mut Context<Video>, id: &'static str, label: &'static str,
 	click: fn(&mut Video, &mut Context<Video>),

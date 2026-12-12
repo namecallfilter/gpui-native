@@ -15,25 +15,19 @@ use gpui::{
 
 const PANGRAM: &str = "Sphinx of black quartz";
 
-/// More words than fit on two lines of a phone. Each ends in a letter that is as high as the
-/// line's other letters or higher, which the dots of an ellipsis are not.
+// Longer than two phone lines; every word ends in a tall letter so pixel tests can distinguish
+// an ellipsis from the end of a word.
 const LONG: &str = "Each bold child held each kind old lord and told all which wild cold wind had \
                     chilled each hill and filled each field with dark and dread until all had fled \
                     and hid and each would hold still and look";
 
-/// A line of more words than fit across a phone, and a short one.
 const TWO_LINES: &str = "Each bold child held each kind old lord and told all which wild cold \
                          wind had chilled each hill\nEnd";
-
-/// More words than fit on a line of a phone, and an image after them.
 const WRAPPED: &str = "Each bold child held each kind old lord and told all which wild cold wind \
                        had chilled each hill :blue:";
-
-/// An image, more words than fit on a line of a phone, and another image.
 const CUT: &str = ":red: Each bold child held each kind old lord and told all which wild cold wind \
                    had chilled each hill :red:";
 
-// Square images of one color each.
 const RED: &str = "file:///android_asset/red.png";
 const GREEN: &str = "file:///android_asset/green.png";
 const BLUE: &str = "file:///android_asset/blue.png";
@@ -86,8 +80,6 @@ impl Render for Text {
 	}
 }
 
-/// A line of more words than fit across a phone, in the middle of a column, which it overhangs on
-/// both sides.
 fn overhanging() -> Div {
 	div()
 		.flex()
@@ -97,9 +89,8 @@ fn overhanging() -> Div {
 		.child(LONG)
 }
 
-/// Words in Material's smallest label style, whose letters are 0.5 px further apart than the
-/// font sets them. On a phone of 2.625 pixels to the dp, as the emulator of the device tests is,
-/// the first two are a whole number of pixels wide and the third is not.
+// Material's smallest label style with 0.5 px letter spacing: at 2.625 px/dp (the test emulator's
+// density), the first two labels have integer pixel widths and the third does not.
 fn spaced_labels() -> [Div; 3] {
 	["Cookie4Sided", "PuffyDiamond", "Cookie12Sided"].map(|label| {
 		as_wide_as_it_is()
@@ -111,7 +102,6 @@ fn spaced_labels() -> [Div; 3] {
 	})
 }
 
-/// A text in each of the styles that all of a text can have.
 fn styles() -> Vec<Div> {
 	vec![
 		as_wide_as_it_is().child(PANGRAM),
@@ -142,7 +132,6 @@ fn styles() -> Vec<Div> {
 	]
 }
 
-/// A text for each way that a part of a text can have another style than the rest of it.
 fn runs() -> [Div; 10] {
 	[
 		as_wide_as_it_is().child(highlighted(PANGRAM, 0..PANGRAM.len(), FontWeight::BOLD)),
@@ -181,8 +170,6 @@ fn runs() -> [Div; 10] {
 }
 
 impl Text {
-	/// Three texts that the button gives another style: one that is laid out again because it
-	/// is another width, one because it is another height, and one that is only drawn again.
 	fn restyled_styles(&self) -> [Div; 3] {
 		[
 			as_wide_as_it_is()
@@ -197,14 +184,12 @@ impl Text {
 		]
 	}
 
-	/// A text that the button spaces out.
 	fn restyled_spacing(&self) -> Div {
 		as_wide_as_it_is()
 			.when(self.restyled, |text| text.letter_spacing(px(2.)))
 			.child(PANGRAM)
 	}
 
-	/// A text that the button gives other words and another image.
 	fn restyled_images(&self) -> Div {
 		let text = if self.restyled {
 			with_images("Swapped :green:", [(8..15, image(GREEN, 16.))])
@@ -214,8 +199,6 @@ impl Text {
 		as_wide_as_it_is().child(text)
 	}
 
-	/// A bold text that the button gives other words, a text that it makes bold, and a text that
-	/// it gives a background.
 	fn restyled_runs(&self) -> [Div; 3] {
 		let words = if self.restyled {
 			PANGRAM
@@ -233,7 +216,6 @@ impl Text {
 	}
 }
 
-/// A text for each way that an image can be in the place of a part of a text.
 fn inline_images() -> [Div; 9] {
 	let nowhere = InlineImage::new(Path::new("red.png"), size(px(16.), px(16.)));
 	let wide = InlineImage::new(SharedUri::from(BLUE), size(px(32.), px(16.)));
@@ -264,27 +246,23 @@ fn inline_images() -> [Div; 9] {
 	]
 }
 
-/// `text` with each of `images` in the place of the bytes in its range.
 fn with_images<const N: usize>(
 	text: &'static str, images: [(Range<usize>, InlineImage); N],
 ) -> StyledText {
 	StyledText::new(text).with_inline_images(images)
 }
 
-/// The image at `uri`, a square `side` pixels high.
 fn image(uri: &'static str, side: f32) -> InlineImage {
 	InlineImage::new(SharedUri::from(uri), size(px(side), px(side)))
 }
 
-/// `text` with `highlight` over the bytes in `range`.
 fn highlighted(
 	text: &'static str, range: Range<usize>, highlight: impl Into<HighlightStyle>,
 ) -> StyledText {
 	StyledText::new(text).with_highlights([(range, highlight.into())])
 }
 
-/// A row, which leaves the text in it as wide as the text is. Text in any other element is as
-/// wide as the element.
+// Flex row leaves text at its intrinsic width instead of stretching it to the container width.
 fn as_wide_as_it_is() -> Div {
 	div().flex()
 }

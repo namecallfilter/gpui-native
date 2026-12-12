@@ -19,7 +19,6 @@ gpui::native::android_entry!(main);
 #[derive(Debug)]
 pub struct Queue {
 	waiting: Vec<String>,
-	/// How many guests have joined, which numbers the next.
 	joined: u32,
 }
 

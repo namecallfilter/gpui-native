@@ -1,8 +1,3 @@
-//! The dashboard switches its period and metric and scrubs its trend with haptic ticks, the entry
-//! form checks each step and logs an entry that the dashboard takes in, the app comes back as
-//! Android kept it, and the profile reports how each passkey request ended. The test answers in
-//! the place of Android, and finds the nodes it touches by what they show.
-
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::iter;
@@ -12,12 +7,11 @@ use gpui::native::{HostError, HostEvent, HostRequest, NodeId, RangeAction, Reque
 use gpui_native_wire::{Batch, Op, Prop, PropChange, PropId};
 use serde_json::Value;
 
-/// The haptic feedback constants of Android's `HapticFeedbackConstants` that the app performs.
+// Android HapticFeedbackConstants values.
 const CONFIRM: i64 = 16;
 const REJECT: i64 = 17;
 const SEGMENT_TICK: i64 = 26;
 
-/// The app, and what its batches have built of its tree.
 struct Tracker {
 	app: TestApp,
 	parents: HashMap<NodeId, NodeId>,
@@ -25,13 +19,11 @@ struct Tracker {
 	clickable: HashSet<NodeId>,
 	masks: HashMap<NodeId, String>,
 	autofill: HashMap<NodeId, String>,
-	/// What each text input has, as the app last set it.
 	inputs: HashMap<NodeId, String>,
 	revisions: HashMap<NodeId, u32>,
 }
 
 impl Tracker {
-	/// Opens the app, with Android giving back `kept` as the state it kept.
 	fn open(kept: Option<&str>) -> Self {
 		let mut app = TestApp::with_assets(MaterialSymbols);
 		app.update(tracker::open)
@@ -60,8 +52,6 @@ impl Tracker {
 		tracker
 	}
 
-	/// The texts that the batches submitted since the last call set, in order, after taking in
-	/// what they did to the tree.
 	fn shown(&mut self) -> Vec<String> {
 		let mut shown = Vec::new();
 		for bytes in self.app.take_batches() {
@@ -116,7 +106,6 @@ impl Tracker {
 		shown
 	}
 
-	/// The node that a tap on `text` clicks, among the latest nodes that show it.
 	fn tap_target(&self, text: &str) -> NodeId {
 		let mut nodes: Vec<NodeId> = self
 			.texts
@@ -134,7 +123,6 @@ impl Tracker {
 			.unwrap_or_else(|| panic!("nothing showing {text:?} is clickable"))
 	}
 
-	/// Taps what shows `text`, and returns the texts that the app shows for it.
 	fn tap(&mut self, text: &str) -> Vec<String> {
 		let target = self.tap_target(text);
 		self.app.click(target);
@@ -147,7 +135,6 @@ impl Tracker {
 			.unwrap_or_else(|| panic!("a node is tagged {tag:?}"))
 	}
 
-	/// Types `text` in the input tagged `tag` as the user does, in place of what it had.
 	fn type_in(&mut self, tag: &str, text: &str) {
 		let input = self.tagged(tag);
 		let revision = self.revisions.entry(input).or_default();
@@ -157,8 +144,6 @@ impl Tracker {
 		self.shown();
 	}
 
-	/// The calls of the host method `name` that the app made since the last call, with their
-	/// arguments.
 	fn calls(&mut self, name: &str) -> Vec<(RequestId, Value)> {
 		self.app
 			.take_host_requests()
@@ -177,7 +162,6 @@ impl Tracker {
 			.collect()
 	}
 
-	/// The haptic feedback that the app performed since the last call.
 	fn haptics(&mut self) -> Vec<i64> {
 		self.calls("gpui.perform_haptic_feedback")
 			.into_iter()
@@ -189,7 +173,6 @@ impl Tracker {
 			.collect()
 	}
 
-	/// The state that the app last gave Android to keep.
 	fn kept(&mut self) -> String {
 		let (_, arguments) = self
 			.calls("gpui.save_state")

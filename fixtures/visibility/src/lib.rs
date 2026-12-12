@@ -1,12 +1,6 @@
-//! A box that a button hides and shows again, between two boxes that stay. Hidden, it keeps its
-//! place, and neither it nor the box in it, which tracks a focus handle and hears of clicks and of
-//! fingers going down, is drawn or takes a touch or focus. Each click on the first box lays the
-//! middle box out in another display, which leaves it as hidden or shown as it was. Below are how
-//! often each box was clicked and a finger went down on the middle box, and whether the handle has
-//! focus, and last a box in no display, which the button hides and shows with the middle box and
-//! which stays out of the display either way.
-//!
-//! Each box shows its label, by which the example's tests find it.
+//! Exercises `Styled::invisible` visibility toggling while preserving layout space, blocking
+//! pointer/click/focus interaction when hidden, retaining visibility across display-mode changes,
+//! and combining `hidden()` (`display: none`) with `invisible()`.
 
 use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
@@ -31,13 +25,10 @@ const GREEN: u32 = 0x30_a050;
 #[derive(Debug)]
 pub struct Boxes {
 	hidden: bool,
-	/// The handle that the box in the box that hides tracks.
 	middle: FocusHandle,
 	first_clicks: u32,
 	middle_clicks: u32,
-	/// How many times a finger went down on the box in the box that hides.
 	middle_downs: u32,
-	/// How many times the app has focused the handle.
 	focusings: u32,
 }
 
@@ -121,7 +112,6 @@ impl Render for Boxes {
 	}
 }
 
-/// An 80 dp square in `color` with the text `label` in it.
 fn button(id: &'static str, label: &'static str, color: u32) -> Stateful<Div> {
 	div().id(id).size(px(80.)).bg(rgb(color)).child(label)
 }

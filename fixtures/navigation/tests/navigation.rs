@@ -1,11 +1,6 @@
-//! A link opens the screen that it names in its tab, with the screens under it. The app keeps the
-//! selected tab and the tabs' stacks as they change, and puts them back as it kept them. The test
-//! answers in the place of Android.
-
 use gpui::native::{HostEvent, HostRequest, RequestId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-/// The app with its window open, and its requests for the state that it kept and for the intents.
 fn opened() -> (TestApp, RequestId, RequestId) {
 	let mut app = TestApp::new();
 	app.update(fixture_navigation::open)
@@ -29,7 +24,6 @@ fn opened() -> (TestApp, RequestId, RequestId) {
 	(app, *restored, *intents)
 }
 
-/// The texts that the batches submitted since the last call set.
 fn texts(app: &mut TestApp) -> Vec<String> {
 	let mut texts = Vec::new();
 	for bytes in app.take_batches() {
@@ -46,7 +40,6 @@ fn texts(app: &mut TestApp) -> Vec<String> {
 	texts
 }
 
-/// The last state that the app kept since the last call, if it kept one.
 fn kept(app: &mut TestApp) -> Option<String> {
 	let requests = app.take_host_requests();
 	let mut saves = requests.into_iter().filter_map(|request| match request {

@@ -1,10 +1,6 @@
-//! Halftone, an adaptive news reader: a feed of stories by topic with a carousel of the editor's
-//! picks, a reader with a collapsing hero and a pinch-to-zoom lightbox, saved stories that outlive
-//! the app, and topics.
-//!
-//! A phone shows a navigation bar and opens a story over the whole window. A window of expanded
-//! width, such as a tablet's or an unfolded phone's held sideways, shows a rail, and the list
-//! beside the story that is open in it.
+//! Halftone, an adaptive Material 3 news reader with topic feeds, an editor's picks carousel, a
+//! collapsing-hero reader, a pinch-to-zoom lightbox, and persisted saved stories. Adapts between
+//! a phone navigation bar and a two-pane list-detail layout on expanded screens.
 
 mod article;
 mod cards;
@@ -67,7 +63,6 @@ pub fn two_pane(window: &Window) -> bool {
 	WindowSizeClass::of(window).width == SizeClass::Expanded
 }
 
-/// Where the navigation goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Destination {
 	ForYou,
@@ -75,10 +70,8 @@ enum Destination {
 	Topics,
 }
 
-/// What a snackbar's button does.
 type Action = Box<dyn FnOnce(&mut News, &mut Context<News>)>;
 
-/// A story that is open, and what the app hears from its reader.
 struct Opened {
 	reader: Entity<Reader>,
 	_events: Subscription,
@@ -145,7 +138,6 @@ impl News {
 		news
 	}
 
-	/// The story that is open, if one is.
 	fn shown(&self, cx: &App) -> Option<&'static Article> {
 		Some(self.opened.as_ref()?.reader.read(cx).article())
 	}
@@ -199,15 +191,12 @@ impl News {
 		cx.notify();
 	}
 
-	/// Shows the feed at `topic`'s page.
 	fn choose(&mut self, topic: Topic, cx: &mut Context<Self>) {
 		let pager = self.feed.read(cx).pager().clone();
 		pager.update(cx, |pager, cx| pager.scroll_to_page(Page::of(topic), cx));
 		self.go(Destination::ForYou, cx);
 	}
 
-	/// Shows `message` in a snackbar, with a button that does what `action` names, which leaves
-	/// time to reach the button.
 	fn announce(
 		&mut self, message: &str, action: Option<(&'static str, Action)>, cx: &mut Context<Self>,
 	) {
@@ -233,8 +222,6 @@ impl News {
 		.detach_and_log_err(cx);
 	}
 
-	/// Gives the system bars the icons that show on the app's surface, which is light or dark as
-	/// the system's mode is.
 	fn follow_appearance(&self, window: &mut Window) {
 		if self.lightbox.is_some() {
 			return;
@@ -266,7 +253,6 @@ impl News {
 			])
 	}
 
-	/// The screen of the destination, which the list pane shows.
 	fn list(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
 		match self.destination {
 			Destination::ForYou => self.feed.clone().into_any_element(),
@@ -289,7 +275,6 @@ impl News {
 	}
 }
 
-/// What the detail pane shows while no story is open.
 fn nothing_open(window: &Window, cx: &App) -> Div {
 	let theme = Theme::global(cx);
 	let scheme = theme.colors.scheme(window);

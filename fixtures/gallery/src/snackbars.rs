@@ -1,6 +1,3 @@
-//! Buttons that show a snackbar, one that goes by itself and one with an action and a dismiss
-//! button, and a line under them that says what ended the last snackbar to end.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, Entity, Window, div, px, svg};
 use gpui_native_components::{
@@ -24,7 +21,6 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 
 struct Snackbars {
 	state: Entity<SnackbarHostState>,
-	/// What ended the last snackbar to end.
 	result: &'static str,
 }
 
@@ -68,7 +64,6 @@ impl Snackbars {
 				SnackbarResult::Dismissed => "Dismissed",
 				SnackbarResult::ActionPerformed => "Action performed",
 			};
-			// Nothing is told once the set is gone.
 			let _ = snackbars.update(cx, |snackbars, cx| {
 				snackbars.result = result;
 				cx.notify();

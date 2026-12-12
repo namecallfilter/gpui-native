@@ -1,9 +1,3 @@
-//! The example builds against the crate the way an app does, and the layout tree gives its video
-//! the size that the app's state says, its poster the width of the video and the height that the
-//! poster measures, framed or not, and its caption the size that the caption measures and its
-//! padding, where the example's device tests find them. In picture-in-picture the video fills the
-//! window.
-
 use std::collections::HashMap;
 
 use fixture_video::{LARGE, SMALL};
@@ -12,16 +6,12 @@ use gpui_native_layout::{Frame, LayoutTree, Size};
 use gpui_native_video::NATIVE_VIEW;
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-/// The host's layout of the app, and the node of each native view by the name of its factory.
 struct Host {
 	tree: LayoutTree,
 	views: HashMap<String, NodeId>,
 }
 
 impl Host {
-	/// Takes the batches that `app` submitted since the last call, lays the nodes out on a screen
-	/// 400 dp wide, where text and native views each measure 120 by 20 dp, and returns the frame
-	/// in its parent of the native view whose factory is `name`.
 	fn frame(&mut self, app: &mut TestApp, name: &str) -> [f32; 4] {
 		for bytes in app.take_batches() {
 			let batch = Batch::parse(&bytes).expect("the engine writes well-formed batches");
@@ -71,7 +61,6 @@ const RESIZE: NodeId = NodeId(4);
 const POSTER: NodeId = NodeId(6);
 const FRAME: NodeId = NodeId(8);
 
-/// The app with its window open, and a host that has applied none of its batches.
 fn opened() -> (TestApp, Host) {
 	let mut app = TestApp::new();
 	app.update(fixture_video::open)

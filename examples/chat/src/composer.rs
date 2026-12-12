@@ -1,6 +1,3 @@
-//! The composer under a thread: a text that grows with its lines and highlights mentions, a row of
-//! the members that the mention being typed may be, and buttons that attach photos and send.
-
 use gpui::components::{IconButton, InputChip, Theme, TypeStyleExt};
 use gpui::material_symbols::{IMAGE, SEND};
 use gpui::native::{
@@ -14,9 +11,7 @@ use crate::conversation::{Body, Conversation};
 use crate::mention;
 use crate::people::avatar;
 
-/// The most lines the text grows to before it scrolls.
 const LINES: usize = 5;
-/// The most photos the user attaches at once.
 const PHOTOS: u32 = 4;
 
 pub struct Composer {
@@ -62,7 +57,6 @@ impl Composer {
 		.detach_and_log_err(cx);
 	}
 
-	/// Completes the mention being typed with `name`.
 	fn mention(&mut self, name: &str, cx: &mut Context<Self>) {
 		self.text.update(cx, |input, cx| {
 			let Some((at, _)) = mention::typing(input.text()) else {

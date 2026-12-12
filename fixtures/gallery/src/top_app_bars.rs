@@ -1,19 +1,3 @@
-//! Buttons that each open a screen over the gallery, with a top app bar over a page of lines that
-//! the bar follows as the page scrolls:
-//! - a small bar that stays, and takes its scrolled color once the page is off its top;
-//! - a small bar with a subtitle, centered, which leaves as the page scrolls down and comes back as
-//!   soon as it scrolls up;
-//! - a medium bar with a subtitle, which collapses as far as the page is off its top;
-//! - a large bar, which collapses as the page scrolls down and expands as soon as it scrolls up;
-//! - a small bar over a list, which leaves as the list scrolls down and comes back as soon as it
-//!   scrolls up;
-//! - a medium bar over a list aligned to its bottom, as a chat is, which opens at its last line
-//!   with the bar collapsed, and expands as the list comes back to its first line.
-//!
-//! Each bar has a close button, which closes its screen, as back does, and a search action, whose
-//! clicks a line under the buttons counts. The page starts under the bar, padded by its expanded
-//! height and the safe area, and a list's first item is that room.
-
 use gpui::native::{BackHandlingElement, Overlay, SafeAreaElement, Sides, overlay};
 use gpui::prelude::*;
 use gpui::{
@@ -29,10 +13,8 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// How many lines each page has.
 const LINES: usize = 60;
 
-/// How tall each line is, in dp.
 const LINE: f32 = 48.;
 
 const EXAMPLES: [Example; 6] = [
@@ -52,7 +34,6 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	.into()
 }
 
-/// A screen that a button opens.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Example {
 	Pinned,
@@ -65,12 +46,9 @@ enum Example {
 
 struct TopAppBars {
 	open: Option<Open>,
-	/// How many times a bar's search action was clicked.
 	searches: u32,
 }
 
-/// The screen that is open, with the handle of its page, the state of its list and its bar's
-/// scroll.
 struct Open {
 	example: Example,
 	page: ScrollHandle,
@@ -79,7 +57,6 @@ struct Open {
 }
 
 impl Example {
-	/// The label of the button that opens the screen.
 	fn name(self) -> &'static str {
 		match self {
 			Self::Pinned => "Small, pinned",
@@ -91,7 +68,6 @@ impl Example {
 		}
 	}
 
-	/// The screen's bar, before its icons, its actions and its scroll.
 	fn bar(self) -> TopAppBar {
 		match self {
 			Self::Pinned => TopAppBar::small("Pinned"),
@@ -103,7 +79,6 @@ impl Example {
 		}
 	}
 
-	/// How the screen's bar follows the content that scrolls under it.
 	fn scroll(
 		self, page: &ScrollHandle, list: &ListState, cx: &mut Context<TopAppBarScroll>,
 	) -> TopAppBarScroll {
@@ -143,7 +118,6 @@ impl TopAppBars {
 }
 
 impl Open {
-	/// The open screen: its page, or list, of lines, and its bar over them.
 	fn screen(&self, window: &Window, cx: &mut Context<TopAppBars>) -> Overlay {
 		let scheme = Theme::global(cx).colors.scheme(window);
 		let close = IconButton::standard("close", "Close", svg().path("icons/close.svg"))
@@ -192,7 +166,6 @@ impl Open {
 	}
 }
 
-/// The line of a page numbered `number`.
 fn line(number: usize) -> Div {
 	div()
 		.flex()

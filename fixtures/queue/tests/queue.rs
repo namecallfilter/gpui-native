@@ -1,9 +1,6 @@
-//! The example's buttons change the guests the host is shown.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-/// The texts set by the batches submitted since the last call.
 fn texts(app: &mut TestApp) -> Vec<String> {
 	let mut texts = Vec::new();
 	for bytes in app.take_batches() {

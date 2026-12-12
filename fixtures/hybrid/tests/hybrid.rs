@@ -1,14 +1,8 @@
-//! The example builds against the crate the way an app does, and the layout gives its Compose view
-//! the width of the screen inside the padding and the height that the view measures, between the
-//! two texts.
-
 use fixture_hybrid::GAP;
 use gpui::native::{NodeId, TestApp};
 use gpui_native_layout::{Frame, LayoutTree, Size};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-/// The frame of the Compose view and of the text under it, on a screen 400 dp wide, where the
-/// Compose view measures `compose_height` dp high and a text 20 dp.
 fn frames(compose_height: f32) -> (Frame, Frame) {
 	let mut app = TestApp::new();
 	app.update(fixture_hybrid::open)

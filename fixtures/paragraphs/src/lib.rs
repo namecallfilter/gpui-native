@@ -1,18 +1,6 @@
-//! Paragraphs with parts that a tap clicks, as links and mentions are, in a page that scrolls,
-//! under a line that names each part clicked, in order.
-//!
-//! A tap on "@ann" in the card clicks the mention, and a tap on the rest of the card opens the
-//! card. The link of the narrow paragraph starts at the end of its first line, which a line break
-//! ends short, and runs over its last lines, the paragraph that waves starts with an image that a
-//! tap clicks, and the Hebrew paragraph, which runs from right to left, starts with a link.
-//!
-//! A long press on a word of the paragraph that waves or of the one after the Hebrew one selects
-//! it, with handles that move its ends and Android's menu, which copies or shares it.
-//!
-//! The next paragraph has a button on its second line, between its words, and the last one has a
-//! badge on a second line that a clamp to one line cuts, and so shows no badge.
-//!
-//! A click on the line clears it.
+//! Exercises `StyledText` and `InteractiveText` inside a scrollable page: clickable links and
+//! mentions in clickable cards, wrapped/RTL text, inline images, text selection, inline elements,
+//! and `line_clamp` truncation.
 
 use std::ops::Range;
 
@@ -31,39 +19,26 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// A square of one color, as a PNG one pixel wide.
 const SQUARE: &str = "data:image/png;base64,\
                       iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOISP0EAALIAbDfJSJbAAAAAElFTkSuQmCC";
 
 const MENTION: &str = "@ann wrote this";
-
-/// More words than fit on a line of the narrow paragraph, the most of which are a link.
 const TERMS: &str = "Read the terms\nof service that apply here";
-
 const WAVE: &str = ":wave: wave back";
-
-/// "Link and more words", in Hebrew.
+// "Link and more words", in Hebrew.
 const HEBREW: &str = "\u{5e7}\u{5d9}\u{5e9}\u{5d5}\u{5e8} \u{5d5}\u{5e2}\u{5d5}\u{5d3} \
                       \u{5de}\u{5d9}\u{5dc}\u{5d9}\u{5dd}";
-
-/// Two lines of words that a long press selects.
 const QUOTE: &str = "Hold a word\nto copy it";
-
-/// Two lines with a button in the place of ":like:" on the second.
 const LIKE: &str = "Tap the button\nto :like: this";
-
-/// Two lines with a badge in the place of ":new:" on the second, which a clamp to one line cuts.
 const CUT: &str = "Only one line\nshows, not :new:";
 
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Paragraphs {
-	/// What each click clicked, the first first.
 	clicked: Vec<SharedString>,
 }
 
 impl Paragraphs {
-	/// A listener that names `what` on the line.
 	fn names(
 		what: &'static str, cx: &Context<Self>,
 	) -> impl Fn(usize, &mut Window, &mut App) + 'static {
@@ -124,7 +99,6 @@ fn cut() -> TextWithElements {
 	)])
 }
 
-/// `text` with `range` styled as a link, which a tap clicks.
 fn linked(
 	id: &'static str, text: StyledText, range: Range<usize>,
 	clicked: impl Fn(usize, &mut Window, &mut App) + 'static,

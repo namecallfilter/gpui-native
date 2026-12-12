@@ -1,18 +1,6 @@
-//! A box that says the frame the host lays it out in, beside a sidebar that the buttons below it
-//! make narrow or wide, a button that stops and starts the box's measuring of itself, a count of
-//! the frames the box has been told of, and a list whose rows each say theirs.
-//!
-//! Each learns its frame from `on_layout`, so it says nothing of it until the host has laid it
-//! out, and says a new one a frame after that changes. While the box does not measure itself, it
-//! says the frame it was last told of.
-//!
-//! Under them, two bars that the host lays out as wide as the box and draws under it, from the
-//! box's frame and with no render from the app: one at the start of its row, and one at the end of
-//! its own, whose left edge moves as its width does. Each is at the box's frame in the first frame
-//! it is drawn in, and moves to each new frame of the box under a transition. "Hide the bar" takes
-//! them out and "Show the bar" puts them back, following the box. "Stop following" has them go back
-//! to their own width at their edge of their rows, under the transition, and "Follow the box" has
-//! them follow the box again.
+//! Exercises `on_layout` frame reporting on a resizable box and `uniform_list` rows, toggling
+//! measurement, and host-driven `FrameHandle` bars that follow or detach from the box's frame
+//! under transitions.
 
 use std::ops::Range;
 use std::time::Duration;
@@ -27,13 +15,8 @@ use gpui::{
 	WindowOptions, div, px, rgb, uniform_list, white,
 };
 
-/// How many rows the list has.
 const ROWS: usize = 3;
-
-/// The bar's own width, in dp.
 const BAR: f32 = 24.;
-
-/// How long the bar takes to move to a new frame of the box.
 const MOVE: Duration = Duration::from_millis(600);
 
 fn main() {
@@ -50,25 +33,19 @@ pub struct Measure {
 	wide: bool,
 	measuring: bool,
 	frame: Option<Bounds<Pixels>>,
-	/// How many frames the box has been told of.
 	told: usize,
 	rows: [Option<Bounds<Pixels>>; ROWS],
-	/// The frame that the box is laid out in, which the bar follows.
 	box_frame: FrameHandle,
 	bar: Bar,
 }
 
-/// What the app shows of the bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Bar {
-	/// The bar follows the box's frame.
 	Following,
-	/// The bar has its own width, at the start of its row.
 	Own,
 	Hidden,
 }
 
-/// The edge of its row that a bar is at while it does not follow the box.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Edge {
 	Start,
@@ -154,7 +131,6 @@ impl Render for Measure {
 }
 
 impl Measure {
-	/// The buttons that hide and show the bar, and that stop and start its following of the box.
 	fn bar_buttons(&self, cx: &mut Context<Self>) -> [Stateful<Div>; 2] {
 		[
 			button(
@@ -192,7 +168,6 @@ impl Measure {
 		]
 	}
 
-	/// The bar at `edge` of its row, which follows the box's frame while it is [`Bar::Following`].
 	fn render_bar(&self, edge: Edge) -> impl IntoElement {
 		let tween = || Timing::tween(MOVE, CubicBezier::LINEAR);
 		let (id, label) = match edge {
@@ -219,7 +194,6 @@ impl Measure {
 			})
 	}
 
-	/// The list's row `row`, which is inset from the sides of the list.
 	fn row(&self, row: usize, cx: &mut Context<Self>) -> AnyElement {
 		let measured = cx.listener(move |measure: &mut Self, frame: &Bounds<Pixels>, _, cx| {
 			measure.rows[row] = Some(*frame);
@@ -235,7 +209,6 @@ impl Measure {
 	}
 }
 
-/// What an element that was last told of `frame` says.
 fn said(frame: Option<Bounds<Pixels>>) -> String {
 	frame.map_or_else(
 		|| "Not laid out yet".to_owned(),

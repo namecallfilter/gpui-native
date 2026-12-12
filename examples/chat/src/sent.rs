@@ -1,11 +1,8 @@
-//! When a message was sent, and how the app writes it.
-
 use std::time::{Duration, Instant};
 
 use gpui::SharedString;
 use gpui::native::HostCalendar;
 
-/// How far apart two messages of one author can be and still be shown as a group.
 const GROUPED: u16 = 5;
 
 /// When a message was sent. Messages of the sample conversations were sent at a minute of a day

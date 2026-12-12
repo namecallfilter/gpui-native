@@ -10,13 +10,13 @@ layout direction and font scale the system gives the app.
 from this checkout. The demos are in `src/demos/`, one file for each component's screen.
 
 Building it needs the Rust target `x86_64-linux-android` for an emulator or `aarch64-linux-android` for a device,
-[`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK, which `ANDROID_HOME` or `sdk.dir` in
+[`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), JDK 17 or later, and the Android SDK, which `ANDROID_HOME` or `sdk.dir` in
 `local.properties` names, with an NDK of r28 or later. From the root of the checkout:
 
 ```sh
-cargo test -p catalog                                                    # runs the headless tests
-android/gradlew -p examples/catalog :app:installDebug -Pabis=x86_64      # builds and installs it on an emulator
-android/gradlew -p examples/catalog :app:installDebug                    # builds it for every ABI
+cargo test -p catalog                                               # runs the headless tests
+android/gradlew -p examples/catalog installDebug -Pabis=x86_64      # builds and installs it on an emulator
+android/gradlew -p examples/catalog installDebug                    # builds it for every ABI
 ```
 
 The headless tests drive the catalog through what it sends the host: a card opens its screen and back returns home,

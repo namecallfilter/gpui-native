@@ -1,6 +1,3 @@
-//! The example's log is aligned to its bottom, and its buttons bring older messages before the
-//! rest, send one after them, start the log over and go back to the last message.
-
 use fixture_chat::{OLDER, START};
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -11,12 +8,8 @@ const OLDER_BUTTON: NodeId = NodeId(4);
 const SEND_BUTTON: NodeId = NodeId(6);
 const RESET_BUTTON: NodeId = NodeId(10);
 const LIST: NodeId = NodeId(12);
-/// The button that the log has while it is away from its last message.
 const LATEST_BUTTON: NodeId = NodeId(13);
 
-/// What the batches submitted since the last call did: the texts they set, the end they aligned
-/// the list to, the splices of the list, how many rows they gave the host and where they scrolled
-/// the list to.
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
 	for bytes in app.take_batches() {

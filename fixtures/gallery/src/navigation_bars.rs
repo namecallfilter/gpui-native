@@ -1,7 +1,3 @@
-//! Short navigation bars, each of which selects the item clicked, at first the first: one with each
-//! item's icon above its label, and one with each item's icon before its label, whose last item is
-//! disabled. A line under them counts the clicks and says which item was clicked last.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, px, svg};
 use gpui_native_components::{ShortNavigationBar, ShortNavigationBarItem};
@@ -13,18 +9,14 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// The labels of the items with their icon above their label, and their icons.
 const TOP: [(&str, &str); 3] = [
 	("Add", "icons/add.svg"),
 	("Search", "icons/search.svg"),
 	("Close", "icons/close.svg"),
 ];
 
-/// The label of the disabled item.
 const DISABLED: &str = "Disabled";
 
-/// The labels of the items with their icon before their label, and their icons, of which the last
-/// is disabled.
 const START: [(&str, &str); 3] = [
 	("New", "icons/add.svg"),
 	("Find", "icons/search.svg"),
@@ -41,17 +33,12 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct NavigationBars {
-	/// The item selected in each bar, by its place in the bar.
 	selected: [usize; 2],
-	/// How many times the items were clicked.
 	clicks: u32,
-	/// The label of the item clicked last.
 	clicked: Option<&'static str>,
 }
 
 impl NavigationBars {
-	/// The items of the bar at `bar`, made from `items`' labels and icons, each of which selects
-	/// itself when it is clicked.
 	fn items(
 		&self, bar: usize, items: [(&'static str, &'static str); 3], cx: &mut Context<Self>,
 	) -> Vec<ShortNavigationBarItem> {

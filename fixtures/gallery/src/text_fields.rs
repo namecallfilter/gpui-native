@@ -1,9 +1,3 @@
-//! Filled text fields, in a column: one with only a label, one with a placeholder, one whose
-//! supporting text becomes its error while it holds more than letters and digits, a PIN that is in
-//! error with no supporting text while it holds other than four digits, a password whose trailing
-//! icon button shows and hides it, a search with a leading icon and a trailing one that clears it
-//! while it has text, a disabled field and a read-only one, each with a text of its own.
-
 use gpui::native::{ImeAction, InputType, TextInputState};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, ReadGlobal, Window, div, px, svg};
@@ -44,7 +38,6 @@ struct TextFields {
 	username: Entity<TextInputState>,
 	pin: Entity<TextInputState>,
 	password: Entity<TextInputState>,
-	/// Whether the password shows its characters.
 	revealed: bool,
 	search: Entity<TextInputState>,
 	disabled: Entity<TextInputState>,

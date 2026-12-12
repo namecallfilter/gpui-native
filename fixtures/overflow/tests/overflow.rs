@@ -1,6 +1,3 @@
-//! Five parents hide what overflows them both ways, one of them with a border that is an overlay,
-//! two only across, one only down, and the element that scrolls hides it down, the way it scrolls.
-
 use gpui::native::TestApp;
 use gpui_native_wire::Batch;
 

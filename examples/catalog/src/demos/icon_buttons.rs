@@ -1,5 +1,3 @@
-//! Icon buttons of each style, and at each size and width.
-
 use gpui::components::{
 	ButtonSize, ConnectedButtonGroup, IconButton, IconButtonWidthOption, ToggleButton,
 };
@@ -9,7 +7,6 @@ use gpui::{AnyView, App, Div, ElementId, SharedString, Svg, Window, div, px};
 
 use crate::ui::Ui;
 
-/// What makes an icon button of one style, from its id, its label and its icon.
 type Style = fn(ElementId, SharedString, Svg) -> IconButton;
 
 const STYLES: [(&str, Style); 4] = [
@@ -19,7 +16,6 @@ const STYLES: [(&str, Style); 4] = [
 	("Outlined", IconButton::outlined),
 ];
 
-/// The actions of each row of styles.
 const ACTIONS: [(&str, Symbol); 4] = [
 	("Favorite", symbols::FAVORITE),
 	("Share", symbols::SHARE),
@@ -46,7 +42,6 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct IconButtons {
-	/// The width the sizes sample shows, by its place in [`WIDTHS`].
 	width: usize,
 	taps: u32,
 }

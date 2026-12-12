@@ -1,5 +1,3 @@
-//! Modal bottom sheets: a share sheet that fits, and a long one that opens partially expanded.
-
 use gpui::components::{
 	Button, DismissRequest, ListItem, MaterialShape, ModalBottomSheet, SheetState, TypeStyleExt,
 };
@@ -10,7 +8,6 @@ use gpui::{AnyView, App, ClickEvent, Div, Entity, SharedString, Window, div, px}
 use crate::component::Category;
 use crate::ui::{Ui, emblem};
 
-/// The share sheet's targets.
 const TARGETS: [(&str, Symbol, MaterialShape); 4] = [
 	("Messages", symbols::CHAT, MaterialShape::Cookie9Sided),
 	("Mail", symbols::MAIL, MaterialShape::Clover4Leaf),
@@ -18,7 +15,6 @@ const TARGETS: [(&str, Symbol, MaterialShape); 4] = [
 	("Drive", symbols::CLOUD, MaterialShape::Pentagon),
 ];
 
-/// The share sheet's actions.
 const ACTIONS: [(&str, Symbol); 3] = [
 	("Copy link", symbols::LINK),
 	("Edit", symbols::EDIT),
@@ -47,7 +43,6 @@ struct BottomSheets {
 }
 
 impl BottomSheets {
-	/// Hides the sheet, and closes it once it is hidden, with `picked` as what was picked.
 	fn pick(
 		picked: &'static str, cx: &Context<Self>,
 	) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
@@ -56,7 +51,6 @@ impl BottomSheets {
 			let hidden = sheets.state.update(cx, SheetState::hide);
 			cx.spawn(async move |sheets, cx| {
 				hidden.await;
-				// Nothing is closed once the demo is gone.
 				let _ = sheets.update(cx, |sheets, cx| {
 					sheets.shown = None;
 					cx.notify();

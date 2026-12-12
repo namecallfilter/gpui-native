@@ -1,7 +1,3 @@
-//! The example's buttons bring a post before the ones the feed has, hide the one at the top of
-//! those in sight, and bring a post into full sight, and a pull of the feed brings a post too. The
-//! other posts stay the posts they were.
-
 use fixture_feed::{REVEALED, START};
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -13,8 +9,6 @@ const HIDE_BUTTON: NodeId = NodeId(6);
 const REVEAL_BUTTON: NodeId = NodeId(8);
 const LIST: NodeId = NodeId(10);
 
-/// What the batches submitted since the last call did: the texts they set, the splices of the
-/// list and how many rows they gave the host.
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
 	for bytes in app.take_batches() {

@@ -1,6 +1,3 @@
-//! The example's lines say what came of its requests, and its buttons make and drop them. The test
-//! answers in the place of the example's Android code.
-
 use fixture_bridge::CHARGED;
 use gpui::native::{HostError, HostEvent, HostRequest, NodeId, RequestId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -14,7 +11,6 @@ const WAIT: NodeId = NodeId(6);
 const ANSWER: NodeId = NodeId(8);
 const ASK: NodeId = NodeId(9);
 
-/// The last text that the batches submitted since the last call give `line`.
 fn text(app: &mut TestApp, line: NodeId) -> Option<String> {
 	let mut text = None;
 	for bytes in app.take_batches() {
@@ -35,7 +31,6 @@ fn text(app: &mut TestApp, line: NodeId) -> Option<String> {
 	text
 }
 
-/// Clicks `button`, and returns the request that makes, as the Android code is asked for it.
 fn request(app: &mut TestApp, button: NodeId) -> (RequestId, &'static str, String) {
 	app.click(button);
 	let requests = app.take_host_requests();
@@ -57,7 +52,6 @@ fn request(app: &mut TestApp, button: NodeId) -> (RequestId, &'static str, Strin
 	(*request, name, arguments.clone())
 }
 
-/// The app with its window open and the version of Android told.
 fn opened() -> TestApp {
 	let mut app = TestApp::new();
 	app.update(fixture_bridge::open)

@@ -1,7 +1,3 @@
-//! The entry form: four steps that log sleep, steps or spending, each checked before the next.
-//! The date and the time are typed into masked fields or picked from Material's pickers in a sheet,
-//! and saving the entry gives a haptic confirmation.
-
 use gpui::components::{
 	Button, DatePicker, DatePickerIcons, DatePickerState, DismissRequest, FilterChip, IconButton,
 	LinearProgressIndicator, ModalBottomSheet, SheetState, Slider, SuggestionChip, Theme,
@@ -30,7 +26,6 @@ use crate::field::Field;
 use crate::journal::{Entry, Journal, clock};
 use crate::metric::{Metric, snapped, whole};
 
-/// The most hours of sleep that the slider goes to.
 const MOST_HOURS: f32 = 12.;
 
 /// What the form emits once the user saves the entry.
@@ -38,7 +33,6 @@ const MOST_HOURS: f32 = 12.;
 pub struct Logged(pub Entry);
 
 pub struct EntryForm {
-	/// The journal that the form logs to, whose day is today.
 	journal: Entity<Journal>,
 	step: Step,
 	metric: Option<Metric>,
@@ -48,15 +42,12 @@ pub struct EntryForm {
 	time: Entity<TextInputState>,
 	amount: Entity<TextInputState>,
 	note: Entity<TextInputState>,
-	/// Whether the form shows what is wrong with the step's fields, which it does once that kept
-	/// the user from going on.
 	checking: bool,
 	picker: Option<Picker>,
 	scroll: ScrollHandle,
 	_changes: [Subscription; 5],
 }
 
-/// A picker open in a sheet over the form.
 struct Picker {
 	sheet: Entity<SheetState>,
 	kind: PickerKind,
@@ -150,8 +141,6 @@ impl EntryForm {
 		cx.notify();
 	}
 
-	/// Goes on to the next step, or saves the entry from the last, unless what the step asks for
-	/// is wrong, which the form then shows.
 	fn next(&mut self, cx: &mut Context<Self>) {
 		let (draft, today) = (self.draft(cx), self.today(cx));
 		if draft.problems(today).block(self.step) {
@@ -213,7 +202,6 @@ impl EntryForm {
 		cx.notify();
 	}
 
-	/// Fills the field of the open picker in with what it picked, and closes it.
 	fn confirm_picker(&mut self, cx: &mut Context<Self>) {
 		let Some(picker) = &self.picker else {
 			return;
@@ -237,7 +225,6 @@ impl EntryForm {
 		self.close_picker(cx);
 	}
 
-	/// Slides the open picker's sheet away, and then stops showing it.
 	fn close_picker(&mut self, cx: &mut Context<Self>) {
 		let Some(picker) = &self.picker else {
 			return;
@@ -246,7 +233,6 @@ impl EntryForm {
 		let hidden = sheet.update(cx, SheetState::hide);
 		cx.spawn(async move |form, cx| {
 			hidden.await;
-			// A form that is gone has no sheet to stop showing.
 			let _ = form.update(cx, |form, cx| {
 				if form
 					.picker
@@ -577,18 +563,15 @@ impl EntryForm {
 			.into_any_element()
 	}
 
-	/// `problem`, once the form shows the step's problems.
 	fn checked(&self, problem: Option<&'static str>) -> Option<&'static str> {
 		problem.filter(|_| self.checking)
 	}
 
-	/// A line that says what is wrong, once the form shows the step's problems.
 	fn problem(&self, problem: Option<&'static str>, window: &Window, cx: &App) -> Option<Div> {
 		self.checked(problem)
 			.map(|problem| problem_line(problem, window, cx))
 	}
 
-	/// Which step of how many the form is at, in words and in a progress bar.
 	fn progress(&self, window: &Window, cx: &App) -> Div {
 		let theme = Theme::global(cx);
 		let (index, count) = (self.step.index(), Step::ALL.len());
@@ -614,7 +597,6 @@ impl EntryForm {
 			)
 	}
 
-	/// The buttons that go back a step, and on to the next or save the entry.
 	fn actions(&self, cx: &Context<Self>) -> Div {
 		let back = self.step.previous().map(|_| {
 			Button::text("back", "Back")
@@ -764,7 +746,6 @@ fn date_picker_icons() -> DatePickerIcons {
 	}
 }
 
-/// A line in the error color that says `problem`, which a screen reader reads out when it shows.
 fn problem_line(problem: &'static str, window: &Window, cx: &App) -> Div {
 	let theme = Theme::global(cx);
 	div()

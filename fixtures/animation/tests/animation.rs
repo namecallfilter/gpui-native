@@ -1,6 +1,3 @@
-//! The spinner turns with the frames that the host draws, and once it is stopped and the box has
-//! faded in, the host is asked for no more frames.
-
 use std::time::Duration;
 
 use gpui::native::{NodeId, TestApp};
@@ -12,7 +9,6 @@ const SPINNER: NodeId = NodeId(2);
 const FADE: NodeId = NodeId(5);
 const STOP: NodeId = NodeId(9);
 
-/// When the host draws the first frame that a test tells of.
 const START: Duration = Duration::from_secs(100);
 
 fn ops(app: &mut TestApp) -> Vec<String> {

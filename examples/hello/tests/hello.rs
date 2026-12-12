@@ -1,10 +1,7 @@
-//! Saying hello counts up from zero.
-
 use gpui::material_symbols::MaterialSymbols;
 use gpui::native::{NodeId, Role, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-/// Each prop that `batches` set, with the node it is set on, in the order they were set.
 fn props(batches: &[Vec<u8>]) -> impl Iterator<Item = (NodeId, Prop<'_>)> {
 	batches.iter().flat_map(|bytes| {
 		let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
@@ -20,8 +17,6 @@ fn props(batches: &[Vec<u8>]) -> impl Iterator<Item = (NodeId, Prop<'_>)> {
 	})
 }
 
-/// The texts that changed since the last call, as the batches sent since then set them. A text
-/// that stays the same is not sent again.
 fn texts(app: &mut TestApp) -> Vec<String> {
 	props(&app.take_batches())
 		.filter_map(|(_, prop)| match prop {

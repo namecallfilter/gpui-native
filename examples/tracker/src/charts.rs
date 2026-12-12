@@ -1,7 +1,3 @@
-//! The dashboard's charts, drawn on canvases: the trend of a metric as a smooth line over a
-//! gradient that the user scrubs, the rings of the day's goals that sweep in, and a bar of the
-//! metric's categories in segments.
-
 use std::iter;
 
 use gpui::native::{
@@ -21,23 +17,15 @@ pub const PLOT_LEFT: f32 = 44.;
 /// The room right of the trend's plot, for half of the last label under it.
 pub const PLOT_RIGHT: f32 = 20.;
 
-/// The room above the trend's plot, for the callout over the point that is scrubbed to.
 const PLOT_TOP: f32 = 40.;
-
-/// The room under the trend's plot, for the labels of its x axis.
 const PLOT_BOTTOM: f32 = 28.;
-
-/// The size of the labels of the trend's axes, in sp.
 const LABEL_SIZE: f32 = 11.;
 
-/// About how wide a character of the callout is for each sp of its size, which the callout's
-/// pill is sized by, as a canvas does not measure its text.
+// Approximate character width per sp; canvas has no text measurement API.
 const CHARACTER_WIDTH: f32 = 0.62;
 
 const RING_WIDTH: f32 = 13.;
 const RING_GAP: f32 = 4.;
-
-/// The space between two segments of a segmented bar.
 const SEGMENT_GAP: f32 = 4.;
 
 /// The colors that the charts are drawn in.
@@ -171,7 +159,6 @@ impl Trend {
 		}
 	}
 
-	/// The pill over the selected point at `x`, above `top`, that says what the point is.
 	fn paint_callout(&self, bounds: Bounds<Pixels>, x: Pixels, top: Pixels, window: &mut Window) {
 		let text_size = 12.;
 		let characters = small(self.callout.chars().count());
@@ -213,7 +200,6 @@ impl Rings {
 		)
 	}
 
-	/// Draws the rings, each `shown` of the way to where it is.
 	fn paint(&self, bounds: Bounds<Pixels>, shown: f32, window: &mut Window) {
 		let side = bounds.size.width.min(bounds.size.height);
 		let center = bounds.center();
@@ -266,7 +252,7 @@ impl Segments {
 		let room = bounds.size.width - px(SEGMENT_GAP) * small(shown.len() - 1);
 		let inner = px(4.);
 		let mut left = bounds.left();
-		// Each share has a segment, so that a bar of the same categories moves to another's.
+		// Emit a quad per share (even when zero) so Animated::Drawing interpolates matching categories.
 		for (index, (&share, &color)) in iter::zip(&self.shares, &self.colors).enumerate() {
 			let width = room * share;
 			let start = if index == first { full } else { inner };
@@ -296,8 +282,6 @@ fn label_style(color: Hsla, align: TextAlign, weight: FontWeight) -> TextStyle {
 	}
 }
 
-/// The least of 1, 2 and 5 times a power of ten that is at least `least`, so that the ticks of an
-/// axis are round numbers. It is at least 1.
 fn nice_step(least: f32) -> f32 {
 	let least = least.max(1.);
 	let mut power = 1.;
@@ -311,8 +295,7 @@ fn nice_step(least: f32) -> f32 {
 		.expect("ten times the power is above the least step")
 }
 
-/// The slope of a smooth curve through each of `points` that keeps to their ups and downs, by
-/// Fritsch and Carlson's method, so that it does not overshoot a peak or dip below the axis.
+// Monotone cubic tangents (Fritsch-Carlson) so the curve does not overshoot peaks or dip below zero.
 fn tangents(points: &[Point<Pixels>]) -> Vec<f32> {
 	let slopes: Vec<f32> = points
 		.windows(2)
@@ -347,7 +330,6 @@ fn tangents(points: &[Point<Pixels>]) -> Vec<f32> {
 	tangents
 }
 
-/// Adds the curve through `points` with `tangents` to `builder`, from where it is at the first.
 fn add_curve(builder: &mut PathBuilder, points: &[Point<Pixels>], tangents: &[f32]) {
 	for (index, pair) in points.windows(2).enumerate() {
 		let (from, to) = (pair[0], pair[1]);
@@ -360,7 +342,6 @@ fn add_curve(builder: &mut PathBuilder, points: &[Point<Pixels>], tangents: &[f3
 	}
 }
 
-/// The stroke of the curve through `points`.
 fn line(points: &[Point<Pixels>], tangents: &[f32]) -> Path<Pixels> {
 	let options = StrokeOptions::default()
 		.with_line_width(3.)
@@ -371,7 +352,6 @@ fn line(points: &[Point<Pixels>], tangents: &[f32]) -> Path<Pixels> {
 	built(line)
 }
 
-/// The area between the curve through `points` and `bottom`.
 fn area(points: &[Point<Pixels>], tangents: &[f32], bottom: Pixels) -> Path<Pixels> {
 	let (first, last) = (points[0], points[points.len() - 1]);
 	let mut area = PathBuilder::fill();
@@ -383,7 +363,6 @@ fn area(points: &[Point<Pixels>], tangents: &[f32], bottom: Pixels) -> Path<Pixe
 	built(area)
 }
 
-/// A ring around `center`, stroked round from its top clockwise for `shown` of the way.
 fn ring(center: Point<Pixels>, radius: Pixels, shown: f32) -> Path<Pixels> {
 	let options = StrokeOptions::default()
 		.with_line_width(RING_WIDTH)
@@ -402,7 +381,6 @@ fn ring(center: Point<Pixels>, radius: Pixels, shown: f32) -> Path<Pixels> {
 	built(ring)
 }
 
-/// Adds a circle around `center` to `builder`.
 fn circle(builder: &mut PathBuilder, center: Point<Pixels>, radius: Pixels) {
 	let (top, bottom) = (
 		point(center.x, center.y - radius),

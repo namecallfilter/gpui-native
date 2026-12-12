@@ -1,22 +1,7 @@
-//! Canvases whose drawings the host moves from one display list to the next. "Turn" turns a bar
-//! from lying, red and cut short at its right to standing, blue and cut short at its top and back,
-//! which a transition moves end by end, color by color and cut by cut on the host's frames, and
-//! "Block" blocks the app's thread for a second, in which the bar moves on. "Snap" turns the bar in
-//! the render that takes its canvas's transition away, and the bar still moves, by the transition
-//! it had then; "Glide" turns it back in the render that gives the transition back, and the bar
-//! changes at once. "Star" changes the bar into a gold star and back, whose drawing does not match
-//! the bar's, so it changes at once. "Stretch" widens and narrows a box, and "Grow" heightens and
-//! lowers it, whose canvas fills the left half of its top 40 dp: the canvas is drawn again at each
-//! size, and a drawing made at another size replaces the one shown at once. "Shift" shifts a tile
-//! that draws a stripe in a gradient, a dashed line and a quad in a clip and under a move, and the
-//! clip, the move, the gradient, the dashes and the quad move with the rest of its drawing. "Shrink"
-//! shrinks, on a spring that overshoots, a blue line to 1 dp wide, a red line's one dash, a green
-//! quad and its round corners, a box's black border and a gold strip's clip to nothing, and another
-//! red line's dashes to nothing and the gaps between them to 1 dp, and "Swell" swells them back. The
-//! host holds each at nothing where the spring would take it past, and draws the line whose dashes
-//! and gaps it holds at nothing solid, as GPUI draws a line whose dashes are all of no length.
-//! "Space" adds an empty box below the buttons, a node with no props, which takes no transition away
-//! from the bar. A line says how many times the app has woken from being blocked.
+//! Exercises host-driven `Animated::Drawing` transitions on canvases: path/color/stroke-trim
+//! morphing, mismatched shape replacement, toggling transitions, resize replacement,
+//! clip/transform/gradient/dash/quad interpolation, underdamped spring overshoot clamped at zero,
+//! and adding empty nodes without interrupting active transitions.
 
 use std::ops::Range;
 use std::thread;
@@ -46,37 +31,21 @@ const GOLD: u32 = 0xff_cc00;
 const GREEN: u32 = 0x00_aa00;
 const BLACK: u32 = 0x00_0000;
 
-/// The side of the shape's canvas, and the width of the tile's, in dp.
 const SIDE: f32 = 100.;
-
-/// The height of the box's canvas that its drawing fills, and of the box before "Grow", in dp.
 const FILLED: f32 = 40.;
-
-/// The height of the tile's canvas, in dp.
 const TILE: f32 = 40.;
-
-/// The height of the spring's canvas, in dp.
 const SPRUNG: f32 = 75.;
-
-/// How long the canvases' drawings take to move.
 const MOVE: Duration = Duration::from_secs(2);
-
-/// How long "Block" blocks the app's thread for, a moment after it is clicked.
 const BLOCKED: Duration = Duration::from_secs(1);
 
-/// What the shape's canvas draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shape {
-	/// A red bar 10 dp thick across the middle, of which the left 60% is drawn.
 	Lying,
-	/// A blue bar 10 dp thick down the middle, of which the bottom 90% is drawn.
 	Standing,
-	/// A gold star with five points.
 	Star,
 }
 
 impl Shape {
-	/// The bar that "Turn" turns this to: the lying one, unless this is it.
 	fn turned(self) -> Self {
 		if self == Self::Lying {
 			Self::Standing
@@ -85,7 +54,6 @@ impl Shape {
 		}
 	}
 
-	/// Paints the shape in `bounds`, which are [`SIDE`] square.
 	fn paint(self, bounds: Bounds<Pixels>, window: &mut Window) {
 		let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
 		match self {
@@ -109,14 +77,10 @@ impl Shape {
 #[derive(Debug)]
 pub struct Shapes {
 	shape: Shape,
-	/// Whether the shape's canvas has no transition.
 	snaps: bool,
-	/// Which sides of the box "Stretch" and "Grow" have doubled.
 	doubled: Size<bool>,
 	shifted: bool,
-	/// Whether "Shrink" has shrunk what the spring's canvas draws.
 	shrunk: bool,
-	/// How many empty boxes "Space" has added.
 	spaces: usize,
 	woken: u32,
 }
@@ -220,7 +184,6 @@ impl Render for Shapes {
 	}
 }
 
-/// Fills the left half of the top [`FILLED`] dp of `bounds` green.
 fn half(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	let half = Bounds::new(bounds.origin, size(bounds.size.width / 2., px(FILLED)));
 	let corners = [
@@ -232,10 +195,6 @@ fn half(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	fill(&corners, GREEN, window);
 }
 
-/// Paints the tile in `bounds`, [`SIDE`] by [`TILE`]: in a clip and under a move, a stripe in a
-/// gradient from red to gold, a green dashed line, and a red quad with a gold border. Shifted, the
-/// clip is wider, the move goes further right, the gradient turns and starts blue, the dashes are
-/// shorter, and the quad is wider, rounder and blue.
 fn tile(shifted: bool, bounds: Bounds<Pixels>, window: &mut Window) {
 	let shift = |from: f32, to: f32| if shifted { to } else { from };
 	let color = rgb(if shifted { BLUE } else { RED });
@@ -274,15 +233,12 @@ fn tile(shifted: bool, bounds: Bounds<Pixels>, window: &mut Window) {
 	});
 }
 
-/// Blocks the app's thread for [`BLOCKED`], a moment after "Block" is clicked, and then counts
-/// that the app woke.
 fn block(_: &mut Shapes, _: &ClickEvent, _: &mut Window, cx: &mut Context<Shapes>) {
 	let timers = cx.background_executor().clone();
 	cx.spawn(async move |shapes, cx| {
-		// A render that a click just before asked for reaches the host first.
+		// Let a render requested by a preceding click reach the host first.
 		timers.timer(Duration::from_millis(50)).await;
 		thread::sleep(BLOCKED);
-		// Nothing is woken once the window is gone.
 		shapes
 			.update(cx, |shapes, cx| {
 				shapes.woken += 1;
@@ -293,8 +249,6 @@ fn block(_: &mut Shapes, _: &ClickEvent, _: &mut Window, cx: &mut Context<Shapes
 	.detach();
 }
 
-/// The spring's canvas, [`SIDE`] by [`SPRUNG`], whose drawing [`springs`] paints and an underdamped
-/// spring moves.
 fn spring_canvas(shrunk: bool) -> impl IntoElement {
 	canvas(
 		|_, _, _| (),
@@ -305,14 +259,6 @@ fn spring_canvas(shrunk: bool) -> impl IntoElement {
 	.transition(Animated::Drawing, Timing::spring(200., 0.2))
 }
 
-/// Paints the spring's canvas in `bounds`, [`SIDE`] by [`SPRUNG`]: three lines from x = 10 dp to
-/// 90 dp, a blue one 10 dp wide along y = 5.5 dp and red ones 4 dp wide along y = 17.5 dp and
-/// 27.5 dp, the first dashed with one dash 40 dp long and the second with dashes 1 dp long 100 dp
-/// apart; a green quad from (25, 43) dp, 40 by 15 dp with corners 7 dp round; a box 20 dp square
-/// from (75, 40) dp with a black border 10 dp wide; and a gold strip from x = 10 dp to 90 dp and
-/// y = 62 dp to 72 dp, clipped to the 40 dp of it from x = 50 dp. Shrunk, the blue line is 1 dp
-/// wide, the dashes 1 dp apart, and the dashes, the quad, its corners, the border and the clip's
-/// width are of no size.
 fn springs(shrunk: bool, bounds: Bounds<Pixels>, window: &mut Window) {
 	let unless_shrunk = |from: f32| px(if shrunk { 0. } else { from });
 	let at = |x: f32, y: f32| bounds.origin + point(px(x), px(y));
@@ -342,8 +288,6 @@ fn springs(shrunk: bool, bounds: Bounds<Pixels>, window: &mut Window) {
 	});
 }
 
-/// Strokes the part of the line from `from` to `to` that `trim` gives, as fractions of the way
-/// along, 10 dp thick in `color`.
 fn bar(from: Point<Pixels>, to: Point<Pixels>, trim: Range<f32>, color: u32, window: &mut Window) {
 	let mut builder = PathBuilder::stroke(px(10.)).trim(trim.start, trim.end);
 	builder.move_to(from);
@@ -352,7 +296,6 @@ fn bar(from: Point<Pixels>, to: Point<Pixels>, trim: Range<f32>, color: u32, win
 	window.paint_path(path, rgb(color));
 }
 
-/// Fills the polygon with `corners` in `color`.
 fn fill(corners: &[Point<Pixels>], color: u32, window: &mut Window) {
 	let mut builder = PathBuilder::fill();
 	builder.add_polygon(corners, true);

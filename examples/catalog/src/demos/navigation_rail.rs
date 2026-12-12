@@ -1,6 +1,3 @@
-//! A navigation rail along the start of a screen of its own, which its menu button expands, and a
-//! modal rail that slides over the screen and hides as it collapses.
-
 use gpui::components::{
 	DismissRequest, ExtendedFloatingActionButton, IconButton, ListItem, ModalWideNavigationRail,
 	TypeStyleExt, WideNavigationRail, WideNavigationRailItem,
@@ -12,7 +9,6 @@ use gpui::{AnyView, App, Window, div, px};
 
 use crate::ui::Ui;
 
-/// The destinations of the rail: a label and an icon each.
 const DESTINATIONS: [(&str, Symbol); 5] = [
 	("Inbox", symbols::INBOX),
 	("Starred", symbols::STAR),
@@ -37,10 +33,8 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct NavigationRail {
-	/// The rail whose screen is shown.
 	open: Option<Rail>,
 	expanded: bool,
-	/// The selected destination, by its place in [`DESTINATIONS`].
 	selected: usize,
 }
 

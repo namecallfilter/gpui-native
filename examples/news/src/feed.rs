@@ -1,6 +1,3 @@
-//! The For You screen: the masthead and a search bar over the editor's picks in a carousel, and a
-//! pager of topics whose pages are lists of stories that a pull refreshes.
-
 use std::time::Duration;
 
 use gpui::components::{
@@ -21,19 +18,10 @@ use crate::article::{Article, Topic, articles};
 use crate::cards::{self, SERIF};
 use crate::library::Library;
 
-/// How long a pull to refresh shows that the feed refreshes.
 const REFRESH_TIME: Duration = Duration::from_millis(1200);
-
-/// How tall the masthead is, in dp, over the search bar.
 const MASTHEAD: f32 = 52.;
-
-/// How tall the room that the search bar takes under the masthead is, in dp.
 const SEARCH_ROOM: f32 = 68.;
-
-/// How tall the carousel of the editor's picks is, in dp.
 const PICKS_HEIGHT: f32 = 156.;
-
-/// How many stories the search suggests before anything is typed.
 const SUGGESTIONS: usize = 4;
 
 /// A page of the pager: every story, or a topic's.
@@ -85,16 +73,12 @@ pub enum FeedEvent {
 pub struct Feed {
 	library: Entity<Library>,
 	pager: Entity<PagerState>,
-	/// The list of each page, in the order of [`PAGES`].
 	lists: [ListState; PAGES.len()],
 	query: Entity<TextInputState>,
 	searching: bool,
-	/// The filters whose chips are on.
 	filters: Vec<Filter>,
-	/// Whether the stories held back until the first refresh have come.
 	arrived: bool,
 	refreshing: bool,
-	/// The story that the detail pane shows, whose row is tinted.
 	shown: Option<&'static Article>,
 	_subscriptions: [Subscription; 3],
 }
@@ -153,7 +137,6 @@ impl Feed {
 		cx.notify();
 	}
 
-	/// The stories that `page` lists with the filters that are on, the newest first.
 	fn stories(&self, page: Page, cx: &App) -> Vec<&'static Article> {
 		let library = self.library.read(cx);
 		articles()
@@ -168,7 +151,6 @@ impl Feed {
 			.collect()
 	}
 
-	/// The stories that match what is typed in the search bar, or a few to start from.
 	fn results(&self, cx: &App) -> Vec<&'static Article> {
 		let query = self.query.read(cx).text().trim().to_lowercase();
 		let shown = articles()
@@ -181,8 +163,6 @@ impl Feed {
 		}
 	}
 
-	/// Gives each page's list a row for its filters, one for each of its stories and one that ends
-	/// it, where the stories have changed in number.
 	fn sync_lists(&self, cx: &App) {
 		for (list, page) in self.lists.iter().zip(PAGES) {
 			let rows = self.stories(page, cx).len() + 2;
@@ -222,7 +202,6 @@ impl Feed {
 		cx.notify();
 	}
 
-	/// Brings the stories held back to the top of each page that lists them, the first time.
 	fn refreshed(&mut self, cx: &mut Context<Self>) {
 		self.refreshing = false;
 		let mut brought = 0;
@@ -249,7 +228,6 @@ impl Feed {
 		cx.notify();
 	}
 
-	/// The item at `index` of `page`'s list.
 	fn row(
 		&mut self, page: Page, index: usize, window: &mut Window, cx: &mut Context<Self>,
 	) -> AnyElement {
@@ -301,7 +279,6 @@ impl Feed {
 			)
 	}
 
-	/// The editor's picks: a carousel of the featured stories under a heading.
 	fn picks(&self, window: &Window, cx: &Context<Self>) -> Div {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
@@ -427,8 +404,6 @@ impl Filter {
 	}
 }
 
-/// The row at the end of `page`'s list: a check that the user has seen everything, or what to do
-/// if the filters leave nothing to list.
 fn end(page: Page, empty: bool, window: &Window, cx: &App) -> Div {
 	let theme = Theme::global(cx);
 	let scheme = theme.colors.scheme(window);

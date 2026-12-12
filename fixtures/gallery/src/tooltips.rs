@@ -1,10 +1,3 @@
-//! An icon button, "Add", that counts the notes it adds, with a plain tooltip, "Add a note", that a
-//! long press or a mouse's hover shows for a while, and keyboard focus on the button until focus
-//! leaves it or Escape, and a button that shows it. Beside it, an icon
-//! button, "Search", with a persistent rich tooltip titled "Search" that says "Find notes by their
-//! words.", whose action "Got it" dismisses it, as a tap outside it and back do. Above them, a line
-//! that says how many notes were added and whether each tooltip is shown.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, Window, div, px, svg};
 use gpui_native_components::{

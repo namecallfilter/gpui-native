@@ -1,6 +1,3 @@
-//! Snackbars at the bottom of the screen: a message alone, one with an action, and a long one that
-//! stays until it is dismissed.
-
 use gpui::components::{
 	Button, SnackbarDuration, SnackbarHost, SnackbarHostState, SnackbarResult, SnackbarVisuals,
 };
@@ -21,7 +18,6 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 
 struct Snackbars {
 	state: Entity<SnackbarHostState>,
-	/// How the snackbar shown last ended.
 	result: Option<SharedString>,
 }
 

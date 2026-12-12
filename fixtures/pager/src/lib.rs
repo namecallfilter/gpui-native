@@ -1,8 +1,5 @@
-//! A gpui-native app that shows [`PAGES`] pages in a pager, one at a time, which a swipe or a
-//! fling goes through, and says which page is in sight. Each page fills the pager but the last,
-//! which is only as large as its text and still has the pager to itself. A button lays the pages out one above
-//! another or side by side, a button brings the last page into sight, and a button blocks the
-//! app's thread for three seconds.
+//! Exercises a paged `list` with [`PAGES`] pages (horizontal or vertical), programmatic scroll to
+//! the last page, visible-range tracking, and a button that blocks the app thread.
 
 use std::thread;
 use std::time::Duration;
@@ -17,7 +14,6 @@ use gpui::{
 /// How many pages the pager has.
 pub const PAGES: usize = 10;
 
-/// The color of each page, by its number.
 const COLORS: [u32; 3] = [0x58_65f2, 0x23_a559, 0xf0_b232];
 
 fn main() {
@@ -32,7 +28,6 @@ gpui::native::android_entry!(main);
 #[derive(Debug)]
 pub struct Pager {
 	vertical: bool,
-	/// The first page in sight, as the host last told.
 	page: usize,
 	pages: ListState,
 }
@@ -56,7 +51,6 @@ impl Pager {
 	}
 }
 
-/// The page numbered `index`, which fills the pager unless it is the last.
 fn page(index: usize) -> AnyElement {
 	div()
 		.id(("page", index))
@@ -70,7 +64,6 @@ fn page(index: usize) -> AnyElement {
 		.into_any_element()
 }
 
-/// A button with `label` that calls `click`.
 fn button(
 	id: &'static str, label: &'static str,
 	click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,

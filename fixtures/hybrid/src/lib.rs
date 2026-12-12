@@ -1,9 +1,8 @@
-//! A screen whose middle is a Jetpack Compose view that the app's Android code makes, between two
-//! texts of the app's own. The layout gives the Compose view the width of the screen inside its
-//! padding and asks it how high its content is, so the text under it moves down as the content
-//! grows.
+//! Hybrid layout fixture embedding a Jetpack Compose view (registered on Android under `"compose"`)
+//! between two native text views.
 //!
-//! The example's Android code registers the factory of the view named "compose".
+//! Verifies that the Compose view takes the padded width and shifts trailing content as its
+//! measured height changes.
 
 use gpui::native::{SafeAreaElement, native_view};
 use gpui::prelude::*;
