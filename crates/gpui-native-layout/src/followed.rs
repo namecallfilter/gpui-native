@@ -43,7 +43,6 @@ enum Following {
 }
 
 impl FrameProps {
-	/// The props that follow a frame.
 	pub(crate) fn follows(&self) -> &[Followed] {
 		&self.follows
 	}
@@ -135,7 +134,6 @@ impl FrameProps {
 }
 
 impl Own {
-	/// Records `prop` if it can follow a frame, and returns which it is.
 	fn set(&mut self, prop: Prop<'_>) -> Option<Following> {
 		match prop {
 			Prop::Width(length) => {
@@ -197,7 +195,6 @@ impl Following {
 		}
 	}
 
-	/// The prop at `dp` dp.
 	fn at(self, dp: f32) -> Prop<'static> {
 		match self {
 			Self::Width => Prop::Width(Length::Dp(dp)),

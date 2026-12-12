@@ -1817,7 +1817,6 @@ impl Scroll {
 }
 
 impl Node {
-	/// The nodes inside this one: its children, or the nodes of its rows.
 	fn inside(&self) -> impl Iterator<Item = NodeId> {
 		let rows = self.list.iter().flat_map(|list| list.rows.iter());
 		self.children
@@ -1826,32 +1825,20 @@ impl Node {
 			.chain(rows.map(|(_, row)| row))
 	}
 
-	/// # Panics
-	///
-	/// Panics if the node is not a list.
 	fn list(&self) -> &List {
 		self.list.as_ref().expect("a node of the kind is a list")
 	}
 
-	/// # Panics
-	///
-	/// Panics if the node is not a list.
 	fn list_mut(&mut self) -> &mut List {
 		self.list.as_mut().expect("a node of the kind is a list")
 	}
 
-	/// # Panics
-	///
-	/// Panics if the node is not a canvas.
 	fn canvas(&self) -> &Canvas {
 		self.canvas
 			.as_ref()
 			.expect("a node of the kind is a canvas")
 	}
 
-	/// # Panics
-	///
-	/// Panics if the node is not a canvas.
 	fn canvas_mut(&mut self) -> &mut Canvas {
 		self.canvas
 			.as_mut()
@@ -1896,7 +1883,6 @@ impl Nodes {
 			.expect("an id the tree holds names a live node")
 	}
 
-	/// The entities that the views the nodes show read in their last renders.
 	fn read_entities(&self) -> impl Iterator<Item = EntityId> {
 		let views = self.slots.iter().flatten().flat_map(|node| &node.views);
 		views.flat_map(|view| view.read_entities.iter().copied())
@@ -1908,7 +1894,6 @@ impl Nodes {
 		id
 	}
 
-	/// Puts `node` in the empty slot `id`.
 	fn fill(&mut self, id: NodeId, node: Node) {
 		if node.scroll.is_some() {
 			self.scrolling.push(id);
@@ -1922,7 +1907,6 @@ impl Nodes {
 		self.slots[slot_index(id)] = Some(node);
 	}
 
-	/// Adds an empty slot at the end and returns its id.
 	fn insert_slot(&mut self) -> NodeId {
 		let id = u32::try_from(self.slots.len()).expect("a tree has fewer than 2^32 nodes");
 		self.slots.push(None);
@@ -1963,7 +1947,6 @@ impl Nodes {
 	}
 }
 
-/// Writes the op that scrolls `node` to `offset`, with `timing` or at once.
 fn scroll_to(
 	writer: &mut BatchWriter, node: NodeId, offset: Point<Pixels>, timing: Option<Timing>,
 ) {

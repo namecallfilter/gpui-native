@@ -231,7 +231,6 @@ impl ScrollRequest {
 	}
 }
 
-/// Where the row `row` is once `change` is made, as [`ScrollTop::after`] moves it.
 fn row_after(row: u32, change: RowChange) -> u32 {
 	let top = ScrollTop {
 		row,
@@ -252,7 +251,6 @@ impl StateInner {
 		});
 	}
 
-	/// Has `change` change what each list that shows this state has yet to make of it.
 	fn each_list(&mut self, change: impl Fn(&mut Changes)) {
 		self.lists.retain(|changes| {
 			let shown = changes.upgrade();
@@ -264,7 +262,6 @@ impl StateInner {
 	}
 }
 
-/// The id of the next state.
 static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
 /// Whether the list is scrolling from top to bottom or bottom to top.
@@ -500,7 +497,6 @@ impl ListState {
 		}
 	}
 
-	/// What a list is told apart from the elements beside it by.
 	fn element_id(&self) -> ElementId {
 		ElementId::NamedInteger("gpui::ListState".into(), self.0.borrow().id)
 	}
@@ -532,8 +528,6 @@ impl ListState {
 		self.0.borrow().link != *named
 	}
 
-	/// Asks a list to reveal the row `row` as [`scroll_to_reveal_item`](Self::scroll_to_reveal_item)
-	/// does.
 	fn reveal(row: u32) -> ScrollRequest {
 		ScrollRequest::Reveal {
 			row,

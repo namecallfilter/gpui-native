@@ -73,7 +73,7 @@ macro_rules! actions {
 /// - `name = "ActionName"` overrides the action's name. This must not contain `::`.
 ///
 /// - `no_json` causes the `build` method to always error and `action_json_schema` to return `None`,
-///   and allows actions not implement `serde::Serialize` and `schemars::JsonSchema`.
+///   and allows actions not to implement `serde::Serialize` and `schemars::JsonSchema`.
 ///
 /// - `no_register` skips registering the action. This is useful for implementing the `Action` trait
 ///   while not supporting invocation by name or JSON deserialization.
@@ -81,7 +81,7 @@ macro_rules! actions {
 /// - `deprecated_aliases = ["editor::SomeAction"]` specifies deprecated old names for the action.
 ///   These old names can then still be used to build the action.
 ///
-/// - `deprecated = "Message about why this action is deprecation"` specifies a deprecation message.
+/// - `deprecated = "Message about why this action is deprecated"` specifies a deprecation message.
 pub trait Action: Any + Send {
 	/// Clone the action into a new box.
 	fn boxed_clone(&self) -> Box<dyn Action>;

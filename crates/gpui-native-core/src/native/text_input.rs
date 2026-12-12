@@ -375,7 +375,6 @@ pub enum AutofillHint {
 }
 
 impl AutofillHint {
-	/// The name that Android gives the hint.
 	fn android_name(self) -> &'static str {
 		match self {
 			Self::Username => "username",

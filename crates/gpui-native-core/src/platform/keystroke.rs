@@ -70,9 +70,9 @@ impl Keystroke {
 	/// the key_char or the key itself. On some non-US keyboards keys we use in our
 	/// bindings are behind option (for example `$` is typed `alt-ç` on a Czech keyboard),
 	/// and on some keyboards the IME handler converts a sequence of keys into a
-	/// specific character (for example `"` is typed as `" space` on a brazilian keyboard).
+	/// specific character (for example `"` is typed as `" space` on a Brazilian keyboard).
 	///
-	/// This method assumes that `self` was typed and `target' is in the keymap, and checks
+	/// This method assumes that `self` was typed and `target` is in the keymap, and checks
 	/// both possibilities for self against the target.
 	pub fn should_match(&self, target: &Keystroke) -> bool {
 		if let Some(key_char) = self
@@ -156,19 +156,15 @@ impl Keystroke {
 			}
 
 			if component.len() == 1 && component.as_bytes()[0].is_ascii_uppercase() {
-				// Convert to shift + lowercase char
 				modifiers.shift = true;
 			}
-			// convert ascii chars to lowercase so that named keys like "tab" and "enter"
-			// are accepted case insensitively and stored how we expect so they are matched properly
+			// Lowercase ASCII so named keys like "tab" and "enter" match case-insensitively.
 			key_str.make_ascii_lowercase();
 			key = Some(key_str);
 		}
 
-		// Allow for the user to specify a keystroke modifier as the key itself
-		// This sets the `key` to the modifier, and disables the modifier
+		// Allow specifying a modifier as the key itself, clearing the modifier flag.
 		key = key.or_else(|| {
-			// mem::take clears bool incase its true
 			if mem::take(&mut modifiers.shift) {
 				Some("shift".to_string())
 			} else if mem::take(&mut modifiers.control) {
@@ -262,9 +258,7 @@ pub struct Modifiers {
 	#[serde(default)]
 	pub shift: bool,
 
-	/// The command key, on macos
-	/// the windows key, on windows
-	/// the super key, on linux
+	/// The command key on macOS, the Windows key on Windows, or the super key on Linux.
 	#[serde(default)]
 	pub platform: bool,
 
@@ -309,7 +303,7 @@ impl Modifiers {
 		}
 	}
 
-	/// A Returns [`Modifiers`] with just the secondary key pressed.
+	/// Returns [`Modifiers`] with just the secondary key pressed.
 	pub fn secondary_key() -> Modifiers {
 		Modifiers {
 			control: true,
@@ -317,7 +311,7 @@ impl Modifiers {
 		}
 	}
 
-	/// Returns [`Modifiers`] with just the windows key.
+	/// Returns [`Modifiers`] with just the Windows key.
 	pub fn windows() -> Modifiers {
 		Modifiers {
 			platform: true,

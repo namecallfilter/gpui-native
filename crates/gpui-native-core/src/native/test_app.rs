@@ -950,7 +950,6 @@ impl TestApp {
 		}
 	}
 
-	/// Runs the turn that `event` starts, and keeps up with what it tells of the attached host.
 	fn deliver(&mut self, event: HostEvent) {
 		match event {
 			HostEvent::Attached {

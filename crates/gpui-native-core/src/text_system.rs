@@ -93,7 +93,7 @@ impl FontWeight {
 /// Allows italic or oblique faces to be selected.
 #[derive(Clone, Copy, Eq, PartialEq, Debug, Hash, Default, Serialize, Deserialize)]
 pub enum FontStyle {
-	/// A face that is neither italic not obliqued.
+	/// A face that is neither italic nor oblique.
 	#[default]
 	Normal,
 	/// A form that is generally cursive in nature.
@@ -136,7 +136,7 @@ pub struct Font {
 	/// The font features to use.
 	pub features: FontFeatures,
 
-	/// The fallbacks fonts to use.
+	/// The fallback fonts to use.
 	pub fallbacks: Option<FontFallbacks>,
 
 	/// The font weight.

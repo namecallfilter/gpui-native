@@ -528,7 +528,6 @@ impl TurnTimer {
 		}
 	}
 
-	/// Returns how long the turn took, and ends its section.
 	fn stop(self) -> Duration {
 		let took = self.started.elapsed();
 		if cfg!(debug_assertions) && took > FRAME {

@@ -367,7 +367,6 @@ impl<'text> Drawings<'text> {
 		})
 	}
 
-	/// The first stop's number, and a reader at the first interval.
 	fn intervals_after(&self) -> (f32, Reader<'text>) {
 		let mut reader = Reader::new(self.encoded);
 		let start = reader
@@ -505,7 +504,6 @@ impl<'text> DrawingGrid<'text> {
 		})
 	}
 
-	/// The stops along, the stops across, and a reader at the first cell.
 	fn parts(&self) -> (GridStops<'text>, GridStops<'text>, Reader<'text>) {
 		let mut reader = Reader::new(self.encoded);
 		let mut stops = || {
@@ -636,8 +634,6 @@ impl<'text> GridStops<'text> {
 		})
 	}
 
-	/// Whether there are two stops or more, each finite and above the one before, and each easing
-	/// is a curve.
 	fn is_valid(&self) -> bool {
 		let mut last = f32::NEG_INFINITY;
 		let ascending = self.numbers().all(|number| {
@@ -721,7 +717,6 @@ impl GridStopsBuf {
 	}
 }
 
-/// How many cells a grid with `along` stops along and `across` across has.
 fn cell_count(along: u32, across: u32) -> u32 {
 	along
 		.saturating_sub(1)
@@ -729,7 +724,6 @@ fn cell_count(along: u32, across: u32) -> u32 {
 }
 
 impl Easing {
-	/// Whether this is a curve that an easing can be: each x from 0 to 1, and each y finite.
 	fn is_curve(&self) -> bool {
 		(0. ..=1.).contains(&self.x1)
 			&& (0. ..=1.).contains(&self.x2)
@@ -757,13 +751,11 @@ impl<'text> Value<'text> for Interval<'text> {
 }
 
 impl Interval<'_> {
-	/// Whether both lists are recorded for a canvas `width` by `height` dp.
 	fn is_for(&self, width: f32, height: f32) -> bool {
 		is_for(self.from, width, height) && is_for(self.to, width, height)
 	}
 }
 
-/// Whether `list` is recorded for a canvas `width` by `height` dp.
 #[expect(
 	clippy::float_cmp,
 	reason = "an engine records every list of a canvas's drawings for the one size it gives them"

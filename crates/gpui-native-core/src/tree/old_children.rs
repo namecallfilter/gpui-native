@@ -110,7 +110,6 @@ impl OldChildren {
 		Some(self.nodes[index])
 	}
 
-	/// Whether `child` can be given the node at `index`.
 	fn can_reuse(&self, nodes: &Nodes, index: usize, child: &Lowered) -> bool {
 		self.nodes
 			.get(index)

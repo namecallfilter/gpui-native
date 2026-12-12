@@ -340,7 +340,6 @@ impl List {
 		self.ask_to_scroll(id, writer);
 	}
 
-	/// Writes the op that scrolls the list `id` to where it is taken to be.
 	fn ask_to_scroll(&mut self, id: NodeId, writer: &mut BatchWriter) {
 		let version = self.ask();
 		match self.scroll_top {
@@ -349,7 +348,6 @@ impl List {
 		}
 	}
 
-	/// Gives the list the version of an ask to scroll it, and returns it.
 	fn ask(&mut self) -> u32 {
 		self.version = self.version.wrapping_add(1);
 		self.asked = Some(self.version);

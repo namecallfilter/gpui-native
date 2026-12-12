@@ -19,7 +19,6 @@ impl<'batch> Reader<'batch> {
 		self.position == self.bytes.len()
 	}
 
-	/// The bytes from `start` up to the current position.
 	pub(crate) fn since(&self, start: usize) -> &'batch [u8] {
 		&self.bytes[start..self.position]
 	}
@@ -53,7 +52,6 @@ impl<'batch> Reader<'batch> {
 		self.array().map(f32::from_le_bytes)
 	}
 
-	/// Takes `count` items of `item_len` bytes each.
 	pub(crate) fn take_items(
 		&mut self, count: u32, item_len: u32,
 	) -> Result<&'batch [u8], DecodeError> {

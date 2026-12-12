@@ -136,7 +136,6 @@ impl Value<'_> for ValueSource {
 	}
 }
 
-/// The error of a source whose numbers no engine writes, which start at `offset`.
 fn malformed(offset: usize) -> DecodeError {
 	DecodeError {
 		offset,

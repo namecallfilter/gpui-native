@@ -228,7 +228,6 @@ fn display(display: wire::Display) -> Display {
 	}
 }
 
-/// `count` tracks that share the room evenly, or none.
 fn tracks(count: Option<u16>) -> Vec<GridTemplateComponent<String>> {
 	count.map_or_default(evenly_sized_tracks)
 }

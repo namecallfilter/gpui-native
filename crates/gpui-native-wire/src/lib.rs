@@ -17,7 +17,9 @@
 //!             | (id | 0x4000):u16 value:u32 mapping   binds the prop to a value
 //! mapping     = count:u32 (number:f32 value)*   stops, for every prop that can be bound but Hidden and DisplayList
 //!             | at:f32                    for Hidden
-//!             | count:u32 number:f32 (easing from:value to:value number:f32)*   for DisplayList: count stops, at least two, and the interval between each two
+//!             | 0:u8 count:u32 number:f32 (easing from:value to:value number:f32)*   for 1D DisplayList: count stops, at least two, and the interval between each two
+//!             | 1:u8 across:u32 grid_stops grid_stops (value value value value)*     for 2D DisplayList: along and across stops, then 4 corner lists per cell
+//! grid_stops  = count:u32 number:f32* easing*   count stops, at least two, and count - 1 easings
 //! easing      = x1:f32 y1:f32 x2:f32 y2:f32
 //! SetChildren = count:u32 child:u32*
 //! ScrollTo    = x:f32 y:f32
@@ -49,8 +51,9 @@
 //! source      = 0:u8 | 1:u8 period:f32 repeat:u8   free, or looping over `period` ms
 //!             | 2:u8 axis:u8 | 3:u8 axis:u8 min:f32 max:f32   a scroll's offset, or its movement from `min` to `max`
 //!             | 4:u8 press:timing release:timing   a press's, to 1 with `press` and back to 0 with `release`
-//! values      = count:u32 value:u32*         the value of `ScrollValues` and of `PressValues`
-//! drag        = kind:u8 axis:u8 value:u32 min:f32 max:f32 unit:u8 travel:f32 count:u32 snap:f32* settle:timing content:u8
+//!             | 5:u8 settle:timing                 predictive back, settling with `settle`
+//! values      = count:u32 value:u32*         the value of `ScrollValues`, `PressValues` and a drag's `presses`
+//! drag        = kind:u8 axis:u8 value:u32 min:f32 max:f32 unit:u8 travel:f32 count:u32 snap:f32* settle:timing content:u8 presses:values velocity_threshold:option positional_threshold:option coast:option
 //! pinch       = scale:option min:f32 max:f32 rotation:option x:option y:option   each option the id of a value
 //! timing      = kind:u8 duration:f32 x1:f32 y1:f32 x2:f32 y2:f32 stiffness:f32 damping_ratio:f32
 //! bool        = 0:u8 | 1:u8

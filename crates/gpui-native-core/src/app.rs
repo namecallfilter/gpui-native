@@ -675,7 +675,6 @@ impl App {
 		subscription
 	}
 
-	/// Move the global of the given type to the stack.
 	#[track_caller]
 	fn lease_global<G: Global>(&mut self) -> Box<G> {
 		let Some(global) = self.take_global() else {
@@ -684,7 +683,6 @@ impl App {
 		global
 	}
 
-	/// Restore the global of the given type after it is moved to the stack.
 	fn end_global_lease<G: Global>(&mut self, global: Box<G>) {
 		self.notify_global_observers::<G>();
 		self.globals_by_type.insert(TypeId::of::<G>(), global);

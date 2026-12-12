@@ -37,7 +37,7 @@
 //! ```
 //!
 //! The app's library is a `cdylib` whose `main` runs the [`Application`], and
-//! `gpui::native::android_entry!` names `main` as the entry point that the host calls:
+//! [`native::android_entry!`] names `main` as the entry point that the host calls:
 //!
 //! ```no_run
 //! use gpui::prelude::*;
@@ -87,14 +87,15 @@
 //! - **Accepted, with no effect yet:** every [`Styled`] method compiles and is stored in the
 //!   style, but the host is sent only the parts of a style that it lays out or draws.
 //! - **Different:** an element becomes an Android view, not painted quads, so there is no
-//!   `paint` or `Scene`, and a `canvas` is the only custom drawing. [`Element`] is sealed: an app
-//!   composes with [`RenderOnce`] and views rather than writing an element. There is one window,
-//!   the host's `Activity`, and the window's size, scale and appearance are those of the host's
-//!   view and its screen. `list` and `uniform_list` are each a `RecyclerView`, and the host
-//!   scrolls them.
-//! - **Absent:** among others, `anchored` and `deferred`, which overlays take the place of,
-//!   tooltips, drag and drop, the scroll wheel, the text system but `add_fonts`, menus, and the
-//!   platform services but the clipboard's text and `open_url`.
+//!   `paint` or `Scene`, and [`canvas`] (or [`native::driven_canvas`]) is the only custom drawing.
+//!   [`Element`] is sealed: an app composes with [`RenderOnce`] and views rather than writing an
+//!   element. There is one window, the host's `Activity`, and the window's size, scale and
+//!   appearance are those of the host's view and its screen. [`list`] and [`uniform_list`] are
+//!   each a `RecyclerView`, and the host scrolls them.
+//! - **Absent:** among others, `anchored` and `deferred`, which [overlays](native::overlay) take
+//!   the place of, tooltips, drag and drop, the scroll wheel, the text system but
+//!   [`TextSystem::add_fonts`], menus, and the platform services but the clipboard's text and
+//!   [`App::open_url`].
 //!
 //! What GPUI does not have, such as the bridge to the host's Kotlin, native views, overlays,
 //! safe areas and test tags, is in [`native`]. Each file of `gpui-native-core` that is adapted
@@ -123,7 +124,7 @@
 //!
 //! # Networking
 //!
-//! The engine has no HTTP client. An `img` loads a network image on the host, and the host's
+//! The engine has no HTTP client. An [`img`] loads a network image on the host, and the host's
 //! manifest gives every app the `INTERNET` permission. An app makes its own requests one of two
 //! ways, either of which runs them off the app thread and off Android's main thread:
 //!

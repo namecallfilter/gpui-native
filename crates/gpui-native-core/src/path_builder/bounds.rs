@@ -77,7 +77,6 @@ pub(super) fn covered(segments: &[Segment]) -> Bounds<Pixels> {
 	)
 }
 
-/// A quadratic Bézier curve.
 struct Quad {
 	start: (f32, f32),
 	control: (f32, f32),
@@ -103,7 +102,6 @@ impl Quad {
 	}
 }
 
-/// A cubic Bézier curve.
 struct Cubic {
 	start: (f32, f32),
 	control_a: (f32, f32),

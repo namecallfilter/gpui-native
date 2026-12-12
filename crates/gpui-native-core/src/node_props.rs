@@ -104,7 +104,6 @@ pub(crate) struct NodeProps {
 	debug_name: SharedString,
 }
 
-/// What a node does while a mouse or a stylus hovers over it.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct HoverProps {
 	/// What the node's props that a transition can move show then, where that is not their own
@@ -114,7 +113,6 @@ struct HoverProps {
 	reported: bool,
 }
 
-/// How a node shows focus.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct FocusProps {
 	/// What the node's props that a transition can move show while focus is visible, where that
@@ -158,7 +156,6 @@ struct OverlayProps {
 	order: u32,
 }
 
-/// What gives one wire prop of a node its value.
 #[derive(PartialEq)]
 enum Entry<'props> {
 	Fixed(Prop<'props>),
