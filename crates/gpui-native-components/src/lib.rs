@@ -10,14 +10,13 @@
 //!   that shows text takes it there, and one that shows none takes the label that accessibility
 //!   services read. A component with no state, no input and no role or label of its own for
 //!   accessibility services takes no id, as a divider or a badge does.
-//!   `icon` takes a [`gpui::Svg`], which the component gives its size and color. A slot that
+//! - `icon` takes a [`gpui::Svg`], which the component gives its size and color. A slot that
 //!   Material fills with any content takes an `impl IntoElement`, as [`TextField::leading_icon`]
 //!   and [`TextField::trailing_icon`] do, whose element the app sizes and colors. A component that
-//!   lays out any
-//!   number of elements, as a card does in a column, takes them as its children through
-//!   [`ParentElement`](gpui::ParentElement), as a div does. A navigation drawer takes the rest of
-//!   the UI as its children, and the content of its sheet in a [`DrawerSheet`], which takes it as
-//!   its own children. A swipe-to-dismiss box takes the content that a swipe moves as its
+//!   lays out any number of elements, as a card does in a column, takes them as its children
+//!   through [`ParentElement`](gpui::ParentElement), as a div does. A navigation drawer takes the
+//!   rest of the UI as its children, and the content of its sheet in a [`DrawerSheet`], which takes
+//!   it as its own children. A swipe-to-dismiss box takes the content that a swipe moves as its
 //!   children, and what is behind it in [`SwipeToDismissBox::background_content`]. A tab pager
 //!   takes its pages as its children, and its tabs with [`TabPager::tab`] and [`TabPager::tabs`].
 //!   A scaffold takes a screen's content as its children, and its bars, its floating action button
