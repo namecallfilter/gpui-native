@@ -1,8 +1,3 @@
-//! Split buttons: one of each kind, the filled one with an icon, and a tonal one that is disabled.
-//! Each trailing button opens and closes, and turns its arrow over while it is open. Lines under
-//! them count the clicks on the leading buttons, say which was clicked last, and say which are
-//! open.
-
 use gpui::native::{Animated, StyledExt, TransitionElement};
 use gpui::prelude::*;
 use gpui::{AnyView, App, ElementId, ReadGlobal, SharedString, Window, div, px, svg};
@@ -15,10 +10,8 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// What makes a button of one kind, from its id and its label.
 type Kind = fn(ElementId, SharedString) -> Button;
 
-/// The label and the kind of each split button's leading button.
 const SPLITS: [(&str, Kind); 5] = [
 	("Save", Button::filled),
 	("Share", Button::tonal),
@@ -27,10 +20,8 @@ const SPLITS: [(&str, Kind); 5] = [
 	(DISABLED, Button::tonal),
 ];
 
-/// The label of the leading button of the split button that is disabled.
 const DISABLED: &str = "Disabled";
 
-/// The label of the leading button that shows an icon.
 const WITH_ICON: &str = "Save";
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -43,11 +34,8 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct SplitButtons {
-	/// How many times the leading buttons were clicked.
 	clicks: u32,
-	/// The label of the leading button that was clicked last.
 	clicked: Option<&'static str>,
-	/// Whether each split button's trailing button is open, in the order of [`SPLITS`].
 	open: [bool; SPLITS.len()],
 }
 

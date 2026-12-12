@@ -1,22 +1,13 @@
-//! The line at the top says when the Activity is resumed and paused, and the lines under the note when
-//! it is started and stopped and what Android last asked the app to free of its memory. The note is
-//! kept as it changes, and put back as it was kept.
-
 use gpui::native::{HostEvent, HostRequest, NodeId, RequestId, TestApp};
 use gpui_native_wire::Batch;
 
-/// The line at the top, which is the first node after the root.
+// Root is node 0; status lines and the note input follow in render order.
 const STATUS: NodeId = NodeId(1);
-/// The line that shows the note.
 const NOTE: NodeId = NodeId(2);
-/// The line under the note, which says when the Activity is started and stopped.
 const STARTS: NodeId = NodeId(3);
-/// The line under that, which says what Android last asked the app to free of its memory.
 const TRIM: NodeId = NodeId(4);
-/// The input of the note.
 const INPUT: NodeId = NodeId(5);
 
-/// The ops of the batches submitted since the last call, as text.
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
 	for bytes in app.take_batches() {
@@ -26,7 +17,6 @@ fn ops(app: &mut TestApp) -> Vec<String> {
 	ops
 }
 
-/// Opens the app's window, and returns the request that it made of the host for `name` as it opened.
 fn opened_request(app: &mut TestApp, name: &str) -> RequestId {
 	app.update(fixture_lifecycle::open)
 		.expect("the app has no window yet");
@@ -49,7 +39,6 @@ fn opened_request(app: &mut TestApp, name: &str) -> RequestId {
 		.unwrap_or_else(|| panic!("the app asks for {name} as it opens, of {requests:?}"))
 }
 
-/// The op that shows `text` in `node`.
 fn shows(node: NodeId, text: &str) -> String {
 	format!("SetProps {{ node: {node:?}, props: [Set(Text({text:?}))] }}")
 }

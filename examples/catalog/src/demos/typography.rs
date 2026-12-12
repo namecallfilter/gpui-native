@@ -1,6 +1,3 @@
-//! The theme's type scale, from display to label, in its baseline or its emphasized styles, at
-//! the text size that the theme sheet picks.
-
 use gpui::components::{ListItem, Switch, TypeStyleExt};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, px};
@@ -8,7 +5,6 @@ use gpui::{AnyView, App, Window, div, px};
 use crate::theme;
 use crate::ui::Ui;
 
-/// The text that each style shows, by the first word of its name.
 const SAMPLES: [(&str, &str); 5] = [
 	("Display", "Aa 123"),
 	("Headline", "Weekend in Lisbon"),
@@ -20,7 +16,7 @@ const SAMPLES: [(&str, &str); 5] = [
 	("Label", "BOOK NOW · 4 SEATS LEFT"),
 ];
 
-/// How many baseline styles there are, which the emphasized ones follow.
+// `theme::type_scale` lists 15 baseline styles followed by 15 emphasized ones.
 const BASELINE: usize = 15;
 
 pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {

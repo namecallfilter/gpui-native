@@ -1,10 +1,3 @@
-//! A modal navigation drawer, closed at first, over a box that a finger drags it open from, and a
-//! button that opens it. Under it, a dismissible drawer, closed at first, with a button that opens
-//! and closes it, and a permanent drawer. Each drawer's sheet has three items, the first with a
-//! badge, which select themselves when they are clicked and close a modal drawer. Above them, a
-//! line that says which item was selected last, in which drawer, and whether the modal drawer is
-//! open.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, ReadGlobal, Window, div, px, svg};
 use gpui_native_components::{
@@ -19,14 +12,12 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// The labels of each drawer's items and their icons.
 const ITEMS: [(&str, &str); 3] = [
 	("Inbox", "icons/add.svg"),
 	("Outbox", "icons/search.svg"),
 	("Favorites", "icons/visibility.svg"),
 ];
 
-/// The drawers, as the line names them.
 #[derive(Clone, Copy, PartialEq)]
 enum Drawer {
 	Modal,
@@ -62,7 +53,6 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 struct NavigationDrawers {
 	modal: Entity<DrawerState>,
 	dismissible: Entity<DrawerState>,
-	/// The item selected last, by its drawer and its place in the sheet.
 	selected: (Drawer, usize),
 }
 
@@ -132,8 +122,6 @@ impl Render for NavigationDrawers {
 }
 
 impl NavigationDrawers {
-	/// The sheet of `drawer`, whose items select themselves when they are clicked, and close the
-	/// modal drawer.
 	fn sheet(&self, drawer: Drawer, cx: &mut Context<Self>) -> DrawerSheet {
 		let theme = Theme::global(cx);
 		let items = ITEMS.into_iter().enumerate().map(|(index, (label, icon))| {
@@ -167,7 +155,6 @@ impl NavigationDrawers {
 	}
 }
 
-/// What a drawer in a box of the page shows beside its sheet.
 fn frame_content(text: &'static str) -> impl IntoElement {
 	div()
 		.flex()

@@ -1,7 +1,3 @@
-//! The example's canvases are bound to their values, the third to the shade and the shape's
-//! value, and a click on "Star" binds the shape's canvas to new drawings, which end in the star,
-//! and binds nothing else.
-
 use gpui::native::{NodeId, TestApp, ValueId};
 use gpui_native_wire::{Batch, Mapping, Op, PropChange};
 
@@ -13,8 +9,6 @@ const SHAPE: NodeId = NodeId(2);
 const MIXED: NodeId = NodeId(3);
 const STAR: NodeId = NodeId(5);
 
-/// A canvas bound to a value in the batches submitted since the last call: its node, the value,
-/// and the last list of its last interval, or the second value if it follows two.
 fn bound(app: &mut TestApp) -> Vec<(NodeId, ValueId, String)> {
 	let mut bound = Vec::new();
 	for bytes in app.take_batches() {

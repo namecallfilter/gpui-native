@@ -1,6 +1,3 @@
-//! The example's button focuses the email field, which the host is told to focus, the screen says
-//! which field has focus however it moved, and the notes take no focus while they are locked.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange, PropId};
 
@@ -13,7 +10,6 @@ const FOCUS_EMAIL: NodeId = NodeId(20);
 const CLEAR_FOCUS: NodeId = NodeId(25);
 const LOCK_NOTES: NodeId = NodeId(30);
 
-/// The texts set and the nodes focused by the batches submitted since the last call.
 fn changes(app: &mut TestApp) -> (Vec<String>, Vec<NodeId>) {
 	let mut texts = Vec::new();
 	let mut focused = Vec::new();
@@ -80,8 +76,6 @@ fn the_screen_says_which_field_has_focus_and_the_button_focuses_the_email_field(
 	]);
 }
 
-/// Whether each node that the batches submitted since the last call made focusable or not is, in
-/// order.
 fn focusable(app: &mut TestApp) -> Vec<(NodeId, bool)> {
 	let mut focusable = Vec::new();
 	for bytes in app.take_batches() {

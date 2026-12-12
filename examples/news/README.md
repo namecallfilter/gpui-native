@@ -15,12 +15,12 @@ in light and dark mode.
 | The Topics screen, whose tiles open the feed at their topic's page | [`src/topics.rs`](src/topics.rs) |
 
 Building it needs the Rust target `x86_64-linux-android` (or `aarch64-linux-android` for a phone),
-[`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK, which `ANDROID_HOME` or `sdk.dir` in
+[`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), JDK 17 or later, and the Android SDK, which `ANDROID_HOME` or `sdk.dir` in
 `local.properties` names, with an NDK of r28 or later. From the root of the checkout:
 
 ```sh
-cargo test -p news                                                       # the headless tests
-./android/gradlew -p examples/news :app:installDebug -Pabis=x86_64       # builds and installs it on an emulator
+cargo test -p news                                                  # the headless tests
+android/gradlew -p examples/news installDebug -Pabis=x86_64         # builds and installs it on an emulator
 ```
 
 The headless tests in [`src/tests.rs`](src/tests.rs) open the app in a phone's window and a tablet's, and switch topics,

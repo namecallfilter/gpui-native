@@ -1,8 +1,3 @@
-//! Exposed dropdown menus, in a column: a flavor, whose field is read-only and whose menu picks
-//! one, a fruit, whose field is typed in and whose menu shows the fruits with what is typed in
-//! their names and opens as it is typed in, and a disabled size. Each has an arrow that turns over
-//! while its menu is open. Lines under them say whether each menu is open.
-
 use gpui::native::{TextInputEvent, TextInputState};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, Subscription, Window, div, px, svg};
@@ -15,10 +10,8 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// The flavors that the flavor's menu picks from.
 const FLAVORS: [&str; 4] = ["Vanilla", "Chocolate", "Strawberry", "Mint"];
 
-/// The fruits that the fruit's menu picks from.
 const FRUITS: [&str; 6] = ["Apple", "Banana", "Cherry", "Mango", "Orange", "Pear"];
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -42,7 +35,6 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	.into()
 }
 
-/// A state with `text` in it.
 fn with_text(text: &'static str, cx: &mut App) -> Entity<TextInputState> {
 	cx.new(|cx| {
 		let mut state = TextInputState::new(cx);
@@ -57,7 +49,6 @@ struct ExposedDropdownMenus {
 	fruit: Entity<TextInputState>,
 	fruit_expanded: bool,
 	size: Entity<TextInputState>,
-	/// What expands the fruit's menu as the user types in its field.
 	_typing: Subscription,
 }
 

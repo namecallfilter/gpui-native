@@ -1,18 +1,6 @@
-//! Canvases whose drawings follow looping values on the host. A red ring's stroke sweeps around
-//! it, from nothing at its top to the whole ring, on a value that loops each 1.5 seconds: it stays
-//! empty before its first stop, for the first quarter of each loop, sweeps half of the way round in
-//! the next quarter and on to the whole ring in the one after, and stays whole past its last stop
-//! for the rest. Each of its drawings has the same gold image in the ring's middle, of a pixel
-//! that the app keeps in memory. A shape morphs from a red circle into a green square and on into a blue triangle,
-//! and back, on a value that runs there and back each 2 seconds: the square is drawn of curves
-//! beside the circle and of lines beside the triangle, so it moves into each, into the triangle
-//! along an ease-in. "Star" swaps the triangle for a gold star, which does not match the square, so
-//! the square changes into it at once where the ease-in is halfway, about two thirds of the way
-//! between them, and "Triangle" swaps it back. A third canvas follows two values: it is as red as
-//! a shade that "Shade" moves to its most over 1.5 seconds, and back, and as blue as the shape is
-//! far from the circle, with a white dot in it as far right as the one and as far down as the
-//! other. "Block" blocks the app's thread for 2 seconds, through which the canvases move on. A line
-//! says how many times the app has woken from being blocked.
+//! Exercises host-driven canvases backed by `DrivenValue`: a stroke-trimmed ring with an embedded
+//! image, shape morphing across matched and mismatched paths (circle, square, triangle, star), a
+//! two-axis `driven_canvas2`, and blocking the app thread while host animations keep running.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::Arc;
@@ -44,32 +32,19 @@ const GREEN: u32 = 0x00_aa00;
 const BLUE: u32 = 0x00_00ff;
 const GOLD: u32 = 0xff_cc00;
 
-/// The side of each canvas, in dp.
 const SIDE: f32 = 100.;
-
-/// How long "Shade" takes to move the shade.
 const SHADING: Duration = Duration::from_millis(1500);
-
-/// How long "Block" blocks the app's thread for, a moment after it is clicked.
 const BLOCKED: Duration = Duration::from_secs(2);
 
-/// What the shape's canvas draws at a stop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shape {
-	/// A red circle 90 dp across.
 	Circle,
-	/// A green square 90 dp on a side.
 	Square,
-	/// A blue triangle as wide and tall as the square, with its point at the top.
 	Triangle,
-	/// A gold star with five points.
 	Star,
 }
 
 impl Shape {
-	/// Paints the shape in `bounds`, which are [`SIDE`] square, in a way that a drawing of
-	/// `neighbor` matches: of four curves beside the circle, and of four lines beside the
-	/// triangle.
 	fn paint(self, neighbor: Self, bounds: Bounds<Pixels>, window: &mut Window) {
 		let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
 		let mut builder = PathBuilder::fill();
@@ -100,6 +75,7 @@ impl Shape {
 				RED
 			}
 			(Self::Square, Self::Circle) => {
+				// Four cubic segments match the circle's path verbs so the host morphs smoothly.
 				let corners = [(5., 5.), (95., 5.), (95., 95.), (5., 95.)];
 				curves(&mut builder, |side| {
 					let (x, y) = corners[usize::from(side)];
@@ -136,8 +112,6 @@ impl Shape {
 	}
 }
 
-/// Adds to `builder` a closed path of four cubic curves, from where the fourth ends: the
-/// control points and the end of each from `curve`, which is given which curve it is, from 0.
 fn curves(builder: &mut PathBuilder, curve: impl Fn(u8) -> [Point<Pixels>; 3]) {
 	let [.., start] = curve(3);
 	builder.move_to(start);
@@ -148,8 +122,6 @@ fn curves(builder: &mut PathBuilder, curve: impl Fn(u8) -> [Point<Pixels>; 3]) {
 	builder.close();
 }
 
-/// Strokes the part of a ring 80 dp across in `bounds` that goes clockwise from its top for
-/// `swept` of the way around, 10 dp thick and red, around `dot` stretched to 20 dp square.
 fn ring(bounds: Bounds<Pixels>, swept: f32, dot: &Arc<RenderImage>, window: &mut Window) {
 	let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
 	let mut builder = PathBuilder::stroke(px(10.)).trim(0., swept);
@@ -164,9 +136,6 @@ fn ring(bounds: Bounds<Pixels>, swept: f32, dot: &Arc<RenderImage>, window: &mut
 	window.paint_image_source(middle, corners, Arc::clone(dot), fit, grayscale);
 }
 
-/// Fills `bounds`, which are [`SIDE`] square, with `red` and `blue`, and draws a white dot 10 dp
-/// square in it, as far right of 5 dp in as `red` is far to its most, and as far down as `blue`
-/// is.
 fn mix(bounds: Bounds<Pixels>, red: u8, blue: u8, window: &mut Window) {
 	let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
 	let mut square = PathBuilder::fill();
@@ -197,16 +166,12 @@ fn mix(bounds: Bounds<Pixels>, red: u8, blue: u8, window: &mut Window) {
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Morph {
-	/// Where the ring is in its loop, from 0 to 1.
 	ring: Entity<DrivenValue>,
-	/// Where the shape is between the circle, at 0, and the triangle or the star, at 1.
 	morphed: Entity<DrivenValue>,
-	/// How red the third canvas is, from none at 0 to its most at 1.
 	shade: Entity<DrivenValue>,
 	shaded: bool,
 	starred: bool,
 	woken: u32,
-	/// The gold pixel in the ring's middle.
 	dot: Arc<RenderImage>,
 }
 
@@ -241,10 +206,9 @@ impl Render for Morph {
 		let block = cx.listener(|_: &mut Self, _, _, cx| {
 			let timers = cx.background_executor().clone();
 			cx.spawn(async move |morph, cx| {
-				// A render that a click just before asked for reaches the host first.
+				// Let a render requested by a preceding click reach the host first.
 				timers.timer(Duration::from_millis(50)).await;
 				thread::sleep(BLOCKED);
-				// Nothing is woken once the window is gone.
 				morph
 					.update(cx, |morph, cx| {
 						morph.woken += 1;
@@ -310,7 +274,6 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 		.child(label)
 }
 
-/// An image of one gold pixel.
 fn dot() -> RenderImage {
 	// The bytes are blue, green, red and alpha, whatever their type calls them.
 	let [blue, green, red, _] = GOLD.to_le_bytes();

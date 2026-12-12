@@ -1,10 +1,6 @@
-//! A Material 3 Expressive tracker of sleep, steps and spending. The dashboard shows how the days
-//! went against the daily goals in rings, the trend of a metric in a smooth chart that a drag
-//! scrubs through with a haptic tick at each point, and where it went by category. A four-step
-//! form logs an entry, with the date and the time typed into masked fields or picked, and the
-//! dashboard takes it in at once. The profile has fields that autofill fills in, a passkey made and
-//! signed in with, and the goals. The tab, the date range, the account, the goals, the logged
-//! entries and the entry being written all come back after Android kills the app's process.
+//! Material 3 Expressive sleep, steps, and spending tracker with animated goal rings, scrubbable
+//! trend charts, a four-step entry form, autofill and Credential Manager passkeys, and full
+//! process-death state restoration.
 
 mod badge;
 mod charts;
@@ -66,17 +62,14 @@ pub struct Tracker {
 	dashboard: Entity<Dashboard>,
 	form: Entity<EntryForm>,
 	profile: Entity<Profile>,
-	/// The top app bar of each tab, in the order of [`Tab`].
 	bars: [Entity<TopAppBarScroll>; 3],
 	snackbars: Entity<SnackbarHostState>,
-	/// The state that the app last gave Android to keep, or `None` while it waits for the state
-	/// that Android kept, which it must not save over.
+	// Last JSON sent to Android, or None until restoration finishes (avoids clobbering saved state).
 	saved: Option<String>,
 	_restoring: Task<Result<()>>,
 	_changes: [Subscription; 5],
 }
 
-/// What the app keeps across the death of its process, as JSON.
 #[derive(Debug, Serialize, Deserialize)]
 struct Saved {
 	tab: Tab,
@@ -127,7 +120,6 @@ impl Tracker {
 		cx.notify();
 	}
 
-	/// Adds `entry` to the journal and shows it on the dashboard.
 	fn logged(&mut self, entry: Entry, cx: &mut Context<Self>) {
 		let message = format!(
 			"Logged {}",
@@ -165,7 +157,6 @@ impl Tracker {
 		}
 	}
 
-	/// Gives Android the app's state to keep, if it changed since the app last did.
 	fn save(&mut self, cx: &mut Context<Self>) {
 		let Some(saved) = &self.saved else {
 			return;
@@ -180,7 +171,6 @@ impl Tracker {
 		}
 	}
 
-	/// Puts the app back as `state` has it, unless it isn't a state that the app saved.
 	fn restore(&mut self, state: &str, cx: &mut Context<Self>) -> Result<()> {
 		let saved: Saved = serde_json::from_str(state)?;
 		ensure!(
@@ -283,8 +273,6 @@ impl Render for Tracker {
 	}
 }
 
-/// Puts the app back as Android kept it before killing its process, and from then on gives
-/// Android each change to keep.
 fn restore(cx: &mut Context<Tracker>) -> Task<Result<()>> {
 	let restored = cx.call_host(&RestoredState);
 	cx.spawn(async move |tracker, cx| {
@@ -304,8 +292,6 @@ fn restore(cx: &mut Context<Tracker>) -> Task<Result<()>> {
 	})
 }
 
-/// Gives the system bars the icons that show on the app's surface, which is light or dark as the
-/// system's mode is.
 fn follow_appearance(window: &mut Window) {
 	let icons = match window.appearance() {
 		WindowAppearance::Light | WindowAppearance::VibrantLight => SystemBarIcons::Dark,

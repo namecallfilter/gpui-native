@@ -1,6 +1,3 @@
-//! The pieces of a story that the feed, the saved stories and the search show: its picture, the
-//! row and the lead card that open it, and the badges and the button on them.
-
 use gpui::components::{ColorScheme, IconButton, Theme, TypeStyleExt};
 use gpui::material_symbols::{BOOKMARK, IMAGE, SCHEDULE};
 use gpui::native::{AccessibleElement, ImageCachePolicy, ImageElement, RippleElement};
@@ -16,7 +13,6 @@ use crate::library::Library;
 /// The family of the headlines, which Android draws in Noto Serif.
 pub const SERIF: &str = "serif";
 
-/// The side of a story row's thumbnail, in dp.
 const THUMBNAIL: f32 = 96.;
 
 /// The width of every story's picture over its height.

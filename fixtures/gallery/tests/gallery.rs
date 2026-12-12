@@ -1,30 +1,19 @@
-//! The example builds against the crate the way an app does, its row of sets shows the set chosen
-//! in it, its type scale and its colors reach the host, and a click on one of its buttons says
-//! which it was.
-
 use std::collections::HashMap;
 
 use gpui::native::{NodeId, RangeAction, TestApp};
 use gpui_native_wire::{Batch, Command, Op, Paint, Prop, PropChange, Rgba, Segment, Toggled};
 
-/// The color of the gallery's text, Material's `on_surface`, which is the same in each light
-/// scheme.
 const ON_SURFACE: Prop<'_> = Prop::TextColor(Rgba(0x1d1b_20ff));
-/// Material's baseline primary at tone 10.
 const PRIMARY_10: Rgba = Rgba(0x2100_5dff);
-/// Material's baseline primary at tone 30.
 const PRIMARY_30: Rgba = Rgba(0x4f37_8bff);
-/// Material's baseline primary at tone 40, the light schemes' `primary`.
 const PRIMARY_40: Rgba = Rgba(0x6750_a4ff);
 
-/// The one batch submitted since the last call.
 fn batch(app: &mut TestApp) -> Vec<u8> {
 	let mut batches = app.take_batches();
 	assert_eq!(batches.len(), 1, "expected one batch");
 	batches.remove(0)
 }
 
-/// The props that each node in `bytes` is set, by node.
 fn props(bytes: &[u8]) -> HashMap<NodeId, Vec<Prop<'_>>> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	let mut nodes = HashMap::new();
@@ -40,13 +29,10 @@ fn props(bytes: &[u8]) -> HashMap<NodeId, Vec<Prop<'_>>> {
 	nodes
 }
 
-/// The element whose one child is the first text made that shows `label`, in `bytes`, a batch that
-/// makes both.
 fn button(bytes: &[u8], label: &str) -> NodeId {
 	parent(bytes, text(&props(bytes), label).0)
 }
 
-/// The node that `bytes` labels `label` for accessibility services.
 fn labelled(bytes: &[u8], label: &str) -> NodeId {
 	props(bytes)
 		.into_iter()
@@ -58,7 +44,6 @@ fn labelled(bytes: &[u8], label: &str) -> NodeId {
 		.unwrap_or_else(|| panic!("nothing is labelled {label}"))
 }
 
-/// The node whose children `bytes` sets to ones that include `child`.
 fn parent(bytes: &[u8], child: NodeId) -> NodeId {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	batch
@@ -72,7 +57,6 @@ fn parent(bytes: &[u8], child: NodeId) -> NodeId {
 		.unwrap_or_else(|| panic!("{child:?} is in nothing"))
 }
 
-/// The first text node made that shows `text`, and the props it is set besides its words.
 fn find_text<'bytes>(
 	nodes: &HashMap<NodeId, Vec<Prop<'bytes>>>, text: &str,
 ) -> Option<(NodeId, Vec<Prop<'bytes>>)> {
@@ -85,14 +69,12 @@ fn find_text<'bytes>(
 		.min_by_key(|(node, _)| node.0)
 }
 
-/// The first text node made that shows `text`, and the props it is set besides its words.
 fn text<'bytes>(
 	nodes: &HashMap<NodeId, Vec<Prop<'bytes>>>, text: &str,
 ) -> (NodeId, Vec<Prop<'bytes>>) {
 	find_text(nodes, text).unwrap_or_else(|| panic!("nothing shows {text}"))
 }
 
-/// Whether a text in `bytes` shows `text`.
 fn shows(bytes: &[u8], text: &str) -> bool {
 	find_text(&props(bytes), text).is_some()
 }
@@ -137,8 +119,8 @@ fn each_style_of_the_type_scale_reaches_its_text() {
 	let bytes = batch(&mut app);
 	let nodes = props(&bytes);
 
-	// A text is sent a size in sp, and a line height and a letter spacing in times its size, where
-	// they are not the host's own: 16 sp, the font's weight of 400 and no spacing.
+	// Defaults omitted on the wire: 16 sp text size, 400 font weight, and 0 letter spacing.
+	// Line height and letter spacing are sent as multiples of the text size.
 	assert_eq!(text(&nodes, "display_large").1, [
 		ON_SURFACE,
 		Prop::TextSize(57.),
@@ -535,12 +517,10 @@ fn the_action_or_the_dismiss_button_of_a_snackbar_of_the_snackbars_set_says_it_e
 	assert!(shown_since(&mut app, "Result: Dismissed"));
 }
 
-/// Whether a batch submitted since the last call shows `text`.
 fn shown_since(app: &mut TestApp, text: &str) -> bool {
 	app.take_batches().iter().any(|bytes| shows(bytes, text))
 }
 
-/// The modal overlay that `bytes` makes.
 fn overlay(bytes: &[u8]) -> NodeId {
 	props(bytes)
 		.into_iter()
@@ -548,7 +528,6 @@ fn overlay(bytes: &[u8]) -> NodeId {
 		.expect("a dialog is shown")
 }
 
-/// The batch that choosing the set named `set` submits.
 fn chosen(set: &str) -> Vec<u8> {
 	let mut app = TestApp::new();
 	app.update(fixture_gallery::open)
@@ -558,8 +537,6 @@ fn chosen(set: &str) -> Vec<u8> {
 	batch(&mut app)
 }
 
-/// The paint and the segments of the one fill of each canvas in `bytes`, each `side` dp square, in
-/// the order of the canvases' nodes.
 fn fills(bytes: &[u8], side: f32) -> Vec<(Paint, Vec<Segment>)> {
 	let mut nodes: Vec<(NodeId, Vec<Prop<'_>>)> = props(bytes).into_iter().collect();
 	nodes.sort_by_key(|(node, _)| *node);
@@ -702,8 +679,6 @@ fn each_morph_starts_as_its_first_shape_and_ends_as_its_second() {
 	}
 }
 
-/// The point `t` of the way along the curve from `from`, through the two control points of
-/// `curve`, to its last point.
 fn on_curve(from: (f32, f32), curve: [(f32, f32); 3], t: f32) -> (f32, f32) {
 	let [control_a, control_b, to] = curve;
 	let s = 1. - t;
@@ -716,8 +691,6 @@ fn on_curve(from: (f32, f32), curve: [(f32, f32); 3], t: f32) -> (f32, f32) {
 	)
 }
 
-/// The area inside the closed outline of `segments`, each of whose curves is taken as 16 straight
-/// lines.
 fn area(segments: &[Segment]) -> f32 {
 	let mut points = Vec::new();
 	for segment in segments {

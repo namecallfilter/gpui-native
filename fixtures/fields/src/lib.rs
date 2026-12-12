@@ -1,9 +1,7 @@
-//! A gpui-native app with a code that the user types in an input, under lines that say what the
-//! app has of it and whether it has focus, and over another input in a translucent color, and
-//! buttons that change the input's kind, make it read only, disable it, take its colors off, mark
-//! its selection, set its code and focus it. The input spaces its letters a little apart. More
-//! buttons hide an element that the input is in: one at once, one with a value that the host
-//! moves, and one as it focuses the other input.
+//! Exercises `text_input` properties and focus interactions: input types, read-only and disabled
+//! states, letter spacing, cursor/selection/hint and translucent text colors, programmatic
+//! text/focus updates, and hiding an input via visibility, a `DrivenValue` veil, or concurrent
+//! focus transfer.
 
 use std::time::Duration;
 
@@ -25,7 +23,6 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// The kinds of input that the "Kind" button goes through, in turn.
 const KINDS: [InputType; 6] = [
 	InputType::Text,
 	InputType::Password,
@@ -60,29 +57,21 @@ pub const OTHER_TEXT: u32 = 0xdbde_e1cc;
 pub struct Fields {
 	code: Entity<TextInputState>,
 	other: Entity<TextInputState>,
-	/// Hides an element that the code's input is in once it is at 1.
 	veil: Entity<DrivenValue>,
-	/// Whether another element that the code's input is in is hidden.
 	hidden: bool,
 	settings: Settings,
 }
 
-/// What the buttons change of the input.
 struct Settings {
-	/// The index in [`KINDS`] of the input's kind.
 	kind: usize,
 	read_only: bool,
 	disabled: bool,
 	colors: Colors,
 }
 
-/// The colors that the input has.
 enum Colors {
-	/// Those of the app's text, which an input without colors of its own draws in.
 	Text,
-	/// [`CURSOR`], [`SELECTION`] and [`HINT`].
 	App,
-	/// The app's, with the selection in [`MARK`].
 	Marked,
 }
 
@@ -94,7 +83,6 @@ const START: Settings = Settings {
 };
 
 impl Settings {
-	/// The input of `code`, as these settings make it.
 	fn input(&self, code: &Entity<TextInputState>) -> TextInput {
 		let input = text_input(code)
 			.hint("Code")
@@ -258,7 +246,6 @@ impl Fields {
 			.children(Self::buttons_that_move_focus(cx))
 	}
 
-	/// The buttons that change the code and focus an input in the same turn.
 	fn buttons_that_move_focus(cx: &mut Context<Self>) -> [Stateful<Div>; 4] {
 		[
 			button("hide-focus-other", "Hide and focus other").on_click(cx.listener(

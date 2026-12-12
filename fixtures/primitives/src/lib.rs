@@ -72,7 +72,6 @@ impl Render for Screen {
 	}
 }
 
-/// A button labelled `label` that has the screen do `click`.
 fn button(
 	cx: &mut Context<Screen>, label: &'static str, click: fn(&mut Screen, &mut Context<Screen>),
 ) -> impl IntoElement + use<> {

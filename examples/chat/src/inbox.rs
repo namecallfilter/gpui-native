@@ -1,6 +1,3 @@
-//! The inbox: the conversations, the latest first, which a search narrows down, a button that
-//! starts a chat with someone, and an action that has someone send a message with a notification.
-
 use std::cmp::Reverse;
 
 use gpui::components::{
@@ -23,7 +20,6 @@ use crate::people::{Tone, avatar, group_avatar};
 use crate::sample::INCOMING;
 use crate::{Screen, notification};
 
-/// How wide the avatars of the conversations are.
 const AVATAR: f32 = 48.;
 
 pub struct Inbox {
@@ -32,10 +28,8 @@ pub struct Inbox {
 	search: Entity<TextInputState>,
 	scroll: ScrollHandle,
 	bar: Entity<TopAppBarScroll>,
-	/// The sheet of the people to start a chat with, while it is open.
 	people: Option<Entity<SheetState>>,
 	snackbars: Entity<SnackbarHostState>,
-	/// Which of [`INCOMING`] comes next.
 	next_incoming: usize,
 }
 
@@ -59,14 +53,11 @@ impl Inbox {
 
 	fn open(&self, conversation: &Entity<Conversation>, cx: &mut Context<Self>) {
 		let route = Screen::Thread(conversation.clone());
-		// Nothing is pushed once the navigator is gone.
 		let _ = self
 			.navigator
 			.update(cx, |navigator, cx| navigator.push(route, cx));
 	}
 
-	/// Has the next of [`INCOMING`] come in a moment, with a notification that opens its
-	/// conversation.
 	fn simulate(&mut self, cx: &mut Context<Self>) {
 		let (id, text) = INCOMING[self.next_incoming % INCOMING.len()];
 		self.next_incoming += 1;
@@ -103,7 +94,6 @@ impl Inbox {
 		cx.notify();
 	}
 
-	/// The row of `conversation`, which opens it.
 	fn row(conversation: &Entity<Conversation>, window: &Window, cx: &Context<Self>) -> ListItem {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
@@ -202,7 +192,6 @@ impl Inbox {
 		)
 	}
 
-	/// The sheet of the people the user talks to alone, which opens their conversation.
 	fn people_sheet(&self, window: &Window, cx: &Context<Self>) -> Option<ModalBottomSheet> {
 		let state = self.people.as_ref()?;
 		let theme = Theme::global(cx);
@@ -302,8 +291,6 @@ impl Render for Inbox {
 	}
 }
 
-/// Whether the conversation's title, its people or its messages have `query` in them, as text
-/// that is all lowercase.
 fn has_query(conversation: &Conversation, query: &str) -> bool {
 	let has = |text: &str| text.to_lowercase().contains(query);
 	query.is_empty()

@@ -1,11 +1,5 @@
-//! A Material 3 messaging app. The inbox lists the conversations, the latest first, and a search
-//! narrows them down. A conversation's thread shows its messages in a list that starts at the
-//! latest, under a header for each day, in bubbles grouped by author, with photos and an animated
-//! sticker. The composer under it grows with its lines, highlights mentions of the conversation's
-//! people and suggests them, attaches photos from the photo picker and sends with a haptic tick,
-//! after which someone answers. A long press on a message opens a sheet that reacts to it, copies
-//! it or shares it. The bell in the inbox has someone message the user a moment later, with a
-//! notification whose tap opens their conversation.
+//! Material 3 messaging app with an inbox, search, threaded chat, mentions, photo attachments,
+//! reactions, and notification deep links.
 
 mod composer;
 mod conversation;
@@ -92,7 +86,6 @@ impl Render for Chat {
 	}
 }
 
-/// The view of `screen`, which pushes onto the stack of `cx`'s navigator.
 fn view(
 	screen: &Screen, conversations: &[Entity<Conversation>], cx: &mut Context<Navigator<Screen>>,
 ) -> AnyView {
@@ -107,8 +100,6 @@ fn view(
 	}
 }
 
-/// Gives the system bars the icons that show on the app's surface, which is light or dark as the
-/// system's mode is.
 fn follow_appearance(window: &mut Window) {
 	let icons = match window.appearance() {
 		WindowAppearance::Light | WindowAppearance::VibrantLight => SystemBarIcons::Dark,

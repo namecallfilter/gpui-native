@@ -1,15 +1,11 @@
-//! Radio buttons that choose one option of a set, on their own and in list items.
-
 use gpui::components::{ListItem, RadioButton};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, px};
 
 use crate::ui::Ui;
 
-/// The speeds that the bare radio buttons choose from.
 const SPEEDS: [&str; 3] = ["0.75×", "1×", "1.5×"];
 
-/// The delivery options that the list items choose from, with a line of supporting text each.
 const DELIVERY: [(&str, &str); 3] = [
 	("Standard", "3 to 5 days · Free"),
 	("Express", "1 to 2 days · $9.99"),
@@ -25,9 +21,7 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct RadioButtons {
-	/// The chosen speed, by its place in [`SPEEDS`].
 	speed: usize,
-	/// The chosen delivery, by its place in [`DELIVERY`].
 	delivery: usize,
 }
 

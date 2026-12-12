@@ -1,13 +1,6 @@
-//! Canvases that draw paths: one of a fixed size, half red and half blue, one as wide as a box
-//! that the buttons below it narrow and widen, gray with a red square in its top right corner,
-//! one that strokes, clips, turns, scales and trims what it draws and fills by both rules, one
-//! that paints a green quad with a round top left corner and a black border, styled wider than
-//! the 120 dp it is held to, and wider still in the wide layout, and one that draws an image of a
-//! red and a blue pixel, stretched with a round corner, in grayscale and fitted inside a square,
-//! above a label in its middle and another at its right end.
-//!
-//! The first is drawn in the render that shows it. The second is drawn once the host has laid it
-//! out, and again at each width it is laid out at after that.
+//! Exercises `canvas` painting: fixed and resizable path canvases, gradients, content masks,
+//! transforms, dashed and trimmed strokes, even-odd and non-zero fill rules, quads with per-corner
+//! radii and per-edge borders, images (`ObjectFit`, grayscale, rounded clip), and aligned text.
 
 use std::sync::Arc;
 
@@ -23,7 +16,6 @@ use gpui::{
 };
 use image::{Frame, RgbaImage};
 
-/// The side of the square in the corner of the canvas the buttons resize, in dp.
 const SQUARE: f32 = 20.;
 
 fn main() {
@@ -92,7 +84,6 @@ impl Render for Drawing {
 	}
 }
 
-/// Fills the left half of `bounds` red and the right half blue.
 fn halves(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	let half = size(bounds.size.width / 2., bounds.size.height);
 	window.paint_path(rectangle(Bounds::new(bounds.origin, half)), rgb(0xff_0000));
@@ -100,7 +91,6 @@ fn halves(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	window.paint_path(rectangle(Bounds::new(right, half)), rgb(0x00_00ff));
 }
 
-/// Fills `bounds` gray, with a red square in its top right corner.
 fn corner(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	window.paint_path(rectangle(bounds), rgb(0xdd_dddd));
 	let square = Bounds::new(
@@ -110,9 +100,6 @@ fn corner(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	window.paint_path(rectangle(square), rgb(0xff_0000));
 }
 
-/// A disc in a gradient with a hole that the even-odd rule leaves, cut to a band across its
-/// middle, a dashed square turned and scaled about the middle, three quarters of a ring drawn as
-/// two halves, and an outlined star that the non-zero rule fills whole.
 fn showcase(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	let center = bounds.center();
 	let band = Bounds::new(
@@ -175,8 +162,7 @@ fn showcase(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	ring.arc_to(radius, px(0.), false, true, right);
 	window.paint_path(built(ring), rgb(0x00_8800));
 
-	// The tips of a star around a point 20 dp from the right and 25 dp from the bottom, each two
-	// fifths of a turn on from the last, so that its sides cross.
+	// Step by 144° so the star self-intersects and exercises the non-zero fill rule.
 	let star_center = point(bounds.right() - px(20.), bounds.bottom() - px(25.));
 	let tips = [0_f32, 144., 288., 72., 216.].map(|turn| {
 		let (sin, cos) = (turn - 90.).to_radians().sin_cos();
@@ -190,8 +176,6 @@ fn showcase(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	window.paint_path(built(outline), rgb(0x22_2222));
 }
 
-/// A green quad 10 dp inside `bounds`, with a top left corner of 12 dp and a black border 8 dp
-/// wide on the left and 2 dp wide on the other sides.
 fn panel(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	let corners = Corners {
 		top_left: px(12.),
@@ -208,9 +192,6 @@ fn panel(bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App) {
 	window.paint_quad(quad);
 }
 
-/// [`swatch`] stretched over a square 40 dp wide with a round top left corner, again in
-/// grayscale, and fitted inside a third square, with the label "Label" under them in the middle
-/// of `bounds` and "End" at their right end.
 fn labelled(bounds: Bounds<Pixels>, swatch: &Arc<RenderImage>, window: &mut Window) {
 	let square = |left: f32| Bounds::new(point(px(left), px(0.)), size(px(40.), px(40.)));
 	let round = Corners {
@@ -235,7 +216,6 @@ fn labelled(bounds: Bounds<Pixels>, swatch: &Arc<RenderImage>, window: &mut Wind
 	window.paint_text(line, "End", &label(TextAlign::Right));
 }
 
-/// An image two pixels wide, red and then blue.
 fn swatch() -> RenderImage {
 	// The pixels are blue, green, red and alpha, whatever their type calls them.
 	let pixels = [[0, 0, 0xff, 0xff], [0xff, 0, 0, 0xff]].concat();
@@ -243,7 +223,6 @@ fn swatch() -> RenderImage {
 	RenderImage::new(vec![Frame::new(image)])
 }
 
-/// A path that fills `bounds`.
 fn rectangle(bounds: Bounds<Pixels>) -> Path<Pixels> {
 	let mut builder = PathBuilder::fill();
 	let corners = [

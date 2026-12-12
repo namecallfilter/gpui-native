@@ -1,6 +1,3 @@
-//! The example's pages each handle back, in the order they were opened, and close on it. Its guard
-//! handles back after them once it is on, and the second back it takes finishes the Activity.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 
@@ -12,7 +9,6 @@ const OPEN: NodeId = NodeId(11);
 const GUARD: NodeId = NodeId(13);
 const SECOND_PAGE: NodeId = NodeId(35);
 
-/// The ops of the batches submitted since the last call, as text.
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
 	for bytes in app.take_batches() {
@@ -22,7 +18,6 @@ fn ops(app: &mut TestApp) -> Vec<String> {
 	ops
 }
 
-/// The op that sets `text` on node `node`.
 fn text(node: u32, text: &str) -> String {
 	format!("SetProps {{ node: NodeId({node}), props: [Set(Text({text:?}))] }}")
 }

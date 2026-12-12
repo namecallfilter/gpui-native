@@ -1,10 +1,5 @@
-//! Boxes that their transforms draw away from where they are laid out, each on a gray stage the
-//! layout fits around it: a box moved right by its own width, which a button widens and narrows
-//! again, a box turned an eighth of a turn, a box grown by half, and a box moved down with its
-//! shadow, which another button moves further down and back. Lines count the presses of the moved
-//! box and of its stage, and the clicks of the box.
-//!
-//! Each box has its label, by which the example's tests find it, in a color that cannot be seen.
+//! Exercises visual transforms—relative and pixel translation, rotation, scale, and translated
+//! box shadows—along with hit testing on a translated box and dynamic width/offset changes.
 
 use gpui::native::{SafeAreaElement, StyledExt};
 use gpui::prelude::*;
@@ -126,12 +121,10 @@ impl Render for Transforms {
 	}
 }
 
-/// A gray area 200 dp wide.
 fn stage() -> Div {
 	div().flex().w(px(200.)).bg(rgb(GRAY))
 }
 
-/// A box of `color` with the text `label` in it, drawn in no color.
 fn labelled(label: &'static str, color: u32) -> Div {
 	div()
 		.bg(rgb(color))

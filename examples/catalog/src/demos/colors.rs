@@ -1,16 +1,11 @@
-//! The color roles of the theme's scheme as it is now: each pair of a color and the color of what
-//! goes on it, and the surfaces from the dimmest to the brightest.
-
 use gpui::components::{ColorScheme, TypeStyleExt};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Div, Rgba, Window, div, px};
 
 use crate::ui::Ui;
 
-/// A role that content goes on: its name, and its color and that of its content in a scheme.
 type Pair = (&'static str, fn(&ColorScheme) -> (Rgba, Rgba));
 
-/// The accent roles, in groups of a color and its container.
 const ACCENTS: [(&str, [Pair; 2]); 4] = [
 	("Primary", [
 		("Primary", |s| (s.primary, s.on_primary)),
@@ -38,7 +33,6 @@ const ACCENTS: [(&str, [Pair; 2]); 4] = [
 	]),
 ];
 
-/// The surfaces, from the dimmest to the brightest, each with the color of text on it.
 const SURFACES: [Pair; 8] = [
 	("Surface dim", |s| (s.surface_dim, s.on_surface)),
 	("Surface", |s| (s.surface, s.on_surface)),
@@ -56,7 +50,6 @@ const SURFACES: [Pair; 8] = [
 	}),
 ];
 
-/// The roles that are the same in light and dark themes, and the inverse roles.
 const OTHERS: [Pair; 6] = [
 	("Primary fixed", |s| (s.primary_fixed, s.on_primary_fixed)),
 	("Secondary fixed", |s| {
@@ -78,13 +71,10 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 
 struct Colors;
 
-/// `color` as a hex code.
 fn hex(color: Rgba) -> String {
 	format!("#{:06X}", u32::from(color) >> 8)
 }
 
-/// A tile of `pair`'s color, with its name and hex code in the color of its content, `height`
-/// tall.
 fn swatch(ui: &Ui, (name, colors): Pair, height: f32) -> Div {
 	let (color, on_color) = colors(&ui.scheme);
 	div()

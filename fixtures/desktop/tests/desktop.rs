@@ -1,12 +1,6 @@
-//! The example's buttons move focus through the stops in the order of their indexes: the fields,
-//! the files, the drafts that are not locked, and then the mail's own buttons, which are drawn first.
-//! Its shortcuts do what the buttons do, and X archives the draft that has focus.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-/// The texts of the batches submitted since the last call, each with its node, and the nodes that
-/// the batches focus.
 fn changes(app: &mut TestApp) -> (Vec<(NodeId, String)>, Vec<NodeId>) {
 	let mut texts = Vec::new();
 	let mut focused = Vec::new();

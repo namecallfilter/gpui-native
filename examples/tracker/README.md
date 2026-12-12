@@ -12,12 +12,12 @@ multi-step entry form and a profile with passkeys, in the system's colors and in
 | The tab, the date range, the account, the goals, the logged entries and the entry being written, kept with `SaveState` and put back with `RestoredState` after Android kills the process | [`src/lib.rs`](src/lib.rs) |
 
 Building it needs the Rust target `x86_64-linux-android` (or `aarch64-linux-android` for a phone),
-[`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK, which `ANDROID_HOME` or `sdk.dir` in
+[`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), JDK 17 or later, and the Android SDK, which `ANDROID_HOME` or `sdk.dir` in
 `local.properties` names, with an NDK of r28 or later. From the root of the checkout:
 
 ```sh
-cargo test -p tracker                                                    # the headless tests
-./android/gradlew -p examples/tracker :app:installDebug -Pabis=x86_64    # builds and installs it on an emulator
+cargo test -p tracker                                               # the headless tests
+android/gradlew -p examples/tracker installDebug -Pabis=x86_64      # builds and installs it on an emulator
 ```
 
 The sample entries are made up, and the same each time for each day. The passkey requests are for `example.com`, which

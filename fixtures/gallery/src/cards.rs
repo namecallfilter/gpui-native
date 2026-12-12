@@ -1,8 +1,3 @@
-//! A row of each kind of card: a filled, an elevated and an outlined card that are not clicked,
-//! one of each kind that a tap clicks, and a disabled one of each kind. A card that the app sizes
-//! follows, filled with a box in the primary container color that it cuts to its corners, with its
-//! text in its middle, and a line under it counts the clicks and says which card was clicked last.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, Div, ReadGlobal, Window, div, px};
 use gpui_native_components::{Card, Theme};
@@ -14,7 +9,6 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// The width of each card in the rows, in dp.
 const WIDTH: f32 = 112.;
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -26,9 +20,7 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct Cards {
-	/// How many times the cards were clicked.
 	clicks: u32,
-	/// The title of the card that was clicked last.
 	clicked: Option<&'static str>,
 }
 
@@ -121,12 +113,10 @@ impl Render for Cards {
 	}
 }
 
-/// A row of cards, which wraps where the screen is too narrow for it.
 fn row() -> Div {
 	div().flex().flex_wrap().gap(px(8.))
 }
 
-/// What a card shows: its `title` over a line of `text`.
 fn content(title: &'static str, text: &'static str) -> Div {
 	div()
 		.p(px(16.))
@@ -134,7 +124,6 @@ fn content(title: &'static str, text: &'static str) -> Div {
 		.child(div().child(text))
 }
 
-/// Counts a click on the card titled `card`.
 fn count(
 	card: &'static str,
 ) -> impl Fn(&mut Cards, &ClickEvent, &mut Window, &mut Context<Cards>) + 'static {

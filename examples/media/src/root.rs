@@ -1,7 +1,3 @@
-//! The app's window: the page of the tab it is on, under a large top app bar that collapses as the
-//! page scrolls, the navigation bar that switches tabs, and the now playing sheet between the two,
-//! which the navigation bar slides away under as the sheet opens.
-
 use gpui::components::{
 	IconButton, ShortNavigationBar, ShortNavigationBarItem, Theme, TopAppBar, TopAppBarScroll,
 	TypeStyleExt,
@@ -23,7 +19,6 @@ use crate::now_playing::{self, NAVIGATION_BAR_HEIGHT, NowPlaying};
 use crate::session::{self, Session};
 use crate::{icons, library, queue};
 
-/// A destination of the navigation bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Tab {
 	Discover,
@@ -54,7 +49,6 @@ impl Tab {
 	}
 }
 
-/// A page that scrolls under a top app bar, which collapses as it does.
 struct Page {
 	scroll: ScrollHandle,
 	bar: Entity<TopAppBarScroll>,
@@ -67,8 +61,6 @@ impl Page {
 		Self { scroll, bar }
 	}
 
-	/// The page: `content` under `bar`, with `bottom` of room after it for what is docked at the
-	/// bottom of the window.
 	fn render(
 		&self, id: &'static str, bar: TopAppBar, content: impl IntoElement, bottom: Pixels,
 	) -> Div {
@@ -99,11 +91,9 @@ impl Page {
 pub struct Root {
 	session: Entity<Session>,
 	now_playing: Entity<NowPlaying>,
-	/// How far the now playing sheet is open, from 0 for the mini-player to 1 for the whole window.
 	sheet: Entity<DrivenValue>,
 	tab: Tab,
 	filter: Filter,
-	/// The show whose page the library is on, if it is on one.
 	show: Option<ShowId>,
 	discover: Page,
 	library: Page,
@@ -143,7 +133,6 @@ impl Root {
 		cx.notify();
 	}
 
-	/// Goes to the library's page of `show`, at its top.
 	pub(crate) fn open_show(&mut self, show: ShowId, cx: &mut Context<Self>) {
 		self.tab = Tab::Library;
 		self.show = Some(show);
@@ -155,7 +144,6 @@ impl Root {
 		self.now_playing.update(cx, NowPlaying::expand);
 	}
 
-	/// Goes to `tab`, or back to the library's shows from a show's page if it is on the library.
 	fn select(&mut self, tab: Tab, cx: &mut Context<Self>) {
 		if tab == Tab::Library && self.tab == Tab::Library {
 			self.show = None;
@@ -169,7 +157,6 @@ impl Root {
 		cx.notify();
 	}
 
-	/// The navigation bar, which slides down out of the window as the sheet opens.
 	fn navigation_bar(&self, window: &Window, cx: &Context<Self>) -> Div {
 		let items = Tab::ALL.map(|tab| {
 			let selected = self.tab == tab;
@@ -198,7 +185,6 @@ impl Root {
 			)
 	}
 
-	/// The page of the tab the app is on, with `bottom` of room under it.
 	fn page(&self, session: &Session, bottom: Pixels, window: &Window, cx: &Context<Self>) -> Div {
 		let entity = &self.session;
 		match (self.tab, self.show) {
@@ -255,7 +241,6 @@ impl Render for Root {
 	fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let session = self.session.read(cx);
 		let full = session.in_picture_in_picture() || window.is_fullscreen();
-		// The app draws under the system bars, so their icons must show on what it draws there.
 		let icons = match window.appearance() {
 			_ if full => SystemBarIcons::Light,
 			WindowAppearance::Light | WindowAppearance::VibrantLight => SystemBarIcons::Dark,
@@ -290,7 +275,6 @@ impl Render for Root {
 	}
 }
 
-/// The heading of a section of a page.
 pub(crate) fn heading(title: &'static str, theme: &Theme) -> Div {
 	div()
 		.px(px(16.))

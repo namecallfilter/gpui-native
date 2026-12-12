@@ -1,5 +1,3 @@
-//! The people the user talks to, and their avatars.
-
 use gpui::native::{Accessibility, AccessibleElement};
 use gpui::prelude::*;
 use gpui::{Div, FontWeight, Pixels, Rgba, SharedString, Svg, Window, WindowAppearance, div, rgb};

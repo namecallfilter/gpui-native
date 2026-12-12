@@ -1,6 +1,3 @@
-//! The example takes messages with no host attached, and its window shows them once there is one. The
-//! test calls and answers it in the place of its Android code.
-
 use gpui::native::{
 	AppCallId, AttachmentId, Environment, HostEvent, HostRequest, RequestId, TestApp,
 };
@@ -8,7 +5,6 @@ use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
 const CALL: AppCallId = AppCallId(1);
 
-/// The app with its window open and no host attached, once its own requests as it starts are made.
 fn started() -> TestApp {
 	let mut app = TestApp::new();
 	app.send(HostEvent::Detached {
@@ -40,7 +36,6 @@ fn call(app: &mut TestApp, name: &str, arguments: &str) -> Vec<HostRequest> {
 	app.take_host_requests()
 }
 
-/// Attaches a host, and checks that the window shows `lines` in it.
 fn assert_shows(app: &mut TestApp, lines: [&str; 2]) {
 	app.send(HostEvent::Attached {
 		attachment: AttachmentId(2),

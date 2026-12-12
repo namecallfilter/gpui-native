@@ -1,14 +1,6 @@
-//! Boxes filled with gradients from red to blue: across, between two stops, in a box whose corners
-//! cut it, toward the top right, out from a point, one that shows green while it is pressed, and one
-//! with no width, as a bar of progress starts with.
-//! Under them are a box cut to a diamond with a hole in it, with its border and the green box in
-//! it, a gradient cut to the same shape, which a click replaces with a green box that is not cut,
-//! while it turns the first gradient around, and another click brings back, a black box that is
-//! blurred, one with round ends that cut a black box in it, which that click blurs, and a text input
-//! with a border cut to the shape.
-//!
-//! Each box but the input shows its label, by which the example's tests find it, in a color that
-//! cannot be seen, so that the label does not cover what the box shows.
+//! Exercises visual effects: linear and radial gradients (including rounded, active-state, and
+//! zero-width boxes), custom `clip_path` shapes (with borders, dynamic swaps, and `text_input`),
+//! and static and toggled `blur`.
 
 use gpui::native::{
 	ClippedElement, SafeAreaElement, StyledExt, TextInputState, radial_gradient, text_input,
@@ -23,11 +15,7 @@ use gpui::{
 const RED: u32 = 0xff_0000;
 const BLUE: u32 = 0x00_00ff;
 const GREEN: u32 = 0x30_a050;
-
-/// The box that [`diamond`] is drawn in.
 const VIEW_BOX: Size<Pixels> = size(px(10.), px(10.));
-
-/// The standard deviation of the boxes' blur.
 const BLUR: Pixels = px(6.);
 
 fn main() {
@@ -128,13 +116,13 @@ fn row() -> Div {
 	div().flex().gap_x(px(16.))
 }
 
-/// A box 120 by 60 dp with the text `label` in it, in no color.
 fn boxed(label: &'static str) -> Div {
 	div()
 		.relative()
 		.w(px(120.))
 		.h(px(60.))
 		.text_xs()
+		// Transparent label lets UI tests locate the box without covering its effect.
 		.text_color(transparent_black())
 		.child(label)
 }
@@ -147,8 +135,6 @@ fn blue(percentage: f32) -> LinearColorStop {
 	linear_color_stop(rgb(BLUE), percentage)
 }
 
-/// A diamond that reaches the middle of each side of [`VIEW_BOX`], with a square hole in its middle
-/// a fifth as wide.
 fn diamond() -> Path<Pixels> {
 	let corners = |corners: [(f32, f32); 4]| corners.map(|(x, y)| point(px(x), px(y)));
 	let mut builder = PathBuilder::fill();

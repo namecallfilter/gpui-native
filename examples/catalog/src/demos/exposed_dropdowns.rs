@@ -1,6 +1,3 @@
-//! Exposed dropdown menus: a read-only field whose menu picks one option, a field that is typed
-//! in and whose menu shows the options that match, and a disabled one.
-
 use gpui::components::{DropdownMenuItem, ExposedDropdownMenu, TextField};
 use gpui::native::{TextInputEvent, TextInputState};
 use gpui::prelude::*;
@@ -8,10 +5,8 @@ use gpui::{AnyView, App, Entity, Subscription, Window, div, material_symbols as 
 
 use crate::ui::Ui;
 
-/// The languages that the read-only menu picks from.
 const LANGUAGES: [&str; 5] = ["English", "Español", "Français", "Deutsch", "Português"];
 
-/// The cities that the typed-in menu picks from.
 const CITIES: [&str; 8] = [
 	"Amsterdam",
 	"Berlin",
@@ -43,7 +38,6 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	.into()
 }
 
-/// A state with `text` in it.
 fn with_text(text: &'static str, cx: &mut App) -> Entity<TextInputState> {
 	cx.new(|cx| {
 		let mut state = TextInputState::new(cx);
@@ -62,9 +56,7 @@ struct ExposedDropdowns {
 	language: Entity<TextInputState>,
 	city: Entity<TextInputState>,
 	plan: Entity<TextInputState>,
-	/// The field whose menu is expanded.
 	expanded: Option<Field>,
-	/// What expands the city's menu as the user types in its field.
 	_typing: Subscription,
 }
 

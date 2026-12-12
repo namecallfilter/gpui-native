@@ -1,24 +1,6 @@
-//! Cards in a page that scrolls, under a line that names each gesture made on them, in order.
-//! "Photo" is opened by a click, liked by a double tap and held by a long press. The line says
-//! where the finger was, in dp, for the last two, and what made a long press. "Share", a button in
-//! it, shares it with a click, which opens it too, and a long press on the button holds the photo.
-//! "Note" is opened by a click and takes neither of the others.
-//!
-//! Under them, a finger drags "Puck" both ways at once in its field, and the page does not scroll
-//! with it. The puck then goes on to the side of the field that the finger flings it to or left it
-//! nearer to, and stays as far down as the finger left it. A tap on the field puts the puck's corner
-//! there. "Center" puts the puck halfway across, even while a finger drags it, which then moves it
-//! only up and down.
-//!
-//! Two fingers scale and turn "Dial" about its middle, and scroll the page if they move side by side.
-//! "Map" is also moved by them, so that what is under each stays there, and by one finger. "Fit" puts
-//! the map back to its own size, even while fingers pinch it, and "Lock" keeps fingers from pinching it
-//! until it is clicked again.
-//!
-//! Under them, a finger drags "Strip" sideways in its track, and the strip then coasts on with the
-//! speed the finger left it at, slowing until it comes to rest or to an end of its track.
-//!
-//! A click on the line clears it, unlocks the map and puts everything back where it was.
+//! Touch gesture fixture exercising click, double-tap, long-press, 2D drag with snapping and
+//! coasting, pinch-to-scale/rotate/pan, and programmatic `DrivenValue` resets inside a scrollable
+//! page.
 
 use gpui::native::{
 	AccessibleElement, Bound, DoubleTapEvent, Drag, DragEnded, DrivenElement, DrivenValue,
@@ -38,58 +20,40 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// How far the puck moves across its field, in dp.
 const ACROSS: f32 = 240.;
 
-/// How far the puck moves down its field, in dp.
 const DOWN: f32 = 104.;
 
-/// The side of the puck, in dp.
 const PUCK: f32 = 56.;
 
-/// The least and the most that fingers scale the dial and the map to.
 const SCALES: (f32, f32) = (0.5, 4.);
 
-/// How far either way the dial and the map turn, in degrees.
 const TURNS: f32 = 3600.;
 
-/// How far each way the map moves, in dp.
 const MOVES: f32 = 2000.;
 
-/// How wide the strip's track is, in dp, and how far left the strip, which is wider, moves in it.
 const TRACK: f32 = 320.;
 const STRIP: f32 = 400.;
 
-/// How many tiles the strip has, side by side.
 const TILES: usize = 9;
 
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Gestures {
-	/// What each gesture did, the first first.
 	made: Vec<SharedString>,
-	/// How far across its field the puck is, in dp.
 	x: Entity<DrivenValue>,
-	/// How far down its field the puck is, in dp.
 	y: Entity<DrivenValue>,
 	dial: Turned,
 	map: Turned,
-	/// How far across the map is moved, in dp.
 	map_x: Entity<DrivenValue>,
-	/// How far down the map is moved, in dp.
 	map_y: Entity<DrivenValue>,
-	/// Whether fingers do not pinch the map.
 	locked: bool,
-	/// How far left the strip is moved in its track, in dp.
 	strip: Entity<DrivenValue>,
 }
 
-/// How an element that fingers pinch is drawn.
 #[derive(Debug)]
 struct Turned {
-	/// How many times its size it is.
 	scale: Entity<DrivenValue>,
-	/// How far it is turned, in degrees clockwise.
 	rotation: Entity<DrivenValue>,
 }
 
@@ -101,14 +65,12 @@ impl Turned {
 		}
 	}
 
-	/// The pinch that scales and turns the element.
 	fn pinch(&self) -> Pinch {
 		Pinch::new()
 			.scale(&self.scale, SCALES.0..=SCALES.1)
 			.rotate(&self.rotation)
 	}
 
-	/// A square that shows `name`, scaled and turned as this says.
 	fn square(&self, name: &'static str) -> Div {
 		let (least, most) = SCALES;
 		div()
@@ -142,7 +104,6 @@ impl Gestures {
 		}
 	}
 
-	/// A value at `number` whose drags and pinches the line names as `what`.
 	fn value(number: f32, what: &'static str, cx: &mut Context<Self>) -> Entity<DrivenValue> {
 		let value = cx.new(|cx| DrivenValue::free(number, cx));
 		cx.subscribe(&value, move |gestures, _, ended, cx| {
@@ -180,7 +141,6 @@ impl Gestures {
 			})
 	}
 
-	/// The field that the puck moves in.
 	fn field(&self) -> Div {
 		let Self { x, y, .. } = self;
 		let across = along(Drag::new(Axis::Horizontal, x), ACROSS).snap_points([0., ACROSS]);
@@ -206,7 +166,6 @@ impl Gestures {
 			.child(puck)
 	}
 
-	/// The track that the strip moves in, which a finger drags it along and it coasts on in.
 	fn track(&self) -> Div {
 		let tiles = (0..TILES).map(|tile| {
 			let color = if tile % 2 == 0 { 0x58_65f2 } else { 0xbf_d8f2 };
@@ -239,7 +198,6 @@ impl Gestures {
 			)
 	}
 
-	/// A listener that shows that a gesture did `what`.
 	fn show<E: 'static>(
 		what: &'static str, cx: &Context<Self>,
 	) -> impl Fn(&E, &mut Window, &mut App) + 'static {
@@ -274,7 +232,6 @@ impl Gestures {
 	}
 }
 
-/// What the line says of where a gesture was.
 fn at(position: Point<Pixels>) -> String {
 	format!(
 		" at {:.0} {:.0}",
@@ -283,12 +240,10 @@ fn at(position: Point<Pixels>) -> String {
 	)
 }
 
-/// `drag`, which moves the puck as far as the finger moves, up to `distance` dp.
 fn along(drag: Drag, distance: f32) -> Drag {
 	drag.bounds(0.0..=distance).travel(px(distance))
 }
 
-/// A card that shows `name`.
 fn card(name: &'static str) -> Stateful<Div> {
 	div()
 		.id(name)

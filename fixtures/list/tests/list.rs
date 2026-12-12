@@ -1,7 +1,3 @@
-//! The example gives the host the rows it asks for and says which row was clicked last, its first
-//! button changes how many rows the list has, and its second brings a row to the middle of the
-//! list.
-
 use fixture_list::{FEW, MANY, MIDDLE};
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -12,14 +8,11 @@ const RESIZE: NodeId = NodeId(4);
 const TO_MIDDLE: NodeId = NodeId(6);
 const LIST: NodeId = NodeId(8);
 
-/// The node of the element of the `nth` row that the host was given, counted from 0: the rows
-/// are an element and a text each.
+// Each row is a container node plus its text node.
 fn row(nth: u32) -> NodeId {
 	NodeId(LIST.0 + 1 + 2 * nth)
 }
 
-/// What the batches submitted since the last call did: the texts they set, the splices of the
-/// list and how many rows they gave the host.
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
 	for bytes in app.take_batches() {

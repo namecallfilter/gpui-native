@@ -1,9 +1,3 @@
-//! The screen says what the user has typed in each input and how many edits of the message the app
-//! heard, the send key sends the message and clears it, a mention in the message is drawn in bold,
-//! the date is formatted to its mask, inserting puts a smiley in the place of what is selected of
-//! the message, and starting over clears every input whatever the user has typed in it, but for the
-//! date, which it starts at its first date again.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
@@ -18,8 +12,6 @@ const DATE: NodeId = NodeId(14);
 const INSERT_SMILEY: NodeId = NodeId(17);
 const START_OVER: NodeId = NodeId(19);
 
-/// The texts shown and the texts the inputs are given, with whether each is forced, by the
-/// batches submitted since the last call.
 fn changes(app: &mut TestApp) -> (Vec<String>, Vec<(NodeId, String, bool)>) {
 	let mut texts = Vec::new();
 	let mut given = Vec::new();
@@ -132,7 +124,6 @@ fn inserting_puts_a_smiley_in_the_place_of_the_selection_and_the_cursor_after_it
 	);
 }
 
-/// What the batches submitted since the last call set of the props of `node`, each as it debugs.
 fn props(app: &mut TestApp, node: NodeId) -> Vec<String> {
 	let mut set = Vec::new();
 	for bytes in app.take_batches() {

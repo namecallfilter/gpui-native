@@ -1,21 +1,13 @@
-//! The catalog driven as a user drives it, through what it sends the host: a card opens its
-//! component's screen and back returns home, the search field and the category chips narrow the
-//! cards, and the theme inspector sets the app dark, light and seeded.
-
 use std::collections::HashMap;
 
 use gpui::material_symbols::MaterialSymbols;
 use gpui::native::{NodeId, Settled, TestApp};
 use gpui_native_wire::{Batch, NodeKind, Op, Prop, PropChange, PropId, Rgba};
 
-/// Material's neutral tone 10, the baseline light schemes' `on_surface`.
 const LIGHT_ON_SURFACE: Rgba = Rgba(0x1d1b_20ff);
-/// Material's neutral tone 90, the baseline dark scheme's `on_surface`.
 const DARK_ON_SURFACE: Rgba = Rgba(0xe6e0_e9ff);
-/// Material's baseline primary tone 30, the expressive light scheme's `on_primary_container`.
 const BASELINE_ON_PRIMARY_CONTAINER: Rgba = Rgba(0x4f37_8bff);
 
-/// What the host knows of a node, from the batches it was sent.
 #[derive(Default)]
 struct Node {
 	kind: Option<NodeKind>,
@@ -26,7 +18,6 @@ struct Node {
 	text_color: Option<Rgba>,
 }
 
-/// The catalog's window, and the tree of nodes that it has sent the host.
 struct Catalog {
 	app: TestApp,
 	nodes: HashMap<NodeId, Node>,
@@ -44,8 +35,6 @@ impl Catalog {
 		catalog
 	}
 
-	/// Takes in the batches sent since the last sync, and completes the animations that they
-	/// start, as the host does once each ends, until no batch is left.
 	fn sync(&mut self) {
 		loop {
 			let batches = self.app.take_batches();
@@ -114,7 +103,6 @@ impl Catalog {
 		}
 	}
 
-	/// The nodes that show `text`.
 	fn texts(&self, text: &str) -> Vec<NodeId> {
 		self.nodes
 			.iter()
@@ -127,7 +115,6 @@ impl Catalog {
 		!self.texts(text).is_empty()
 	}
 
-	/// The nearest node that takes clicks, from `node` up.
 	fn clickable(&self, node: NodeId) -> Option<NodeId> {
 		let mut at = Some(node);
 		while let Some(id) = at {
@@ -140,7 +127,6 @@ impl Catalog {
 		None
 	}
 
-	/// Clicks the one control that shows `text`.
 	fn click_text(&mut self, text: &str) {
 		let controls: Vec<NodeId> = self
 			.texts(text)
@@ -152,7 +138,6 @@ impl Catalog {
 		self.sync();
 	}
 
-	/// Clicks the one control that accessibility services are told is `label`.
 	fn click_label(&mut self, label: &str) {
 		let labelled: Vec<NodeId> = self
 			.nodes
@@ -174,7 +159,6 @@ impl Catalog {
 		self.sync();
 	}
 
-	/// Types `text` into the one text field.
 	fn type_in_field(&mut self, text: &str) {
 		let fields: Vec<NodeId> = self
 			.nodes
@@ -187,7 +171,6 @@ impl Catalog {
 		self.sync();
 	}
 
-	/// The color of every text that shows `text`, which is the same for each.
 	fn text_color(&self, text: &str) -> Rgba {
 		let colors: Vec<Rgba> = self
 			.texts(text)

@@ -1,6 +1,3 @@
-//! What the reader keeps of the stories: the ones saved for later, which outlive the app in its
-//! preferences, and the ones already opened.
-
 use std::collections::HashSet;
 
 use gpui::native::{AppExt, ReadPreference, WritePreference};
@@ -12,7 +9,6 @@ use crate::article::{self, Article};
 pub const SAVED: &str = "saved";
 
 pub struct Library {
-	/// The saved stories, the last saved first.
 	saved: Vec<&'static Article>,
 	read: HashSet<&'static str>,
 }
@@ -44,8 +40,6 @@ impl Library {
 		}
 	}
 
-	/// Adds the stories that `stored` names after those saved since the app started. A story the app
-	/// no longer has is left out.
 	fn restore(&mut self, stored: &str) {
 		for article in stored.lines().filter_map(article::find) {
 			if !self.is_saved(article) {

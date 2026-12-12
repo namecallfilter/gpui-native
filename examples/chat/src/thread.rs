@@ -1,7 +1,3 @@
-//! A conversation's screen: its messages in a list that starts at the latest, under a header for
-//! each day, in bubbles grouped by author, and the composer under them. A long press on a message
-//! opens a sheet of reactions and actions.
-
 use gpui::components::{
 	DismissRequest, Divider, IconButton, ListItem, ModalBottomSheet, Navigator, Scaffold,
 	SheetState, Theme, TopAppBar, TypeStyleExt,
@@ -27,28 +23,21 @@ use crate::{Screen, mention};
 /// The emoji that the sheet offers to react with.
 pub const REACTIONS: [&str; 6] = ["❤️", "👍", "😂", "😮", "😢", "🙏"];
 
-/// The radius of a bubble's corners, but where it meets the next of its group.
 const ROUND: f32 = 20.;
-/// The radius of a bubble's corners where it meets the next of its group.
 const JOINED: f32 = 4.;
-/// How wide the avatars beside the messages of the others are.
 const AVATAR: f32 = 32.;
 
 pub struct Thread {
 	conversation: Entity<Conversation>,
 	navigator: WeakEntity<Navigator<Screen>>,
 	composer: Entity<Composer>,
-	/// Whether the list is away from the latest message.
 	away: bool,
-	/// How many messages came while the list was away from the latest.
 	unseen: usize,
 	sheet: Entity<SheetState>,
-	/// The message whose sheet is open.
 	selected: Option<usize>,
 	_events: Subscription,
 }
 
-/// Where a message is in its group of bubbles from one author.
 #[derive(Debug, Clone, Copy)]
 struct Place {
 	first: bool,
@@ -111,13 +100,10 @@ impl Thread {
 		cx.notify();
 	}
 
-	/// Hides the sheet, and forgets its message once it is hidden, unless it was opened again
-	/// meanwhile.
 	fn close_actions(&mut self, cx: &mut Context<Self>) {
 		let hidden = self.sheet.update(cx, SheetState::hide);
 		cx.spawn(async move |thread, cx| {
 			hidden.await;
-			// A thread that is gone has no sheet.
 			let _ = thread.update(cx, |thread, cx| {
 				if !thread.sheet.read(cx).is_visible() {
 					thread.selected = None;
@@ -146,7 +132,6 @@ impl Thread {
 		self.close_actions(cx);
 	}
 
-	/// The list's item `item`: a day's header or a message.
 	fn row(&self, item: usize, window: &Window, cx: &Context<Self>) -> AnyElement {
 		let conversation = self.conversation.read(cx);
 		match conversation.rows()[item] {
@@ -367,8 +352,6 @@ impl Thread {
 	}
 }
 
-/// What a message shows: its text in a bubble, with mentions of `names` highlighted, its photo
-/// shaped as a bubble, or its sticker on its own.
 fn content(
 	body: &Body, place: Place, mine: bool, names: &[&str], window: &Window, cx: &App,
 ) -> Div {
@@ -415,7 +398,6 @@ fn content(
 	}
 }
 
-/// Lines up what is in `column` at the side of its message's author.
 fn at_author_side<E: Styled>(column: E, mine: bool) -> E {
 	if mine {
 		column.items_end()
@@ -424,7 +406,6 @@ fn at_author_side<E: Styled>(column: E, mine: bool) -> E {
 	}
 }
 
-/// The user's reaction to a message, over the bottom of its bubble at the side of its author.
 fn reaction(emoji: &'static str, mine: bool, window: &Window, cx: &App) -> Div {
 	let scheme = Theme::global(cx).colors.scheme(window);
 	div()
@@ -447,8 +428,6 @@ fn reaction(emoji: &'static str, mine: bool, window: &Window, cx: &App) -> Div {
 		.child(emoji)
 }
 
-/// Gives `bubble` round corners, but where it meets the bubbles before and after it in its group,
-/// on the side of its author.
 fn corners(bubble: Div, place: Place, mine: bool) -> Div {
 	let radius = |round: bool| px(if round { ROUND } else { JOINED });
 	let (top, bottom): (Pixels, Pixels) = (radius(place.first), radius(place.last));
@@ -468,7 +447,6 @@ fn corners(bubble: Div, place: Place, mine: bool) -> Div {
 	}
 }
 
-/// The header of a day's messages, which stays at the top of the list while they are in sight.
 fn day_header(label: SharedString, window: &Window, cx: &App) -> AnyElement {
 	let scheme = Theme::global(cx).colors.scheme(window);
 	div()
@@ -503,7 +481,6 @@ impl Render for Thread {
 		};
 		let back = IconButton::standard("back", "Back", ARROW_BACK.svg().auto_mirrored()).on_click(
 			cx.listener(|thread, _, _, cx| {
-				// Nothing is popped once the navigator is gone.
 				let _ = thread.navigator.update(cx, Navigator::pop);
 			}),
 		);

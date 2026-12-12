@@ -1,6 +1,3 @@
-//! The home screen: a large top app bar over a search bar, a row of category chips, and every
-//! component that they leave, by category, in a grid of cards that open the component's screen.
-
 use gpui::components::{
 	Card, FilterChip, IconButton, ListItem, MaterialShape, SearchBar, TopAppBar, TopAppBarScroll,
 	TypeStyleExt,
@@ -16,13 +13,10 @@ use crate::Shell;
 use crate::component::{Category, Component};
 use crate::ui::{Ui, emblem, filled};
 
-/// The home screen.
 pub(crate) struct Home {
 	shell: Shell,
 	query: Entity<TextInputState>,
-	/// Whether the search bar shows its results.
 	searching: bool,
-	/// The category whose chip is selected, if one is.
 	category: Option<Category>,
 	page: ScrollHandle,
 	bar: Entity<TopAppBarScroll>,
@@ -48,7 +42,6 @@ impl Home {
 		}
 	}
 
-	/// The components that the query and the chips leave, in the catalog's order.
 	pub(crate) fn shown(&self, cx: &App) -> Vec<Component> {
 		let query = self.query.read(cx).text();
 		Component::ALL
@@ -126,7 +119,6 @@ impl Home {
 			.children(categories)
 	}
 
-	/// The cards of `components`, two to a row, under `category`'s name.
 	fn section(&self, ui: &Ui, category: Category, components: &[Component]) -> Div {
 		let accent = ui.accent(category);
 		let header = div()
@@ -213,7 +205,6 @@ impl Home {
 			.into_any_element()
 	}
 
-	/// The banner over the catalog while nothing filters it.
 	fn hero(ui: &Ui) -> Div {
 		let shape = |shape, color, size: f32| filled(shape, color).size(px(size)).flex_none();
 		div()

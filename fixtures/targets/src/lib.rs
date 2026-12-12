@@ -1,14 +1,6 @@
-//! Boxes 24 dp square that take touches in boxes 48 dp square centered on them, each red and with a
-//! ripple, and lines that count each box's clicks and say which box a pointer last went down on.
-//! "Small" sits in the middle of a row 48 dp square that leaves its box room and occludes what is
-//! under it, and is filled by an element that keeps a pointer going down on it to itself, as
-//! "Inside". "Left" and "Right" sit 8 dp apart, so their boxes overlap. "Covered" has a bar
-//! 8 dp tall over the top of its box, its later sibling, which only places a gray square. "Under" has a dark bar over the top half
-//! of it and of its box, its later sibling, which occludes it, and the two are in a row that counts
-//! the pointers going down on it, as "Around", which a pointer on the bar is not. "Cut" sits in a
-//! parent no larger than it, which cuts its box. "Late" sits alone at the start of a row and takes
-//! touches only in itself until a click on "Give Late a box", beside it, gives it its box, and the
-//! button then reads "Late has a box".
+//! Exercises `touch_target` hit-area expansion on 24 dp boxes to 48 dp targets: centered with an
+//! inner `stop_propagation` child, overlapping adjacent targets, non-occluding and occluding
+//! sibling overlays, parent-clipped bounds, and dynamically enabling `touch_target`.
 
 use gpui::native::{AccessibleElement, RippleElement, TouchTargetElement};
 use gpui::prelude::*;
@@ -25,37 +17,24 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// The side of each box, in dp.
 const SIDE: f32 = 24.;
-
-/// The side of the box each takes touches in, in dp.
 const TARGET: f32 = 48.;
-
-/// The boxes, in the order their counts are shown.
 const BOXES: [&str; 7] = ["Small", "Left", "Right", "Covered", "Under", "Cut", "Late"];
 
 /// The app's one screen.
 #[derive(Debug, Default)]
 pub struct Targets {
-	/// How many times each of [`BOXES`] was clicked.
 	clicks: [u32; 7],
-	/// The box a pointer last went down on.
 	pressed: Option<&'static str>,
-	/// How many times a pointer went down on the row around "Under" and the bar over it.
 	downs_around: u32,
-	/// Whether "Late" takes touches in a box [`TARGET`] square.
 	late_box: bool,
 }
 
 impl Targets {
-	/// A box that takes touches in a box [`TARGET`] square and is labelled `label`, the box at
-	/// `index` in [`BOXES`].
 	fn target(index: usize, cx: &mut Context<Self>) -> Stateful<Div> {
 		Self::plain(index, cx).touch_target(px(TARGET))
 	}
 
-	/// The row of "Late", which takes touches in a box [`TARGET`] square only once the button
-	/// beside it is clicked.
 	fn late(&self, cx: &mut Context<Self>) -> Div {
 		div()
 			.flex()
@@ -78,7 +57,6 @@ impl Targets {
 			)
 	}
 
-	/// The box at `index` in [`BOXES`], which takes touches only in itself.
 	fn plain(index: usize, cx: &mut Context<Self>) -> Stateful<Div> {
 		let label = BOXES[index];
 		div()

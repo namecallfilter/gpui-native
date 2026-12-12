@@ -1,5 +1,3 @@
-//! Checkboxes on their own and in list items that toggle them, and disabled ones.
-
 use gpui::components::{Checkbox, ListItem};
 use gpui::material_symbols::{self as symbols, Symbol};
 use gpui::prelude::*;
@@ -7,7 +5,6 @@ use gpui::{AnyView, App, Window, div, px};
 
 use crate::ui::Ui;
 
-/// The tasks of the checklist.
 const TASKS: [&str; 4] = [
 	"Water the plants",
 	"Book the flights",
@@ -15,7 +12,6 @@ const TASKS: [&str; 4] = [
 	"Call the bank",
 ];
 
-/// The settings that toggleable list items check: a label, a line of supporting text and an icon.
 const SETTINGS: [(&str, &str, Symbol); 3] = [
 	(
 		"Notifications",

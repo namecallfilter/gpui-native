@@ -1,9 +1,6 @@
-//! The line names each part of a paragraph that a tap clicks, in the order they were clicked.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-/// The node that `bytes` sets a prop on that `matches`.
 fn node(bytes: &[u8], matches: impl Fn(&Prop<'_>) -> bool) -> Option<NodeId> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	batch.ops().find_map(|op| match op {
@@ -14,7 +11,6 @@ fn node(bytes: &[u8], matches: impl Fn(&Prop<'_>) -> bool) -> Option<NodeId> {
 	})
 }
 
-/// Whether the app has sent the host `text` since the last call.
 fn shows(app: &mut TestApp, text: &str) -> bool {
 	app.take_batches()
 		.iter()
@@ -38,7 +34,6 @@ fn each_part_clicked_is_named_after_those_before_it() {
 	assert!(shows(&mut app, "Mention, Terms"));
 }
 
-/// The node that `bytes` lists `child` among the children of.
 fn parent(bytes: &[u8], child: NodeId) -> Option<NodeId> {
 	let batch = Batch::parse(bytes).expect("the engine writes well-formed batches");
 	batch.ops().find_map(|op| match op {

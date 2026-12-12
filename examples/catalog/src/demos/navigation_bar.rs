@@ -1,6 +1,3 @@
-//! A navigation bar at the bottom of a screen of its own, its icons over their labels or beside
-//! them.
-
 use gpui::components::{
 	IconButton, ListItem, ShortNavigationBar, ShortNavigationBarItem, TopAppBar,
 };
@@ -11,7 +8,6 @@ use gpui::{AnyView, App, Window, div, px};
 
 use crate::ui::Ui;
 
-/// The destinations of the bar: a label and an icon each.
 const DESTINATIONS: [(&str, Symbol); 4] = [
 	("Home", symbols::HOME),
 	("Chats", symbols::CHAT),
@@ -19,7 +15,6 @@ const DESTINATIONS: [(&str, Symbol); 4] = [
 	("Settings", symbols::SETTINGS),
 ];
 
-/// How the bar lays out its items.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Layout {
 	Stacked,
@@ -35,9 +30,7 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct NavigationBar {
-	/// The layout of the screen that is shown.
 	open: Option<Layout>,
-	/// The selected destination, by its place in [`DESTINATIONS`].
 	selected: usize,
 }
 

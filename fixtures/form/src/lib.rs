@@ -20,19 +20,14 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// How many rows the form's list has, each with a field.
 const ROWS: usize = 100;
-
-/// How many entries the log starts with.
 const ENTRIES: usize = 30;
-
 const FIELD: u32 = 0xdd_e4ee;
 
 /// The app's one screen.
 pub struct Form {
 	fields: Vec<Entity<TextInputState>>,
 	log: ListState,
-	/// The field of each of the log's entries.
 	entries: Vec<Entity<TextInputState>>,
 }
 
@@ -54,7 +49,6 @@ impl Form {
 	}
 }
 
-/// A row of a list: `label` over the field of `state`.
 fn labelled(label: String, state: &Entity<TextInputState>) -> Div {
 	div()
 		.p_2()

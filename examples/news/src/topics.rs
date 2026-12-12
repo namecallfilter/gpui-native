@@ -1,5 +1,3 @@
-//! The Topics screen: a tile for each desk of the paper, which opens its page of the feed.
-
 use gpui::components::{Theme, TypeStyleExt};
 use gpui::native::AccessibleElement;
 use gpui::prelude::*;
@@ -11,7 +9,6 @@ use gpui::{
 use crate::article::{Topic, articles};
 use crate::cards::{self, ClickHandler};
 
-/// How tall a topic's tile is, in dp.
 const TILE: f32 = 180.;
 
 /// The screen, whose tiles `choose` their topics.

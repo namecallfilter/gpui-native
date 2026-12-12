@@ -1,5 +1,3 @@
-//! A time picker's dial and its field, on a 12-hour or a 24-hour clock.
-
 use gpui::components::{ListItem, Switch, TimeInput, TimePicker, TimePickerState};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, Window, div, px};
@@ -20,7 +18,6 @@ struct TimePickers {
 }
 
 impl TimePickers {
-	/// Puts both pickers on a 24-hour clock if `is_24_hour`, or a 12-hour one, at their times.
 	fn set_24_hour(&mut self, is_24_hour: bool, cx: &mut Context<Self>) {
 		for state in [&mut self.dial, &mut self.input] {
 			let (hour, minute) = {
@@ -33,7 +30,6 @@ impl TimePickers {
 	}
 }
 
-/// `state`'s time, as its clock shows it.
 fn time(state: &TimePickerState) -> String {
 	if state.is_24_hour() {
 		format!("{:02}:{:02}", state.hour(), state.minute())

@@ -1,8 +1,3 @@
-//! Switches, each beside the text it is labelled with: one that starts unchecked and one that
-//! starts checked, which the app checks and unchecks, and a disabled one unchecked and checked. A
-//! toggleable list item under them shows a switch that is only drawn. A line under it counts the
-//! changes and says what was changed last, and to what.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div};
 use gpui_native_components::{ListItem, Switch};
@@ -14,16 +9,13 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// The switches that the app checks and unchecks, by label, and whether each starts checked.
 const CHANGED: [(&str, bool); 2] = [("Switch", false), ("Checked switch", true)];
 
-/// The disabled switches, by label, and whether each is checked.
 const DISABLED: [(&str, bool); 2] = [
 	("Disabled switch", false),
 	("Disabled checked switch", true),
 ];
 
-/// The toggleable list item's headline.
 const ITEM: &str = "Item with a switch";
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -37,13 +29,9 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct Switches {
-	/// Whether each of [`CHANGED`] is checked.
 	checked: [bool; 2],
-	/// Whether the list item is checked.
 	item: bool,
-	/// How many times the switches and the list item were changed.
 	changes: u32,
-	/// The label of what was changed last, and whether it was checked.
 	changed: Option<(&'static str, bool)>,
 }
 

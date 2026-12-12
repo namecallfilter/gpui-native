@@ -1,6 +1,3 @@
-//! The example's lines say what came of its requests and which link opened it last. The test answers
-//! in the place of Android.
-
 use gpui::native::{HostEvent, HostRequest, NodeId, RequestId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
@@ -17,7 +14,6 @@ const KEEP_IT: NodeId = NodeId(15);
 const KEPT: NodeId = NodeId(19);
 const SHARE: NodeId = NodeId(21);
 
-/// The last text that the batches submitted since the last call give `line`.
 fn text(app: &mut TestApp, line: NodeId) -> Option<String> {
 	let mut text = None;
 	for bytes in app.take_batches() {
@@ -38,7 +34,6 @@ fn text(app: &mut TestApp, line: NodeId) -> Option<String> {
 	text
 }
 
-/// Clicks `button`, and returns the call that makes, with its arguments.
 fn call(app: &mut TestApp, button: NodeId) -> (RequestId, String) {
 	app.click(button);
 	let requests = app.take_host_requests();
@@ -60,8 +55,6 @@ fn reply(request: RequestId, value: &str) -> HostEvent {
 	}
 }
 
-/// The app with its window open, and its requests for the permission, for the intents and for the
-/// files it kept.
 fn opened() -> (TestApp, RequestId, RequestId, RequestId) {
 	let mut app = TestApp::new();
 	app.update(fixture_intents::open)

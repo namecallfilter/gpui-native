@@ -1,8 +1,3 @@
-//! The player plays the episode the user picks from where they left it, moves through the queue
-//! from the screen, from the media session and as an episode ends, plays at the speed the user
-//! picks, opens from its mini-player, shows only the video in picture-in-picture and pauses a video
-//! that no one sees.
-
 use std::collections::HashMap;
 use std::time::Duration;
 use std::{iter, thread};
@@ -17,7 +12,6 @@ const MEDIA_ACTIONS: &str = "gpui.media_actions";
 const PICTURE_IN_PICTURE_CHANGES: &str = "gpui.picture_in_picture_changes";
 const SEEK_TO: &str = "call io.github.namecallfilter.gpui.video.seek_to ";
 
-/// The app open in a phone's window, with what it has sent the host so far.
 struct Media {
 	app: TestApp,
 	batches: Vec<Vec<u8>>,
@@ -41,7 +35,6 @@ impl Media {
 		media
 	}
 
-	/// What the app asked of the host since the last call, as `open`, `call` or `cancel` lines.
 	fn requests(&mut self) -> Vec<String> {
 		self.app
 			.take_host_requests()
@@ -63,7 +56,6 @@ impl Media {
 			.collect()
 	}
 
-	/// The value of each `AnimateValue` the app sent since the last call.
 	fn animations(&mut self) -> Vec<f32> {
 		let batches = self.app.take_batches();
 		let targets = batches
@@ -83,11 +75,6 @@ impl Media {
 		targets
 	}
 
-	/// The node that the user taps to press what reads `label`, inside the node tagged `within`.
-	///
-	/// # Panics
-	///
-	/// Panics unless exactly one such node is on screen.
 	fn find(&mut self, label: &str, within: &str) -> NodeId {
 		self.animations();
 		let within = self
@@ -154,7 +141,6 @@ impl Media {
 		self.app.click(node);
 	}
 
-	/// Sends `value` on the stream named `name` that the app opened last.
 	fn stream_item(&mut self, name: &str, value: &str) {
 		let request = self.streams[name];
 		self.app.send(HostEvent::StreamItem {
@@ -164,7 +150,6 @@ impl Media {
 	}
 }
 
-/// Whether `requests` opens a player of the bundled clip that plays at once.
 fn plays(requests: &[String]) -> bool {
 	requests.iter().any(|request| {
 		request.starts_with(&format!("open {PLAYBACK} "))
@@ -173,7 +158,6 @@ fn plays(requests: &[String]) -> bool {
 	})
 }
 
-/// The title that the last media session in `requests` gives Android.
 fn session_title(requests: &[String]) -> Option<&str> {
 	requests
 		.iter()

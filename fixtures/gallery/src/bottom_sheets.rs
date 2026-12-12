@@ -1,8 +1,3 @@
-//! Buttons that show a modal bottom sheet: one taller than half the window, which shows partially
-//! expanded, with "Hide", "Block", which blocks the app thread for three seconds, and a list of
-//! thirty items that scrolls, and a short one. A line under them says what closed the last sheet:
-//! "Hide", a tap outside it, back, a drag or its drag handle.
-
 use std::thread;
 use std::time::Duration;
 
@@ -19,7 +14,6 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// How many items the tall sheet's list has.
 const ITEMS: usize = 30;
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -31,7 +25,6 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	.into()
 }
 
-/// A sheet that the set shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Sheet {
 	Tall,
@@ -40,9 +33,7 @@ enum Sheet {
 
 struct BottomSheets {
 	state: Entity<SheetState>,
-	/// The sheet that is shown, if one is.
 	shown: Option<Sheet>,
-	/// What closed the sheet last.
 	closed_by: &'static str,
 }
 
@@ -130,13 +121,10 @@ impl BottomSheets {
 		cx.notify();
 	}
 
-	/// Hides the sheet, and closes it once it is hidden, unless something showed it again
-	/// meanwhile.
 	fn hide(&mut self, cx: &mut Context<Self>) {
 		let hidden = self.state.update(cx, SheetState::hide);
 		cx.spawn(async move |sheets, cx| {
 			hidden.await;
-			// Nothing is told once the set is gone.
 			let _ = sheets.update(cx, |sheets, cx| {
 				if !sheets.state.read(cx).is_visible() {
 					sheets.close("Hide", cx);

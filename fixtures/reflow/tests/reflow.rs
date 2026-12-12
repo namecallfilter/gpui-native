@@ -1,6 +1,3 @@
-//! The example's boxes have their transitions, and a click on a button gives a box only its new
-//! layout: a width in dp or a fraction of its row, or a reset to none of its own.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 
@@ -13,7 +10,6 @@ fn ops(app: &mut TestApp) -> Vec<String> {
 	ops
 }
 
-/// The node of the button that says `label`: the one whose child is the text node of `label`.
 fn button(ops: &[String], label: &str) -> NodeId {
 	let node = |op: &str, before: &str| -> u32 {
 		let id = op.split_once(before).expect("the op names the node").1;

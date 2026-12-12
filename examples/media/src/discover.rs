@@ -1,6 +1,3 @@
-//! Discover: a carousel of the featured shows, which a tap opens, and the newest episodes, which
-//! chips narrow to podcasts or videos.
-
 use gpui::components::{Carousel, FilterChip, Theme};
 use gpui::native::{AccessibleElement, RippleElement, Role};
 use gpui::prelude::*;
@@ -12,7 +9,6 @@ use crate::icons;
 use crate::root::{Root, heading};
 use crate::session::Session;
 
-/// Which episodes Discover lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Filter {
 	#[default]
@@ -41,7 +37,6 @@ impl Filter {
 	}
 }
 
-/// What Discover shows under its bar.
 pub(crate) fn content(
 	filter: Filter, entity: &Entity<Session>, session: &Session, window: &Window,
 	cx: &Context<Root>,
@@ -81,7 +76,6 @@ pub(crate) fn content(
 		.child(div().flex().flex_col().children(episodes))
 }
 
-/// The carousel's item of `show`: its cover, with its title and author over the bottom.
 fn featured(show: ShowId, cx: &Context<Root>) -> Stateful<Div> {
 	let icon = match show.show().format {
 		Format::Audio => icons::PODCASTS,

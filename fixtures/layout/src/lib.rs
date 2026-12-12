@@ -1,12 +1,6 @@
-//! Boxes that the box model, flexbox and grid place: a row that wraps with gaps between its boxes,
-//! boxes spread along a row and in the middle across it, a box in the middle of its row by its auto
-//! margins, a box kept to its largest width and its smallest height, a box as high as its aspect
-//! ratio makes it, a box placed against the corner of its parent, a box in one that only places
-//! it, which a tap on the inner box colors, and the next tap clears, a box that is not displayed,
-//! and boxes in the columns of a grid, one across two of them and one placed by a line counted from
-//! the grid's end.
-//!
-//! Each box shows its label, by which the example's tests find it.
+//! Layout fixture exercising flexbox wrapping, alignment, auto margins, min/max bounds, aspect
+//! ratio, absolute positioning, hidden elements, dynamic backgrounds, and CSS grid spanning and
+//! negative line placement.
 
 use gpui::native::SafeAreaElement;
 use gpui::prelude::*;
@@ -26,7 +20,6 @@ gpui::native::android_entry!(main);
 /// The app's one screen.
 #[derive(Debug, Default)]
 pub struct Boxes {
-	/// Whether the box around G is colored.
 	colored: bool,
 }
 
@@ -116,17 +109,14 @@ impl Render for Boxes {
 	}
 }
 
-/// The parent of boxes, which shows where it is.
 fn area() -> Div {
 	div().bg(rgb(0xdd_dddd))
 }
 
-/// A box with the text `label` in it.
 fn labelled(label: &'static str) -> Div {
 	div().bg(rgb(0x3b_6ea5)).text_color(white()).child(label)
 }
 
-/// A box `size` dp square with the text `label` in it.
 fn square(label: &'static str, size: f32) -> Div {
 	labelled(label).size(px(size))
 }

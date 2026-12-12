@@ -1,5 +1,3 @@
-//! Plain tooltips that name icon buttons, and a rich tooltip with a title and an action.
-
 use gpui::components::{Button, IconButton, PlainTooltip, RichTooltip, TooltipBox, TooltipState};
 use gpui::material_symbols::{self as symbols, Symbol};
 use gpui::prelude::*;
@@ -7,7 +5,6 @@ use gpui::{AnyView, App, Entity, Window, div, px};
 
 use crate::ui::Ui;
 
-/// The icon buttons with plain tooltips: a label and an icon.
 const ACTIONS: [(&str, Symbol); 4] = [
 	("Add to favorites", symbols::FAVORITE),
 	("Share", symbols::SHARE),

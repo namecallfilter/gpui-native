@@ -1,6 +1,3 @@
-//! Loading indicators, which morph between shapes: bare and contained, indeterminate and
-//! following progress, and one that stands in for content while it refreshes.
-
 use std::time::Duration;
 
 use gpui::components::{Button, LoadingIndicator, Slider};
@@ -9,10 +6,8 @@ use gpui::{AnyView, App, Task, Window, div, material_symbols as symbols, px};
 
 use crate::ui::Ui;
 
-/// How long a refresh takes.
 const REFRESH: Duration = Duration::from_secs(2);
 
-/// How many rows a refresh moves the feed on by, in turn, before it starts over.
 const FEED_STARTS: usize = 5;
 
 pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -26,7 +21,6 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 
 struct Loading {
 	progress: f32,
-	/// The refresh that is under way.
 	refresh: Option<Task<()>>,
 	refreshes: usize,
 }

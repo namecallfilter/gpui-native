@@ -1,9 +1,3 @@
-//! The episode that is on: a mini-player docked above the navigation bar, which a tap or a drag
-//! up opens, on a spring, into a sheet over the whole window, and a drag down or back closes. The
-//! sheet shows the show's art blurred under gradients of its color, the art or the video, and the
-//! controls: a slider that scrubs, the transport and the speed. A video can go full screen and
-//! into picture-in-picture, where the app shows nothing but the video.
-
 use std::time::Duration;
 
 use gpui::components::{
@@ -30,41 +24,26 @@ use crate::catalog::{EpisodeId, Format, Show, VIDEO_RATIO};
 use crate::icons;
 use crate::session::{self, SKIP_BACK, SKIP_FORWARD, Session, Speed};
 
-/// How tall the navigation bar under the mini-player is, above the safe area under it, in dp.
 pub(crate) const NAVIGATION_BAR_HEIGHT: f32 = 64.;
-
-/// How tall the mini-player is, in dp.
 const MINI_PLAYER_HEIGHT: f32 = 64.;
-
-/// The space around the mini-player, between it and the navigation bar and the sides, in dp.
 const MINI_PLAYER_MARGIN: f32 = 8.;
-
-/// The radius of the mini-player's corners, which straighten as the sheet opens, in dp.
 const MINI_PLAYER_CORNER: f32 = 16.;
 
-/// How fast a finger flings the sheet, in dp a second, and how far it moves it from the side it
-/// left, in dp, to settle it on the other, as Compose's sheets have them.
+// Match Compose sheet fling velocity (dp/s) and positional (dp) thresholds.
 const VELOCITY_THRESHOLD: f32 = 125.;
 const POSITIONAL_THRESHOLD: f32 = 56.;
 
-/// How often the time on the sheet moves on while the episode plays.
 const TICK: Duration = Duration::from_millis(500);
 
-/// How far from the bottom of the window the top of the mini-player is: the room that a page
-/// leaves under its content while there is an episode on.
 pub(crate) fn docked_height(window: &Window) -> Pixels {
 	px(NAVIGATION_BAR_HEIGHT + MINI_PLAYER_HEIGHT + 2. * MINI_PLAYER_MARGIN)
 		+ window.safe_area_insets().bottom
 }
 
-/// The view of the episode that is on.
 pub(crate) struct NowPlaying {
 	session: Entity<Session>,
-	/// How far the sheet is open, from 0 for the mini-player to 1 for the whole window.
 	sheet: Entity<DrivenValue>,
-	/// Whether the sheet is open, or opening, as the app last moved it or a drag left it.
 	expanded: bool,
-	/// The task that renders the view again while the episode plays, as its time moves on.
 	ticker: Option<Task<()>>,
 	_subscriptions: [Subscription; 2],
 }
@@ -112,7 +91,6 @@ impl NowPlaying {
 		cx.notify();
 	}
 
-	/// Renders the view every [`TICK`] while the episode plays, and stops once it does not.
 	fn tick(&mut self, playing: bool, cx: &mut Context<Self>) {
 		if !playing {
 			self.ticker = None;
@@ -139,13 +117,11 @@ impl NowPlaying {
 		cx.refresh_windows();
 	}
 
-	/// The sheet, docked as the mini-player or open over the window, as the sheet's value has it.
 	fn sheet(
 		&self, episode: EpisodeId, session: &Session, window: &Window, cx: &Context<Self>,
 	) -> Div {
 		let scheme = Theme::global(cx).colors.scheme(window);
 		let height = window.viewport_size().height;
-		// Where the mini-player's top is while the sheet is closed.
 		let docked = height - docked_height(window) + px(MINI_PLAYER_MARGIN);
 		if docked <= px(0.) {
 			// The host has yet to lay the window out.
@@ -289,7 +265,6 @@ impl NowPlaying {
 			)
 	}
 
-	/// What the open sheet shows: its header, the art or the video, the episode, and its controls.
 	fn expanded(
 		&self, episode: EpisodeId, session: &Session, height: Pixels, window: &Window,
 		cx: &Context<Self>,
@@ -350,7 +325,6 @@ impl NowPlaying {
 			)
 	}
 
-	/// The show's art, or the video and its controls.
 	fn media(&self, episode: EpisodeId, session: &Session, theme: &Theme) -> AnyElement {
 		let show = episode.show();
 		match (show.format, session.player()) {
@@ -380,7 +354,6 @@ impl NowPlaying {
 		}
 	}
 
-	/// The open sheet's header: a button that closes it, and the show's title.
 	fn header(show: &Show, window: &Window, cx: &Context<Self>) -> Div {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
@@ -416,7 +389,6 @@ impl NowPlaying {
 			.child(div().size(px(48.)).flex_none())
 	}
 
-	/// The slider that scrubs through the episode, with the time gone and the time left under it.
 	fn scrubber(&self, session: &Session, window: &Window, cx: &Context<Self>) -> Div {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
@@ -436,7 +408,6 @@ impl NowPlaying {
 		)
 	}
 
-	/// Previous, skip back, play or pause, skip forward and next.
 	fn transport(&self, session: &Session, window: &Window, cx: &Context<Self>) -> Div {
 		let entity = &self.session;
 		let theme = Theme::global(cx);
@@ -463,7 +434,6 @@ impl NowPlaying {
 			)
 	}
 
-	/// Full screen, picture-in-picture, and whether the app goes into it as the user leaves.
 	fn video_controls(&self, session: &Session) -> Div {
 		div()
 			.flex()
@@ -495,7 +465,6 @@ impl NowPlaying {
 			)
 	}
 
-	/// The video on the whole black window, with the controls over its bottom.
 	fn fullscreen(
 		&self, episode: EpisodeId, session: &Session, window: &Window, cx: &Context<Self>,
 	) -> Stateful<Div> {
@@ -557,7 +526,6 @@ impl NowPlaying {
 			.child(controls)
 	}
 
-	/// The slider that scrubs through the episode, once its player knows how long it is.
 	fn slider(&self, session: &Session) -> Slider {
 		let slider = Slider::new("scrubber", "Position", progress(session));
 		match session.duration() {
@@ -603,8 +571,6 @@ impl Render for NowPlaying {
 	}
 }
 
-/// The show's art blurred over the top of the open sheet, tinted with its color, fading into the
-/// sheet's surface so that what is over it reads.
 fn backdrop(show: &Show, height: Pixels, sheet: &Entity<DrivenValue>, surface: Hsla) -> Div {
 	let accent = Hsla::from(rgb(show.accent));
 	div()
@@ -654,15 +620,12 @@ fn backdrop(show: &Show, height: Pixels, sheet: &Entity<DrivenValue>, surface: H
 		)
 }
 
-/// An element that shows the video that `player` plays, at its ratio.
 fn video(player: Player) -> NativeView {
 	let mut video = player.view();
 	video.style().aspect_ratio = Some(VIDEO_RATIO);
 	video
 }
 
-/// `video` as large as it fits in the window: as tall as it if the window is `wider` than the
-/// video, and as wide as it otherwise.
 fn fitted(video: NativeView, wider: bool) -> NativeView {
 	if wider {
 		video.h_full()
@@ -671,14 +634,12 @@ fn fitted(video: NativeView, wider: bool) -> NativeView {
 	}
 }
 
-/// How far through the episode it is, from 0 to 1.
 fn progress(session: &Session) -> f32 {
 	session.duration().map_or(0., |duration| {
 		session.position().as_secs_f32() / duration.as_secs_f32().max(f32::EPSILON)
 	})
 }
 
-/// The button that plays or pauses the episode.
 fn play_button(
 	entity: &Entity<Session>, session: &Session, id: &'static str, size: ButtonSize,
 ) -> IconButton {
@@ -694,7 +655,6 @@ fn play_button(
 		}))
 }
 
-/// A way that the transport skips.
 #[derive(Debug, Clone, Copy)]
 enum Skip {
 	Back,
@@ -702,8 +662,6 @@ enum Skip {
 }
 
 impl Skip {
-	/// A button that skips this way: a circling arrow, turned the way it skips, around the number
-	/// of seconds it skips, in `color`.
 	fn button(
 		self, entity: &Entity<Session>, color: impl Into<Hsla>, theme: &Theme,
 	) -> Stateful<Div> {
@@ -751,7 +709,6 @@ impl Skip {
 	}
 }
 
-/// The speeds the episode plays at, as a connected group of toggles.
 fn speeds(entity: &Entity<Session>, chosen: Speed) -> ConnectedButtonGroup {
 	ConnectedButtonGroup::new().buttons(Speed::ALL.map(|speed| {
 		ToggleButton::tonal(speed.label(), speed.label(), speed == chosen).on_change(
@@ -760,7 +717,6 @@ fn speeds(entity: &Entity<Session>, chosen: Speed) -> ConnectedButtonGroup {
 	}))
 }
 
-/// `duration` as a clock reads it: "4:05", or "1:04:05".
 fn clock(duration: Duration) -> String {
 	let seconds = duration.as_secs();
 	let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);

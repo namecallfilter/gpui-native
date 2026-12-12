@@ -1,6 +1,3 @@
-//! The example builds against the crate the way an app does, and the layout tree places what is in
-//! its boxes inside their borders, where the example's device tests find it.
-
 use std::collections::HashMap;
 
 use gpui::native::TestApp;

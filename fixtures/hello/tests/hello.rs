@@ -1,5 +1,3 @@
-//! The example builds against the crate the way an app does, and its screen reaches the host.
-
 use gpui::native::TestApp;
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 

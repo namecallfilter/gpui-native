@@ -43,7 +43,6 @@ impl Render for Palettes {
 	}
 }
 
-/// The swatches of `palette`, followed by `name`.
 fn row(name: &'static str, palette: &TonalPalette) -> Div {
 	div()
 		.flex()

@@ -1,12 +1,6 @@
-//! A gpui-native app that reaches Android through its own Kotlin code: a method that says which
-//! Android it runs on, a stream of the battery's level, a method that waits until the battery is
-//! charged to [`CHARGED`] percent, whichever Activity shows the app by then, and a method that asks
-//! the user a question in a dialog of the Activity, which fails if Android destroys that Activity
-//! first. Each has a line that says what came of it, and all but the first a button. A last button
-//! starts a thread that panics, which crashes the app with the panic as the thread's uncaught
-//! exception, Rust's stack its stack trace.
-//!
-//! The example's Android code registers the methods and the stream.
+//! Exercises custom Rust-to-Kotlin `HostMethod` and `HostStream` bridge calls (device SDK lookup,
+//! battery-level stream, battery-threshold wait, Activity confirmation dialog) and panic-stack
+//! reporting from a background thread.
 
 use std::thread;
 
@@ -43,7 +37,6 @@ impl HostMethod for GetDevice {
 	const NAME: &'static str = "bridge.device";
 }
 
-/// Opens a stream of the battery's level in percent, from the level it has now.
 #[derive(Serialize)]
 struct BatteryLevels;
 
@@ -53,7 +46,6 @@ impl HostStream for BatteryLevels {
 	const NAME: &'static str = "bridge.battery_levels";
 }
 
-/// Waits until the battery's level is `level` percent or more, and returns it.
 #[derive(Serialize)]
 struct WaitForBattery {
 	level: u32,
@@ -65,7 +57,6 @@ impl HostMethod for WaitForBattery {
 	const NAME: &'static str = "bridge.wait_for_battery";
 }
 
-/// Asks the user `question`, and returns whether they said yes.
 #[derive(Serialize)]
 struct Confirm<'a> {
 	question: &'a str,
@@ -77,8 +68,6 @@ impl HostMethod for Confirm<'_> {
 	const NAME: &'static str = "bridge.confirm";
 }
 
-/// What the app shows of a request: what came of it last, and the request itself until it ends, which
-/// dropping cancels.
 struct Line {
 	text: SharedString,
 	request: Option<Task<()>>,
@@ -175,7 +164,6 @@ impl Screen {
 	}
 }
 
-/// Calls `method`, and gives the screen what it returns with `show`.
 fn call<M: HostMethod>(
 	cx: &mut Context<Screen>, method: &M,
 	show: impl FnOnce(&mut Screen, Result<M::Output, HostError>) + 'static,
@@ -236,7 +224,6 @@ impl Render for Screen {
 	}
 }
 
-/// A button labelled `label` that has the screen do `click`.
 fn button(
 	cx: &mut Context<Screen>, id: &'static str, label: &'static str,
 	click: fn(&mut Screen, &mut Context<Screen>),

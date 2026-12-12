@@ -1,11 +1,8 @@
-//! The example builds against the crate the way an app does, and its images reach the host.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Length, NodeKind, ObjectFit, Op, PointerEvents, Prop, PropChange};
 
 const FLAG: &str = "file:///android_asset/flag.png";
 
-/// The one batch submitted since the last call.
 fn batch(app: &mut TestApp) -> Vec<u8> {
 	let mut batches = app.take_batches();
 	assert_eq!(batches.len(), 1, "expected one batch");

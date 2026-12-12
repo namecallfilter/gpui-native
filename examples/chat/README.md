@@ -13,13 +13,13 @@ the system's colors and in light and dark mode.
 | Predictive back from a thread to the inbox, and the keyboard pushing the composer up as it slides in | `Navigator` and `Scaffold` of `gpui::components` |
 
 Building it needs the Rust target `x86_64-linux-android` (or `aarch64-linux-android` for a phone),
-[`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK, which `ANDROID_HOME` or `sdk.dir` in
+[`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), JDK 17 or later, and the Android SDK, which `ANDROID_HOME` or `sdk.dir` in
 `local.properties` names, with an NDK of r28 or later. From the root of the checkout:
 
 ```sh
-cargo test -p chat                                                       # the headless tests
-./android/gradlew -p examples/chat :app:installDebug -Pabis=x86_64       # builds and installs it on an emulator
-adb shell am start -d gpui-chat://conversation/2                         # opens Maya's conversation
+cargo test -p chat                                                  # the headless tests
+android/gradlew -p examples/chat installDebug -Pabis=x86_64         # builds and installs it on an emulator
+adb shell am start -d gpui-chat://conversation/2                    # opens Maya's conversation
 ```
 
 `gpui-chat://conversation/<id>` links, which the notifications carry, open conversation `<id>` over the inbox. The app's

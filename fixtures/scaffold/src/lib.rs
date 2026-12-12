@@ -1,13 +1,6 @@
-//! A mail app in a scaffold, with a top app bar, a navigation bar on a phone and a rail on a
-//! tablet, a floating action button and snackbars. The navigation goes between the mail and a page
-//! that says how wide and tall the window is.
-//!
-//! The mail is a tab pager of an inbox, the messages archived from it and a page about them, beside
-//! the message opened from the inbox on a tablet, and under it on a phone, where back goes from the
-//! message to the list. A swipe from start to end archives a message of the inbox, and one from end
-//! to start deletes it, over a background that says which. A line above the pager counts the
-//! messages, and a button puts them all back in the inbox and the pager on its first page. The
-//! floating action button brings a new message into the inbox, and a snackbar says so.
+//! Exercises Material 3 `Scaffold`, `TopAppBar`, adaptive `NavigationSuite`,
+//! `FloatingActionButton`, `SnackbarHost`, `ListDetailPaneScaffold`, `TabPager`,
+//! `SwipeToDismissBox`, and `WindowSizeClass` in a sample mailbox screen.
 
 use gpui::native::{Bound, DrivenElement};
 use gpui::prelude::*;
@@ -34,7 +27,6 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// Where the navigation goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Destination {
 	Mail,
@@ -46,13 +38,9 @@ enum Destination {
 pub struct Mailbox {
 	destination: Destination,
 	pager: Entity<PagerState>,
-	/// The messages in the inbox, by number, each with the state of its row, the newest first.
 	inbox: Vec<(usize, Entity<SwipeToDismissBoxState>)>,
-	/// The numbers of the archived messages, the last archived last.
 	archived: Vec<usize>,
-	/// The message that is open, if one is.
 	opened: Option<usize>,
-	/// The number of the next message to come in.
 	next: usize,
 	snackbars: Entity<SnackbarHostState>,
 }
@@ -72,8 +60,6 @@ impl Mailbox {
 		mailbox
 	}
 
-	/// Puts every message back in the inbox, closes the open one, and puts the pager on its first
-	/// page.
 	fn reset(&mut self, cx: &mut Context<Self>) {
 		self.inbox = (1..=MESSAGES)
 			.map(|message| row_state(message, cx))
@@ -86,7 +72,6 @@ impl Mailbox {
 		cx.notify();
 	}
 
-	/// Takes `message` out of the inbox, and archives it if it was swiped from start to end.
 	fn dismissed(
 		&mut self, message: usize, direction: SwipeToDismissBoxValue, cx: &mut Context<Self>,
 	) {
@@ -100,7 +85,6 @@ impl Mailbox {
 		cx.notify();
 	}
 
-	/// Puts a new message at the top of the inbox, and says so in a snackbar.
 	fn receive(&mut self, cx: &mut Context<Self>) {
 		let message = self.next;
 		self.next += 1;
@@ -112,7 +96,6 @@ impl Mailbox {
 		cx.notify();
 	}
 
-	/// The list of the mail, and the open message, if one is.
 	fn mail(&self, window: &Window, cx: &Context<Self>) -> ListDetailPaneScaffold {
 		let theme = Theme::global(cx);
 		let rows = self
@@ -184,7 +167,6 @@ impl Mailbox {
 			}))
 	}
 
-	/// The row of `message`, which a click opens and a swipe dismisses.
 	fn row(
 		&self, message: usize, state: &Entity<SwipeToDismissBoxState>, window: &Window,
 		cx: &Context<Self>,
@@ -269,13 +251,11 @@ impl Render for Mailbox {
 	}
 }
 
-/// A message's number with a new state of its row.
 fn row_state(message: usize, cx: &mut Context<Mailbox>) -> (usize, Entity<SwipeToDismissBoxState>) {
 	let row = cx.new(|cx| SwipeToDismissBoxState::new(SwipeToDismissBoxValue::Settled, cx));
 	(message, row)
 }
 
-/// A page that says how wide and tall the window is, as Material's layouts take it.
 fn layout(window: &Window) -> Div {
 	let class = WindowSizeClass::of(window);
 	let name = |class| match class {
@@ -290,7 +270,6 @@ fn layout(window: &Window) -> Div {
 	))
 }
 
-/// A page that scrolls up and down, as tall as the pager.
 fn page(id: &'static str) -> Stateful<Div> {
 	div().id(id).size_full().overflow_y_scroll()
 }

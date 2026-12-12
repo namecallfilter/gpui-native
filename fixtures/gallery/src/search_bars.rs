@@ -1,8 +1,3 @@
-//! A docked search bar for fruits, with a magnifying glass, whose results are the fruits with what
-//! is typed in their names. A tap on a fruit puts its name in the field and collapses the search
-//! bar, and so does the keyboard's search key. Lines under it say whether it is expanded and what
-//! was last searched for.
-
 use gpui::native::{TextInputEvent, TextInputState};
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, SharedString, Subscription, Window, div, px, svg};
@@ -43,7 +38,6 @@ struct SearchBars {
 	query: Entity<TextInputState>,
 	expanded: bool,
 	searched: Option<SharedString>,
-	/// What collapses the search bar as the user searches.
 	_submitted: Subscription,
 }
 

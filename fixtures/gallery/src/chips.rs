@@ -1,10 +1,3 @@
-//! A row of each kind of chip: an assist chip with an icon and an elevated one; three filter chips
-//! and an elevated one, which a tap selects or not and which show an icon while they are selected;
-//! an input chip with an avatar and a trailing icon, which a tap selects or not; and a suggestion
-//! chip and an elevated one with an icon. A row of disabled chips follows, one of each kind, and a
-//! line under them counts the clicks on the assist and suggestion chips and says which was clicked
-//! last.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, Div, ReadGlobal, Svg, Window, div, px, svg};
 use gpui_native_components::{AssistChip, FilterChip, InputChip, SuggestionChip, Theme};
@@ -16,7 +9,6 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// The flat filter chips' labels.
 const FILTERS: [&str; 3] = ["Bus", "Train", "Walk"];
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -31,15 +23,10 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct Chips {
-	/// How many times the assist and suggestion chips were clicked.
 	clicks: u32,
-	/// The label of the chip that was clicked last.
 	clicked: Option<&'static str>,
-	/// Whether each flat filter chip is selected, by its place in [`FILTERS`].
 	filters: [bool; 3],
-	/// Whether the elevated filter chip is selected.
 	elevated_filter: bool,
-	/// Whether the input chip is selected.
 	input: bool,
 }
 
@@ -138,17 +125,14 @@ impl Render for Chips {
 	}
 }
 
-/// A row of chips, which wraps where the screen is too narrow for it.
 fn row() -> Div {
 	div().flex().flex_wrap().gap_x(px(8.))
 }
 
-/// The gallery's icon.
 fn icon() -> Svg {
 	svg().path("icons/add.svg")
 }
 
-/// Counts a click on the chip labelled `chip`.
 fn count(
 	chip: &'static str,
 ) -> impl Fn(&mut Chips, &ClickEvent, &mut Window, &mut Context<Chips>) + 'static {

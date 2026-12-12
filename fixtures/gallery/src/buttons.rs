@@ -1,7 +1,3 @@
-//! A row of each kind of button: one that shows its kind, one with an icon before that and one that
-//! is disabled, and a filled button whose label wraps in a parent narrower than it. A line under
-//! them counts the clicks and says which button was clicked last.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, ElementId, SharedString, Window, div, px, svg};
 use gpui_native_components::Button;
@@ -13,10 +9,8 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// What makes a button of one kind, from its id and its label.
 type Kind = fn(ElementId, SharedString) -> Button;
 
-/// The kinds of button, by name.
 const KINDS: [(&str, Kind); 5] = [
 	("Elevated", Button::elevated),
 	("Filled", Button::filled),
@@ -25,7 +19,6 @@ const KINDS: [(&str, Kind); 5] = [
 	("Text", Button::text),
 ];
 
-/// The label of the filled button in a parent 160 dp wide, which is too long for one line there.
 const WRAPPED: &str = "Filled with a label that wraps";
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -37,9 +30,7 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct Buttons {
-	/// How many times the buttons were clicked.
 	clicks: u32,
-	/// The label of the button that was clicked last.
 	clicked: Option<SharedString>,
 }
 

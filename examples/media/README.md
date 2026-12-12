@@ -18,7 +18,7 @@ own length. The covers, the clip and its music were made for this example. `Medi
 software decoders first, as the hardware ones of the Android 17 emulator fail.
 
 Building it needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
-[`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), a JDK, and the Android SDK, which `ANDROID_HOME` or `sdk.dir` in
+[`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), JDK 17 or later, and the Android SDK, which `ANDROID_HOME` or `sdk.dir` in
 `local.properties` names, with an NDK of r28 or later. From the root of the checkout:
 
 ```sh

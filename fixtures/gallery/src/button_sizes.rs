@@ -1,7 +1,3 @@
-//! A row for each of Material's five button sizes, smallest first: a filled button with an icon,
-//! labelled with the size, and a tonal icon button of each width, narrow, uniform and wide, labelled
-//! with the size and the width. Under them, an extra large toggle button, checked at first.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, SharedString, Window, div, px, svg};
 use gpui_native_components::{Button, ButtonSize, IconButton, IconButtonWidthOption, ToggleButton};
@@ -13,7 +9,6 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// The sizes, smallest first, by name.
 const SIZES: [(ButtonSize, &str); 5] = [
 	(ButtonSize::ExtraSmall, "Extra small"),
 	(ButtonSize::Small, "Small"),
@@ -22,7 +17,6 @@ const SIZES: [(ButtonSize, &str); 5] = [
 	(ButtonSize::ExtraLarge, "Extra large"),
 ];
 
-/// The icon buttons' width options, by name.
 const WIDTHS: [(IconButtonWidthOption, &str); 3] = [
 	(IconButtonWidthOption::Narrow, "narrow"),
 	(IconButtonWidthOption::Uniform, "uniform"),
@@ -34,7 +28,6 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct ButtonSizes {
-	/// Whether the toggle button is checked.
 	checked: bool,
 }
 

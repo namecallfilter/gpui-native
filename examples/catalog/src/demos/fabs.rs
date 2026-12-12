@@ -1,5 +1,3 @@
-//! Floating action buttons of each size, an extended one that collapses, and a FAB menu.
-
 use gpui::components::{
 	ExtendedFloatingActionButton, FloatingActionButton, FloatingActionButtonMenu,
 	FloatingActionButtonMenuItem, Switch, ToggleFloatingActionButton,
@@ -11,7 +9,6 @@ use gpui::{AnyView, App, ClickEvent, Div, SharedString, Stateful, Window, div, p
 
 use crate::ui::Ui;
 
-/// The FAB menu's items.
 const ITEMS: [(&str, Symbol); 4] = [
 	("Note", symbols::DESCRIPTION),
 	("Photo", symbols::PHOTO_CAMERA),

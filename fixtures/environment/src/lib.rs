@@ -1,16 +1,6 @@
-//! A gpui-native app that shows what its host tells it of its view and its screen: the view's
-//! size, the density, the font scale, whether the system is in dark mode and how many times that
-//! changed, how far the system bars and the display cutout cover the view at each edge, how far
-//! the keyboard does, which the text input at the bottom brings up, and how long UI that would hide
-//! itself after 4 seconds stays as the user's accessibility settings ask, with text alone and with
-//! controls, and whether a touch exploration service, such as a screen reader, is on. Sizes are in
-//! pixels, which are Android's dp. The screen is dark while the system is.
-//!
-//! The buttons under the text input change some of that: one hides the system bars and shows them
-//! again, one keeps the screen on and one locks it to landscape.
-//!
-//! Its root is padded by the safe area, so in an activity that draws it under the system bars
-//! the text keeps clear of them.
+//! Exercises host environment readouts (viewport size, density, font scale, appearance and change
+//! count, safe-area and keyboard insets, accessibility recommended timeouts, and touch
+//! exploration) and window controls (fullscreen bars, keep-screen-on, and orientation lock).
 
 use std::time::Duration;
 
@@ -32,16 +22,14 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// The timeout that the screen shows how long the user's settings make it: that of Compose's short
-/// snackbar.
+// Matches Compose's short snackbar timeout.
 const TIMEOUT: Duration = Duration::from_secs(4);
-/// UI with text alone.
 const TEXT: TimedContent = TimedContent {
 	icons: false,
 	text: true,
 	controls: false,
 };
-/// UI with text and controls, as a snackbar with an action is, which Compose's says has icons too.
+// Compose's snackbar with an action marks icons as well as text and controls.
 const TEXT_AND_CONTROLS: TimedContent = TimedContent {
 	icons: true,
 	text: true,
@@ -58,7 +46,6 @@ pub struct Status {
 }
 
 impl Status {
-	/// The buttons that change the window and the screen.
 	fn controls(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
 		div()
 			.flex()
@@ -170,7 +157,6 @@ impl Render for Status {
 	}
 }
 
-/// A button labelled `label` that has the screen do `click`.
 fn button(
 	cx: &mut Context<Status>, id: &'static str, label: &'static str,
 	click: fn(&mut Status, &mut Window, &App),

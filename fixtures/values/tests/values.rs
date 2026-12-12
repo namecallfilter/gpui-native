@@ -1,7 +1,3 @@
-//! One value drives the scrim and the panel, and a click on "Half" sends only the value's number,
-//! with no render. "Slide in" animates the value, and a line says how the animation ended. The
-//! spinner turns on a looping value that the app observes.
-
 use gpui::native::{NodeId, Settled, TestApp, ValueId};
 use gpui_native_wire::Batch;
 

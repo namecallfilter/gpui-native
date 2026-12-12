@@ -1,9 +1,6 @@
-//! The example shows what the first finger of a touch did last, and where.
-
 use gpui::native::{NodeId, PointerPhase, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-/// The texts set by the batches submitted since the last call.
 fn texts(app: &mut TestApp) -> Vec<String> {
 	let mut texts = Vec::new();
 	for bytes in app.take_batches() {

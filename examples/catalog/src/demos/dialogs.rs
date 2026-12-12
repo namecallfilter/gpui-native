@@ -1,5 +1,3 @@
-//! Alert dialogs, one with an icon, and a basic dialog of the app's own content.
-
 use gpui::components::{
 	AlertDialog, BasicAlertDialog, Button, DismissRequest, ListItem, RadioButton, TypeStyleExt,
 };
@@ -8,7 +6,6 @@ use gpui::{AnyElement, AnyView, App, ClickEvent, Window, div, material_symbols a
 
 use crate::ui::Ui;
 
-/// The ringtones that the basic dialog picks from.
 const RINGTONES: [&str; 4] = ["Bright morning", "Callisto", "Hello", "Sunrise"];
 
 pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {

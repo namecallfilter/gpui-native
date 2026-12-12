@@ -1,5 +1,3 @@
-//! Assist, filter, input and suggestion chips.
-
 use gpui::components::{AssistChip, FilterChip, InputChip, SuggestionChip, TypeStyleExt};
 use gpui::material_symbols::{self as symbols, Symbol};
 use gpui::prelude::*;
@@ -7,14 +5,12 @@ use gpui::{AnyView, App, SharedString, Window, div, px};
 
 use crate::ui::Ui;
 
-/// The assist chips: a label and an icon each.
 const ASSISTS: [(&str, Symbol); 3] = [
 	("Add to calendar", symbols::EVENT),
 	("Directions", symbols::MAP),
 	("Call", symbols::CALL),
 ];
 
-/// What the filter chips filter by.
 const FILTERS: [&str; 5] = [
 	"Vegetarian",
 	"Under 30 min",
@@ -23,10 +19,8 @@ const FILTERS: [&str; 5] = [
 	"Kid friendly",
 ];
 
-/// The people that input chips stand for.
 const PEOPLE: [&str; 4] = ["Ali", "Sandra", "Trevor", "Britta"];
 
-/// The suggested replies.
 const SUGGESTIONS: [&str; 3] = ["Sounds good!", "On my way", "Can we talk later?"];
 
 pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -39,10 +33,8 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct Chips {
-	/// What the assist or suggestion chip clicked last did.
 	heard: Option<SharedString>,
 	filters: [bool; FILTERS.len()],
-	/// The people still in the input, by their places in [`PEOPLE`].
 	people: Vec<usize>,
 }
 

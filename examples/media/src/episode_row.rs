@@ -1,6 +1,3 @@
-//! A row of an episode in the app's lists, which a tap plays: its cover, its show, its title, and a
-//! pill of how long it is or how far the user has got through it.
-
 use gpui::components::{IconButton, Theme, TypeStyleExt};
 use gpui::material_symbols::{CHECK, PLAY_ARROW};
 use gpui::native::{AccessibleElement, RippleElement};
@@ -14,7 +11,6 @@ use crate::catalog::{EpisodeId, Format, length_label};
 use crate::icons;
 use crate::session::{self, Progress, Session};
 
-/// The row of `episode`, with `trailing` at its end.
 pub(crate) fn episode_row(
 	episode: EpisodeId, entity: &Entity<Session>, session: &Session, trailing: IconButton,
 	window: &Window, cx: &App,
@@ -103,7 +99,6 @@ pub(crate) fn episode_row(
 		.child(trailing)
 }
 
-/// The button of `episode`'s row that puts it in the queue or takes it out.
 pub(crate) fn queue_button(
 	episode: EpisodeId, entity: &Entity<Session>, session: &Session,
 ) -> IconButton {
@@ -119,8 +114,6 @@ pub(crate) fn queue_button(
 		}))
 }
 
-/// How long `episode` is, or that it plays or has been played, with a track of how far the user
-/// has got through it once they have started it.
 fn pill(episode: EpisodeId, session: &Session, window: &Window, cx: &App) -> Div {
 	let scheme = Theme::global(cx).colors.scheme(window);
 	let length = length_label(episode.episode().length);

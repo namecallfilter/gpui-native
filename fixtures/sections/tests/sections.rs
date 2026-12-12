@@ -1,6 +1,3 @@
-//! The example tells the host which rows head its sections, gives a host that asks for rows in
-//! the middle of a section the section's header with them, and says which header was tapped last.
-
 use fixture_sections::{SECTIONS, header};
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -9,14 +6,10 @@ use gpui_native_wire::{Batch, Op, Prop, PropChange};
 // each in an element.
 const LIST: NodeId = NodeId(10);
 
-/// The node of the element of the `nth` row that the host was given, counted from 0: the rows
-/// are an element and a text each.
 fn row(nth: u32) -> NodeId {
 	NodeId(LIST.0 + 1 + 2 * nth)
 }
 
-/// What the batches submitted since the last call did: the texts they set, the headers they gave
-/// the list and the rows they gave the host.
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
 	for bytes in app.take_batches() {

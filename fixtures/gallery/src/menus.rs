@@ -1,7 +1,3 @@
-//! Buttons that open a dropdown menu below them, one with icons, a disabled item and an item too
-//! long for one line, and one of more items than fit, and a dialog whose button opens a menu of its
-//! own, with lines under them that say which item was picked last and what was closed last and how.
-
 use gpui::prelude::*;
 use gpui::{
 	AnyElement, AnyView, App, ClickEvent, Div, ElementId, ReadGlobal, SharedString, Window, div,
@@ -28,7 +24,6 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	.into()
 }
 
-/// A menu that the set opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Menu {
 	Icons,
@@ -36,17 +31,12 @@ enum Menu {
 	InDialog,
 }
 
-/// How many items the long menu has.
 const LONG_ITEMS: usize = 30;
 
 struct Menus {
-	/// The menu that is open, if one is.
 	open: Option<Menu>,
-	/// Whether the dialog is shown.
 	dialog: bool,
-	/// The item picked last.
 	picked: SharedString,
-	/// What was closed last, and how.
 	closed: &'static str,
 }
 
@@ -97,7 +87,6 @@ impl Menus {
 		cx.notify();
 	}
 
-	/// `button`, which opens `menu` of `items` below it, with the menu while it is open.
 	fn anchor(
 		&self, button: Button, menu: Menu, items: Vec<DropdownMenuItem>, cx: &Context<Self>,
 	) -> Div {
@@ -120,7 +109,6 @@ impl Menus {
 			})
 	}
 
-	/// The dialog, whose button opens a menu in it.
 	fn dialog(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
@@ -166,7 +154,6 @@ impl Menus {
 	}
 }
 
-/// An item with `text`, which picks it and closes its menu when it is clicked.
 fn item(
 	id: impl Into<ElementId>, text: impl Into<SharedString>, cx: &Context<Menus>,
 ) -> DropdownMenuItem {

@@ -1,6 +1,3 @@
-//! Floating toolbars, horizontal and vertical, standard and vibrant, one of which leaves as its
-//! content scrolls, and a docked toolbar on a screen of its own.
-
 use gpui::components::{
 	Button, FlexibleBottomAppBar, FloatingActionButton, FloatingToolbar,
 	FloatingToolbarExitDirection, IconButton, ListItem, Switch,
@@ -14,7 +11,6 @@ use gpui::{AnyView, App, Axis, Entity, ScrollHandle, SharedString, Window, div, 
 
 use crate::ui::Ui;
 
-/// The actions of the toolbars: a label and an icon each.
 const ACTIONS: [(&str, Symbol); 4] = [
 	("Bold", symbols::EDIT),
 	("Attach", symbols::ATTACH_FILE),
@@ -22,13 +18,10 @@ const ACTIONS: [(&str, Symbol); 4] = [
 	("Link", symbols::LINK),
 ];
 
-/// How far a floating toolbar sits above the bottom of its frame, in dp.
 const OFFSET: f32 = 16.;
 
-/// How far a floating toolbar moves to leave its frame: its height and its offset, in dp.
 const FLOATING_EXIT: f32 = 64. + OFFSET;
 
-/// How tall a docked toolbar is above the safe area, in dp.
 const DOCKED_HEIGHT: f32 = 64.;
 
 pub(crate) fn view(window: &mut Window, cx: &mut App) -> AnyView {
@@ -57,9 +50,7 @@ pub(crate) fn view(window: &mut Window, cx: &mut App) -> AnyView {
 struct Toolbars {
 	expanded: bool,
 	vibrant: bool,
-	/// Whether the screen of the docked toolbar is shown.
 	docked: bool,
-	/// The action tapped last.
 	heard: Option<SharedString>,
 	list: ScrollHandle,
 	floating_exit: Entity<DrivenValue>,

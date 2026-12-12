@@ -1,5 +1,3 @@
-//! A swatch 24 dp square of each color role of the theme's scheme, followed by its name.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, Div, ReadGlobal, Rgba, Window, div, px};
 use gpui_native_components::{ColorScheme, Theme};
@@ -24,7 +22,6 @@ impl Render for Swatches {
 	}
 }
 
-/// A swatch of `color`, followed by `name`.
 fn swatch(name: &'static str, color: Rgba) -> Div {
 	div()
 		.flex()
@@ -35,7 +32,6 @@ fn swatch(name: &'static str, color: Rgba) -> Div {
 		.child(name)
 }
 
-/// Each role of `scheme`, by its name.
 fn roles(scheme: &ColorScheme) -> [(&'static str, Rgba); 48] {
 	[
 		("primary", scheme.primary),

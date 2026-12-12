@@ -1,8 +1,3 @@
-//! Range sliders, each under the text it is labelled with: one from 0 to 100 that starts from 20 to
-//! 80, one from 0 to 10 with four stops that starts from 4 to 6, which the app moves, and a disabled
-//! one from 0.3 to 0.7. A line under them counts the changes and says what was changed last, and to
-//! what.
-
 use std::ops::RangeInclusive;
 
 use gpui::prelude::*;
@@ -16,13 +11,10 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// The range slider from 0 to 100.
 const PRICE: &str = "Price";
 
-/// The range slider from 0 to 10 with stops.
 const RATING: &str = "Rating";
 
-/// The disabled range slider.
 const DISABLED: &str = "Disabled range slider";
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -36,13 +28,9 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct RangeSliders {
-	/// The value of [`PRICE`].
 	price: RangeInclusive<f32>,
-	/// The value of [`RATING`].
 	rating: RangeInclusive<f32>,
-	/// How many times the range sliders were changed.
 	changes: u32,
-	/// The label of what was changed last, and the range it was to have.
 	changed: Option<(&'static str, RangeInclusive<f32>)>,
 }
 

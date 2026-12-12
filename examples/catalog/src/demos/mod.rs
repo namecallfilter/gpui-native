@@ -1,5 +1,3 @@
-//! The live demos of each component.
-
 mod badges;
 mod bottom_sheets;
 mod button_groups;
@@ -44,7 +42,6 @@ use gpui::{AnyView, App, Window};
 
 use crate::component::Component;
 
-/// The demos of `component`.
 pub(crate) fn view(component: Component, window: &mut Window, cx: &mut App) -> AnyView {
 	match component {
 		Component::Buttons => buttons::view(window, cx),

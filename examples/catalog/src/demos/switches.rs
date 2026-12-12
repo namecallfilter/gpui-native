@@ -1,5 +1,3 @@
-//! Switches that turn settings on and off, on their own and in list items.
-
 use gpui::components::{ListItem, Switch};
 use gpui::material_symbols::{self as symbols, Symbol};
 use gpui::prelude::*;
@@ -7,7 +5,6 @@ use gpui::{AnyView, App, Window, div, px};
 
 use crate::ui::Ui;
 
-/// The settings that list items switch: a label, its line while on and off, and an icon.
 const SETTINGS: [(&str, &str, &str, Symbol); 4] = [
 	("Wi-Fi", "Connected to Home", "Off", symbols::CLOUD),
 	(

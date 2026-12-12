@@ -1,5 +1,3 @@
-//! Buttons of each emphasis, with and without icons, at each of the five sizes.
-
 use gpui::components::{Button, ButtonSize, ConnectedButtonGroup, ToggleButton};
 use gpui::material_symbols::{self as symbols, Symbol};
 use gpui::prelude::*;
@@ -7,11 +5,8 @@ use gpui::{AnyView, App, ClickEvent, Div, ElementId, SharedString, Window, div, 
 
 use crate::ui::Ui;
 
-/// What makes a button of one kind, from its id and its label.
 type Kind = fn(ElementId, SharedString) -> Button;
 
-/// The kinds of button, from the most emphasis to the least, by name, with the icon each shows in
-/// the row of buttons with icons, and its label there.
 const KINDS: [(&str, Kind, Symbol, &str); 5] = [
 	("Filled", Button::filled, symbols::SEND, "Send"),
 	("Tonal", Button::tonal, symbols::SHARE, "Share"),
@@ -37,7 +32,6 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct Buttons {
-	/// The size the sizes sample shows, by its place in [`SIZES`].
 	size: usize,
 	tapped: Option<SharedString>,
 }

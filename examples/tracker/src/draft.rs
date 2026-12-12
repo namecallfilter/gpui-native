@@ -1,13 +1,9 @@
-//! What the user has entered of an entry so far, step by step, which the app keeps across process
-//! death, and what is wrong with it.
-
 use serde::{Deserialize, Serialize};
 
 use crate::day::Day;
 use crate::journal::{Entry, MINUTES_IN_DAY};
 use crate::metric::Metric;
 
-/// How many days back an entry can be.
 const OLDEST: i64 = 365;
 
 /// A step of the entry form.
@@ -161,7 +157,6 @@ impl Draft {
 	}
 }
 
-/// The minute of the day that `time`, as `HH:MM` on the 24-hour clock, names.
 fn minute(time: &str) -> Result<u16, &'static str> {
 	let (hour, minute) = time.split_once(':').ok_or("Enter the time as HH:MM")?;
 	if hour.len() != 2 || minute.len() != 2 {
@@ -177,7 +172,6 @@ fn minute(time: &str) -> Result<u16, &'static str> {
 	}
 }
 
-/// The number that `text` is, if it is a finite one.
 fn number(text: &str) -> Option<f32> {
 	text.parse().ok().filter(|number: &f32| number.is_finite())
 }

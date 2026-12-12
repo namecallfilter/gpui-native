@@ -32,7 +32,6 @@ pub struct Screen {
 	dirs: Vec<SharedString>,
 	note: SharedString,
 	secret: SharedString,
-	/// How many notes and tokens the app has saved, which numbers the next.
 	saved: u32,
 }
 
@@ -117,7 +116,6 @@ impl Screen {
 	}
 }
 
-/// A line for each of the app's directories.
 fn lines(dirs: &Dirs) -> Vec<SharedString> {
 	let shown = |name: &str, dir: Option<&Path>| -> SharedString {
 		match dir {
@@ -134,7 +132,6 @@ fn lines(dirs: &Dirs) -> Vec<SharedString> {
 	]
 }
 
-/// The line `name: value`, where there is no value or the call failed.
 fn line(name: &str, value: Result<Option<String>, HostError>) -> SharedString {
 	match value {
 		Ok(Some(value)) => format!("{name}: {value}").into(),
@@ -143,7 +140,6 @@ fn line(name: &str, value: Result<Option<String>, HostError>) -> SharedString {
 	}
 }
 
-/// Gives the screen what `call` returns with `show`.
 fn show<T: 'static>(
 	cx: &mut Context<Screen>, call: impl Future<Output = Result<T, HostError>> + 'static,
 	show: impl FnOnce(&mut Screen, Result<T, HostError>) + 'static,
@@ -182,7 +178,6 @@ impl Render for Screen {
 	}
 }
 
-/// A button labelled `label` that has the screen do `click`.
 fn button(
 	cx: &mut Context<Screen>, label: &'static str, click: fn(&mut Screen, &mut Context<Screen>),
 ) -> impl IntoElement + use<> {

@@ -1,8 +1,6 @@
-//! A gpui-native app that gets messages while nothing shows it, and posts a notification of each, which
-//! opens the app, with the message's link if it has one. The example's Android code calls the app: a `WorkManager`
-//! worker has it check for a message, and a broadcast receiver, in the place of a push service such as
-//! Firebase's, gives it one. Either can start the app with no Activity, and the window then shows what
-//! came before it. The app keeps its messages for as long as its process lasts.
+//! Exercises headless background execution, Android `WorkManager` and broadcast-receiver
+//! `AppMethod` calls, notification channels, deep-link notifications, and runtime notification
+//! permissions.
 
 use std::time::Duration;
 
@@ -28,13 +26,9 @@ gpui::native::android_entry!(main);
 /// The permission to post notifications, which Android has from Android 13 on.
 pub const NOTIFICATIONS: &str = "android.permission.POST_NOTIFICATIONS";
 
-/// The channel of the notifications of messages.
 const MESSAGES: &str = "messages";
-
-/// How long a check takes, as if it asked a server.
 const CHECK: Duration = Duration::from_secs(3);
 
-/// Checks for a message, and returns how many there are then. The example's `CheckWorker` calls it.
 #[derive(Deserialize)]
 struct Check;
 
@@ -44,7 +38,6 @@ impl AppMethod for Check {
 	const NAME: &'static str = "background.check";
 }
 
-/// Takes a message that was pushed to the app. The example's `PushReceiver` calls it.
 #[derive(Deserialize)]
 struct Push {
 	text: String,
@@ -57,7 +50,6 @@ impl AppMethod for Push {
 	const NAME: &'static str = "background.push";
 }
 
-/// Has `WorkManager` run a `CheckWorker` in `seconds`, also if the app's process has ended by then.
 #[derive(Serialize)]
 struct ScheduleCheck {
 	seconds: u32,
@@ -137,8 +129,6 @@ impl Inbox {
 	}
 }
 
-/// Checks for a message as a [`Check`] asks. Dropping the future stops the check, as Android has it when
-/// it stops the worker.
 async fn check(inbox: Entity<Inbox>, cx: &mut AsyncApp) -> Result<i32> {
 	inbox.update(cx, |inbox, cx| inbox.show_check("Checking", cx))?;
 	let stopped = cx.on_drop(&inbox.downgrade(), |inbox, cx| {
@@ -150,8 +140,6 @@ async fn check(inbox: Entity<Inbox>, cx: &mut AsyncApp) -> Result<i32> {
 	receive(inbox, "Found by a check".to_owned(), None, cx).await
 }
 
-/// Adds a message to `inbox`, posts a notification of it that opens `link`, and returns how many messages
-/// there are then.
 async fn receive(
 	inbox: Entity<Inbox>, text: String, link: Option<String>, cx: &mut AsyncApp,
 ) -> Result<i32> {
@@ -203,7 +191,6 @@ impl Render for Inbox {
 	}
 }
 
-/// A button labelled `label` that does `click`.
 fn button(
 	cx: &mut Context<Inbox>, label: &'static str, click: fn(&mut Context<Inbox>),
 ) -> impl IntoElement + use<> {

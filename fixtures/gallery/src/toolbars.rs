@@ -1,14 +1,3 @@
-//! Toolbars, each of whose items, and each line of the lists under and over them, says it was
-//! clicked in a line at the top:
-//! - a switch that expands and collapses the floating toolbars, at first expanded;
-//! - a list of lines with a horizontal floating toolbar with a FAB over its bottom, which leaves
-//!   the list as it scrolls up and comes back as it scrolls down, and beside it a vertical
-//!   floating toolbar with a FAB;
-//! - a horizontal floating toolbar with a leading and a trailing item, which show only while it is
-//!   expanded;
-//! - a list of lines with a docked toolbar under it, which collapses as the list scrolls up and
-//!   comes back as it scrolls down.
-
 use gpui::native::{DrivenValue, WindowExt};
 use gpui::prelude::*;
 use gpui::{
@@ -27,24 +16,18 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// How many lines each list has.
 const LINES: usize = 30;
 
-/// How tall the list under the floating toolbar is, in dp.
 const FLOATING_LIST: f32 = 200.;
 
-/// How tall the list and the docked toolbar under it are together, in dp.
 const DOCKED_LIST: f32 = 240.;
 
-/// How far above the bottom of its list the floating toolbar is, in dp, as upstream's
-/// `FloatingToolbarDefaults.ScreenOffset` has it.
+// Matches upstream FloatingToolbarDefaults.ScreenOffset (dp).
 const SCREEN_OFFSET: f32 = 16.;
 
-/// How far the floating toolbar over the list goes to leave it: as tall as it is with its FAB, and
-/// its offset from the list's bottom.
+// Floating toolbar + FAB height (80 dp) plus its bottom screen offset.
 const FLOATING_EXIT: f32 = 80. + SCREEN_OFFSET;
 
-/// The height of the docked toolbar above the safe area, in dp.
 const DOCKED_HEIGHT: f32 = 64.;
 
 fn view(window: &mut Window, cx: &mut App) -> AnyView {
@@ -74,32 +57,24 @@ fn view(window: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct Toolbars {
-	/// Whether the floating toolbars are expanded.
 	expanded: bool,
-	/// What was clicked last.
 	clicked: Option<SharedString>,
 	floating_list: ScrollHandle,
-	/// How far the floating toolbar over the list is out of it.
 	floating_exit: Entity<DrivenValue>,
 	docked_list: ScrollHandle,
-	/// How far the docked toolbar is collapsed.
 	docked_exit: Entity<DrivenValue>,
 }
 
 impl Toolbars {
-	/// An icon button labelled `label`, which no other item of the page is, showing `icon`, which
-	/// says it was clicked.
 	fn button(label: &'static str, icon: &'static str, cx: &mut Context<Self>) -> IconButton {
 		IconButton::standard(label, label, svg().path(icon)).on_click(Self::says(label, cx))
 	}
 
-	/// A FAB labelled `label`, which no other item of the page is, which says it was clicked.
 	fn fab(label: &'static str, cx: &mut Context<Self>) -> FloatingActionButton {
 		FloatingActionButton::new(label, label, svg().path("icons/add.svg"))
 			.on_click(Self::says(label, cx))
 	}
 
-	/// A listener that has the line at the top say `what` was clicked.
 	fn says(
 		what: impl Into<SharedString>, cx: &mut Context<Self>,
 	) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
@@ -110,7 +85,6 @@ impl Toolbars {
 		})
 	}
 
-	/// A list `id` of lines, each of which says it was clicked, tracking `handle`.
 	fn list(id: &'static str, handle: &ScrollHandle, cx: &mut Context<Self>) -> Stateful<Div> {
 		let lines: Vec<_> = (1..=LINES)
 			.map(|line| {

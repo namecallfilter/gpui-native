@@ -1,6 +1,3 @@
-//! Material's expressive shapes: a morph from one to the next that a tap starts and a slider
-//! scrubs, the library of all 35, and the theme's corner sizes.
-
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -10,11 +7,9 @@ use gpui::{AnyView, App, PathBuilder, Pixels, Task, Window, canvas, div, px};
 
 use crate::ui::{Ui, filled};
 
-/// How often a morph moves on as it plays, and how far each time.
 const FRAME: Duration = Duration::from_millis(16);
 const STEP: f32 = 0.04;
 
-/// How many shapes the library shows to a row.
 const PER_ROW: usize = 4;
 
 pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -26,9 +21,7 @@ struct Shapes {
 	from: MaterialShape,
 	to: MaterialShape,
 	morph: Rc<Morph>,
-	/// How far the morph is from `from` to `to`, from 0 to 1.
 	progress: f32,
-	/// The morph that is playing.
 	playing: Option<Task<()>>,
 }
 
@@ -43,7 +36,6 @@ impl Shapes {
 		}
 	}
 
-	/// Morphs from the shape shown now to `to`.
 	fn morph_to(&mut self, to: MaterialShape, cx: &mut Context<Self>) {
 		let from = if self.progress < 0.5 {
 			self.from

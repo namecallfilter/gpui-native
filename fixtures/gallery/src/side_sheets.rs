@@ -1,7 +1,3 @@
-//! A button that opens a modal side sheet, closed at first, whose close button, "Apply" and
-//! "Cancel" close it. Under it, a button that opens and closes a standard side sheet, closed at
-//! first, beside a box's content. Above them, a line that says whether each sheet is open.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, Entity, ReadGlobal, Window, div, px, svg};
 use gpui_native_components::{
@@ -99,7 +95,6 @@ impl Render for SideSheets {
 }
 
 impl SideSheets {
-	/// The modal side sheet, whose close button, "Apply" and "Cancel" close it.
 	fn modal_sheet(&self, cx: &mut Context<Self>) -> ModalSideSheet {
 		let close = IconButton::standard("close-sheet", "Close", svg().path("icons/close.svg"))
 			.on_click(cx.listener(Self::close_modal));

@@ -1,11 +1,6 @@
-//! Boxes that Android's ripple shows pressed: a round box, a box with one round corner, a round box
-//! that an active style also colors while it is pressed, and a round box in a box that scrolls.
-//! Then a box with no ripple and no background, which an active style colors while it is
-//! pressed. Last is a gray item that counts its clicks, with a blue pill in it that draws its
-//! ripple while the item is pressed, so a touch anywhere on the item shows the pill's ripple.
-//!
-//! Each box shows its label in its middle, where the example's tests press it, and the item
-//! shows its count under its pill.
+//! Exercises Android ripple feedback on rounded and single-corner boxes, combined with `:active`
+//! styling, inside a scroll container, an `:active`-only box without ripple, and `group_ripple`
+//! triggered from an enclosing clickable item.
 
 use gpui::native::{RippleElement, SafeAreaElement};
 use gpui::prelude::*;
@@ -24,10 +19,9 @@ gpui::native::android_entry!(main);
 const BLUE: u32 = 0x3b_6ea5;
 const GREEN: u32 = 0x30_a050;
 const GRAY: u32 = 0xdd_dddd;
-/// Black at half.
 const SHADE: u32 = 0x0000_0080;
 
-/// The app's one screen, with how many times the item was clicked.
+/// The app's one screen.
 #[derive(Debug)]
 pub struct Boxes {
 	item_clicks: usize,
@@ -104,8 +98,6 @@ impl Render for Boxes {
 	}
 }
 
-/// A blue box 160 by 80 dp with the text `label` in its middle, which Android's ripple shows
-/// pressed.
 fn pressable(label: &'static str) -> Div {
 	div()
 		.flex()

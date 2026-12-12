@@ -1,10 +1,3 @@
-//! Rows of tabs, each of which selects the tab clicked, at first the first: a primary row, a
-//! primary row with an icon above each tab's text, a secondary row, a primary row with an icon
-//! before each tab's text whose last tab is disabled, and a secondary row whose unselected tabs are
-//! in the theme's on surface variant color, which a button under them gives a fourth tab and takes it
-//! from. Under the button are a primary and a secondary scrollable row of eight tabs each, and a
-//! line under them counts the clicks and says which tab was clicked last.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, ReadGlobal, Window, div, px, svg};
 use gpui_native_components::{Button, Tab, TabRow, Theme};
@@ -13,40 +6,30 @@ use crate::Section;
 
 pub(crate) const SECTION: Section = Section { name: "Tabs", view };
 
-/// The texts of the primary row's tabs.
 const PRIMARY: [&str; 3] = ["Flights", "Trips", "Explore"];
 
-/// The texts of the tabs with an icon above their text, and their icons.
 const ICONS: [(&str, &str); 3] = [
 	("New", "icons/add.svg"),
 	("More", "icons/arrow_down.svg"),
 	("Close", "icons/close.svg"),
 ];
 
-/// The texts of the secondary row's tabs.
 const SECONDARY: [&str; 3] = ["Overview", "Specifications", "Reviews"];
 
-/// The text of the disabled tab.
 const DISABLED: &str = "Disabled";
 
-/// The texts of the tabs with an icon before their text, and their icons, of which the last is
-/// disabled.
 const LEADING: [(&str, &str); 3] = [
 	("Add", "icons/add.svg"),
 	("Expand", "icons/arrow_down.svg"),
 	(DISABLED, "icons/close.svg"),
 ];
 
-/// The texts of the tabs whose unselected ones are in on surface variant, of which the last is shown
-/// only while the button adds it.
 const VARIANT: [&str; 4] = ["Day", "Week", "Month", "Year"];
 
-/// The texts of the primary scrollable row's tabs.
 const SCROLLABLE_PRIMARY: [&str; 8] = [
 	"Home", "Music", "Movies", "Books", "Games", "Podcasts", "News", "Sports",
 ];
 
-/// The texts of the secondary scrollable row's tabs.
 const SCROLLABLE_SECONDARY: [&str; 8] = [
 	"January", "February", "March", "April", "May", "June", "July", "August",
 ];
@@ -62,18 +45,12 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct Tabs {
-	/// The tab selected in each row, by its place in the row.
 	selected: [usize; 7],
-	/// How many times the tabs were clicked.
 	clicks: u32,
-	/// The text of the tab clicked last.
 	clicked: Option<&'static str>,
-	/// Whether the last row shows its fourth tab.
 	year: bool,
 }
 
-/// `tabs`, each with its text, as the row at `row` shows them, each of which selects itself when it
-/// is clicked.
 fn selecting(
 	row: usize, tabs: impl IntoIterator<Item = (&'static str, Tab)>, cx: &mut Context<Tabs>,
 ) -> Vec<Tab> {

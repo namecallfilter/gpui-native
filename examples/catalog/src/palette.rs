@@ -1,17 +1,14 @@
-//! Curated seed colors, and the system palette that Material's tonal spot scheme derives from each.
+//! Seed color palettes approximated in CIELAB `LCh`.
 //!
-//! Material's tone is CIELAB's L*, so a palette made of a hue at each tone keeps the contrast that
-//! the color roles promise. Its hue and chroma are CIELAB's here, close to the CAM16 ones that
-//! Material's own HCT space uses.
+//! Material's tone equals CIELAB L*, preserving color-role contrast, while CIELAB hue and chroma
+//! approximate Material's CAM16-based HCT space.
 
 use gpui::Rgba;
 use gpui::components::ColorScheme;
 use gpui::native::{SystemPalette, TonalPalette};
 
-/// A seed color of the theme inspector, which the color roles are derived from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Seed {
-	/// Material's baseline purple, with the baseline schemes exactly.
 	Baseline,
 	Blue,
 	Teal,
@@ -41,7 +38,6 @@ impl Seed {
 		}
 	}
 
-	/// The seed's light scheme.
 	pub(crate) fn light(self) -> ColorScheme {
 		match self.palette() {
 			Some(palette) => ColorScheme::dynamic_light(&palette),
@@ -49,7 +45,6 @@ impl Seed {
 		}
 	}
 
-	/// The seed's dark scheme.
 	pub(crate) fn dark(self) -> ColorScheme {
 		match self.palette() {
 			Some(palette) => ColorScheme::dynamic_dark(&palette),
@@ -57,8 +52,6 @@ impl Seed {
 		}
 	}
 
-	/// The palette of a tonal spot scheme of the seed's hue, as Android's wallpaper colors give
-	/// one, or `None` for the baseline, whose schemes Material gives as they are.
 	fn palette(self) -> Option<SystemPalette> {
 		let hue = match self {
 			Self::Baseline => return None,
@@ -79,21 +72,18 @@ impl Seed {
 	}
 }
 
-/// The tone of each of [`TonalPalette::SHADES`]: Android's shade 10 is tone 99, shade 50 tone 95,
-/// and every other shade a thousand less ten times its tone.
+// Material tones matching TonalPalette::SHADES (Android shade 10 -> tone 99, 50 -> 95,
+// others -> 100 - shade / 10).
 const TONES: [f32; 13] = [
 	100., 99., 95., 90., 80., 70., 60., 50., 40., 30., 20., 10., 0.,
 ];
 
-/// A palette of `hue` at each of [`TONES`], as close to `chroma` as sRGB has the color.
 fn tonal(hue: f32, chroma: f32) -> TonalPalette {
 	TonalPalette {
 		shades: TONES.map(|tone| lch(tone, chroma, hue)),
 	}
 }
 
-/// The sRGB color of CIELAB `lightness`, `hue` in degrees, and the most chroma up to `chroma` that
-/// sRGB has at them.
 fn lch(lightness: f32, chroma: f32, hue: f32) -> Rgba {
 	let at = |chroma: f32| {
 		let (sin, cos) = hue.to_radians().sin_cos();
@@ -125,7 +115,7 @@ fn lch(lightness: f32, chroma: f32, hue: f32) -> Rgba {
 	}
 }
 
-/// The linear sRGB channels of CIELAB `lightness`, `a_star` and `b_star`, under D65.
+// CIELAB to linear sRGB under D65.
 fn linear_srgb(lightness: f32, a_star: f32, b_star: f32) -> [f32; 3] {
 	let inverse = |t: f32| {
 		const DELTA: f32 = 6. / 29.;
@@ -146,7 +136,6 @@ fn linear_srgb(lightness: f32, a_star: f32, b_star: f32) -> [f32; 3] {
 	]
 }
 
-/// The sRGB transfer function of a linear channel, clamped to the gamut.
 fn gamma(linear: f32) -> f32 {
 	let linear = linear.clamp(0., 1.);
 	if linear <= 0.003_130_8 {
@@ -160,7 +149,6 @@ fn gamma(linear: f32) -> f32 {
 mod tests {
 	use super::*;
 
-	/// The CIELAB L* of `color`.
 	fn lightness(color: Rgba) -> f32 {
 		let linear = |channel: f32| {
 			if channel <= 0.040_45 {

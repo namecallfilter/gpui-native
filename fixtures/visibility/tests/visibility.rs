@@ -1,7 +1,3 @@
-//! The example's toggle hides the middle box and the box in no display and shows them again, and
-//! its other button focuses the handle that the box in the middle box tracks, which the screen says
-//! has focus where the host says it does.
-
 use gpui::native::{NodeId, TestApp};
 use gpui_native_wire::Batch;
 
@@ -14,7 +10,6 @@ const FOCUS: NodeId = NodeId(11);
 // The box in no display is the last.
 const GONE: NodeId = NodeId(15);
 
-/// The ops of the batches submitted since the last call, as text.
 fn ops(app: &mut TestApp) -> Vec<String> {
 	let mut ops = Vec::new();
 	for bytes in app.take_batches() {
@@ -24,7 +19,6 @@ fn ops(app: &mut TestApp) -> Vec<String> {
 	ops
 }
 
-/// The op that sets `text` on node `node`.
 fn text(node: u32, text: &str) -> String {
 	format!("SetProps {{ node: NodeId({node}), props: [Set(Text({text:?}))] }}")
 }

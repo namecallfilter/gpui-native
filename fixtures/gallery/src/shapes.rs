@@ -1,6 +1,3 @@
-//! Each of Material's shapes, filled in the theme's primary color on a canvas 56 dp square, above
-//! its name.
-
 use gpui::prelude::*;
 use gpui::{
 	AnyView, App, Bounds, Canvas, PathBuilder, Pixels, ReadGlobal, Rgba, Window, canvas, div, px,
@@ -14,7 +11,6 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// The side of each shape's canvas, in dp.
 const SIDE: f32 = 56.;
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -51,7 +47,6 @@ impl Render for Shapes {
 	}
 }
 
-/// A canvas that fills in `color` the shape that `add` adds to a path in the canvas's bounds.
 pub(crate) fn filled(
 	color: Rgba, add: impl Fn(&mut PathBuilder, Bounds<Pixels>) + 'static,
 ) -> Canvas<()> {

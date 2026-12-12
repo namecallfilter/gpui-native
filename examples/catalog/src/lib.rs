@@ -1,8 +1,6 @@
-//! A catalog of gpui-native's Material 3 Expressive components: a home screen of every component
-//! by category, which a search bar and the category chips filter, and a screen of live, interactive
-//! demos for each, which the home screen's navigator pushes. The theme inspector, which each
-//! screen's top app bar opens, sets the app light or dark, its colors dynamic or from a seed, and
-//! the size of its type.
+//! Material 3 Expressive component catalog: a filterable home screen by category, interactive
+//! demos for each component, and a theme inspector for light/dark mode, dynamic or seed colors,
+//! and type scale.
 
 mod component;
 mod demos;
@@ -32,14 +30,12 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// A screen of the catalog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Route {
 	Home,
 	Component(Component),
 }
 
-/// What a screen reaches of the app: the navigator it is on, and the theme inspector.
 #[derive(Clone)]
 struct Shell {
 	navigator: WeakEntity<Navigator<Route>>,
@@ -47,21 +43,16 @@ struct Shell {
 }
 
 impl Shell {
-	/// Pushes the screen of `component`.
 	fn open(&self, component: Component, cx: &mut App) {
-		// Nothing is pushed once the navigator is gone.
 		let _ = self.navigator.update(cx, |navigator, cx| {
 			navigator.push(Route::Component(component), cx);
 		});
 	}
 
-	/// Pops the screen on top.
 	fn back(&self, cx: &mut App) {
-		// Nothing is popped once the navigator is gone.
 		let _ = self.navigator.update(cx, Navigator::pop);
 	}
 
-	/// The top app bar's action that opens the theme inspector.
 	fn theme_action(&self) -> IconButton {
 		let theme = self.theme.clone();
 		IconButton::standard("theme", "Theme", symbols::TUNE.svg())

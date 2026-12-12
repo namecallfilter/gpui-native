@@ -1,5 +1,3 @@
-//! Split buttons, whose trailing button opens a menu of actions related to the leading one.
-
 use gpui::components::{
 	Button, DismissRequest, DropdownMenu, DropdownMenuItem, SplitButton, Theme,
 };
@@ -10,10 +8,8 @@ use gpui::{AnyView, App, ElementId, ReadGlobal, SharedString, Window, div, px};
 
 use crate::ui::Ui;
 
-/// What makes a button of one kind, from its id and its label.
 type Kind = fn(ElementId, SharedString) -> Button;
 
-/// Each split button's leading action, its kind and icon, and the related actions in its menu.
 const SPLITS: [(&str, Kind, Option<Symbol>, [&str; 3]); 4] = [
 	("Save", Button::filled, Some(symbols::SAVE), [
 		"Save as",
@@ -44,7 +40,6 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct SplitButtons {
-	/// The split button whose menu is open, by its place in [`SPLITS`].
 	open: Option<usize>,
 	picked: Option<SharedString>,
 }

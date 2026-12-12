@@ -1,11 +1,7 @@
-//! Material's theme and components, a set at a time: buttons that give the app Material's baseline
-//! colors or the system's, a row with a button for each set, which scrolls sideways, and under it
-//! the set chosen in the row, at first the first. The app's assets are the icons the sets show.
-//! The system bars' icons follow the system's dark mode, as the gallery's surface does.
+//! Material 3 theme and component gallery fixture.
 //!
-//! Each set is a module of its own, whose `SECTION` names it and makes what the gallery shows of it,
-//! and is in `SECTIONS`. Choosing a set makes it anew, even when it is already chosen, so it starts
-//! from its first state, and a device test that chooses its set starts it fresh.
+//! Switches between baseline and system color schemes, displays each component section in a
+//! scrollable tab row, and updates system bar icon polarity with window appearance.
 
 use std::borrow::Cow;
 
@@ -72,7 +68,6 @@ mod top_app_bars;
 mod type_styles;
 mod wavy_progress;
 
-/// The sets, in the row's order.
 const SECTIONS: &[Section] = &[
 	colors::SECTION,
 	type_styles::SECTION,
@@ -122,7 +117,6 @@ const SECTIONS: &[Section] = &[
 	navigator::SECTION,
 ];
 
-/// The icons that the sets show, by path.
 const ICONS: [(&str, &str); 12] = [
 	("icons/add.svg", include_str!("../assets/icons/add.svg")),
 	(
@@ -178,15 +172,11 @@ impl AssetSource for Icons {
 	}
 }
 
-/// A set of components, or of the theme's values.
 struct Section {
-	/// What the set's button in the row shows.
 	name: &'static str,
-	/// Makes what the gallery shows of the set while it is chosen.
 	view: fn(&mut Window, &mut App) -> AnyView,
 }
 
-/// `control` beside the text it is labelled with, `label`.
 fn labelled(control: impl IntoElement, label: &'static str) -> Div {
 	div()
 		.flex()
@@ -199,14 +189,13 @@ fn labelled(control: impl IntoElement, label: &'static str) -> Div {
 /// The app's one screen.
 #[derive(Debug)]
 pub struct Gallery {
-	/// The set chosen in the row, by its place in [`SECTIONS`].
 	chosen: usize,
-	/// What the gallery shows of the chosen set.
 	shown: AnyView,
 	_appearance: Subscription,
 }
 
 impl Gallery {
+	// Recreate the section even when re-selecting it so device tests start from a fresh state.
 	fn choose(&mut self, chosen: usize, window: &mut Window, cx: &mut Context<Self>) {
 		self.chosen = chosen;
 		self.shown = (SECTIONS[chosen].view)(window, cx);
@@ -311,8 +300,6 @@ pub fn open(cx: &mut App) -> Result<WindowHandle<Gallery>> {
 	})
 }
 
-/// Gives the system bars the icons that show on the gallery's surface, which is light or dark as
-/// the system's mode is.
 fn follow_appearance(window: &mut Window) {
 	let icons = match window.appearance() {
 		WindowAppearance::Light | WindowAppearance::VibrantLight => SystemBarIcons::Dark,

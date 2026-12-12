@@ -19,7 +19,6 @@ pub const SKIP_BACK: Duration = Duration::from_secs(15);
 /// How far forward the skip forward button moves.
 pub const SKIP_FORWARD: Duration = Duration::from_secs(30);
 
-/// How far into an episode "previous" starts it again, rather than going back to the one before.
 const RESTART_AFTER: Duration = Duration::from_secs(3);
 
 /// How fast the episodes play.
@@ -69,12 +68,10 @@ pub enum Progress {
 	Played,
 }
 
-/// The episode that is on, the player that plays it, and what the player last told of it.
 struct Current {
 	episode: EpisodeId,
 	player: Player,
-	/// What the player last told, and when the app heard it, from which the app works out where
-	/// the player is now, as the player tells only of changes.
+	// Last player snapshot and receipt time; player only emits on changes, so position is extrapolated.
 	told: Option<(Playback, Instant)>,
 	_playback: Task<()>,
 }
@@ -120,17 +117,13 @@ impl Current {
 /// What the app plays.
 pub struct Session {
 	current: Option<Current>,
-	/// The episodes that play after the current one, in order.
 	queue: Vec<EpisodeId>,
-	/// The episodes that played before the current one, the last most recently.
 	history: Vec<EpisodeId>,
-	/// How far the user has got through each episode, by its index.
 	progress: Vec<Progress>,
 	speed: Speed,
-	/// Whether the user has played anything, before which the app has no media session.
+	// No Android media session is published until the user plays something.
 	started: bool,
 	in_picture_in_picture: bool,
-	/// Whether a video that plays goes into picture-in-picture as the user leaves the app.
 	picture_in_picture_on_leave: bool,
 	_followed: [Task<()>; 2],
 }
@@ -349,7 +342,6 @@ impl Session {
 		}
 	}
 
-	/// Opens a player of `episode` that plays it at once, from where the user left it.
 	fn open(&mut self, episode: EpisodeId, cx: &mut Context<Self>) {
 		self.note_progress();
 		let current = Current::open(episode, true, cx);
@@ -377,7 +369,6 @@ impl Session {
 		self.started |= playing;
 	}
 
-	/// Takes in what the player of `episode` told, and moves on to the next episode once it ends.
 	fn played(&mut self, episode: EpisodeId, playback: Playback, cx: &mut Context<Self>) {
 		let Some(current) = self
 			.current
@@ -398,8 +389,6 @@ impl Session {
 		cx.notify();
 	}
 
-	/// Notes how far the user has got through the current episode, which the player tells only as
-	/// it starts, stops, seeks or ends.
 	fn note_progress(&mut self) {
 		let Some(current) = &self.current else {
 			return;
@@ -414,7 +403,6 @@ impl Session {
 		};
 	}
 
-	/// Does what the user asked of the media session.
 	fn act(&mut self, action: MediaAction, cx: &mut Context<Self>) {
 		match action {
 			MediaAction::Play => self.set_playing(true, cx),
@@ -422,12 +410,10 @@ impl Session {
 			MediaAction::SeekTo(position) => self.seek_to(position, cx),
 			MediaAction::SkipToNext => self.next(cx),
 			MediaAction::SkipToPrevious => self.previous(cx),
-			// The session offers no other.
 			_ => {}
 		}
 	}
 
-	/// Tells Android's media session of the current episode, once the user has played one.
 	fn publish(&self, cx: &App) {
 		let Some(current) = self.current.as_ref().filter(|_| self.started) else {
 			return;
@@ -449,8 +435,6 @@ impl Session {
 		}));
 	}
 
-	/// Keeps the screen on while a video plays, and has the app go into picture-in-picture as the
-	/// user leaves it then, if they want that.
 	fn follow_playing(&self, cx: &App) {
 		let video_plays = self.is_playing()
 			&& self
@@ -463,19 +447,17 @@ impl Session {
 	}
 }
 
-/// A listener of a control's events that has `session` do `command`. A click on the control goes
-/// no further, as it would to the episode row or the mini-player that the control is in.
 pub(crate) fn command<E: ?Sized>(
 	session: &Entity<Session>, command: impl Fn(&mut Session, &E, &mut Context<Session>) + 'static,
 ) -> impl Fn(&E, &mut Window, &mut App) + 'static {
 	let session = session.clone();
 	move |event, _, cx| {
+		// Prevent clicks on nested controls from triggering the parent row or mini-player.
 		cx.stop_propagation();
 		session.update(cx, |session, cx| command(session, event, cx));
 	}
 }
 
-/// Has the session do `on_item` with each of `items` until the task is dropped.
 fn follow<T: DeserializeOwned + 'static>(
 	cx: &mut Context<Session>, mut items: HostItems<T>,
 	on_item: impl Fn(&mut Session, T, &mut Context<Session>) + 'static,
@@ -493,7 +475,6 @@ fn follow<T: DeserializeOwned + 'static>(
 	})
 }
 
-/// Lets `call` of a player run to its end.
 fn tell(cx: &App, call: HostCall<()>) {
 	cx.foreground_executor().spawn(call).detach_and_log_err(cx);
 }

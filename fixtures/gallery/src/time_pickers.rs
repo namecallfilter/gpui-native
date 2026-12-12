@@ -1,8 +1,3 @@
-//! A time picker on the 12-hour clock at 2:30 PM, with a button that swaps it for a time input of
-//! the same time and back, as Material's time picker dialog does, and a time picker on the 24-hour
-//! clock at 9:05. Above each, a line says the time it picked, from 00:00 to 23:59, and whether
-//! what was typed into the input is a time.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, Entity, Window, div};
 use gpui_native_components::{Button, TimeInput, TimePicker, TimePickerState};
@@ -33,12 +28,9 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 struct TimePickers {
 	twelve_hour: Entity<TimePickerState>,
 	twenty_four_hour: Entity<TimePickerState>,
-	/// Whether the time on the 12-hour clock is typed into a time input rather than picked on a
-	/// dial.
 	typing: bool,
 }
 
-/// A line that says the time that `state` picked, after `name`.
 fn line(name: &str, state: &TimePickerState) -> String {
 	let typed = if state.is_input_valid() {
 		""

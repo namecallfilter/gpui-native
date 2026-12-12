@@ -1,6 +1,3 @@
-//! The entries the user has logged, after two months of sample entries, the goals they aim for,
-//! and what the dashboard shows of the entries over a period.
-
 use std::cmp::Reverse;
 
 use gpui::Context;
@@ -15,8 +12,7 @@ pub const MINUTES_IN_DAY: u16 = 24 * 60;
 /// How many minutes apart the points of a day's chart are.
 pub const MINUTES_PER_POINT: u16 = 3 * 60;
 
-/// How many days of sample entries the journal has: a month, and the month before it that the
-/// dashboard compares it with.
+// Two months of sample data so the 30-day period has a prior month to compare against.
 const SAMPLE_DAYS: i64 = 62;
 
 /// Something that the user did, or that the sample has them do.
@@ -141,7 +137,6 @@ impl Period {
 pub struct Journal {
 	today: Day,
 	sample: Vec<Entry>,
-	/// The entries that the user logged, which the app keeps across process death.
 	logged: Vec<Entry>,
 	goals: Goals,
 }
@@ -267,16 +262,12 @@ impl Journal {
 		self.sample.iter().chain(&self.logged)
 	}
 
-	/// The entries of `metric` from `first` to `last`.
 	fn between(&self, metric: Metric, first: Day, last: Day) -> impl Iterator<Item = &Entry> {
 		self.entries()
 			.filter(move |entry| entry.metric == metric && (first..=last).contains(&entry.day))
 	}
 }
 
-/// Two months of entries up to `today`, the same each time for the same day, as someone who sleeps
-/// a little longer and naps more at weekends, walks to work and at lunch, runs some evenings and hikes some
-/// weekends would log them. Today's stop at noon.
 fn sample(today: Day) -> Vec<Entry> {
 	let mut entries = Vec::new();
 	for ago in 0..SAMPLE_DAYS {
@@ -368,17 +359,15 @@ fn sample(today: Day) -> Vec<Entry> {
 	entries
 }
 
-/// A number from 0 to 1 that is the same for each `day` and `salt`.
 fn noise(day: Day, salt: u64) -> f32 {
 	f32::from(bits(day, salt)) / 65_536.
 }
 
-/// A number of minutes from 0 to `span` that is the same for each `day` and `salt`.
 fn spread(day: Day, salt: u64, span: u16) -> u16 {
 	bits(day, salt) % span
 }
 
-/// Sixteen bits that are the same for each `day` and `salt`, from `SplitMix64`'s mixing function.
+// SplitMix64 mixer for deterministic per-day sample data.
 fn bits(day: Day, salt: u64) -> u16 {
 	let mut z = day.0.cast_unsigned() ^ salt.wrapping_mul(0x9e37_79b9_7f4a_7c15);
 	z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);

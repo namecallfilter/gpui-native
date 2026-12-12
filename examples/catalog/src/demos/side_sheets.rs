@@ -1,5 +1,3 @@
-//! A modal side sheet of filters, and a standard side sheet beside the content it describes.
-
 use gpui::components::{
 	Button, Checkbox, DrawerState, DrawerValue, IconButton, ListItem, ModalSideSheet,
 	StandardSideSheet, TypeStyleExt,
@@ -9,7 +7,6 @@ use gpui::{AnyView, App, ClickEvent, Entity, Window, div, material_symbols as sy
 
 use crate::ui::Ui;
 
-/// The modal sheet's filters.
 const FILTERS: [&str; 4] = ["Unread", "Starred", "Has attachments", "From contacts"];
 
 pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {

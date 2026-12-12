@@ -1,10 +1,6 @@
-//! The example greets the user in the first of their languages that it knows, and shows their
-//! locales, how many times they changed and which way the window is laid out.
-
 use gpui::native::{Environment, LayoutDirection, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
-/// The texts that the batches submitted since the last call set.
 fn texts(app: &mut TestApp) -> Vec<String> {
 	let mut texts = Vec::new();
 	for bytes in app.take_batches() {

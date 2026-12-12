@@ -1,6 +1,3 @@
-//! Filled and outlined text fields in a form: labels, placeholders, icons, a password that can be
-//! revealed, a field that checks what is typed, a counted bio, and read-only and disabled fields.
-
 use gpui::components::{ConnectedButtonGroup, IconButton, TextField, ToggleButton};
 use gpui::native::{ImeAction, InputType, TextInputEvent, TextInputState};
 use gpui::prelude::*;
@@ -10,7 +7,6 @@ use gpui::{
 
 use crate::ui::Ui;
 
-/// The longest bio, in characters.
 const BIO_LENGTH: usize = 120;
 
 pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -40,7 +36,6 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	.into()
 }
 
-/// A state with `text` in it.
 fn with_text(text: &'static str, cx: &mut App) -> Entity<TextInputState> {
 	cx.new(|cx| {
 		let mut state = TextInputState::new(cx);
@@ -59,7 +54,6 @@ struct TextFields {
 	bio: Entity<TextInputState>,
 	account: Entity<TextInputState>,
 	plan: Entity<TextInputState>,
-	/// What re-renders the form as the username and the bio change.
 	_changes: [Subscription; 2],
 }
 
@@ -96,7 +90,6 @@ impl TextFields {
 			})
 	}
 
-	/// The username, which is in error while it has anything but letters and digits in it.
 	fn username(&self, ui: &Ui, cx: &App) -> TextField {
 		let invalid = self
 			.username

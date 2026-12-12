@@ -1,5 +1,3 @@
-//! Toggle buttons on their own, and connected in groups that choose one option or several.
-
 use gpui::components::{ConnectedButtonGroup, ToggleButton};
 use gpui::material_symbols::{self as symbols, Symbol};
 use gpui::prelude::*;
@@ -7,10 +5,8 @@ use gpui::{AnyView, App, ElementId, SharedString, Window, div, px};
 
 use crate::ui::Ui;
 
-/// What makes a toggle button of one kind, from its id, its label and whether it is checked.
 type Kind = fn(ElementId, SharedString, bool) -> ToggleButton;
 
-/// The toggle buttons on their own: a label, a kind and an icon each.
 const TOGGLES: [(&str, Kind, Symbol); 4] = [
 	("Favorite", ToggleButton::filled, symbols::FAVORITE),
 	("Bookmark", ToggleButton::tonal, symbols::BOOKMARK),
@@ -18,10 +14,8 @@ const TOGGLES: [(&str, Kind, Symbol); 4] = [
 	("Star", ToggleButton::outlined, symbols::STAR),
 ];
 
-/// The options of the group that chooses one.
 const VIEWS: [&str; 3] = ["Day", "Week", "Month"];
 
-/// The options of the group that chooses any.
 const TAGS: [(&str, Symbol); 3] = [
 	("Work", symbols::FOLDER),
 	("Travel", symbols::MAP),
@@ -39,7 +33,6 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 
 struct ToggleButtons {
 	checked: [bool; TOGGLES.len()],
-	/// The chosen view, by its place in [`VIEWS`].
 	view: usize,
 	tags: [bool; TAGS.len()],
 }

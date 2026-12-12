@@ -1,16 +1,6 @@
-//! A gpui-native app that tells accessibility services what its elements are: a heading, tabs, a
-//! checkbox, a checkbox for notifications that is checked when all of them are on and in part when
-//! some are, a slider that a service can set and step and that is told as muted or full at its
-//! ends, sample text that scrolls in a box that is a slider of the text's size unless a checkbox
-//! makes it a box that only scrolls, a choice of units, a storage line that tells its state, a
-//! section that expands into a pane that services tell of as it appears and goes, by a button whose
-//! click services are told shows or hides the developer options, with a tip in it that services can
-//! dismiss, a button that would expand a confirmation but is disabled for now, an input of a name
-//! that services know by its label unless a checkbox takes it away, and that a checkbox focuses,
-//! which is in error while a name is required and there is none, not valid while it is too long and
-//! can be hidden as a password is, a backup line that is red and tells services why, a sync line
-//! that is in progress and tells services how far it is in its own words, a preview of a card that
-//! services do not see, and a status line that services read out when it changes.
+//! Exercises accessibility semantics: roles (heading, tab, checkbox, slider, progress indicator,
+//! button), checked/selected/expanded states, range and dismiss actions, labels, errors, state
+//! descriptions, live regions, pane titles, and hidden elements.
 
 use std::ops::RangeInclusive;
 
@@ -33,28 +23,17 @@ fn main() {
 gpui::native::android_entry!(main);
 
 const VOLUMES: RangeInclusive<f32> = 0.0..=100.0;
-
-/// How far a step that a service asks for moves the volume.
 const VOLUME_STEP: f32 = 5.;
-
-/// In pixels.
 const TEXT_SIZES: RangeInclusive<f32> = 12.0..=24.0;
-
-/// The most letters a name can have.
 const NAME_LIMIT: usize = 20;
-
-/// How far a step that a service asks for moves the text size.
 const TEXT_SIZE_STEP: f32 = 1.;
 
-/// What a tab shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Page {
 	General,
 	Privacy,
 }
 
-/// Whether the advanced section is expanded, and if it is, whether it shows its tip, which a
-/// service can dismiss until the section is shown again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Advanced {
 	Collapsed,
@@ -65,24 +44,17 @@ enum Advanced {
 #[derive(Debug)]
 pub struct Settings {
 	remember: bool,
-	/// Whether email and push notifications are on.
 	notifications: [bool; 2],
-	/// In [`VOLUMES`].
 	volume: f32,
-	/// In [`TEXT_SIZES`].
 	text_size: f32,
-	/// Whether the sample is a slider of the text size.
 	size_slider: bool,
 	imperial: bool,
-	/// The chosen tab.
 	page: Page,
 	advanced: Advanced,
-	/// What was last changed.
 	status: SharedString,
 	name: Name,
 }
 
-/// A name, whether one is required and whether it is hidden as a password is.
 #[derive(Debug)]
 struct Name {
 	state: Entity<TextInputState>,
@@ -177,8 +149,6 @@ impl Render for Settings {
 }
 
 impl Settings {
-	/// The button that expands the advanced section, whose click services are told shows or hides
-	/// the developer options, and the section's pane while it is expanded.
 	fn advanced(&self, cx: &mut Context<Self>) -> Div {
 		let toggle = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
 			let (advanced, shown) = match settings.advanced {
@@ -224,7 +194,6 @@ impl Settings {
 		})
 	}
 
-	/// The checkbox that is checked while the name input has focus, and that focuses or blurs it.
 	fn edit_name(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
 		let toggle_editing = cx.listener(|settings: &mut Self, _: &ClickEvent, window, cx| {
 			let input = settings.name.state.read(cx).focus_handle().clone();
@@ -245,7 +214,6 @@ impl Settings {
 			.on_click(toggle_editing)
 	}
 
-	/// The checkbox that gives the name input its label, or takes it away.
 	fn label_name(&self, cx: &mut Context<Self>) -> Stateful<Div> {
 		let labelled = self.name.labelled;
 		button("label-name", "Label name")
@@ -259,7 +227,6 @@ impl Settings {
 			}))
 	}
 
-	/// The input of a name, beside the checkboxes that require one and hide it.
 	fn name(&self, cx: &mut Context<Self>) -> Div {
 		let toggle_required = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
 			settings.name.required = !settings.name.required;
@@ -323,8 +290,6 @@ impl Settings {
 			)
 	}
 
-	/// The slider of the volume, which a service sets and steps, and which is told as muted or
-	/// full at its ends.
 	fn volume(&self, cx: &mut Context<Self>) -> Div {
 		let adjust = cx.listener(|settings: &mut Self, action: &RangeAction, _, cx| {
 			let Some(volume) = adjusted(settings.volume, *action, &VOLUMES, VOLUME_STEP) else {
@@ -361,8 +326,6 @@ impl Settings {
 			)
 	}
 
-	/// Sample text in the text size, in a box that scrolls it and that a service adjusts the size of
-	/// as it does the volume while it is a slider.
 	fn sample(&self, cx: &mut Context<Self>) -> Stateful<Div> {
 		let adjust = cx.listener(|settings: &mut Self, action: &RangeAction, _, cx| {
 			let Some(size) = adjusted(settings.text_size, *action, &TEXT_SIZES, TEXT_SIZE_STEP)
@@ -395,7 +358,6 @@ impl Settings {
 			.children((1..=5).map(|line| format!("Sample line {line}")))
 	}
 
-	/// The checkbox that makes the sample a slider of the text size, or a box that only scrolls.
 	fn size_slider(&self, cx: &mut Context<Self>) -> Stateful<Div> {
 		let slider = self.size_slider;
 		button("size-slider", "Size slider")
@@ -409,7 +371,6 @@ impl Settings {
 			}))
 	}
 
-	/// The checkbox for all the notifications, over a checkbox for each of them.
 	fn notifications(&self, cx: &mut Context<Self>) -> Div {
 		let toggle_all = cx.listener(|settings: &mut Self, _: &ClickEvent, _, cx| {
 			let on = settings.all_notifications() != Toggled::True;
@@ -432,7 +393,6 @@ impl Settings {
 		div().child(checkbox).child(each)
 	}
 
-	/// Whether the notifications are on: all, some or none of them.
 	fn all_notifications(&self) -> Toggled {
 		match self.notifications {
 			[true, true] => Toggled::True,
@@ -441,7 +401,6 @@ impl Settings {
 		}
 	}
 
-	/// The checkbox for the notifications `label`, which are at `index` in `notifications`.
 	fn channel(&self, index: usize, label: &'static str, cx: &mut Context<Self>) -> Stateful<Div> {
 		let toggle = cx.listener(move |settings: &mut Self, _: &ClickEvent, _, cx| {
 			let on = !settings.notifications[index];
@@ -457,7 +416,6 @@ impl Settings {
 			.on_click(toggle)
 	}
 
-	/// The tab `label`, which shows `page`.
 	fn tab(
 		&self, id: &'static str, label: &'static str, page: Page, cx: &mut Context<Self>,
 	) -> Stateful<Div> {
@@ -473,7 +431,6 @@ impl Settings {
 			.on_click(choose)
 	}
 
-	/// The button that chooses the units `label`, which are imperial if `imperial`.
 	fn unit(
 		&self, id: &'static str, label: &'static str, imperial: bool, cx: &mut Context<Self>,
 	) -> Stateful<Div> {
@@ -490,7 +447,6 @@ impl Settings {
 	}
 }
 
-/// The backup line, which is red, and which tells services why.
 fn backup() -> Div {
 	div()
 		.p_4()
@@ -499,7 +455,6 @@ fn backup() -> Div {
 		.child("Backup")
 }
 
-/// The sync line, which is in progress and tells services in its own words how far it is.
 fn sync() -> Div {
 	div()
 		.p_4()
@@ -510,7 +465,6 @@ fn sync() -> Div {
 		.child("Sync")
 }
 
-/// A preview of a card with a button in it, which services do not see.
 fn card_preview() -> Div {
 	div()
 		.flex()
@@ -538,8 +492,6 @@ fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
 		.child(label)
 }
 
-/// Where `action` takes `value` in `range`, a whole number set or a step of `step`, or `None` if
-/// the app does not know the action.
 fn adjusted(
 	value: f32, action: RangeAction, range: &RangeInclusive<f32>, step: f32,
 ) -> Option<f32> {

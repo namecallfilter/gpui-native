@@ -1,8 +1,3 @@
-//! A navigator of numbered screens, whose routes are their numbers. Each screen has buttons that
-//! push the next screen, replace it with the next, pop it and pop to the first, a button that counts
-//! its taps and a field, so that a screen that a pop shows again shows the taps and the text that it
-//! had.
-
 use gpui::native::{TextInputState, text_input};
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, Entity, ReadGlobal, WeakEntity, Window, div, px};
@@ -26,9 +21,9 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 	.into()
 }
 
-/// A screen of the navigator, which holds the navigator weakly, as the navigator holds the screen.
 struct Screen {
 	number: u32,
+	// Weak to break the ownership cycle with the navigator that holds this screen.
 	navigator: WeakEntity<Navigator<u32>>,
 	taps: u32,
 	note: Entity<TextInputState>,
@@ -44,15 +39,12 @@ impl Screen {
 		})
 	}
 
-	/// A listener that changes the navigator with `change`, which is given the next screen's
-	/// number.
 	fn navigate(
 		&self, change: impl Fn(&mut Navigator<u32>, u32, &mut Context<Navigator<u32>>) + 'static,
 	) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
 		let navigator = self.navigator.clone();
 		let next = self.number + 1;
 		move |_, _, cx| {
-			// Nothing changes once the navigator is gone.
 			let _ = navigator.update(cx, |navigator, cx| change(navigator, next, cx));
 		}
 	}

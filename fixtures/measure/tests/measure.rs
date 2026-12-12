@@ -1,6 +1,3 @@
-//! The box asks for its frame, says each frame it is given, and a button that changes the sidebar
-//! changes no text until the box is laid out again.
-
 use gpui::native::{NodeId, TestApp};
 use gpui::{bounds, point, px, size};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
@@ -11,7 +8,6 @@ const MEASURED: NodeId = NodeId(3);
 const NARROW: NodeId = NodeId(5);
 const WIDE: NodeId = NodeId(7);
 
-/// The props set by the batches submitted since the last call, with their nodes.
 fn changes(app: &mut TestApp) -> Vec<String> {
 	let mut changes = Vec::new();
 	for bytes in app.take_batches() {

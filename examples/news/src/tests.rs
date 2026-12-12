@@ -1,5 +1,3 @@
-//! The app headless: what its screens show and what its buttons do.
-
 use std::collections::HashMap;
 use std::iter;
 
@@ -11,17 +9,12 @@ use gpui_native_wire::{Batch, NodeKind, Op, Prop, PropChange, PropId};
 use crate::article::articles;
 use crate::library::SAVED;
 
-/// A phone held upright, in dp.
 const PHONE: (f32, f32) = (412., 915.);
-
-/// A tablet held sideways, in dp, which has room for the list beside a story.
 const TABLET: (f32, f32) = (1280., 800.);
 
-/// What the host has of a node.
 struct View {
 	kind: NodeKind,
 	children: Vec<NodeId>,
-	/// Of a list, the node that shows each row, of the rows that the host was given one for.
 	rows: Vec<Option<NodeId>>,
 	text: Option<String>,
 	label: Option<String>,
@@ -30,18 +23,14 @@ struct View {
 	tag: Option<String>,
 }
 
-/// The app in a window, and the views that its host has of it.
 struct Host {
 	app: TestApp,
 	views: HashMap<NodeId, View>,
 	root: Option<NodeId>,
-	/// What the app stored as the saved stories, oldest first.
 	written: Vec<Option<String>>,
 }
 
 impl Host {
-	/// Opens the app in a window `width` by `height` dp, with `stored` as the saved stories in its
-	/// preferences.
 	fn open((width, height): (f32, f32), stored: Option<&str>) -> Self {
 		let mut app = TestApp::with_assets(MaterialSymbols);
 		app.environment_changed(Environment {
@@ -79,7 +68,6 @@ impl Host {
 		host
 	}
 
-	/// Applies what the app sent the host since the last call.
 	fn sync(&mut self) {
 		for bytes in self.app.take_batches() {
 			let batch = Batch::parse(&bytes).unwrap();
@@ -171,7 +159,6 @@ impl Host {
 		self.views.get_mut(&node).unwrap()
 	}
 
-	/// `node` and the nodes in it, in order.
 	fn under(&self, node: NodeId) -> Vec<NodeId> {
 		let mut nodes = vec![node];
 		let view = &self.views[&node];
@@ -200,7 +187,6 @@ impl Host {
 		self.texts_under(self.root())
 	}
 
-	/// The headlines of the stories that the search lists.
 	fn results(&self) -> Vec<&str> {
 		let texts = self.texts_under(self.tag("search")).into_iter();
 		texts
@@ -208,7 +194,6 @@ impl Host {
 			.collect()
 	}
 
-	/// The slugs of the stories whose rows show in `within`, in order.
 	fn stories(&self, within: NodeId) -> Vec<&str> {
 		let nodes = self.under(within).into_iter();
 		nodes
@@ -216,17 +201,14 @@ impl Host {
 			.collect()
 	}
 
-	/// The feed's page `name`.
 	fn page(&self, name: &str) -> NodeId {
 		self.tag(&format!("page-{name}"))
 	}
 
-	/// The row of the story `slug` in `within`.
 	fn row(&self, within: NodeId, slug: &str) -> NodeId {
 		self.tagged(within, &format!("story-{slug}"))
 	}
 
-	/// The text of each tab that is selected.
 	fn selected(&self) -> Vec<String> {
 		let nodes = self.shown().into_iter();
 		nodes
@@ -246,7 +228,6 @@ impl Host {
 			.unwrap_or_else(|| panic!("a tab is named {name}"))
 	}
 
-	/// The one node in `within` that is tagged `tag`.
 	fn tagged(&self, within: NodeId, tag: &str) -> NodeId {
 		self.only(within, |view| view.tag.as_deref() == Some(tag))
 	}
@@ -261,7 +242,6 @@ impl Host {
 			.any(|node| self.views[&node].tag.as_deref() == Some(tag))
 	}
 
-	/// The one node in `within` that accessibility services are told is `label`.
 	fn labelled(&self, within: NodeId, label: &str) -> NodeId {
 		self.only(within, |view| view.label.as_deref() == Some(label))
 	}
@@ -287,7 +267,6 @@ impl Host {
 		self.sync();
 	}
 
-	/// Types `text` in the search field as its `revision`th edit, after a tap on it the first time.
 	fn search(&mut self, revision: u32, text: &str) {
 		let field = self.only(self.root(), |view| view.kind == NodeKind::TextInput);
 		if revision == 1 {

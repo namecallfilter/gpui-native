@@ -1,13 +1,5 @@
-//! White boxes raised above a gray area, each with its label in its middle, in rows 24 dp apart.
-//! "Raised" is 8 dp up, with rounded corners, beside "Flat", which is not raised, and "Corner", 8 dp
-//! up with only its top left corner rounded. "Covered" is 8 dp up, and "Over", its later sibling,
-//! is blue and lies over its bottom right corner. "Pressed" is 2 dp up, rises to 8 dp while it is
-//! pressed, and settles again once it is let go, as its transition moves it. "Bare" is 8 dp up with
-//! nothing else, no background and no corners: only its label. "Lifted" is not raised. The area is
-//! each box's parent, but for "Covered" and "Over", so it cuts none of their shadows.
-//!
-//! Under the area, "Moved" is 8 dp up in a gray area of its own. Above it, a button that reads "Lift"
-//! raises "Lifted" 8 dp and moves "Moved" 80 dp right, and then reads "Lower" and puts them back.
+//! Exercises native Android `elevation` shadows across rounded, per-corner, overlapping,
+//! transparent, dynamically lifted, translated, and press-transitioned boxes.
 
 use std::time::Duration;
 
@@ -26,17 +18,10 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// The color of the area that the boxes are raised above.
 const GRAY: u32 = 0xdd_dddd;
 const BLUE: u32 = 0x3b_6ea5;
-
-/// How far up the raised boxes are, in dp.
 const ELEVATION: f32 = 8.;
-
-/// How far up "Pressed" is while it is not pressed, in dp.
 const RESTING: f32 = 2.;
-
-/// How far right the button moves "Moved", in dp.
 const MOVED: f32 = 80.;
 
 /// The app's one screen.
@@ -127,7 +112,6 @@ impl Render for Elevation {
 	}
 }
 
-/// A white box 80 by 40 dp with `label` in its middle.
 fn labelled(label: &'static str) -> Div {
 	div()
 		.flex()

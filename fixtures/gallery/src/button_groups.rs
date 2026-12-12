@@ -1,7 +1,3 @@
-//! Button groups: one of three filled buttons, one of a tonal button with an icon, an outlined
-//! button and a filled button, and one whose middle button is disabled. A line under them counts
-//! the clicks and says which button was clicked last.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, ClickEvent, ElementId, SharedString, Window, div, px, svg};
 use gpui_native_components::{Button, ButtonGroup};
@@ -13,19 +9,14 @@ pub(crate) const SECTION: Section = Section {
 	view,
 };
 
-/// What makes a button of one kind, from its id and its label.
 type Kind = fn(ElementId, SharedString) -> Button;
 
-/// The buttons of the group of filled buttons.
 const FILLED: [&str; 3] = ["One", "Two", "Three"];
 
-/// The buttons of the group of mixed kinds, after its tonal button with an icon, and their kinds.
 const MIXED: [(&str, Kind); 2] = [("Edit", Button::outlined), ("Share", Button::filled)];
 
-/// The tonal button with an icon, first in the group of mixed kinds.
 const ADD: &str = "Add";
 
-/// The buttons of the group whose middle button is disabled.
 const WITH_DISABLED: [&str; 3] = ["Back", "Disabled", "Next"];
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -37,9 +28,7 @@ fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct ButtonGroups {
-	/// How many times the buttons were clicked.
 	clicks: u32,
-	/// The label of the button that was clicked last.
 	clicked: Option<&'static str>,
 }
 

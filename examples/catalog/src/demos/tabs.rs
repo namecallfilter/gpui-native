@@ -1,5 +1,3 @@
-//! Primary tabs over pages that a swipe moves between, secondary tabs, and tabs that scroll.
-
 use gpui::components::{PagerState, Tab, TabPager, TabRow};
 use gpui::material_symbols::{self as symbols, Symbol};
 use gpui::prelude::*;
@@ -7,17 +5,14 @@ use gpui::{AnyView, App, Entity, Window, div, px};
 
 use crate::ui::Ui;
 
-/// The pages of the pager: a label and an icon each.
 const PAGES: [(&str, Symbol); 3] = [
 	("Flights", symbols::SEND),
 	("Trips", symbols::MAP),
 	("Explore", symbols::LANGUAGE),
 ];
 
-/// The secondary tabs.
 const SECTIONS: [&str; 3] = ["Overview", "Specs", "Reviews"];
 
-/// The scrolling tabs.
 const GENRES: [&str; 8] = [
 	"Home", "Music", "Movies", "Books", "Games", "Podcasts", "News", "Sports",
 ];
@@ -33,9 +28,7 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 
 struct Tabs {
 	pager: Entity<PagerState>,
-	/// The selected secondary tab, by its place in [`SECTIONS`].
 	section: usize,
-	/// The selected scrolling tab, by its place in [`GENRES`].
 	genre: usize,
 }
 

@@ -1,6 +1,3 @@
-//! A horizontal divider between two lines of a column, and a vertical one between two words of a
-//! row.
-
 use gpui::prelude::*;
 use gpui::{AnyView, App, Window, div, px};
 use gpui_native_components::Divider;

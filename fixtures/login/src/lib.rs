@@ -1,9 +1,5 @@
-//! A gpui-native app with a sign-in form whose inputs tell Android's autofill services what they
-//! hold, so that a password manager offers the user's username and password for them, and buttons
-//! that make a passkey and sign in with one through Android's Credential Manager.
-//!
-//! A real app gets the JSON of each passkey request from its server, which checks the response.
-//! Here they are fixed, for `example.com`.
+//! Sign-in fixture exercising Android autofill hints on email and password inputs and Credential
+//! Manager passkey creation and sign-in with fixed WebAuthn JSON payloads for `example.com`.
 
 use gpui::native::{
 	AppExt, AutofillHint, CreatePasskey, GetPasskey, HostError, ImeAction, InputType,
@@ -32,7 +28,6 @@ pub const REQUEST: &str = r#"{"challenge":"Z3B1aS1uYXRpdmUtZXhhbXBsZQ","rpId":"e
 pub struct SignIn {
 	username: Entity<TextInputState>,
 	password: Entity<TextInputState>,
-	/// How the last passkey request ended.
 	passkey: SharedString,
 }
 
@@ -114,7 +109,6 @@ impl Render for SignIn {
 	}
 }
 
-/// A button labelled `label` that has the screen do `click`.
 fn button(
 	cx: &mut Context<SignIn>, label: &'static str, click: fn(&mut Context<SignIn>),
 ) -> impl IntoElement + use<> {

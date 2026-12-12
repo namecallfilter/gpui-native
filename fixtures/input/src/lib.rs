@@ -1,13 +1,5 @@
-//! A gpui-native app with text inputs: a message that the keyboard's send key sends and clears,
-//! with each mention of someone in it in bold, a password whose action key moves on to the notes,
-//! notes that grow to four lines and scroll past them, and beside them a date in numbers formatted
-//! as it is typed, which the app starts at the digits of 1 January 2000. At the bottom, above the
-//! keyboard while it is up, are a button that focuses the message, one that puts a smiley in the
-//! place of what is selected of the message, and one that starts over, whatever the user has typed.
-//! A line counts the edits of the message that the app heard. The lines of text and the inputs
-//! scroll where they do not fit above the buttons. An input lightens while it has focus out of
-//! touch mode, as after a key. The message's input is outlined in red while the message is too
-//! long.
+//! Text input fixture exercising IME actions, mention highlighting, input masking, multiline
+//! scrolling, focus and selection manipulation, keyboard avoidance, and programmatic reset.
 
 use std::ops::Range;
 
@@ -29,19 +21,14 @@ fn main() {
 
 gpui::native::android_entry!(main);
 
-/// The most characters a message has before its input is outlined as too long.
 const MESSAGE_LIMIT: usize = 20;
 
-/// What the insert button puts in the place of what is selected of the message.
 const SMILEY: &str = ":)";
 
-/// What the date is formatted to as the user types.
 const DATE_MASK: &str = "##/##/####";
 
-/// The date that the app starts the date at, in digits, which its input formats to the mask.
 const FIRST_DATE: &str = "01012000";
 
-/// The color of a mention of someone in the message.
 const MENTION: u32 = 0x8a_b4f8;
 
 /// The app's one screen.
@@ -50,15 +37,12 @@ pub struct Form {
 	password: Entity<TextInputState>,
 	notes: Entity<TextInputState>,
 	date: Entity<TextInputState>,
-	/// The messages sent, oldest first.
 	sent: Vec<String>,
-	/// How many edits of the message the app heard since it started over.
 	edits: u32,
 	_subscription: Subscription,
 }
 
 impl Form {
-	/// The notes, with the date beside them.
 	fn notes_and_date(&self) -> Div {
 		div()
 			.flex()
@@ -177,7 +161,6 @@ impl Render for Form {
 	}
 }
 
-/// Each word of `text` that mentions someone, as `@ada` does, in bold and in [`MENTION`].
 fn mentions(text: &str) -> Vec<(Range<usize>, HighlightStyle)> {
 	let mention = HighlightStyle {
 		color: Some(rgb(MENTION).into()),
@@ -196,7 +179,6 @@ fn mentions(text: &str) -> Vec<(Range<usize>, HighlightStyle)> {
 	mentions
 }
 
-/// `input` padded, on the form's background for an input, which lightens while it shows focus.
 fn field(input: TextInput) -> TextInput {
 	input
 		.p_2()

@@ -1,6 +1,3 @@
-//! The example asks the host for its directories, its note and its secret, and writes them before it
-//! reads them back. The test answers in the place of Android.
-
 use gpui::native::{HostEvent, HostRequest, NodeId, RequestId, TestApp};
 use gpui_native_wire::{Batch, Op, Prop, PropChange};
 
@@ -12,7 +9,6 @@ const SAVE_NOTE: NodeId = NodeId(2);
 const SECRET: NodeId = NodeId(6);
 const FORGET_SECRET: NodeId = NodeId(9);
 
-/// The texts that the batches submitted since the last call set, in order.
 fn texts(app: &mut TestApp) -> Vec<(NodeId, String)> {
 	let mut texts = Vec::new();
 	for bytes in app.take_batches() {
@@ -31,7 +27,6 @@ fn texts(app: &mut TestApp) -> Vec<(NodeId, String)> {
 	texts
 }
 
-/// The name and the arguments of each call among `requests`.
 fn calls(requests: &[HostRequest]) -> Vec<(RequestId, &str, &str)> {
 	requests
 		.iter()

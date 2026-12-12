@@ -1,5 +1,3 @@
-//! The theme inspector: the settings that make the app's theme, and the sheet that changes them.
-
 use gpui::components::{
 	Button, ColorScheme, Colors, ConnectedButtonGroup, DismissRequest, ListItem, ModalBottomSheet,
 	SheetState, Switch, Theme, ToggleButton, TypeStyle, TypeStyleExt, Typography,
@@ -16,24 +14,19 @@ use gpui::{
 use crate::palette::Seed;
 use crate::ui::Ui;
 
-/// Whether the app is light or dark.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mode {
 	Light,
 	Dark,
-	/// As the system's dark theme is.
 	System,
 }
 
-/// Where the color roles come from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Source {
-	/// The system's palette, from the wallpaper.
 	Dynamic,
 	Seed(Seed),
 }
 
-/// How large the type scale is, against Material's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TextSize {
 	Small,
@@ -64,7 +57,6 @@ impl TextSize {
 	}
 }
 
-/// What the theme inspector sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Settings {
 	pub(crate) mode: Mode,
@@ -83,7 +75,6 @@ impl Default for Settings {
 }
 
 impl Settings {
-	/// The theme of the settings, in `window`.
 	pub(crate) fn theme(self, window: &Window) -> Theme {
 		let mut typography = Typography::default();
 		for (_, style) in type_scale(&mut typography) {
@@ -129,7 +120,6 @@ impl Settings {
 	}
 }
 
-/// Each style of `typography`, by its name.
 pub(crate) fn type_scale(typography: &mut Typography) -> [(&'static str, &mut TypeStyle); 30] {
 	let Typography {
 		display_large,
@@ -197,8 +187,6 @@ pub(crate) fn type_scale(typography: &mut Typography) -> [(&'static str, &mut Ty
 	]
 }
 
-/// The theme inspector, a sheet that any screen opens from its top app bar, and the settings it
-/// gives the app's theme.
 pub(crate) struct ThemeSheet {
 	settings: Settings,
 	open: bool,
@@ -207,7 +195,6 @@ pub(crate) struct ThemeSheet {
 }
 
 impl ThemeSheet {
-	/// The inspector, with the default settings given to the app's theme.
 	pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
 		let settings = Settings::default();
 		apply(settings, window, cx);
@@ -379,7 +366,6 @@ impl Render for ThemeSheet {
 	}
 }
 
-/// Gives the app the theme of `settings`, and the system bars the icons that show on it.
 fn apply(settings: Settings, window: &mut Window, cx: &mut App) {
 	Theme::set(settings.theme(window), cx);
 	let icons = if settings.is_dark(window) {
@@ -391,7 +377,6 @@ fn apply(settings: Settings, window: &mut Window, cx: &mut App) {
 	window.set_navigation_bar_icons(icons);
 }
 
-/// A group of the inspector's settings, under `title`.
 fn group(ui: &Ui, title: &'static str) -> Div {
 	div()
 		.flex()
@@ -400,8 +385,6 @@ fn group(ui: &Ui, title: &'static str) -> Div {
 		.child(ui.label(title))
 }
 
-/// A swatch of `seed`'s `scheme`, a circle of its primary over its secondary and tertiary, with a
-/// check while it is `chosen`, over its name.
 fn swatch(ui: &Ui, seed: Seed, scheme: &ColorScheme, chosen: bool) -> Stateful<Div> {
 	let circle = div()
 		.relative()

@@ -1,6 +1,3 @@
-//! A docked search bar over a list of contacts: recent searches while its field is empty, and the
-//! contacts that match as it is typed in.
-
 use gpui::components::{IconButton, ListItem, SearchBar};
 use gpui::native::{TextInputEvent, TextInputState};
 use gpui::prelude::*;
@@ -10,7 +7,6 @@ use gpui::{
 
 use crate::ui::Ui;
 
-/// The contacts that the search finds: a name and a line about them.
 const CONTACTS: [(&str, &str); 8] = [
 	("Ali Connors", "Product design"),
 	("Britta Holt", "Engineering"),
@@ -22,7 +18,6 @@ const CONTACTS: [(&str, &str); 8] = [
 	("Yusuf Okafor", "Product design"),
 ];
 
-/// The most recent searches kept.
 const RECENT: usize = 4;
 
 pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -47,11 +42,8 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 struct Search {
 	query: Entity<TextInputState>,
 	expanded: bool,
-	/// The recent searches, the latest first.
 	recent: Vec<SharedString>,
-	/// The contact picked last.
 	found: Option<&'static str>,
-	/// What hears the keyboard's search key and the query's changes.
 	_query: Subscription,
 }
 

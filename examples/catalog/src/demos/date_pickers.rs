@@ -1,5 +1,3 @@
-//! A date picker that switches between its calendar and a field to type the date in.
-
 use gpui::components::{DatePicker, DatePickerIcons, DatePickerState};
 use gpui::native::StyledExt;
 use gpui::prelude::*;

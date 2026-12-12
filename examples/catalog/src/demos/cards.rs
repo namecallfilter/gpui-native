@@ -1,5 +1,3 @@
-//! Cards of each kind, a card with media and actions, and a disabled card.
-
 use gpui::components::{Button, Card, MaterialShape, TypeStyleExt};
 use gpui::prelude::*;
 use gpui::{
@@ -28,7 +26,6 @@ impl Cards {
 		})
 	}
 
-	/// The content of a card in the list of kinds: an emblem beside `title` and `text`.
 	fn row(ui: &Ui, shape: MaterialShape, title: &'static str, text: &'static str) -> Div {
 		let accent = ui.accent(Category::Containment);
 		div()

@@ -1,14 +1,6 @@
-//! A podcast and video player in Material 3 Expressive, in the system's colors, light or dark as
-//! the system is.
-//!
-//! Discover has a carousel of featured shows and the newest episodes, the library the shows, each
-//! with a page of its own, and the queue what plays next. A tap on an episode plays it, in a
-//! mini-player docked above the navigation bar, which a tap or a drag up opens, on a spring, into
-//! a now playing sheet over a blurred gradient of the show's art. There the user scrubs, skips,
-//! changes the speed, and watches a video full screen or in picture-in-picture, which the app also
-//! goes into as the user leaves it while a video plays. Android's media session tells of the
-//! episode, and the buttons of the picture-in-picture window and of headsets play, pause, seek and
-//! skip it.
+//! Material 3 podcast and video player with Discover, Library, and Queue screens, a draggable
+//! mini-player and now-playing sheet, full-screen video, picture-in-picture, and Android media
+//! session controls.
 
 pub mod catalog;
 mod discover;

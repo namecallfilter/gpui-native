@@ -1,6 +1,3 @@
-//! A modal navigation drawer on a screen of its own, which its menu button or a swipe from the edge
-//! opens, with badges on its destinations.
-
 use gpui::components::{
 	Divider, DrawerSheet, DrawerState, DrawerValue, IconButton, ListItem, ModalNavigationDrawer,
 	NavigationDrawerItem, TopAppBar, TypeStyleExt,
@@ -12,7 +9,6 @@ use gpui::{AnyView, App, Entity, Window, div, px};
 
 use crate::ui::Ui;
 
-/// The mail folders of the drawer: a label, an icon and the badge's text, if it has one.
 const FOLDERS: [(&str, Symbol, Option<&str>); 4] = [
 	("Inbox", symbols::INBOX, Some("24")),
 	("Starred", symbols::STAR, None),
@@ -20,7 +16,6 @@ const FOLDERS: [(&str, Symbol, Option<&str>); 4] = [
 	("Archive", symbols::ARCHIVE, Some("3")),
 ];
 
-/// The labels of the drawer.
 const LABELS: [&str; 3] = ["Family", "Travel", "Receipts"];
 
 pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
@@ -37,10 +32,8 @@ pub(crate) fn view(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct NavigationDrawer {
-	/// Whether the drawer's screen is shown.
 	open: bool,
 	drawer: Entity<DrawerState>,
-	/// The selected destination, by its place in the folders and then the labels.
 	selected: usize,
 }
 
