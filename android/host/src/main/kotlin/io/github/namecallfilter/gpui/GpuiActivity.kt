@@ -39,7 +39,8 @@ open class GpuiActivity : ComponentActivity() {
 	}
 
 	// Extend under system bars and display cutouts (matching Android 15 edge-to-edge) so GpuiView
-	// reports bar, cutout, and IME insets rather than letting the window resize.
+	// reports bar and cutout insets; combined with the manifest's adjustResize, IME insets are
+	// reported rather than resizing the window.
 	@Suppress("DEPRECATION")
 	private fun drawEdgeToEdge() {
 		window.statusBarColor = Color.TRANSPARENT

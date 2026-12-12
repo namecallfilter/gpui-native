@@ -280,7 +280,6 @@ internal object Bridge {
 	@JvmStatic
 	external fun nativeCancelAppCall(call: Long)
 
-	// JNI callbacks invoked from Rust threads below.
 	@JvmStatic
 	fun replyToCall(call: Long, value: String) {
 		mainThread.post { appCalls.reply(call, value) }
@@ -310,6 +309,7 @@ internal object Bridge {
 	@JvmStatic
 	fun writeClipboard(text: String, metadata: String?) = SystemServices.writeClipboard(text, metadata)
 
+	// Invoked on Rust's background executor thread.
 	@JvmStatic
 	fun openContent(uri: String): Int = SystemServices.openContent(uri)
 

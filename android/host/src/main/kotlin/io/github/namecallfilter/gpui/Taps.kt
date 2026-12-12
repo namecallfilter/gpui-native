@@ -25,7 +25,7 @@ internal class Taps(private val view: View, private val host: Host) {
 
 	private val down = ArrayList<Finger>()
 
-	// Null entries mark pointers whose ACTION_DOWN arrived before the host saw them.
+	// Null entries mark pointers whose ACTION_DOWN was never seen (e.g., still queued when the app detached).
 	private val lifted = ArrayDeque<Finger?>()
 
 	private var first: Click? = null

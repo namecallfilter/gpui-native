@@ -161,8 +161,9 @@ object GpuiHost {
 	 * JSON result (boolean, number, string, [JSONObject], `JSONArray`, or `null`).
 	 *
 	 * Does not require an Activity and starts the Rust app if needed, making it suitable for
-	 * `WorkManager` workers, services, and broadcast receivers. Cancelling the coroutine drops the
-	 * Rust task handling the call.
+	 * `WorkManager` workers, services, and broadcast receivers. Android may terminate the process
+	 * once none of those components is running, so keep the component alive until this call returns.
+	 * Cancelling the coroutine drops the Rust task handling the call.
 	 *
 	 * ```kotlin
 	 * class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
