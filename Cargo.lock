@@ -80,6 +80,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_gpui"
+version = "0.0.0"
+dependencies = [
+ "futures-channel",
+ "gpui-native",
+ "serde",
+]
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

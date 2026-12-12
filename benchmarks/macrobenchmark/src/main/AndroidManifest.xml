@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<!-- Android 11 hides other apps from this one but for those it names. -->
+	<queries>
+		<package android:name="io.github.namecallfilter.gpui.bench.gpui" />
+		<package android:name="io.github.namecallfilter.gpui.bench.compose" />
+	</queries>
+</manifest>

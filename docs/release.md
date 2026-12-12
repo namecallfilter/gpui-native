@@ -59,7 +59,7 @@ debug = "line-tables-only"
   unwind tables (199 KB in the measured build), which the `RustPanic` stack trace walks. Before relying on it, check
   that a release build's panic still shows its frames on a device; that wasn't tried for this guide.
 - **`opt-level = "s"`** trades speed for size. Its effect on render and layout times wasn't measured. Compare
-  `gpui:render` in a [benchmark](../BENCHMARKS.md#running) capture before adopting it.
+  `gpui:render` in a [benchmark](../benchmarks/README.md#running) run before adopting it.
 - **`debug = "line-tables-only"`** costs nothing in the APK, because the strip removes it, and gives `llvm-symbolizer`
   file and line numbers. The unstripped library grows to about 109 MiB.
 - Dependencies count. The Tokio, `reqwest` and rustls stack in [networking.md](networking.md) adds about 4.8 MiB in the
@@ -107,7 +107,7 @@ Every APK holds the library for each ABI in `-Pabis`, and `-Pabis` applies to ev
 - **Ship an App Bundle** (`./gradlew bundleRelease`). Google Play gives each device only its own ABI's library, so
   building for `arm64-v8a,x86_64` costs users nothing.
 - **For APKs outside Play**, either build one ABI per APK with Android Gradle plugin's ABI splits, or build for phones
-  alone with `-Pabis=arm64-v8a`, as `scripts/bench/bench.sh` and CI's release build do. `x86_64` is for emulators and
+  alone with `-Pabis=arm64-v8a`, as `benchmarks/footprint.py` and CI's release build do. `x86_64` is for emulators and
   x86 Chromebooks.
 
   ```kotlin

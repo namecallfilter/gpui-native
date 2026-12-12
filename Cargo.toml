@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/*", "examples/*", "fixtures/*", "plugins/*"]
+members = ["benchmarks/gpui", "crates/*", "examples/*", "fixtures/*", "plugins/*"]
 resolver = "3"
 
 [workspace.package]

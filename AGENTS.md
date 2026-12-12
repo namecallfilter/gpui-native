@@ -10,8 +10,8 @@
 - `crates/cli` — `gpui-native new`, which makes an app outside this repo from `crates/cli/template`
 - `android/host` — Kotlin Android view host and runtime
 - `android/fixtures` & `fixtures/*` — test apps (Cargo packages `fixture_<name>`) and their instrumented Android tests
-- `android/compose` — the `hello`, `chat`, `feed` and `form` fixtures written in Jetpack Compose, for the benchmarks
-- `BENCHMARKS.md` & `scripts/bench` — release benchmarks against Compose and device traces, and how to run them
+- `benchmarks/` — the Jetpack Macrobenchmark suite against Compose: the same screens as a gpui-native app (Cargo package `bench_gpui`) and a Compose app, the benchmarks, the baseline-profile generator, `footprint.py` and `analyze.py`; `benchmarks/README.md` has how to run it
+- `BENCHMARKS.md` — earlier release benchmark results against Compose
 - `COMPAT.md` — GPUI compatibility surface (update in the same PR that changes behavior)
 - `SPEC.md` — local design spec (gitignored)
 - `REVIEW.md` — code review policy (always read from `master`)
