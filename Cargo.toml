@@ -20,11 +20,10 @@ collections = { package = "gpui_collections", version = "0.2.2" }
 derive_more = "2.1.1"
 futures-channel = "0.3.34"
 futures-core = "0.3.34"
-gpui = { package = "gpui-native-core", path = "crates/gpui", version = "0.0.0" }
-gpui-native-components = { path = "crates/components", version = "0.0.0" }
-gpui-native-layout = { path = "crates/layout", version = "0.0.0" }
-gpui-native-material-symbols = { path = "crates/material-symbols", version = "0.0.0" }
-gpui-native-wire = { path = "crates/wire", version = "0.0.0" }
+gpui = { package = "gpui-native-core", path = "crates/gpui-native-core", version = "0.0.0" }
+gpui-native-components = { path = "crates/gpui-native-components", version = "0.0.0" }
+gpui-native-layout = { path = "crates/gpui-native-layout", version = "0.0.0" }
+gpui-native-wire = { path = "crates/gpui-native-wire", version = "0.0.0" }
 gpui_macros = { package = "gpui-macros", version = "0.2.2" }
 http = "1.6.0"
 image = { version = "0.25.10", default-features = false }

@@ -12,4 +12,4 @@ gpui = { package = "gpui-native", path = "{{gpui}}/crates/gpui-native" }
 
 [dev-dependencies]
 gpui = { package = "gpui-native", path = "{{gpui}}/crates/gpui-native", features = ["test-support"] }
-gpui-native-wire = { path = "{{gpui}}/crates/wire" }
+gpui-native-wire = { path = "{{gpui}}/crates/gpui-native-wire" }

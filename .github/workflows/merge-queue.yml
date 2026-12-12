@@ -170,6 +170,10 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    env:
+      # prepare-tree imports master's changed_checks.py, then merges the batch over it, often within the same second.
+      # A .pyc is checked only against its source's size and whole-second mtime, so master's would shadow the batch's.
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@v7
         with:

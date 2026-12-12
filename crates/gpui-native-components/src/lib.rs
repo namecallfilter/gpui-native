@@ -51,10 +51,10 @@
 //!
 //! A component reads the theme each time it renders, so a change of the theme, or of the window's
 //! appearance, shows when it next renders. Its sizes, colors, opacities, shapes and timings are
-//! those of the Compose Material 3 component, and so is what it tells accessibility services;
-//! `UPSTREAM.md` says where it differs. A component is pressed as Compose's is, with Android's
-//! ripple in the color of its content, but for a switch, which shows its press in a circle of that
-//! color around its thumb.
+//! those of the Compose Material 3 component, and so is what it tells accessibility services; the
+//! header comment of its file names the Compose files it is adapted from. A component is pressed
+//! as Compose's is, with Android's ripple in the color of its content, but for a switch, which
+//! shows its press in a circle of that color around its thumb.
 //!
 //! In a window that is laid out from right to left a component is mirrored, as Compose's is, and what
 //! these docs say of its left is its right, as [`LayoutDirection`](gpui::native::LayoutDirection) has
@@ -90,6 +90,11 @@
 //!
 //! A component that is never clicked, such as a progress indicator or a divider, has no box around
 //! what it draws, and the style that the app gives it is its own.
+//!
+//! # Features
+//!
+//! - `material-symbols`: `material_symbols`, the Material Symbols built into the app's library,
+//!   which a component takes as its icons.
 
 mod badge;
 mod bottom_sheet;
@@ -118,6 +123,8 @@ mod linear_wavy_progress_indicator;
 mod list_detail_pane_scaffold;
 mod list_item;
 mod loading_indicator;
+#[cfg(feature = "material-symbols")]
+pub mod material_symbols;
 mod menu;
 mod motion;
 mod navigation_drawer;

@@ -4,9 +4,9 @@ use std::borrow::Cow;
 
 use gpui::{AssetSource, Result, SharedString, Svg, svg};
 
-use crate::symbols::DOCUMENTS;
+use super::symbols::DOCUMENTS;
 
-/// A symbol of Material Symbols, such as [`ARROW_BACK`](crate::ARROW_BACK).
+/// A symbol of Material Symbols, such as [`ARROW_BACK`](super::ARROW_BACK).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Symbol(pub(crate) &'static str);
 
@@ -104,7 +104,7 @@ impl AssetSource for MaterialSymbols {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::HOME;
+	use crate::material_symbols::HOME;
 
 	#[test]
 	fn each_symbol_is_served_at_the_paths_of_its_elements() {

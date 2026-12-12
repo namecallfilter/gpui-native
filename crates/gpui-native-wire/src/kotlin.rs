@@ -396,7 +396,7 @@ fn float(bytes: &[u8]) -> String {
 
 fn generate() -> String {
 	let mut kotlin = format!(
-		"// Generated from the tables in crates/wire. Do not edit: see crates/wire/src/kotlin.rs.\n\
+		"// Generated from the tables in crates/gpui-native-wire. Do not edit: see crates/gpui-native-wire/src/kotlin.rs.\n\
 		 package io.github.namecallfilter.gpui\n\n\
 		 import android.graphics.Path\n\
 		 import java.nio.ByteBuffer\n\

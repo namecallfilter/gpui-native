@@ -1,8 +1,13 @@
 //! [GPUI](https://www.gpui.rs)'s API shape for Android, rendered with real Android views: the
 //! crate that an app depends on.
 //!
-//! The app names it `gpui`, as GPUI's own crate is named, so that GPUI's `use` lines work, and so
-//! does the code that the derive macros and [`actions!`] write, which names `gpui`:
+//! The app's state, rendering and diffing run in Rust on a thread of their own, `gpui-app`. Each
+//! render's changes cross to Android's main thread as one batch, which the host applies to real
+//! `View`s, lays out and draws. Neither thread waits for the other, so a slow render costs the app
+//! thread time, not frames.
+//!
+//! The app names the crate `gpui`, as GPUI's own crate is named, so that GPUI's `use` lines work,
+//! and so does the code that the derive macros and [`actions!`] write, which names `gpui`:
 //!
 //! ```toml
 //! [dependencies]
@@ -12,6 +17,53 @@
 //! gpui = { package = "gpui-native", path = "../gpui-native/crates/gpui-native", features = ["test-support"] }
 //! ```
 //!
+//! # Quick start
+//!
+//! Building an app needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`,
+//! [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), JDK 17 or later, and the Android SDK with an
+//! NDK of r28 or later, named by `ANDROID_HOME` or by `sdk.dir` in `local.properties`.
+//! `gpui-native new` makes an app that builds the engine and the host from the checkout that it
+//! was run from:
+//!
+//! ```sh
+//! rustup target add aarch64-linux-android x86_64-linux-android
+//! cargo install cargo-ndk
+//! git clone https://github.com/namecallfilter/gpui-native
+//! cd gpui-native
+//! cargo run -p gpui-native-cli -- new ../my-app
+//! cd ../my-app
+//! cargo test               # the app's headless tests
+//! ./gradlew installDebug   # builds the library and the app, and installs it on the connected device
+//! ```
+//!
+//! The app's library is a `cdylib` whose `main` runs the [`Application`], and
+//! `gpui::native::android_entry!` names `main` as the entry point that the host calls:
+//!
+//! ```no_run
+//! use gpui::prelude::*;
+//! use gpui::{Application, Window, WindowOptions, div};
+//!
+//! struct Hello;
+//!
+//! impl Render for Hello {
+//! 	fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+//! 		div().size_full().child("Hello, Android")
+//! 	}
+//! }
+//!
+//! fn main() {
+//! 	Application::new().run(|cx| {
+//! 		cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Hello))
+//! 			.expect("the app has no window yet");
+//! 	});
+//! }
+//!
+//! gpui::native::android_entry!(main);
+//! ```
+//!
+//! The repository's `examples/` has six standalone apps, and `fixtures/` a test app for each
+//! feature of the engine.
+//!
 //! # Features
 //!
 //! The crate re-exports the engine, the `gpui-native-core` crate, whole. Its features add the
@@ -19,15 +71,87 @@
 //!
 //! - `components`: `gpui::components`, the Material 3 Expressive components of
 //!   `gpui-native-components`.
-//! - `material-symbols`: `gpui::material_symbols`, the Material Symbols of
-//!   `gpui-native-material-symbols`.
+//! - `material-symbols`: `gpui::material_symbols`, the Material Symbols that
+//!   `gpui-native-components` builds into the app's library. It turns on `components`.
 //! - `test-support`: `gpui::native::TestApp`, a headless app whose batches a test reads back.
+//!
+//! # Compatibility with GPUI
+//!
+//! The API follows GPUI 0.2.2. An API that is not implemented is absent, so code that uses it
+//! fails to compile rather than doing nothing.
+//!
+//! - **The same:** the geometry, color and style value types, [`Styled`] and its helper methods,
+//!   entities and their contexts, observers, events and globals, actions and key bindings, focus
+//!   and the tab order, animations, assets, and the tasks and timers of the two executors have
+//!   GPUI's names and signatures.
+//! - **Accepted, with no effect yet:** every [`Styled`] method compiles and is stored in the
+//!   style, but the host is sent only the parts of a style that it lays out or draws.
+//! - **Different:** an element becomes an Android view, not painted quads, so there is no
+//!   `paint` or `Scene`, and a `canvas` is the only custom drawing. [`Element`] is sealed: an app
+//!   composes with [`RenderOnce`] and views rather than writing an element. There is one window,
+//!   the host's `Activity`, and the window's size, scale and appearance are those of the host's
+//!   view and its screen. `list` and `uniform_list` are each a `RecyclerView`, and the host
+//!   scrolls them.
+//! - **Absent:** among others, `anchored` and `deferred`, which overlays take the place of,
+//!   tooltips, drag and drop, the scroll wheel, the text system but `add_fonts`, menus, and the
+//!   platform services but the clipboard's text and `open_url`.
+//!
+//! What GPUI does not have, such as the bridge to the host's Kotlin, native views, overlays,
+//! safe areas and test tags, is in [`native`]. Each file of `gpui-native-core` that is adapted
+//! from GPUI names its upstream file in a header comment.
+//!
+//! # Stability and the wire version
+//!
+//! Every crate is version `0.0.0` and unpublished, and so are the host AAR and the Gradle plugin,
+//! so there is no semver promise yet: any commit can change the API, behavior or the wire
+//! format. An app treats a commit as the version, as `gpui-native new` sets it up: its
+//! `Cargo.toml` depends on a checkout's `crates/gpui-native` by path, and its Gradle settings
+//! include the same checkout's `android/` builds.
+//!
+//! The library and the host speak a binary format, the wire, which `gpui-native-wire` defines and
+//! `gpui_native_wire::WIRE_VERSION` numbers, so they must come from the same commit:
+//!
+//! - The host's `GpuiView.load` refuses a library of another wire version, with an
+//!   `IllegalStateException` before the app starts, and `Batch::parse` refuses a batch of another
+//!   version.
+//! - The version changes at a release, by one if the format, any of its codes or the natives of
+//!   the host's `Bridge` changed since the previous release, and not in each pull request, so it
+//!   does not tell two commits of `master` apart.
+//! - A prop id, node kind or op code that is removed is never reused.
+//!
+//! A release therefore ships the crates, the host AAR and the Gradle plugin together.
+//!
+//! # Networking
+//!
+//! The engine has no HTTP client. An `img` loads a network image on the host, and the host's
+//! manifest gives every app the `INTERNET` permission. An app makes its own requests one of two
+//! ways, either of which runs them off the app thread and off Android's main thread:
+//!
+//! - **In Kotlin**, behind a [`native::HostMethod`] that [`native::AppExt::call_host`] calls,
+//!   where Android's own HTTP stack handles TLS, the trust store, proxies and the network security
+//!   config, and the Rust library does not grow. An exception that the method throws reaches Rust
+//!   as [`native::HostError::Failed`].
+//! - **In Rust**, with `reqwest` on a Tokio runtime of the app's own, as the engine's two
+//!   executors are not Tokio's. The app spawns a request on the runtime and awaits its
+//!   `JoinHandle` in [`App::spawn`], and never blocks the app thread on it. TLS goes through
+//!   rustls, which checks certificates against Android's trust store with
+//!   `rustls-platform-verifier`. The verifier needs the JVM and a `Context` before the first
+//!   handshake, so the library exports a JNI function that passes them to
+//!   `rustls_platform_verifier::android::init_with_env`, which the app's `Application.onCreate`
+//!   calls after `GpuiView.load`. The app also depends on the verifier's
+//!   `org.rustls:rustls-platform-verifier` AAR, from rustls' Maven repository, and with R8 keeps
+//!   its classes and the JNI class.
+//!
+//! # Plugins
+//!
+//! A plugin, such as `gpui-native-webview` or `gpui-native-video`, brings something of Android's
+//! to apps as a crate that the app depends on beside this one and an Android library that the
+//! app's Android build depends on.
+//! [`plugins/README.md`](https://github.com/namecallfilter/gpui-native/blob/master/plugins/README.md)
+//! describes how to write and use one.
 //!
 //! # Other crates
 //!
-//! - A plugin, such as `gpui-native-webview` or `gpui-native-video`, is a crate that the app
-//!   depends on beside this one, with an Android library that the app's Android build depends on,
-//!   as `PLUGINS.md` describes.
 //! - `gpui-native-wire` is the protocol between the engine and the Android host, with which a test
 //!   reads the batches of a `TestApp`, and `gpui-native-layout` is the layout that the host runs.
 //! - `gpui-native-cli` is `gpui-native new`, which makes an app, and `gpui-native-preview` draws an
@@ -37,4 +161,4 @@ pub use gpui::*;
 #[cfg(feature = "components")]
 pub use gpui_native_components as components;
 #[cfg(feature = "material-symbols")]
-pub use gpui_native_material_symbols as material_symbols;
+pub use gpui_native_components::material_symbols;

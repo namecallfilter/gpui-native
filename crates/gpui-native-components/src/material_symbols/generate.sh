@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Writes src/symbols.rs: the symbols that symbols.txt names, one per line, outlined and filled, at weight 400,
+# Writes symbols.rs: the symbols that symbols.txt names, one per line, outlined and filled, at weight 400,
 # grade 0 and 24 dp, from Google's material-design-icons at COMMIT. Add a name to symbols.txt and run this again
 # to add a symbol.
 set -euo pipefail
@@ -47,7 +47,7 @@ fetch() {
 	echo
 	echo '//! The symbols, each a constant named after it, and their SVG documents.'
 	echo
-	echo 'use crate::Symbol;'
+	echo 'use super::Symbol;'
 	echo
 	for name in $names; do
 		echo "/// The \`$name\` symbol."
@@ -62,6 +62,6 @@ fetch() {
 		echo "	(\"$name\", r#\"$outlined\"#, r#\"$filled\"#),"
 	done
 	echo '];'
-} >src/symbols.rs.new
-mv src/symbols.rs.new src/symbols.rs
-cargo +nightly fmt -p gpui-native-material-symbols
+} >symbols.rs.new
+mv symbols.rs.new symbols.rs
+cargo +nightly fmt -p gpui-native-components
