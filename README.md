@@ -125,7 +125,9 @@ same commit as the library. The manifest's `io.github.namecallfilter.gpui.librar
 
 Release builds of the same four screens in gpui-native and Jetpack Compose, on a Pixel 11 Pro on Android 17 (API 37) at
 120 Hz, built from `b8499e29` on 10 December 2026. Ranges are over the screens measured, and start times are medians
-of 10 starts. [BENCHMARKS.md](BENCHMARKS.md) has the per-screen tables, the engine's own timings, and how to run it.
+of 10 starts. [BENCHMARKS.md](BENCHMARKS.md) has the per-screen tables and the engine's own timings.
+[benchmarks/](benchmarks/README.md) is the Jetpack Macrobenchmark suite that replaces the scripts behind them, and has
+how to run it.
 
 | | gpui-native | Compose |
 | --- | --- | --- |
@@ -159,7 +161,8 @@ library.
 | [docs/stability.md](docs/stability.md) | Versioning, depending on a checkout, upgrading, upstream GPUI sync |
 | [COMPAT.md](COMPAT.md) | Which GPUI 0.2.2 APIs are the same, which differ, and which are absent |
 | [PLUGINS.md](PLUGINS.md) | Writing and using a plugin: a Rust crate and an Android library that ship together |
-| [BENCHMARKS.md](BENCHMARKS.md) | Release benchmarks against Compose, and how to run them |
+| [benchmarks/README.md](benchmarks/README.md) | The Macrobenchmark suite against Compose, and how to run it |
+| [BENCHMARKS.md](BENCHMARKS.md) | Earlier release benchmark results against Compose |
 | [UPSTREAM.md](UPSTREAM.md) | The files adapted from GPUI, and what changed in each |
 
 ## Crates and directories
@@ -177,8 +180,8 @@ library.
 | `gpui-native-webview`, `gpui-native-video` | `plugins/` | First-party plugins: a `WebView` and a Media3 player |
 
 `android/host` is the Kotlin host (`GpuiActivity`, `GpuiView`, `GpuiHost`), `android/gradle-plugin` the Gradle
-plugin, `android/fixtures` builds each fixture as an app with its device tests, and `android/compose` has the Compose
-screens the benchmarks compare against.
+plugin, `android/fixtures` builds each fixture as an app with its device tests, and `benchmarks/` has the gpui-native
+and Compose apps that the benchmarks compare, and the benchmarks.
 
 ## Fixtures
 

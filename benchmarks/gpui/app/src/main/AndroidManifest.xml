@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<application
+		android:name=".BenchApplication"
+		android:enableOnBackInvokedCallback="true"
+		android:label="Bench gpui"
+		android:supportsRtl="true"
+		android:theme="@style/Bench">
+		<!-- Macrobenchmark traces the app, which is not debuggable. -->
+		<profileable android:shell="true" />
+		<!-- The library that GpuiActivity loads, libbench_gpui.so. -->
+		<meta-data
+			android:name="io.github.namecallfilter.gpui.library"
+			android:value="bench_gpui" />
+		<activity
+			android:name="io.github.namecallfilter.gpui.GpuiActivity"
+			android:exported="true">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:scheme="bench" />
+			</intent-filter>
+		</activity>
+	</application>
+</manifest>

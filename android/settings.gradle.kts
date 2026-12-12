@@ -19,7 +19,6 @@ rootProject.name = "gpui-native"
 
 include(":host")
 include(":fixtures")
-include(":compose")
 // The Android halves of the plugins in `plugins/`.
 include(":video", ":webview")
 project(":video").projectDir = file("../plugins/video/android")

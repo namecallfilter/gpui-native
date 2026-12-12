@@ -1,0 +1,21 @@
+[package]
+name = "bench_gpui"
+version = "0.0.0"
+description = "The gpui-native app of the benchmarks, whose screens benchmarks/compose draws the same way in Jetpack Compose."
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["components", "material-symbols"] }
+serde.workspace = true
+
+[dev-dependencies]
+gpui = { package = "gpui-native", path = "../../crates/gpui-native", features = ["components", "material-symbols", "test-support"] }
+futures-channel.workspace = true
+
+[lints]
+workspace = true
