@@ -14,7 +14,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The app's Android code calls the app's methods, and is given each call's own answer until it gives the call up. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppCallsTest {
 	private val told = ArrayList<String>()

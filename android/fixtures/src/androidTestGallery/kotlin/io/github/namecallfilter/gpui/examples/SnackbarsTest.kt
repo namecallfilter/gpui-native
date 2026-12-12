@@ -18,10 +18,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Shows the gallery's snackbars: one that goes by itself and one with an action and a dismiss button, each shown by a
- * button, and a line that says what ended the last snackbar to end.
- */
 @RunWith(AndroidJUnit4::class)
 class SnackbarsTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -110,7 +106,6 @@ class SnackbarsTest {
 		}
 	}
 
-	/** Shows the gallery's snackbars, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Snackbars")
@@ -119,13 +114,11 @@ class SnackbarsTest {
 		}
 	}
 
-	/** Waits until the snackbar shows [text], once its entrance has ended. */
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, text: String) {
 		text(scenario, text)
 		await("the snackbar's entrance to end") { onActivity(scenario) { entered(snackbar(it)) } }
 	}
 
-	/** Waits until the line says that [result] ended the last snackbar, and the snackbar with an action is gone. */
 	private fun ended(scenario: ActivityScenario<GpuiActivity>, result: String) {
 		texts(scenario) { texts -> texts.any { it.text == "Result: $result" } && texts.none { it.text == DELETED } }
 	}
@@ -133,22 +126,18 @@ class SnackbarsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
 
-	/** The view of the snackbar that is shown, which is a polite live region. */
 	private fun snackbar(activity: GpuiActivity): View =
 		views(activity.findViewById(android.R.id.content)).single {
 			it.accessibilityLiveRegion == View.ACCESSIBILITY_LIVE_REGION_POLITE
 		}
 
-	/** Whether [node], or a node in it, shows [text]. */
 	private fun shows(node: AccessibilityNodeInfo, text: String): Boolean =
 		node.text?.toString() == text ||
 			(0 until node.childCount).any { index -> node.getChild(index)?.let { shows(it, text) } == true }
 
 	private companion object {
-		/** The message of the snackbar that goes by itself. */
 		const val ARCHIVED = "Photo archived"
 
-		/** The message of the snackbar with an action and a dismiss button. */
 		const val DELETED = "Draft deleted"
 	}
 }

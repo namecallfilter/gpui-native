@@ -21,11 +21,6 @@ import org.junit.runner.RunWith
 import kotlin.math.cos
 import kotlin.math.sin
 
-/**
- * Touches, types in and reads the gallery's time pickers: one on the 12-hour clock at 2:30 PM, with "Type the time",
- * which swaps it for a time input of the same time, and one on the 24-hour clock at 9:05, each under a line that says
- * the time it picked, as "12-hour: 14:30".
- */
 @RunWith(AndroidJUnit4::class)
 class TimePickersTest {
 	@Test
@@ -121,7 +116,6 @@ class TimePickersTest {
 		}
 	}
 
-	/** Shows the gallery's time pickers, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Time pickers")
@@ -130,21 +124,17 @@ class TimePickersTest {
 		}
 	}
 
-	/** Waits for the line that says [expected]. */
 	private fun line(scenario: ActivityScenario<GpuiActivity>, expected: String) {
 		texts(scenario) { texts -> texts.any { it.text == expected } }
 	}
 
-	/** Waits until the dial of the 12-hour clock shows the minutes. */
 	private fun awaitMinutes(scenario: ActivityScenario<GpuiActivity>) {
 		await("the dial to show the minutes") { onActivity(scenario) { describedOrNull(it, "30 minutes") != null } }
 	}
 
-	/** The time input's field, which is the one of the hour or the minute that it picks. */
 	private fun input(activity: GpuiActivity): EditText =
 		views(activity.findViewById(android.R.id.content)).filterIsInstance<EditText>().single()
 
-	/** Waits until the time input's field is the one that services read as [label], and has focus. */
 	private fun awaitInput(scenario: ActivityScenario<GpuiActivity>, label: String) {
 		await("the field $label to take focus") {
 			onActivity(scenario) { activity ->
@@ -157,19 +147,16 @@ class TimePickersTest {
 	private fun info(scenario: ActivityScenario<GpuiActivity>, view: (GpuiActivity) -> View): AccessibilityNodeInfo =
 		onActivity(scenario) { view(it).createAccessibilityNodeInfo() }
 
-	/** The dial of the 12-hour clock, by where it shows 12 and 6, which are the first of the screen's. */
 	private fun dial(scenario: ActivityScenario<GpuiActivity>): Dial {
 		val texts = texts(scenario) { texts -> texts.any { it.text == "12" } && texts.any { it.text == "6" } }
 		return Dial(texts.first { it.text == "12" }.bounds, texts.first { it.text == "6" }.bounds)
 	}
 
-	/** A dial whose 12 is at [twelve] on the screen and whose 6 is at [six]. */
 	private class Dial(twelve: Rect, six: Rect) {
 		private val x = twelve.exactCenterX()
 		private val y = (twelve.exactCenterY() + six.exactCenterY()) / 2
 		private val radius = (six.exactCenterY() - twelve.exactCenterY()) / 2
 
-		/** The point [fraction] of the way from the middle of the dial to its numbers, [angle] degrees clockwise from its top. */
 		fun at(angle: Float, fraction: Float): Text {
 			val radians = Math.toRadians(angle.toDouble())
 			val x = (x + radius * fraction * sin(radians)).toInt()

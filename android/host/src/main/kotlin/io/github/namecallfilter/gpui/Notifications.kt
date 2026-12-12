@@ -10,10 +10,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import org.json.JSONObject
 
-/**
- * The app's notifications and their channels, none of which need an Activity. The app's library has the arguments and the
- * values of these methods in `notifications.rs`. [context] is the application.
- */
 internal class Notifications(private val context: Context) {
 	private val manager = context.getSystemService(NotificationManager::class.java)
 
@@ -39,7 +35,7 @@ internal class Notifications(private val context: Context) {
 
 	private fun post(arguments: JSONObject): String {
 		val id = arguments.getString("channel")
-		// Android drops a notification that it does not show, and tells the app nothing.
+		// Android silently drops notifications when the app or channel is disabled, so check explicitly.
 		val channel = checkNotNull(manager.getNotificationChannel(id)) { "the app has created no notification channel `$id`" }
 		if (!manager.areNotificationsEnabled() || channel.importance == NotificationManager.IMPORTANCE_NONE) return "blocked"
 		val text = arguments.getString("text")
@@ -62,7 +58,6 @@ internal class Notifications(private val context: Context) {
 		return icon
 	}
 
-	/** Opens the Activity that the launcher starts, with [link] if there is one. */
 	private fun opensApp(link: String?): PendingIntent {
 		val launcher = checkNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName)?.component) {
 			"the app has no Activity that the launcher starts"
@@ -70,7 +65,7 @@ internal class Notifications(private val context: Context) {
 		val intent = if (link == null) {
 			Intent.makeMainActivity(launcher)
 		} else {
-			// The flags give the link to the Activity that the app has, if any, rather than to another over it.
+			// Deliver the deep link to the existing activity instance instead of stacking a new one.
 			Intent(Intent.ACTION_VIEW, Uri.parse(link)).setComponent(launcher)
 				.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 		}
@@ -78,7 +73,6 @@ internal class Notifications(private val context: Context) {
 	}
 
 	private companion object {
-		/** The `application`'s meta-data whose resource is the icon of the app's notifications. */
 		const val ICON = "io.github.namecallfilter.gpui.notification_icon"
 	}
 }

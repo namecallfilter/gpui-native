@@ -35,8 +35,6 @@ def percentile(values, fraction):
 
 
 def results(folder):
-    """Each benchmark's metrics: the median, least and greatest over its iterations, and the percentiles of its sampled
-    metrics, such as each frame's duration, over every frame of every iteration."""
     rows = []
     for file in sorted(folder.glob("*benchmarkData.json")):
         for benchmark in json.loads(file.read_text())["benchmarks"]:
@@ -48,15 +46,13 @@ def results(folder):
     return table(["Benchmark", "Metric", "Median (least–greatest), or percentiles"], rows)
 
 
+# A process spawned during the trace keeps zygote's name; its main thread has the last 15 chars of the package (Linux comm limit).
 def process(app):
-    """SQL true of the process `p` that is the app. A process that the trace saw start keeps zygote's name, and its
-    main thread has the last 15 characters of the package, which is as much of a thread's name as Linux keeps."""
     return f"""(p.name = '{app}' or exists (select 1 from thread m where m.upid = p.upid and m.tid = p.pid
         and m.name = '{app[-15:]}'))"""
 
 
 def slices(app, where):
-    """The app's slices that `where` picks, with `main` true of those on its main thread."""
     return f"""
         select s.id, s.ts, s.dur, s.name, s.depth, s.track_id, p.upid, t.tid = p.pid as main
         from slice s join thread_track tt on s.track_id = tt.id join thread t using (utid) join process p using (upid)
@@ -64,8 +60,6 @@ def slices(app, where):
 
 
 class Test:
-    """What the traces of one benchmark's iterations add up to."""
-
     def __init__(self):
         self.sections = defaultdict(list)
         self.frames = []
@@ -91,7 +85,6 @@ class Test:
             self.add_inputs(processor, app)
 
     def add_layouts(self, processor, app):
-        """How many times each frame laid the tree out, not counting the rows of lists."""
         for row in processor.query(f"""
                 select f.id, count(l.id) as n, coalesce(sum(l.dur), 0) as took
                 from ({slices(app, "s.name like 'Choreographer#doFrame%' and s.depth = 0")}) f
@@ -101,9 +94,7 @@ class Test:
             self.layouts[row.n].append(row.took / MS)
 
     def add_inputs(self, processor, app):
-        """For each input the main thread took that the app rendered for before the next input, the frames until the
-        main thread applied what it rendered. A tap's down is followed at once by its up, so this is mostly of the
-        ups."""
+        # Excludes inputs superseded before render starts (so tap downs are mostly excluded, leaving ups).
         inputs = slices(app, "s.name like 'deliverInputEvent%'") + " and t.tid = p.pid order by s.ts"
         taken = list(processor.query(inputs))
         renders = sorted(row.ts for row in processor.query(slices(app, "s.name = 'gpui:render'")))
@@ -140,8 +131,7 @@ class Test:
 
 
 def traces(folder):
-    """The traces' numbers for each benchmark, over all of its iterations. A trace is named after its benchmark, as
-    `ScrollBenchmark_flingFeed_Gpui__iter003_<time>.perfetto-trace`, with the brackets of its name as underscores."""
+    # Trace filenames look like ScrollBenchmark_flingFeed_Gpui__iter003_<time>.perfetto-trace.
     tests = defaultdict(Test)
     for trace in sorted(folder.glob("*.perfetto-trace")):
         name = trace.name.split("__iter")[0]

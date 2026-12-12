@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 
-/** Registers the methods and the stream that the example's Rust code asks for. */
 class BridgeApp : Application() {
 	override fun onCreate() {
 		super.onCreate()
@@ -33,7 +32,6 @@ class BridgeApp : Application() {
 		}
 	}
 
-	/** The battery's level in percent, now and each time it changes. */
 	private fun batteryLevels(): Flow<Int> = callbackFlow {
 		val receiver = object : BroadcastReceiver() {
 			override fun onReceive(context: Context, battery: Intent) {
@@ -48,7 +46,6 @@ class BridgeApp : Application() {
 		}
 	}.distinctUntilChanged()
 
-	/** Asks [question] in a dialog of [activity], and returns whether the user said yes. */
 	private suspend fun confirm(activity: Activity, question: String): Boolean = suspendCancellableCoroutine { answer ->
 		val dialog = AlertDialog.Builder(activity)
 			.setMessage(question)
@@ -60,7 +57,6 @@ class BridgeApp : Application() {
 	}
 
 	companion object {
-		/** How many receivers listen for the battery's level. It belongs to the main thread. */
 		var batteryReceivers = 0
 			private set
 	}

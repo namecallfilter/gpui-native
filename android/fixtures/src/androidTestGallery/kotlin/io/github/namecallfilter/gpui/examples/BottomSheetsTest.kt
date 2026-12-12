@@ -18,12 +18,6 @@ import org.junit.runner.RunWith
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * Shows, moves and closes the gallery's modal bottom sheets: one taller than half the window, which shows partially
- * expanded, with "Hide", "Block", which blocks the app thread for three seconds, and a list of thirty items, and a short
- * one, each shown by a button, and a line that says what closed the last sheet. Where a sheet is, is where the top of
- * its drag handle is, which is the top of the sheet.
- */
 @RunWith(AndroidJUnit4::class)
 class BottomSheetsTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -144,7 +138,6 @@ class BottomSheetsTest {
 		}
 	}
 
-	/** Shows the gallery's bottom sheets, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Bottom sheets")
@@ -153,42 +146,32 @@ class BottomSheetsTest {
 		}
 	}
 
-	/** Taps the button labelled [button] and waits until the sheet it shows rests, as [rest] waits for it. */
 	private fun open(scenario: ActivityScenario<GpuiActivity>, button: String, rest: (String) -> Unit) {
 		tap(text(scenario, button))
 		rest("$button shows a sheet")
 	}
 
-	/** Taps the scrim halfway between the top of the screen and the top of the shown sheet. */
 	private fun tapAbove(scenario: ActivityScenario<GpuiActivity>) {
 		val (x, y) = onActivity(scenario) { activity -> onScreen(checkNotNull(handleView(activity))).let { it.centerX() to it.top / 2 } }
 		tap(x, y)
 	}
 
-	/** Waits until the line says [by] closed the sheet last, and no sheet is shown. */
 	private fun closed(scenario: ActivityScenario<GpuiActivity>, by: String) {
 		texts(scenario, { handleView(it) == null }) { texts -> texts.any { it.text == "Closed by: $by" } }
 	}
 
-	/** Waits until the shown sheet rests partially expanded, half the window up from its bottom, which is [what]. */
 	private fun awaitPartiallyExpanded(what: String) =
 		awaitRest(what, expandable = true) { activity ->
 			val content = activity.findViewById<View>(android.R.id.content)
 			onScreen(content).bottom - content.height / 2f
 		}
 
-	/** Waits until the shown sheet rests expanded, all of it up from the window's bottom, which is [what]. */
 	private fun awaitExpanded(what: String) =
 		awaitRest(what, expandable = false) { activity ->
 			onScreen(activity.findViewById(android.R.id.content)).bottom - pane(activity).height.toFloat()
 		}
 
-	/**
-	 * Waits until the top of the shown sheet is where [top] says, which is [what], and the app has the sheet there: its
-	 * drag handle offers to expand it if [expandable], as it does once the app has the sheet partially expanded and not
-	 * before. The app declares the sheet's drag once it has the sheet shown, so a touch before then would miss it. It reads
-	 * the activity [now], as the sheet moves.
-	 */
+	// Drag is declared only once the sheet is shown; uses now() while the sheet animates.
 	private fun awaitRest(what: String, expandable: Boolean, top: (GpuiActivity) -> Float) =
 		await(what) {
 			now { activity ->
@@ -198,33 +181,27 @@ class BottomSheetsTest {
 			}
 		}
 
-	/** Where the top of the shown sheet is on the screen, in pixels. */
 	private fun top(scenario: ActivityScenario<GpuiActivity>): Float =
 		onActivity(scenario) { activity -> onScreen(checkNotNull(handleView(activity)) { "no sheet is shown" }).top.toFloat() }
 
-	/** How far below the top of the shown sheet its list's first item is, in pixels. */
 	private fun firstItem(activity: GpuiActivity): Float =
 		(onScreen(element(activity, "Item 1")).top - onScreen(checkNotNull(handleView(activity))).top).toFloat()
 
-	/** Where the drag handle of the shown sheet is on the screen, which a touch goes to the middle of. */
 	private fun handle(scenario: ActivityScenario<GpuiActivity>): Text =
 		onActivity(scenario) { activity -> Text("", onScreen(checkNotNull(handleView(activity)) { "no sheet is shown" })) }
 
-	/** The view of the shown sheet's drag handle, if a sheet is shown. */
 	private fun handleView(activity: GpuiActivity): View? {
 		val found = ArrayList<View>()
 		activity.findViewById<View>(android.R.id.content).findViewsWithText(found, HANDLE, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
 		return found.firstOrNull { it.contentDescription?.toString() == HANDLE }
 	}
 
-	/** The view of the shown sheet, which is the pane of its title, and as tall as the sheet. */
 	private fun pane(activity: GpuiActivity): View =
 		views(activity.findViewById(android.R.id.content)).single { it.accessibilityPaneTitle?.toString() == "Bottom Sheet" }
 
 	private fun text(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
 
-	/** A finger that comes down at ([x], [y]) on the screen and moves up and down it, sent through Android as a finger's events are. */
 	private class Finger(private val x: Float, y: Float) {
 		constructor(text: Text) : this(text.bounds.exactCenterX(), text.bounds.exactCenterY())
 
@@ -237,18 +214,13 @@ class BottomSheetsTest {
 			send(MotionEvent.ACTION_DOWN)
 		}
 
-		/**
-		 * Moves the finger [dy] pixels. Android resamples the moves of a finger that come less than 20 ms apart to the time
-		 * of the frame they are drawn in, which can put the finger past where it is, so this comes 25 ms after the event
-		 * before.
-		 */
+		// Moves are spaced 25 ms apart to stay above Android's 20 ms touch-resampling window.
 		fun moveBy(dy: Float) {
 			y += dy
 			SystemClock.sleep(25)
 			send(MotionEvent.ACTION_MOVE)
 		}
 
-		/** Holds still for long enough that Android sees the finger stopped, so that it lifts with no speed. */
 		fun rest() {
 			SystemClock.sleep(150)
 			send(MotionEvent.ACTION_MOVE)
@@ -256,11 +228,6 @@ class BottomSheetsTest {
 
 		fun lift() = send(MotionEvent.ACTION_UP)
 
-		/**
-		 * Moves [dy] pixels at [dpPerSecond] and lifts still moving, as a finger that lets go slowly does: in moves 25 ms
-		 * apart in the events' times, which Android neither resamples nor takes for a finger that stopped, each sent once
-		 * its time has come.
-		 */
 		fun drift(dy: Float, dpPerSecond: Float) {
 			val steps = (abs(dy) / (dpPerSecond * DP * DRIFT_STEP / 1000)).roundToInt()
 			var time = SystemClock.uptimeMillis()
@@ -276,10 +243,7 @@ class BottomSheetsTest {
 			next(MotionEvent.ACTION_UP)
 		}
 
-		/**
-		 * Moves [dy] pixels [steps] times and lifts, as a fling does: sixteen milliseconds apart in the events' times,
-		 * however long Android takes to deliver them, which can be long enough that it would see the finger stop.
-		 */
+		// Synthetic 16 ms timestamps preserve fling velocity even if event dispatch stalls on a slow device.
 		fun fling(dy: Float, steps: Int) {
 			var time = SystemClock.uptimeMillis()
 			repeat(steps) {
@@ -299,22 +263,15 @@ class BottomSheetsTest {
 	}
 
 	private companion object {
-		/** What accessibility services are told the drag handle is. */
 		const val HANDLE = "Drag handle"
 
-		/**
-		 * How far in pixels a sheet that a list moves can be from where the finger puts it: the 1.5 that the list's nested
-		 * scrolls can be off by, as DragTest allows, and a pixel for reading two places on the screen, each rounded.
-		 */
+		// 1.5 px nested-scroll tolerance (as in DragTest) + 1 px for screen-coordinate rounding.
 		const val NESTED = 2.5f
 
-		/** How far apart in time, in milliseconds, the moves of a [Finger.drift] are. */
 		const val DRIFT_STEP = 25L
 
-		/** Further than Android's touch slop, in pixels. */
 		val SLOP = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledTouchSlop * 1.5f
 
-		/** How many pixels a dp is on the screen the tests run on. */
 		val DP = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
 	}
 }

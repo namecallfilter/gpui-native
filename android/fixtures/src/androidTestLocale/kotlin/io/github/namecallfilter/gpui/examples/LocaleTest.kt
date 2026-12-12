@@ -27,10 +27,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * The app is told the locales it is shown in as they change, and in one that is written from right to left the host shows
- * the mirror image of what it shows in English.
- */
 @RunWith(AndroidJUnit4::class)
 class LocaleTest {
 	@After
@@ -200,7 +196,6 @@ class LocaleTest {
 		}
 	}
 
-	/** An activity can take a change of locales itself, as the manifest says [LocaleActivity] does. */
 	@Test
 	@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
 	fun aViewTurnsAroundInTheActivityItIsIn() {
@@ -232,10 +227,6 @@ class LocaleTest {
 		}
 	}
 
-	/**
-	 * Has the app shown in [locale] as [setAppLocale] does. Before Android 13, which has no locales of an app's own,
-	 * [LocaleActivity] shows the app in it alone, once [awaitLocale] makes it again.
-	 */
 	private fun give(locale: String) {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
 			setAppLocale(locale)
@@ -244,10 +235,6 @@ class LocaleTest {
 		}
 	}
 
-	/**
-	 * Waits until the app says that it is shown in [locale], which Android puts before the user's, and laid out from
-	 * [direction], and returns how many times it was told of other locales.
-	 */
 	private fun awaitLocale(scenario: ActivityScenario<GpuiActivity>, locale: String, direction: String): Int {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) scenario.recreate()
 		val told = Regex("$locale\\b.*, $direction, changed (\\d+)")
@@ -259,14 +246,9 @@ class LocaleTest {
 		texts(scenario) { shown -> shown.any { it.text == text } }
 	}
 
-	/** Launches [activity], which Android makes again in other locales unless it is [LocaleActivity]. */
 	private fun launch(activity: Class<out GpuiActivity>): ActivityScenario<GpuiActivity> =
 		ActivityScenario.launch(Intent(InstrumentationRegistry.getInstrumentation().targetContext, activity))
 
-	/**
-	 * Runs [test] in an activity that shows the app in [locale], with the strip at its start and all its items in it: the app
-	 * outlives the activities of earlier tests.
-	 */
 	private fun show(locale: String = "en-US", test: (ActivityScenario<GpuiActivity>) -> Unit) {
 		give(locale)
 		launch(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) GpuiActivity::class.java else LocaleActivity::class.java).use { scenario ->
@@ -286,7 +268,6 @@ class LocaleTest {
 
 	private fun app(activity: GpuiActivity): View = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
 
-	/** Whether the app shows [text] and the host has laid it out. */
 	private fun placed(activity: GpuiActivity, text: String): Boolean = textViewOrNull(activity, text)?.isLaidOut == true
 
 	private fun onScreen(view: View): Rect {
@@ -294,20 +275,17 @@ class LocaleTest {
 		return Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
 	}
 
-	/** Where the element that shows [label] and its text are in the app's view. */
 	private fun bounds(activity: GpuiActivity, label: String): List<Rect> {
 		val app = onScreen(app(activity))
 		return listOf(element(activity, label), textView(activity, label)).map { view -> onScreen(view).apply { offset(-app.left, -app.top) } }
 	}
 
-	/** What the box shows 1 dp in from the left and from the right, each in its top corner and then halfway down. */
 	private fun corners(activity: GpuiActivity): List<Int> {
 		val box = element(activity, "First").parent as View
 		val right = (box.width / box.resources.displayMetrics.density).toInt() - 2
 		return Drawn(box).at(1 to 1, 1 to 32, right to 1, right to 32)
 	}
 
-	/** Waits until the screen shows each of [drawings] beside "Drawn", as its colors a quarter of its width apart. */
 	private fun awaitDrawings(scenario: ActivityScenario<GpuiActivity>, vararg drawings: List<Int>) {
 		for ((index, colors) in drawings.withIndex()) {
 			for ((quarter, color) in colors.withIndex()) {
@@ -316,10 +294,6 @@ class LocaleTest {
 		}
 	}
 
-	/**
-	 * How far the L that the last drawing writes is from the drawing's left, in dp, and whether its stem, the column
-	 * with the most of it, is nearer its left than its right, as an L's is that is not turned around.
-	 */
 	private fun letter(activity: GpuiActivity): Pair<Float, Boolean> {
 		val view = neighbor(activity, "Drawn", 7)
 		val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -332,7 +306,6 @@ class LocaleTest {
 		return left / view.resources.displayMetrics.density to (stem - left < right - stem)
 	}
 
-	/** How far the input's text is from the edge of the input that it is nearest to, in pixels, and whether that is its right. */
 	private fun digits(activity: GpuiActivity): Pair<Float, Boolean> {
 		val input = textView(activity, DIGITS) as EditText
 		val left = input.layout.getLineLeft(0) - input.scrollX
@@ -342,7 +315,6 @@ class LocaleTest {
 
 	private fun strip(activity: GpuiActivity): View = element(activity, "Item 0").parent.parent as View
 
-	/** How far the first item is from where the strip starts, in dp, on the side that the strip scrolls it to. */
 	private fun scrolled(activity: GpuiActivity): Float {
 		val strip = onScreen(strip(activity))
 		val item = onScreen(element(activity, "Item 0"))
@@ -350,7 +322,6 @@ class LocaleTest {
 		return (if (rtl) item.right - strip.right else strip.left - item.left) / activity.resources.displayMetrics.density
 	}
 
-	/** Where the app says that it heard of a finger on item [item], and how far it says that the strip is scrolled, in dp. */
 	private fun pressed(scenario: ActivityScenario<GpuiActivity>, item: Int): Pair<Float, Float> {
 		val pressed = Regex("Pressed item $item at (-?\\d+), scrolled (-?\\d+)")
 		val shown = texts(scenario) { shown -> shown.any { pressed.matches(it.text) } }
@@ -358,7 +329,6 @@ class LocaleTest {
 		return x.toFloat() to offset.toFloat()
 	}
 
-	/** A finger that comes down at [x], [y] on the screen. */
 	private class Finger(private var x: Float, private val y: Float) {
 		private val down = SystemClock.uptimeMillis()
 
@@ -373,7 +343,6 @@ class LocaleTest {
 			send(MotionEvent.ACTION_MOVE)
 		}
 
-		/** Holds still for long enough that the finger lifts with no speed. */
 		fun rest() {
 			SystemClock.sleep(150)
 			send(MotionEvent.ACTION_MOVE)
@@ -395,19 +364,14 @@ class LocaleTest {
 		const val BLUE = 0xff3b6ea5.toInt()
 		const val WHITE = 0xffffffff.toInt()
 
-		/** A character that Japanese and Chinese write differently. */
 		const val HAN = "骨"
 
-		/** What the input has, which no letter says the direction of. */
 		const val DIGITS = "2026"
 
-		/** How far "Jump" scrolls the strip, in dp. */
 		const val JUMP = 250f
 
-		/** How many items "Fewer" leaves in the strip. */
 		const val FEWER = 6
 
-		/** How far each item is from the next, in dp, and how much of that is the gap between them. */
 		const val ITEM = 104f
 		const val GAP = 4f
 	}

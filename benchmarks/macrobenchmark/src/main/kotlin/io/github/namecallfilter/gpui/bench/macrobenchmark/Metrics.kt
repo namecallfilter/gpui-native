@@ -9,21 +9,11 @@ import androidx.benchmark.macro.TraceMetric
 import androidx.benchmark.macro.TraceSectionMetric
 import androidx.benchmark.traceprocessor.TraceProcessor
 
-/** How many times each benchmark measures its journey. */
 const val ITERATIONS = 10
 
-/**
- * Each app compiled as Play installs it: with its baseline profile, which the benchmark fails without, and the rest
- * left to the JIT.
- */
 val Compilation = CompilationMode.Partial(BaselineProfileMode.Require)
 
-/**
- * What a journey of frames is measured by: how long each frame took and by how much it was late, the share of frames
- * that were late, how long the main thread's frames took on average, and how long each app's own work took in all. The
- * work is summed rather than averaged, as a journey may not do some of it at all: gpui-native's host drags a sheet
- * without a batch to apply.
- */
+// App sections use Sum rather than Average because a journey may skip them (e.g. gpui sheet drags emit no batch).
 @OptIn(ExperimentalMetricApi::class)
 fun frameMetrics(app: App): List<Metric> {
 	val sections = listOf(TraceSectionMetric("Choreographer#doFrame%", TraceSectionMetric.Mode.Average, "doFrame")) +
@@ -31,11 +21,7 @@ fun frameMetrics(app: App): List<Metric> {
 	return listOf(FrameTimingMetric(), JankMetric()) + sections
 }
 
-/**
- * `inputToDrawMs`: for each input that the app's main thread took, from then to the end of the first frame that its
- * RenderThread drew after the app's views took what the input changed. An input after which the next came before the
- * views took the change is left out, as its change cannot be told from the next one's: so of a tap, mostly its up.
- */
+// Excludes inputs superseded by the next input before views apply the change (so tap downs are mostly excluded).
 @OptIn(ExperimentalMetricApi::class)
 class InputToDrawMetric(private val app: App) : TraceMetric() {
 	override fun getMeasurements(captureInfo: CaptureInfo, traceSession: TraceProcessor.Session): List<Measurement> {
@@ -67,10 +53,7 @@ class InputToDrawMetric(private val app: App) : TraceMetric() {
 	private class Span(val name: String, val start: Long, val finish: Long)
 }
 
-/**
- * `jankPercent`: the share of the app's frames that SurfaceFlinger's frame timeline saw presented late, for whatever
- * reason. A device without the frame timeline, as before Android 12, reports none.
- */
+// SurfaceFlinger frame timeline is available from Android 12 (API 31); earlier devices report empty.
 @OptIn(ExperimentalMetricApi::class)
 private class JankMetric : TraceMetric() {
 	override fun getMeasurements(captureInfo: CaptureInfo, traceSession: TraceProcessor.Session): List<Measurement> {

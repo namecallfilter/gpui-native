@@ -3,11 +3,7 @@ package io.github.namecallfilter.gpui
 import android.content.Context
 import android.os.Build
 
-/**
- * The system's tonal palettes as [Bridge.nativeEnvironment] takes them, or null before Android 12, which has none:
- * the colors of each palette at shades 0 to 1000, those of accent 1, 2 and 3 and neutral 1 and 2, and from Android
- * 15 on those of error.
- */
+// Matches Bridge.nativeEnvironment order: accent1..3, neutral1..2 (API 31+), plus error (API 35+).
 internal fun systemPalette(context: Context): List<Int>? {
 	val ids = when {
 		Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM -> TONAL_PALETTES + ERROR_PALETTE

@@ -5,10 +5,6 @@ import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * Two fingers that hold an element move it so that the points of it under them stay under them, however far they pull it
- * apart, turn it and move it, and one finger moves it on.
- */
 class PinchesTest {
 	@Test
 	fun thePointsUnderBothFingersStayUnderThemAsTheyPullTurnAndMove() {
@@ -82,14 +78,12 @@ class PinchesTest {
 		y: Float = 0f,
 	) = PinchMotion().apply { hold(fingers, scale, 0.5f..8f, rotation, rotates, x, y) }
 
-	/** The point of the element, from its middle before it is scaled and turned, that is drawn at ([x], [y]). */
 	private fun PinchMotion.pointAt(x: Float, y: Float): Pair<Float, Float> {
 		val turn = Math.toRadians(-rotation.toDouble())
 		val (dx, dy) = (x - this.x) / scale to (y - this.y) / scale
 		return (cos(turn) * dx - sin(turn) * dy).toFloat() to (sin(turn) * dx + cos(turn) * dy).toFloat()
 	}
 
-	/** Where [point] of the element is drawn, as Android draws a view that is scaled, turned and moved so. */
 	private fun PinchMotion.drawn(point: Pair<Float, Float>): Pair<Float, Float> {
 		val turn = Math.toRadians(rotation.toDouble())
 		val (dx, dy) = point.first * scale to point.second * scale

@@ -6,10 +6,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * A list is laid out where the app last asked for, as each splice since moved that, until it has
- * been there or is scrolled. A list asked for its start stays there whatever rows come.
- */
 class ListTargetTest {
 	@Test
 	fun aRowThatIsAskedForMovesWithTheRowsThatComeAndGoBeforeIt() {

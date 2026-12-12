@@ -4,10 +4,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The app is told of a pull that the user lets go of far enough down a list that can be pulled and does not show that
- * it refreshes. The list shows it from then until the app answers, and while the app says it refreshes.
- */
 class RefreshTest {
 	@Test
 	fun aPullFarEnoughDownIsToldOfAndShownUntilTheAppAnswersIt() {

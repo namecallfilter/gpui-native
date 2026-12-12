@@ -3,10 +3,6 @@ package io.github.namecallfilter.gpui
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * A mask takes what the user typed into its places, in order, and shows its own characters up to the last place the user
- * filled, with the cursor kept among what the user typed.
- */
 class InputMaskTest {
 	@Test
 	fun theTypedCharactersFillThePlacesAndTheMaskSOwnCharactersAreShownUpToTheLastFilled() {

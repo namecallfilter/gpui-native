@@ -19,10 +19,6 @@ import org.junit.runner.RunWith
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * Flings, scrolls and taps the gallery's carousels: a multi-browse carousel of items "Browse 1" to "Browse 10" with 8 dp
- * between them, and a centered hero carousel of items "Hero 1" to "Hero 10", over a line that says which was opened.
- */
 @RunWith(AndroidJUnit4::class)
 class CarouselsTest {
 	@Test
@@ -128,7 +124,6 @@ class CarouselsTest {
 		}
 	}
 
-	/** Shows the gallery's carousels, chosen anew and laid out, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Carousels")
@@ -137,7 +132,6 @@ class CarouselsTest {
 		}
 	}
 
-	/** Waits for [item] to settle at the start of its carousel, and checks that it rests there. */
 	private fun awaitAtStart(scenario: ActivityScenario<GpuiActivity>, item: String) {
 		val atStart = {
 			onActivity(scenario) { activity ->
@@ -153,10 +147,6 @@ class CarouselsTest {
 		assertTrue("$item stays large at its carousel's start", atStart())
 	}
 
-	/**
-	 * Flings the carousel of [item] from the middle of [item] by 100 dp in a twentieth of a second, to the right if
-	 * [direction] is 1 and to the left if it is -1.
-	 */
 	private fun flingFrom(scenario: ActivityScenario<GpuiActivity>, item: String, direction: Int) {
 		val from = onActivity(scenario) { onScreen(mask(it, item)) }
 		val to = Rect(from).apply { offset((direction * FLUNG * density(scenario)).roundToInt(), 0) }
@@ -166,34 +156,27 @@ class CarouselsTest {
 	private fun density(scenario: ActivityScenario<GpuiActivity>): Float =
 		onActivity(scenario) { it.resources.displayMetrics.density }
 
-	/** The views around the text of [item], from the text out to the window. */
 	private fun around(activity: GpuiActivity, item: String): List<View> =
 		generateSequence(textView(activity, item)) { it.parent as? View }.toList()
 
-	/** The carousel that [item] is in. */
 	private fun carousel(activity: GpuiActivity, item: String): HorizontalScrollView =
 		around(activity, item).filterIsInstance<HorizontalScrollView>().first()
 
-	/** The view in the content of [item]'s carousel that is moved and sized to show the middle of [item]. */
 	private fun mask(activity: GpuiActivity, item: String): ViewGroup {
 		val content = carousel(activity, item).getChildAt(0)
 		return around(activity, item).first { it.parent === content } as ViewGroup
 	}
 
-	/** How wide a large item of [item]'s carousel is: as wide as [item] is laid out in its mask. */
 	private fun large(activity: GpuiActivity, item: String): Int = mask(activity, item).getChildAt(0).width
 
-	/** Checks that [actual] is within a pixel of [expected], as each view's bounds are whole pixels. */
 	private fun assertNear(message: String, expected: Int, actual: Int) =
 		assertTrue("$message: $actual, not $expected", abs(actual - expected) <= 1)
 
 	private companion object {
 		const val ITEMS = 10
 
-		/** The dp between the items of the multi-browse carousel. */
 		const val SPACING = 8
 
-		/** How far a fling moves a finger, in dp: less than an item after the touch slop. */
 		const val FLUNG = 100
 	}
 }

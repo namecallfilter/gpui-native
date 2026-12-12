@@ -15,7 +15,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Android's autofill services hear what each input of the sign-in form holds, and its Credential Manager the passkey requests. */
 @RunWith(AndroidJUnit4::class)
 class LoginTest {
 	@Test
@@ -55,7 +54,6 @@ class LoginTest {
 	private fun awaitText(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
 
-	/** The input whose hint is [hint]. */
 	private fun input(activity: GpuiActivity, hint: String): EditText =
 		checkNotNull(find(activity.findViewById(android.R.id.content), hint)) { "the app shows no input with the hint $hint" }
 

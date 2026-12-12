@@ -24,11 +24,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Android makes the clicks and long presses on the cards, and the host tells a double tap from two clicks, moves the puck
- * with the finger, and scales, turns and moves the dial and the map with two. The app outlives the activities of earlier
- * tests, so each test clears the line of gestures, which puts everything back, and scrolls the page back before it starts.
- */
 @RunWith(AndroidJUnit4::class)
 class GesturesTest {
 	@Test
@@ -441,7 +436,6 @@ class GesturesTest {
 		}
 	}
 
-	/** Pinches the map and checks that what is under each finger stays there, whatever they do, then lifts them. */
 	private fun pinchTheMap(scenario: ActivityScenario<GpuiActivity>) {
 		val fingers = pinchedMap(scenario)
 		val held = Held(scenario, "Map", fingers::at)
@@ -456,10 +450,6 @@ class GesturesTest {
 		texts(scenario) { it.isNotEmpty() && MAP_ENDED.matches(it[0].text) }
 	}
 
-	/**
-	 * Two fingers that have pinched the map to another size, turned it and moved it, one above the other, as two that move
-	 * up or down scroll the page.
-	 */
 	private fun pinchedMap(scenario: ActivityScenario<GpuiActivity>): Fingers {
 		val map = drawn(scenario, "Map")
 		val fingers = Fingers(map.centerX() - 10 * DP, map.centerY() - 20 * DP, map.centerX() + 20 * DP, map.centerY() + 30 * DP)
@@ -468,7 +458,6 @@ class GesturesTest {
 		return fingers
 	}
 
-	/** The points of the element labelled [label] that are now where [fingers] says, two numbers for each. */
 	private inner class Held(
 		private val scenario: ActivityScenario<GpuiActivity>,
 		private val label: String,
@@ -486,7 +475,6 @@ class GesturesTest {
 		}
 	}
 
-	/** Runs [test] with the texts of the two cards, once no gesture is shown. */
 	private fun show(test: (ActivityScenario<GpuiActivity>, Text, Text) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val line = texts(scenario) { it.isNotEmpty() }[0].text
@@ -500,7 +488,6 @@ class GesturesTest {
 		}
 	}
 
-	/** Checks that the last gesture that [line] names was in the middle of [text], from the edge that the window starts at. */
 	private fun assertAt(scenario: ActivityScenario<GpuiActivity>, text: Text, line: String) {
 		val (x, y) = AT.findAll(line).last().destructured
 		val (app, rtl, density) = onActivity(scenario) { activity ->
@@ -517,20 +504,15 @@ class GesturesTest {
 		assertEquals((text.bounds.exactCenterY() - app.top) / density, y.toFloat(), 1f)
 	}
 
-	/** The view that shows the app. */
 	private fun app(activity: GpuiActivity): View = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
 
-	/** The view of the page that the cards scroll in. */
 	private fun page(activity: GpuiActivity): NestedScrollView =
 		generateSequence(described(activity, "Note").parent) { it.parent }.firstNotNullOf { it as? NestedScrollView }
 
-	/** Where the puck is drawn on the screen. */
 	private fun puck(scenario: ActivityScenario<GpuiActivity>): RectF = drawn(scenario, "Puck")
 
-	/** Where the puck's field is drawn on the screen. */
 	private fun field(scenario: ActivityScenario<GpuiActivity>): RectF = drawn(scenario, "Field")
 
-	/** Where the element labelled [label] is drawn on the screen, to a part of a pixel. */
 	private fun drawn(scenario: ActivityScenario<GpuiActivity>, label: String): RectF {
 		val toScreen = toScreen(scenario, label)
 		return onActivity(scenario) {
@@ -539,11 +521,9 @@ class GesturesTest {
 		}
 	}
 
-	/** What maps a point in the view of the element labelled [label] to the screen. */
 	private fun toScreen(scenario: ActivityScenario<GpuiActivity>, label: String): Matrix =
 		onActivity(scenario) { Matrix().also(described(it, label)::transformMatrixToGlobal) }
 
-	/** How the element labelled [label] is scaled, turned and moved. */
 	private fun transform(activity: GpuiActivity, label: String): List<Float> =
 		described(activity, label).run { listOf(scaleX, scaleY, rotation, translationX, translationY) }
 
@@ -554,13 +534,11 @@ class GesturesTest {
 		}
 	}
 
-	/** Waits until the line names [ends], in either order, and nothing else. */
 	private fun assertEnded(scenario: ActivityScenario<GpuiActivity>, vararg ends: String) {
 		val expected = ends.sorted()
 		texts(scenario) { it.isNotEmpty() && it[0].text.split(", ").sorted() == expected }
 	}
 
-	/** The number that the line gives after [what], once it names it. */
 	private fun await(scenario: ActivityScenario<GpuiActivity>, what: String): Int {
 		val number = Regex("${Regex.escape(what)}(\\d+)")
 		val (line) = texts(scenario) { it.isNotEmpty() && number.containsMatchIn(it[0].text) }
@@ -573,17 +551,14 @@ class GesturesTest {
 		tap(text)
 	}
 
-	/** A point [dp] above the middle of [text]. */
 	private fun up(text: Text, dp: Int): Text {
 		val px = (dp * DP).toInt()
 		return text.copy(bounds = Rect(text.bounds).apply { offset(0, -px) })
 	}
 
-	/** The texts on screen, once the line says that [gestures] were made, wherever each was. */
 	private fun made(scenario: ActivityScenario<GpuiActivity>, gestures: String): List<Text> =
 		texts(scenario) { it.isNotEmpty() && it[0].text.replace(AT, "") == gestures }
 
-	/** Waits until the line says that [gestures] were made, and checks that no other is told late. */
 	private fun madeAndNoMore(scenario: ActivityScenario<GpuiActivity>, gestures: String) {
 		made(scenario, gestures)
 		SystemClock.sleep(2L * ViewConfiguration.getDoubleTapTimeout())
@@ -591,7 +566,6 @@ class GesturesTest {
 	}
 }
 
-/** A finger that comes down at ([x], [y]) on the screen. */
 private class Finger(private var x: Float, private var y: Float) {
 	private val down = SystemClock.uptimeMillis()
 
@@ -599,10 +573,7 @@ private class Finger(private var x: Float, private var y: Float) {
 		send(MotionEvent.ACTION_DOWN, down)
 	}
 
-	/**
-	 * Moves by ([dx], [dy]). Android resamples the moves of a finger that come less than 20 ms apart to the time of the
-	 * frame they are in, which puts the finger past where it is, so this waits before it moves.
-	 */
+	// 25 ms spacing avoids Android's 20 ms touch-resampling window.
 	fun moveBy(dx: Float, dy: Float) {
 		SystemClock.sleep(25)
 		move(dx, dy, SystemClock.uptimeMillis())
@@ -614,17 +585,13 @@ private class Finger(private var x: Float, private var y: Float) {
 		send(MotionEvent.ACTION_MOVE, time)
 	}
 
-	/**
-	 * Moves by ([dx], [dy]) [steps] times and lifts still moving: sixteen milliseconds apart in the events' times, however
-	 * long Android takes to deliver them.
-	 */
+	// Synthetic 16 ms timestamps preserve fling velocity even if delivery stalls.
 	fun fling(dx: Float, dy: Float, steps: Int) {
 		val start = SystemClock.uptimeMillis()
 		repeat(steps) { move(dx, dy, start + 16L * it) }
 		send(MotionEvent.ACTION_UP, start + 16L * steps)
 	}
 
-	/** Holds still for long enough that Android sees the finger stopped. */
 	fun rest() {
 		SystemClock.sleep(150)
 		moveBy(0f, 0f)
@@ -640,9 +607,6 @@ private class Finger(private var x: Float, private var y: Float) {
 	}
 }
 
-/**
- * Two fingers that come down on the screen one after the other, or the first alone unless [both], and move in whole pixels.
- */
 private class Fingers(firstX: Float, firstY: Float, secondX: Float, secondY: Float, both: Boolean = true) {
 	private val down = SystemClock.uptimeMillis()
 	private var first = text(firstX, firstY)
@@ -669,7 +633,6 @@ private class Fingers(firstX: Float, firstY: Float, secondX: Float, secondY: Flo
 		fingers.remove(0)
 	}
 
-	/** Moves each finger by so many dp, as [Finger.moveBy] does. */
 	fun moveBy(firstX: Int = 0, firstY: Int = 0, secondX: Int = 0, secondY: Int = 0) {
 		SystemClock.sleep(25)
 		first.bounds.offset((firstX * DP).roundToInt(), (firstY * DP).roundToInt())
@@ -677,18 +640,15 @@ private class Fingers(firstX: Float, firstY: Float, secondX: Float, secondY: Flo
 		send(MotionEvent.ACTION_MOVE)
 	}
 
-	/** Lifts both fingers, the second first. */
 	fun lift() {
 		send(second(MotionEvent.ACTION_POINTER_UP))
 		fingers.remove(1)
 		send(MotionEvent.ACTION_UP)
 	}
 
-	/** Where the fingers that are down are, as two numbers for each. */
 	fun at(): FloatArray =
 		fingers.flatMap { finger(it).bounds.run { listOf(left.toFloat(), top.toFloat()) } }.toFloatArray()
 
-	/** The point halfway between both fingers. */
 	fun middle(): FloatArray {
 		val (firstX, firstY, secondX, secondY) = at()
 		return floatArrayOf((firstX + secondX) / 2, (firstY + secondY) / 2)
@@ -701,20 +661,15 @@ private class Fingers(firstX: Float, firstY: Float, secondX: Float, secondY: Flo
 	private fun send(action: Int) = fingers(action, down, *fingers.map { it to finger(it) }.toTypedArray())
 }
 
-/** What the line says once a pinch of the map ends. */
 private val MAP_ENDED = Regex("Map scaled to \\d, Map turned to -?\\d+, Map across to -?\\d+, Map down to -?\\d+")
 
-/** A dp in pixels. */
 private val DP = Resources.getSystem().displayMetrics.density
 
-/** How far left the strip moves in its track, in dp. */
 private const val STRIP = 400
 
-/** Further than Android's touch slop, in pixels. */
 private val SLOP = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledTouchSlop * 1.5f
 
-/** What the line says of where a gesture was, in dp. */
 private val AT = Regex(" at (\\d+) (\\d+)")
 
-/** How long after one tap the next comes, in ms, which is longer than a touch bounces and shorter than a double tap waits. */
+// Longer than Android's double-tap bounce filter (40 ms), shorter than double-tap timeout.
 private const val BETWEEN_TAPS = 60L

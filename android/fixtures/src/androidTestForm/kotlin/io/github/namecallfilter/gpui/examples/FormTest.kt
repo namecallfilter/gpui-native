@@ -14,14 +14,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Taps the lowest field that the form shows whole, which the keyboard comes up over, and checks that the field keeps
- * the focus and stays in sight above the keyboard once the form has shrunk out of its way. In the same way, taps a
- * field in the log beside the form, which starts at its last entry: the entry of a field at the log's top stays whole
- * in sight as the keyboard shrinks the log, and an entry added while a field in the log has the focus comes in sight at
- * the log's end. The app keeps where the form and the log are scrolled, and which field has the focus, from one test's
- * activity to the next, so each test starts with nothing focused and scrolls the form or the log first.
- */
 @RunWith(AndroidJUnit4::class)
 class FormTest {
 	@Test
@@ -105,14 +97,12 @@ class FormTest {
 		}
 	}
 
-	/** Runs [scroll] on the activity, and waits until the form has laid out its rows where it scrolled them to. */
 	private fun scrolled(scenario: ActivityScenario<GpuiActivity>, scroll: (GpuiActivity) -> Unit) {
 		texts(scenario, ::rowsShown) { true }
 		scenario.onActivity(scroll)
 		texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested }) { true }
 	}
 
-	/** Scrolls the log to its last entry, and waits until it shows its entries there. */
 	private fun logAtItsEnd(scenario: ActivityScenario<GpuiActivity>) {
 		texts(scenario, { given(it) && entries(log(it)).all { entry -> entry.childCount > 0 } }) { true }
 		scenario.onActivity { log(it).scrollBy(0, TOP) }
@@ -146,7 +136,6 @@ class FormTest {
 		check(bounds.bottom > keyboardTop) { "the keyboard came up below the field, which was at ${bounds.top} to ${bounds.bottom} px: $seen" }
 	}
 
-	/** Waits until [kept] has held of the activity for [HOLD] ms, and fails with what [what] says if it does not in ten seconds. */
 	private fun held(scenario: ActivityScenario<GpuiActivity>, what: () -> String, kept: (GpuiActivity) -> Boolean) {
 		var keptSince = 0L
 		until(scenario, what) { activity ->
@@ -156,7 +145,6 @@ class FormTest {
 		}
 	}
 
-	/** Waits until [condition] holds of the activity, and fails with what [what] says if it does not in ten seconds. */
 	private fun until(scenario: ActivityScenario<GpuiActivity>, what: () -> String, condition: (GpuiActivity) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!onActivity(scenario, condition)) {
@@ -165,20 +153,16 @@ class FormTest {
 		}
 	}
 
-	/** The view of the log, which is the one before the form. */
 	private fun log(activity: GpuiActivity): ViewGroup {
 		val form = list(activity)
 		val root = form.parent as ViewGroup
 		return root.getChildAt(root.indexOfChild(form) - 1) as ViewGroup
 	}
 
-	/** The views that [log] has for the entries in sight, each of which holds the views of an entry or nothing. */
 	private fun entries(log: ViewGroup): List<ViewGroup> = (0 until log.childCount).map { log.getChildAt(it) as ViewGroup }
 
-	/** The view in [log] for the entry that [view] is in, if [view] is in one. */
 	private fun entryOf(log: ViewGroup, view: View): View? = generateSequence(view) { it.parent as? View }.firstOrNull { it.parent === log }
 
-	/** The view of the field in [view], the view of a row or one in it. */
 	private fun field(view: View): View? = when {
 		view.javaClass.simpleName == "TextInputView" -> view
 		view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { field(view.getChildAt(it)) }
@@ -186,10 +170,8 @@ class FormTest {
 	}
 
 	private companion object {
-		/** Farther than the form or the log scrolls, so that a scroll by it leaves either at an end. */
 		const val TOP = 1_000_000
 
-		/** How long in ms the field is to stay focused in sight, past any layout that a late node or the keyboard makes. */
 		const val HOLD = 500L
 	}
 }

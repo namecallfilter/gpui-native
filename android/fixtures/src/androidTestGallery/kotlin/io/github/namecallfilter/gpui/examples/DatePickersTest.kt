@@ -20,11 +20,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Picks dates with the gallery's date pickers: one that shows a calendar of the month of today, and one that starts with
- * the field that a date is typed in. A line under each says which date it has selected. The device's locale is English
- * (United States).
- */
 @RunWith(AndroidJUnit4::class)
 class DatePickersTest {
 	private val today = LocalDate.now()
@@ -119,7 +114,6 @@ class DatePickersTest {
 		}
 	}
 
-	/** Shows the gallery's date pickers, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Date pickers")
@@ -128,10 +122,6 @@ class DatePickersTest {
 		}
 	}
 
-	/**
-	 * Waits until the calendar says it shows the month of [date] and has come to rest on it, with all of the month's
-	 * middle day in sight: while a swipe settles, the button names the month that is first in sight.
-	 */
 	private fun awaitMonth(date: LocalDate) {
 		val button = "${MONTH.format(date)}, Activate to change the year"
 		val middle = date.withDayOfMonth(15)
@@ -144,28 +134,22 @@ class DatePickersTest {
 		}
 	}
 
-	/** The field that a date is typed in, the one input on the page. */
 	private fun field(activity: GpuiActivity): EditText =
 		views(activity.findViewById(android.R.id.content)).filterIsInstance<EditText>().single()
 
 	private fun dp(activity: GpuiActivity, dp: Int): Int = (dp * activity.resources.displayMetrics.density).roundToInt()
 
 	private companion object {
-		/** How a day of the calendar is labelled, as Android's best pattern for `yMMMMEEEEd` has it in English. */
 		val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, MMMM d, y", Locale.US)
 
-		/** How the button that shows the years writes a month, as Android's best pattern for `yMMMM` has it in English. */
 		val MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM y", Locale.US)
 
-		/** The labels of the buttons that move the calendar a month. */
 		const val NEXT = "Change to next month"
 		const val PREVIOUS = "Change to previous month"
 
-		/** The labels of those buttons in Arabic. */
 		const val ARABIC_NEXT = "التغيير إلى الشهر التالي"
 		const val ARABIC_PREVIOUS = "التغيير إلى الشهر السابق"
 
-		/** The error of a date that is not one, in English. */
 		const val PATTERN_ERROR = "Date does not match expected pattern: MM/DD/YYYY"
 	}
 }

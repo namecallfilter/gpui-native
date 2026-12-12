@@ -13,11 +13,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Taps and reads the gallery's chips: an assist chip with an icon and an elevated one, three filter chips of which the
- * first is selected and an elevated one, an input chip, a suggestion chip and an elevated one, a disabled chip of each
- * kind, and a line that counts the clicks and names the chip clicked last.
- */
 @RunWith(AndroidJUnit4::class)
 class ChipsTest {
 	@Test
@@ -95,7 +90,6 @@ class ChipsTest {
 		}
 	}
 
-	/** Shows the gallery's chips, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Chips")
@@ -107,10 +101,8 @@ class ChipsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** The container of the chip labelled [chip]. */
 	private fun container(activity: GpuiActivity, chip: String): View = element(activity, chip)
 
-	/** Waits until the container of the chip labelled [chip] is [width] pixels wide, to within a pixel. */
 	private fun awaitWidth(scenario: ActivityScenario<GpuiActivity>, chip: String, width: Float) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (abs(onActivity(scenario) { container(it, chip).width } - width) > 1) {
@@ -120,28 +112,18 @@ class ChipsTest {
 	}
 
 	private companion object {
-		/** Material's baseline light `surface`, which the gallery and a flat chip that is not selected are drawn on. */
 		const val SURFACE = 0xfffef7ff.toInt()
 
-		/** Material's baseline light `secondaryContainer`, a selected filter chip's container. */
 		const val SECONDARY_CONTAINER = 0xffe8def8.toInt()
 
-		/** The dp across from a chip's left to a point in its container before its content. */
 		const val LEFT = 4
 
-		/** The dp down from the top of a chip's container to its middle. */
 		const val MIDDLE = 16
 
-		/** The dp across from a chip's left to a point above the straight part of its bottom edge. */
 		const val ACROSS = 20
 
-		/**
-		 * The dp down from the top of a chip's container to the first dp under it, in its box, where a 1 dp shadow is
-		 * as dark as it gets at a density of 1.
-		 */
 		const val UNDER = 32
 
-		/** How much darker than the surface each channel of a shadow cast on it is, at the least. */
 		const val SHADED = 4
 	}
 }

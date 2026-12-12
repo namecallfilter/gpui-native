@@ -22,24 +22,15 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
 
-/**
- * What the app asks of Android itself: the clipboard, the files behind content URIs, and the methods of [GpuiHost] whose
- * names start with `gpui.`, which are the host's own. The app's library has the arguments and the values of the content
- * methods in `content.rs`.
- */
+// Built-in gpui.* host methods; content methods match content.rs.
 internal object SystemServices {
-	/** The clip's extra that holds the metadata of the app's text. */
 	private const val METADATA = "io.github.namecallfilter.gpui.METADATA"
 
-	/**
-	 * The extra that asks a browser for a Custom Tab, which is `CustomTabsIntent.EXTRA_SESSION` of `androidx.browser`. Its
-	 * value is null for a tab that belongs to no session.
-	 */
+	// CustomTabsIntent.EXTRA_SESSION from androidx.browser (null binder = sessionless tab).
 	private const val CUSTOM_TAB_SESSION = "android.support.customtabs.extra.SESSION"
 
 	private lateinit var context: Context
 
-	/** Called by [GpuiHost.start]. */
 	fun start(context: Context) {
 		if (::context.isInitialized) return
 		val app = context.applicationContext
@@ -80,12 +71,11 @@ internal object SystemServices {
 		Storage(app).registerMethods()
 	}
 
-	// Android matches schemes by case, and a URL can have its scheme in any.
+	// Android matches URI schemes case-sensitively.
 	private fun view(url: String) = Intent(Intent.ACTION_VIEW, Uri.parse(url).normalizeScheme())
 
 	private suspend fun open(intent: Intent) = GpuiHost.withActivity { it.startActivity(intent) }
 
-	/** What the provider of [uri] says of its file, as the app's `ContentInfo` has it. Providers can be slow to answer. */
 	private suspend fun queryContent(uri: Uri): Map<String, Any?> = withContext(Dispatchers.IO) {
 		val resolver = context.contentResolver
 		val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
@@ -99,7 +89,6 @@ internal object SystemServices {
 		(row ?: emptyMap()) + ("mime_type" to resolver.getType(uri))
 	}
 
-	/** Android's asks that the app free memory, by the names of the app's `MemoryTrim`. */
 	private fun memoryTrims() = callbackFlow {
 		val callbacks = object : ComponentCallbacks2 {
 			override fun onTrimMemory(level: Int) {
@@ -115,7 +104,7 @@ internal object SystemServices {
 		awaitClose { context.unregisterComponentCallbacks(callbacks) }
 	}
 
-	// Android may add levels between these, which an app is to take as the next one below.
+	// Android may introduce intermediate trim levels; map each to the threshold below it.
 	@Suppress("DEPRECATION")
 	private fun memoryTrim(level: Int) = when {
 		level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> "complete"
@@ -127,21 +116,11 @@ internal object SystemServices {
 		else -> "running_moderate"
 	}
 
-	/**
-	 * Opens the file at the content URI [uri] for reading, and returns its file descriptor, which the caller then owns. It
-	 * can be called from any thread, and blocks until the file's provider gives the file.
-	 *
-	 * @throws java.io.FileNotFoundException if there is no such file.
-	 * @throws SecurityException if the app may not read it.
-	 */
+	// Thread-safe and blocking; caller owns the returned file descriptor.
 	fun openContent(uri: String): Int =
 		context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")?.detachFd() ?: throw FileNotFoundException("$uri has no provider")
 
-	/**
-	 * Returns the text on the clipboard, each of its items on a line of its own as Android's text fields paste them, and
-	 * the metadata that a gpui-native app wrote with it, if any. Returns null if there is no text, or Android does not let
-	 * the app read it. It can be called from any thread, and waits for none of the app's.
-	 */
+	// Thread-safe; joins multi-item clips with '\n' to match Android text-field paste.
 	fun readClipboard(): Array<String?>? {
 		val clip = clipboard().primaryClip ?: return null
 		val texts = (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).text }
@@ -149,7 +128,6 @@ internal object SystemServices {
 		return arrayOf(texts.joinToString("\n"), clip.description.extras?.getString(METADATA))
 	}
 
-	/** Puts [text] and [metadata] on the clipboard. It can be called from any thread, as [readClipboard] can. */
 	fun writeClipboard(text: String, metadata: String?) {
 		val clip = ClipData.newPlainText(null, text)
 		if (metadata != null) clip.description.extras = PersistableBundle().apply { putString(METADATA, metadata) }

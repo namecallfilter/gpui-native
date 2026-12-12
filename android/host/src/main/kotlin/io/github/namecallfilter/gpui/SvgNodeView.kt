@@ -8,10 +8,6 @@ import android.util.LruCache
 import android.view.View
 import java.nio.ByteBuffer
 
-/**
- * The view of an SVG node. It draws its document scaled until it is as wide as the view, in the
- * middle of the view, in one color. Its parent cuts it to the view.
- */
 internal class SvgNodeView(context: Context, override val node: Int) : View(context), DrawingView, OverflowView {
 	class InspectionCompanion : NodeInspection<SvgNodeView>()
 
@@ -32,7 +28,6 @@ internal class SvgNodeView(context: Context, override val node: Int) : View(cont
 
 	private val paint = Paint()
 
-	/** Shows the SVG document [value]. An empty one is no SVG. */
 	fun document(value: String) {
 		document = value
 		render()
@@ -57,7 +52,7 @@ internal class SvgNodeView(context: Context, override val node: Int) : View(cont
 
 	override fun draw(canvas: Canvas) = drawBox(canvas) { super.draw(it) }
 
-	// The paint's color is drawn where an alpha-only bitmap covers.
+	// Paint color tints an ALPHA_8 mask bitmap.
 	override fun onDraw(canvas: Canvas) {
 		val mask = mask ?: return
 		drawCut(canvas, overflow) { cut ->
@@ -66,12 +61,10 @@ internal class SvgNodeView(context: Context, override val node: Int) : View(cont
 	}
 
 	private companion object {
-		/** The masks last drawn, by document and width, up to 4 MiB of them. */
 		val masks = object : LruCache<Pair<String, Int>, Bitmap>(4 shl 20) {
 			override fun sizeOf(key: Pair<String, Int>, value: Bitmap) = value.byteCount
 		}
 
-		/** The mask of [document] at [width] pixels wide, or null if the app's library cannot render it. */
 		fun maskOf(document: String, width: Int): Bitmap? {
 			val key = Pair(document, width)
 			masks.get(key)?.let { return it }

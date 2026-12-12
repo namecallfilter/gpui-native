@@ -9,15 +9,12 @@ import androidx.activity.result.contract.ActivityResultContract
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 
-/**
- * Waits in an Activity for the result of one that it starts. Android makes the fragment again with the Activity and gives
- * it the result, so a request gets its result however often that happens, whichever class of Activity shows the app.
- */
+// Platform Fragment survives Activity recreation on any Activity subclass (no ComponentActivity requirement).
 @Suppress("DEPRECATION")
 internal class ResultFragment : Fragment() {
 	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) = complete(ActivityResult(resultCode, data))
 
-	// What the user granted is for the app to check, as a request that Android interrupts is told of no permission.
+	// Interrupted permission dialogs deliver empty arrays, so callers re-check grant status themselves.
 	override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) =
 		complete(ActivityResult(Activity.RESULT_OK, null))
 
@@ -40,24 +37,18 @@ internal class ResultFragment : Fragment() {
 	companion object {
 		private const val REQUEST = "request"
 
-		/**
-		 * The requests that wait for a result, by an id that no fragment from an earlier process of the app has. It belongs
-		 * to the main thread.
-		 */
+		// Keyed by process-unique UUID so restored fragments from a killed process never collide; main thread only.
 		private val waiting = HashMap<String, CompletableDeferred<ActivityResult>>()
 
-		/** Starts the Activity that [contract] asks for [input], and returns its result. */
 		suspend fun <I, O> await(contract: ActivityResultContract<I, O>, input: I): O {
 			val result = await { startActivityForResult(contract.createIntent(activity, input), 0) }
 			return contract.parseResult(result.resultCode, result.data)
 		}
 
-		/** Asks the user for [permissions], and returns once they have answered. */
 		suspend fun awaitPermissions(permissions: List<String>) {
 			await { requestPermissions(permissions.toTypedArray(), 0) }
 		}
 
-		/** Has a fragment [start] an Activity from the one that shows the app, and waits for the result outside of both. */
 		private suspend fun await(start: ResultFragment.() -> Unit): ActivityResult {
 			val request = UUID.randomUUID().toString()
 			val result = CompletableDeferred<ActivityResult>()

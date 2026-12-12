@@ -8,16 +8,11 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.json.JSONObject
 
-/**
- * The media session that tells Android what the app plays, as the Rust `AppExt` says, and tells the app what the user
- * asks of it. It belongs to the main thread.
- */
+// Main thread only.
 internal object MediaSessions {
-	/** The session, while the app plays something. */
 	var session: MediaSession? = null
 		private set
 
-	/** The JSON of each Rust `MediaAction` that the user asks for. */
 	private val actions = MutableSharedFlow<Any>(extraBufferCapacity = 64)
 
 	fun registerMethods(context: Context) {
@@ -79,11 +74,9 @@ internal object MediaSessions {
 			.build()
 	}
 
-	/** The milliseconds of [duration], the JSON of a Rust `Duration`. */
 	private fun millis(duration: JSONObject): Long =
 		TimeUnit.SECONDS.toMillis(duration.getLong("secs")) + TimeUnit.NANOSECONDS.toMillis(duration.getLong("nanos"))
 
-	/** The JSON of a Rust `Duration` of [millis] milliseconds. */
 	private fun duration(millis: Long): JSONObject =
 		JSONObject().put("secs", millis / 1_000).put("nanos", TimeUnit.MILLISECONDS.toNanos(millis % 1_000))
 }

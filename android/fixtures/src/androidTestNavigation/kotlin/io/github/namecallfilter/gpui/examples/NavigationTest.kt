@@ -20,11 +20,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Three tabs, the inbox, the contacts and the notes, each keep a stack of screens while another is shown. Links open a
- * message, a reply or a contact in its tab with the screens under it, and the app keeps the tabs for the process that
- * Android starts again. The app outlives each test's activity, so each test first opens every tab at its first screen.
- */
 @RunWith(AndroidJUnit4::class)
 class NavigationTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -134,7 +129,6 @@ class NavigationTest {
 		awaitSaved(scenario, """{"tab":1,"stacks":[["Inbox",{"Message":7},{"Reply":7}],["Contacts",{"Contact":2}],["Notes"]]}""")
 	}
 
-	/** Runs [test] in an activity with every tab at its first screen and the inbox shown. */
 	private fun launch(test: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			reset(scenario)
@@ -142,10 +136,6 @@ class NavigationTest {
 		}
 	}
 
-	/**
-	 * Opens every tab at its first screen and shows the inbox. A link that the app was given before can still be on its
-	 * way, so this waits for a contact first and then for the state that only the links after it leave.
-	 */
 	private fun reset(scenario: ActivityScenario<GpuiActivity>) {
 		open("contacts/1")
 		awaitTop(scenario, "Contact 1")
@@ -156,12 +146,10 @@ class NavigationTest {
 
 	private fun link(path: String) = Intent(Intent.ACTION_VIEW, Uri.parse("gpui-navigation://$path")).setPackage(context.packageName)
 
-	/** Gives the activity that the app has the link to [path], as a link that comes while the app runs is given. */
 	private fun open(path: String) = context.startActivity(link(path).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
 	private fun back() = instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 
-	/** Waits until the screen titled [title] is the only screen shown, of any tab. */
 	private fun awaitTop(scenario: ActivityScenario<GpuiActivity>, title: String) {
 		var titles = emptyList<String>()
 		until(scenario, "\"$title\" to be the only screen shown, where $titles are") { activity ->
@@ -173,7 +161,6 @@ class NavigationTest {
 	private fun awaitShown(scenario: ActivityScenario<GpuiActivity>, text: String) =
 		until(scenario, "\"$text\" to be shown") { shown(it, text) }
 
-	/** Waits until the activity saves [state] as the app's state, as Android has it do when it stops. */
 	private fun awaitSaved(scenario: ActivityScenario<GpuiActivity>, state: String) {
 		var saved: String? = null
 		until(scenario, "the activity to save $state, where it saves $saved") { activity ->
@@ -184,7 +171,6 @@ class NavigationTest {
 		}
 	}
 
-	/** Where on the screen the shown text [text] is. */
 	private fun shownText(scenario: ActivityScenario<GpuiActivity>, text: String): Text {
 		awaitShown(scenario, text)
 		return onActivity(scenario) { activity ->
@@ -193,13 +179,11 @@ class NavigationTest {
 		}
 	}
 
-	/** Where on the screen the tab [name] of the row of tabs is. */
 	private fun tab(scenario: ActivityScenario<GpuiActivity>, name: String): Text = shownText(scenario, name)
 
 	private fun onScreen(scenario: ActivityScenario<GpuiActivity>, view: (GpuiActivity) -> View): Text =
 		onActivity(scenario) { activity -> Text("", Rect().also { view(activity).getGlobalVisibleRect(it) }) }
 
-	/** The field whose hint is [hint], once it is shown. */
 	private fun field(scenario: ActivityScenario<GpuiActivity>, hint: String): (GpuiActivity) -> EditText {
 		val find = { activity: GpuiActivity ->
 			views(activity.findViewById(android.R.id.content)).filterIsInstance<EditText>().single { it.hint?.toString() == hint }
@@ -210,35 +194,28 @@ class NavigationTest {
 
 	private fun shown(activity: GpuiActivity, text: String): Boolean = textViews(activity).any { it.isShown && textOf(it) == text }
 
-	/** What the navigator scales and fades of the screen titled [title], which holds the element that its title is in. */
 	private fun screen(activity: GpuiActivity, title: String): View =
 		textViews(activity).single { textOf(it) == title }.parent.parent as View
 
-	/** The list of the inbox, which scrolls. */
 	private fun rows(activity: GpuiActivity): NestedScrollView =
 		generateSequence(textViews(activity).single { textOf(it) == "Open message 1" }.parent) { it.parent }
 			.filterIsInstance<NestedScrollView>()
 			.first()
 
-	/** The views of the app's texts, and not of its fields. */
 	private fun textViews(activity: GpuiActivity): List<View> =
 		views(activity.findViewById(android.R.id.content)).filter { it !is ViewGroup && it !is EditText && textOf(it) != null }
 
-	/** The text that [view] shows, which the host tells accessibility services, as a text view of its own does not. */
 	private fun textOf(view: View): String? = view.createAccessibilityNodeInfo().text?.toString()
 
 	private fun views(view: View): List<View> =
 		if (view is ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } + view else listOf(view)
 
-	/** Waits until [condition] holds of the activity, which is [what]. */
 	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, condition: (GpuiActivity) -> Boolean) =
 		await(what) { onActivity(scenario, condition) }
 
 	private companion object {
-		/** The titles of the screens. */
 		val TITLE = Regex("""Messages|People|Your notes|Message \d+|Reply to message \d+|Contact \d+""")
 
-		/** How far the test scrolls the inbox, in pixels: less than its rows are tall past the screen. */
 		const val ROWS_SCROLLED = 600
 	}
 }

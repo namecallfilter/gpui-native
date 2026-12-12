@@ -15,13 +15,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Reads what each frame shows of the example's canvases as the host draws them. The app outlives the activities of
- * earlier tests, so a test reads what the canvases show before it changes them.
- */
 @RunWith(AndroidJUnit4::class)
 class ShapesTest {
-	/** The system's animator duration scale before the test, which it puts back after. */
 	private lateinit var scale: String
 
 	@Before
@@ -257,45 +252,28 @@ class ShapesTest {
 		}
 	}
 
-	/** What a frame showed of the canvases, and how many times the app had woken from being blocked. */
 	private data class Shown(
 		val time: Long,
-		/** The color in the middle of the shape's canvas, which every shape covers. */
 		val center: Int,
-		/** The color at (20, 40) dp in the shape's canvas, which the star covers, and the bar only on its way between lying and standing. */
 		val aside: Int,
-		/** The color at (50, 90) dp, which the standing bar covers, and neither the lying one nor the star. */
 		val tip: Int,
-		/** The color at (80, 50) dp, which the lying bar would cover if it were drawn whole, and no shape covers. */
 		val far: Int,
-		/** The color at (50, 5) dp, which the standing bar would cover if it were drawn whole. */
 		val top: Int,
-		/** The width and the height of the box's canvas, in dp. */
 		val boxWidth: Int,
 		val boxHeight: Int,
-		/** The colors 20 dp down, a quarter and three quarters of the way across the box's canvas. */
 		val boxLeft: Int,
 		val boxRight: Int,
-		/** The color a quarter of the way across the box's canvas and three quarters of the way down. */
 		val boxLow: Int,
-		/** The color at (70, 17) dp in the tile's canvas, which its quad covers however it is shifted. */
 		val tile: Int,
-		/** The color at (50, 5) dp in the spring's canvas, the middle of its blue line. */
 		val line: Int,
-		/** The color at (80, 17) dp, on the red line past where its dash reaches. */
 		val pastDash: Int,
-		/** The colors at x = 12, 30, 55 and 80 dp along the red line whose dashes and gaps shrink together. */
 		val zeroDash: List<Int>,
-		/** The color at (22, 40) dp, up and to the left of the corner that the green quad shrinks to. */
 		val beforeQuad: Int,
-		/** The color at (73, 50) dp, just left of the box with the black border. */
 		val besideBox: Int,
-		/** The color at (47, 67) dp, on the gold strip just left of where it is clipped. */
 		val beforeClip: Int,
 		val woken: Int,
 	)
 
-	/** Shows the example, records each frame it draws, and runs [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>, MutableList<Shown>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Stretch" } }
@@ -343,7 +321,6 @@ class ShapesTest {
 		}
 	}
 
-	/** The color of the bar, once a frame shows it at rest: the star, if it is shown, is changed to the bar first. */
 	private fun barColor(scenario: ActivityScenario<GpuiActivity>, frames: List<Shown>): Int {
 		val shown = awaitFrame(scenario, frames) { it.center == RED || it.center == BLUE || it.center == GOLD }
 		if (shown.center != GOLD) return shown.center
@@ -351,10 +328,6 @@ class ShapesTest {
 		return awaitFrame(scenario, frames) { it.center == RED }.center
 	}
 
-	/**
-	 * Whether this frame shows the bar of [color] as it is drawn at rest: the red one lying and cut short at its right, and
-	 * the blue one standing and cut short at its top.
-	 */
 	private fun Shown.isBarAtRest(color: Int): Boolean = center == color && aside == Color.TRANSPARENT &&
 		far == Color.TRANSPARENT && tip == (if (color == BLUE) BLUE else Color.TRANSPARENT) &&
 		top == Color.TRANSPARENT
@@ -362,7 +335,6 @@ class ShapesTest {
 	private fun woken(scenario: ActivityScenario<GpuiActivity>): Int =
 		texts(scenario) { true }.first { it.text.startsWith("Woken: ") }.text.removePrefix("Woken: ").toInt()
 
-	/** The first view in [view] or in its children that is [wanted], depth first. */
 	private fun find(view: View, wanted: (View) -> Boolean): View? = when {
 		wanted(view) -> view
 		view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), wanted) }
@@ -371,7 +343,6 @@ class ShapesTest {
 
 	private fun View.text(): String? = createAccessibilityNodeInfo().text?.toString()
 
-	/** The last frame drawn, once it is one that [shows] accepts, and fails if none is in ten seconds. */
 	private fun awaitFrame(scenario: ActivityScenario<GpuiActivity>, frames: List<Shown>, shows: (Shown) -> Boolean): Shown {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
@@ -383,10 +354,6 @@ class ShapesTest {
 
 	private fun Int.channel(shift: Int): Int = (this shr shift) and 0xff
 
-	/**
-	 * Whether this opaque color is on its way from [a] to [b]: each of its red, green and blue that differs between the
-	 * two is strictly between them, and each that does not is the same.
-	 */
 	private fun Int.isColorBetween(a: Int, b: Int): Boolean = Color.alpha(this) == 0xff &&
 		CHANNELS.all {
 			val (low, high) = minOf(a.channel(it), b.channel(it)) to maxOf(a.channel(it), b.channel(it))
@@ -394,13 +361,10 @@ class ShapesTest {
 		}
 
 	private companion object {
-		/** How long the canvases' drawings take to move, in milliseconds. */
 		const val MOVE = 2000L
 
-		/** How long the spring's canvas takes to come to rest after "Shrink" or "Swell" at most, in milliseconds. */
 		const val SPRING = 4500L
 
-		/** The shifts of a color's red, green and blue. */
 		val CHANNELS = listOf(16, 8, 0)
 
 		val RED = 0xffff0000.toInt()

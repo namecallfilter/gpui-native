@@ -15,10 +15,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Opens and closes the gallery's dialogs: an alert dialog, one with an icon and a basic dialog of the app's own content,
- * each shown by a button, and a line that says what closed the dialog last.
- */
 @RunWith(AndroidJUnit4::class)
 class DialogsTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -139,7 +135,6 @@ class DialogsTest {
 		}
 	}
 
-	/** Shows the gallery's dialogs, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Dialogs")
@@ -148,13 +143,11 @@ class DialogsTest {
 		}
 	}
 
-	/** Taps the button labelled [button] and waits until the dialog it shows shows [text]. */
 	private fun open(scenario: ActivityScenario<GpuiActivity>, button: String, text: String) {
 		tap(text(scenario, button))
 		texts(scenario) { texts -> texts.any { it.text == text } }
 	}
 
-	/** Waits until the line says [by] closed the dialog last, and no dialog is shown. */
 	private fun closed(scenario: ActivityScenario<GpuiActivity>, by: String) {
 		texts(scenario) { texts -> texts.any { it.text == "Closed by: $by" } && texts.none { it.text in BUTTONS } }
 	}
@@ -162,39 +155,29 @@ class DialogsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
 
-	/** The view of the dialog titled [title], which is the pane of that title. */
 	private fun pane(activity: GpuiActivity, title: String): View =
 		views(activity.findViewById(android.R.id.content)).single { it.accessibilityPaneTitle?.toString() == title }
 
-	/** Whether [event] tells that the pane titled [title] changed as [change] says. */
 	private fun paneChanged(event: AccessibilityEvent, change: Int, title: String): Boolean =
 		event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
 			event.contentChangeTypes and change != 0 &&
 			event.text.map { it.toString() } == listOf(title)
 
 	private companion object {
-		/** The alert dialog's title. */
 		const val ALERT = "Discard draft?"
 
-		/** The title of the dialog with an icon. */
 		const val WITH_ICON = "Add a contact?"
 
-		/** The text of the dialog with an icon, which is wider than a dialog on a phone. */
 		const val WITH_ICON_TEXT = "Contacts that you add are kept on this device."
 
-		/** Material's baseline light `surfaceContainerHigh`, a dialog's container. */
 		const val SURFACE_CONTAINER_HIGH = 0xffece6f0.toInt()
 
-		/** Material's baseline light `surface`, which the gallery is drawn on, under `scrim` at 0.32. */
 		const val SCRIMMED_SURFACE = 0xffaca8ad.toInt()
 
-		/** The dp across and down from a dialog's top left to a point in its container, past its round corner. */
 		const val INSIDE = 12
 
-		/** The dp across from a dialog's left to a point beside it, on the scrim. */
 		const val BESIDE = -16
 
-		/** A button of each dialog. */
 		val BUTTONS = setOf("Cancel", "Not now", "Done")
 	}
 }

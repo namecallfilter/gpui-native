@@ -15,13 +15,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Reads what each frame shows of the example's cards and overlays as the host draws them. The app outlives the activities
- * of earlier tests, so a test reads how many cards have been added before it adds one.
- */
 @RunWith(AndroidJUnit4::class)
 class PresenceTest {
-	/** The system's animator duration scale before the test, which it puts back after. */
 	private lateinit var scale: String
 
 	@Before
@@ -34,7 +29,6 @@ class PresenceTest {
 		shell(if (scale == "null") "settings delete global animator_duration_scale" else "settings put global animator_duration_scale $scale")
 	}
 
-	/** A new Activity is sent the whole screen, which runs no entrance, though the app rendered to the one before it. */
 	@Test
 	fun eachCardIsDrawnAsItIsFromTheFirstFrameOfAnActivity() {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
@@ -136,7 +130,6 @@ class PresenceTest {
 		}
 	}
 
-	/** The last card in the row is the last of its children, which the host takes out as it does several at once. */
 	@Test
 	fun anUndoneCardFallsAndFadesOutWhereItWas() {
 		leave(animations = true, newest = true) { scenario, frames, card ->
@@ -285,7 +278,6 @@ class PresenceTest {
 		}
 	}
 
-	/** A card's badge is an overlay declared in it, which goes with the card while the card exits. */
 	@Test
 	fun aCardsBadgeGoesAtOnceWhileTheCardExits() {
 		leave(animations = true) { scenario, frames, card ->
@@ -336,23 +328,12 @@ class PresenceTest {
 		}
 	}
 
-	/**
-	 * How a card was drawn: its opacity, how far below where it is laid out in dp, its color, and that of the middle of
-	 * the stripe along its bottom.
-	 */
 	private data class Card(val alpha: Float, val y: Float, val color: Int, val stripe: Int) {
 		fun isAtRest(): Boolean = alpha == 1f && y == 0f && color == BLUE
 	}
 
-	/** What a frame showed: the card that the test adds, if it is drawn, and what "Woken" said. */
 	private data class Shown(val card: Card?, val woken: Int)
 
-	/**
-	 * What a frame showed of a card of a full row that leaves it: how it was drawn, whether the row holds it, whether it
-	 * is drawn at all, and the color that the row drew halfway down the part of it that is below where cards are laid
-	 * out and above its stripe. Then whether its badge was drawn, where the card beside it, which takes the place of the
-	 * first, was in the row in pixels, the card added second from then on if it is drawn, and what "Woken" said.
-	 */
 	private data class Left(
 		val card: Card,
 		val inRow: Boolean,
@@ -364,20 +345,10 @@ class PresenceTest {
 		val woken: Int,
 	)
 
-	/**
-	 * What a frame showed of a card that is undone as it enters: how it was drawn, whether the row holds it, whether it
-	 * is drawn at all, and the frame's time on the clock that the host times motions by.
-	 */
 	private data class Undone(val card: Card, val inRow: Boolean, val attached: Boolean, val time: Long)
 
-	/** What a frame showed of the note: its opacity, whether the overlays' layer holds it, and whether it is drawn at all. */
 	private data class Note(val alpha: Float, val inLayer: Boolean, val attached: Boolean)
 
-	/**
-	 * Shows the app, once laid out with the window shown and [animations] turned on or off, with a full row whose first
-	 * card, or last if [newest], is at rest, to [check], with what each frame
-	 * shows from then on of that card, and its number.
-	 */
 	private fun leave(
 		animations: Boolean,
 		newest: Boolean = false,
@@ -426,7 +397,6 @@ class PresenceTest {
 		}
 	}
 
-	/** Waits until the card that a test of [leave] watches is drawn no more, and fails if it still is in ten seconds. */
 	private fun awaitGone(scenario: ActivityScenario<GpuiActivity>, frames: List<Left>) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (onActivity(scenario) { frames.lastOrNull()?.attached != false }) {
@@ -435,10 +405,6 @@ class PresenceTest {
 		}
 	}
 
-	/**
-	 * Shows the app, once laid out with the window shown and [animations] turned on or off, to [check], with what each
-	 * frame shows from then on of the card that is added next, and its number.
-	 */
 	private fun show(animations: Boolean, check: (ActivityScenario<GpuiActivity>, MutableList<Shown>, Int) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			val card = added(scenario) + 1
@@ -463,14 +429,12 @@ class PresenceTest {
 		return Card(view.alpha, view.translationY / density, drawn.at(20, 20), drawn.at(20, 36))
 	}
 
-	/** The views of the cards in [content], which are the children of the row they are in. */
 	private fun cards(content: View): List<View> {
 		val first = find(content) { it.text()?.startsWith("Card ") == true } ?: return emptyList()
 		val row = first.parent.parent as ViewGroup
 		return (0 until row.childCount).map { row.getChildAt(it) }
 	}
 
-	/** How many cards "Added" says have been added, once the app shows it. */
 	private fun added(scenario: ActivityScenario<GpuiActivity>): Int =
 		texts(scenario) { texts -> texts.any { it.text.startsWith("Added: ") } }
 			.first { it.text.startsWith("Added: ") }.text.removePrefix("Added: ").toInt()
@@ -478,7 +442,6 @@ class PresenceTest {
 	private fun woken(scenario: ActivityScenario<GpuiActivity>): Int =
 		texts(scenario) { true }.first { it.text.startsWith("Woken: ") }.text.removePrefix("Woken: ").toInt()
 
-	/** Waits until a frame that [shows] accepts is drawn, and fails if none is in ten seconds. */
 	private fun <T> awaitFrame(scenario: ActivityScenario<GpuiActivity>, frames: List<T>, shows: (T) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!onActivity(scenario) { frames.lastOrNull()?.let(shows) == true }) {
@@ -487,7 +450,6 @@ class PresenceTest {
 		}
 	}
 
-	/** Waits until [count] frames are drawn, and fails if they are not in ten seconds. */
 	private fun awaitFrames(scenario: ActivityScenario<GpuiActivity>, frames: List<*>, count: Int) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (onActivity(scenario) { frames.size } < count) {
@@ -498,7 +460,6 @@ class PresenceTest {
 		}
 	}
 
-	/** The first view in [view] or in its children that is [wanted], depth first. */
 	private fun find(view: View, wanted: (View) -> Boolean): View? = when {
 		wanted(view) -> view
 		view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), wanted) }
@@ -509,21 +470,16 @@ class PresenceTest {
 
 	private fun Float.isBetween(a: Float, b: Float): Boolean = this > minOf(a, b) + 0.5f && this < maxOf(a, b) - 0.5f
 
-	/** Whether each of this color's red, green and blue is within [tolerance] of that of [other]. */
 	private fun Int.isNear(other: Int, tolerance: Int): Boolean =
 		listOf(16, 8, 0).all { abs((this shr it and 0xff) - (other shr it and 0xff)) <= tolerance }
 
 	private companion object {
-		/** How far below where it is laid out a card's entrance starts it, and its exit takes it, in dp. */
 		const val RISE = 24f
 
-		/** How wide and tall a card is, in dp. */
 		const val SIZE = 40
 
-		/** How tall the stripe along the bottom of a card is, in dp. */
 		const val STRIPE = 8
 
-		/** How many of the cards added last the row holds. */
 		const val SHOWN = 5
 
 		val RED = 0xffc03030.toInt()

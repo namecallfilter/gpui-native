@@ -12,11 +12,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Reads what each frame shows of the example's canvases, and whether it draws the ring again, as their looping values
- * move them on the host. The app outlives the activities of earlier tests, so a test reads which shape is last before
- * it changes it.
- */
 @RunWith(AndroidJUnit4::class)
 class MorphTest {
 	@Test
@@ -68,11 +63,6 @@ class MorphTest {
 		}
 	}
 
-	/**
-	 * The third canvas is as red as the shade and as blue as the shape is far from the circle, with its dot as far right
-	 * as the one and as far down as the other, so a frame reads both values from it. The shade stands still until
-	 * "Shade" moves it, and the shape's value draws the canvas as it moves all the same.
-	 */
 	@Test
 	fun aCanvasBoundToTwoValuesFollowsTheSecondWhileTheFirstStandsStill() {
 		show { frames ->
@@ -111,10 +101,6 @@ class MorphTest {
 		}
 	}
 
-	/**
-	 * Blocks the app's thread, waits until it wakes, and returns the frames drawn while it was blocked, from a moment after
-	 * "Block" was clicked.
-	 */
 	private fun block(frames: List<Shown>): List<Shown> {
 		val woken = now(::woken)
 		val clicked = SystemClock.uptimeMillis()
@@ -123,10 +109,6 @@ class MorphTest {
 		return now { frames.filter { it.woken == woken && it.time > clicked + 200 } }
 	}
 
-	/**
-	 * Checks that the third canvas is as blue in each of the [frames] as the shape is far from the circle, and its dot as
-	 * far right and down as it is red and blue.
-	 */
 	private fun assertFollowsTheShape(frames: List<Shown>) {
 		// The shape goes from the circle to the square in the first half of its way, along a line, so its red goes from
 		// all to none as twice the value does.
@@ -196,35 +178,20 @@ class MorphTest {
 		}
 	}
 
-	/** What a frame showed of the canvases, and how many times the app had woken from being blocked. */
 	private data class Shown(
 		val time: Long,
-		/** Whether the ring's view was to be drawn again in the frame, as the frame began to be drawn. */
 		val ringRedrawn: Boolean,
-		/** Whether the ring is drawn as it was in the frame before, or null in the first frame read. */
 		val ringKept: Boolean?,
-		/** How many of the points a quarter of the way apart around the ring, from near its top, the ring covers. */
 		val swept: Int,
-		/** Whether the ring covers the point just before its top, where it ends, which it does only once it is whole. */
 		val closed: Boolean,
-		/** The color in the middle of the ring, where its image is. */
 		val dot: Int,
-		/** The color in the middle of the shape's canvas, which every shape covers. */
 		val center: Int,
-		/** The color at (8, 8) dp in the shape's canvas, which the square covers and no other shape does. */
 		val corner: Int,
-		/** The color at (2, 2) dp in the canvas that follows two values, where its dot never is. */
 		val mixed: Int,
-		/** The middle of that canvas's white dot, in dp, or null if it draws none. */
 		val mixedDot: Pair<Float, Float>?,
 		val woken: Int,
 	)
 
-	/**
-	 * Shows the example, records each frame it draws, and runs [check] with animations on at [durationScale]. The shape
-	 * moves on every frame while they are on, so the test reads the activity [now], without waiting for an idle main
-	 * thread.
-	 */
 	private fun show(durationScale: Int = 1, check: (MutableList<Shown>) -> Unit) = ActivityScenario.launch(GpuiActivity::class.java).use {
 		withAnimators(it, durationScale) {
 			await("the app's buttons") { now { activity -> activity.hasWindowFocus() && elementOrNull(activity, "Block") != null } }
@@ -263,7 +230,6 @@ class MorphTest {
 		}
 	}
 
-	/** Has the shape end in the triangle, if [button] is "Star", or the star, if it is "Triangle". */
 	private fun last(button: String) {
 		if (now { elementOrNull(it, button) } == null) {
 			now { click(it, if (button == "Star") "Triangle" else "Star") }
@@ -271,13 +237,11 @@ class MorphTest {
 		}
 	}
 
-	/** How many times the app has woken from being blocked. */
 	private fun woken(activity: GpuiActivity): Int = wokenLine(activity).text()!!.removePrefix("Woken: ").toInt()
 
 	private fun wokenLine(activity: GpuiActivity): View =
 		find(activity.findViewById(android.R.id.content)) { it.text()?.startsWith("Woken: ") == true }!!
 
-	/** The first view in [view] or in its children that is [wanted], depth first. */
 	private fun find(view: View, wanted: (View) -> Boolean): View? = when {
 		wanted(view) -> view
 		view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), wanted) }
@@ -286,7 +250,6 @@ class MorphTest {
 
 	private fun View.text(): String? = createAccessibilityNodeInfo().text?.toString()
 
-	/** The last frame drawn, once it is one that [shows] accepts, and fails if none is in ten seconds. */
 	private fun awaitFrame(frames: List<Shown>, shows: (Shown) -> Boolean): Shown {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
@@ -296,7 +259,6 @@ class MorphTest {
 		}
 	}
 
-	/** The middle of the white that [drawn] shows in a canvas [SIDE] dp square, read each 2 dp, or null if it shows none. */
 	private fun whiteMiddle(drawn: Drawn): Pair<Float, Float>? {
 		var count = 0
 		var x = 0
@@ -318,10 +280,6 @@ class MorphTest {
 
 	private val Int.blue get() = channel(0)
 
-	/**
-	 * Whether this opaque color is on its way from [a] to [b]: each of its red, green and blue that differs between the
-	 * two is strictly between them, and each that does not is the same.
-	 */
 	private fun Int.isColorBetween(a: Int, b: Int): Boolean = Color.alpha(this) == 0xff &&
 		CHANNELS.all {
 			val (low, high) = minOf(a.channel(it), b.channel(it)) to maxOf(a.channel(it), b.channel(it))
@@ -329,22 +287,16 @@ class MorphTest {
 		}
 
 	private companion object {
-		/** How long the shape takes from the circle to the last shape and back, in milliseconds. */
 		const val CYCLE = 2000L
 
-		/** How many times the star test has the shape go there and back. */
 		const val LOOPS = 4
 
-		/** How long the ring takes to loop once, in milliseconds. */
 		const val RING_LOOP = 1500L
 
-		/** How many loops of the ring the redraw test reads. */
 		const val RING_LOOPS = 3
 
-		/** The side of each canvas, in dp. */
 		const val SIDE = 100
 
-		/** The shifts of a color's red, green and blue. */
 		val CHANNELS = listOf(16, 8, 0)
 
 		val RED = 0xffff0000.toInt()

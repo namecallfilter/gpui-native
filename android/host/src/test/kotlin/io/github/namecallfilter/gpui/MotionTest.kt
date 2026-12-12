@@ -9,11 +9,6 @@ import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.exp
 
-/**
- * A motion moves its channels to their target: a tween along its easing over its duration, and a spring as a damped
- * spring of mass 1 does from where they are and how fast they move, until it rests near the target. Time passes for it at
- * the real rate divided by the duration scale.
- */
 class MotionTest {
 	@Test
 	fun aSpringOfEachDampingStartsAtRestAndMovesAsADampedSpringOfMassOne() {
@@ -250,7 +245,6 @@ class MotionTest {
 		assertFalse(Motion.moves(spring(0.4f)) { 0f })
 	}
 
-	/** How far from its target a spring of [ratio] is [ms] after it starts at rest [TARGET] from it. */
 	private fun springAt(ratio: Float, ms: Long): Float {
 		val motion = motion()
 		motion.start(spring(ratio), floatArrayOf(TARGET), START)
@@ -258,7 +252,6 @@ class MotionTest {
 		return motion.value[0] - TARGET
 	}
 
-	/** A motion of [channels] at 0, at a scale of 1, whose tweens ease as [QUADRATIC] does. */
 	private fun motion(channels: Int = 1) = Motion(channels, PRECISION, { 1f }) { QUADRATIC }
 
 	private fun spring(ratio: Float) = Wire.Timing(Wire.TimingKind.SPRING, 0f, 0f, 0f, 0f, 0f, STIFFNESS, ratio)
@@ -266,20 +259,15 @@ class MotionTest {
 	private fun tween(duration: Float) = Wire.Timing(Wire.TimingKind.TWEEN, duration, 0f, 0f, 1f, 1f, 0f, 0f)
 
 	companion object {
-		/** When each motion starts, in milliseconds, which is not 0 so that a motion timed from 0 is wrong. */
+		// Non-zero start time catches code that assumes t0 = 0.
 		private const val START = 1_000L
-
-		/** Between the frames that a spring's speed and acceleration are measured over, in milliseconds. */
 		private const val STEP = 10L
-
 		private const val TARGET = 10f
 		private const val PRECISION = 0.01f
-
-		/** A spring's stiffness, and so its undamped frequency in radians a second. */
 		private const val STIFFNESS = 100f
 		private const val OMEGA = 10.0
 
-		/** Damping ratios of a spring that bounces, one that is critically damped and one that is overdamped. */
+		// Underdamped, critically damped, overdamped.
 		private val RATIOS = floatArrayOf(0.4f, 1f, 2f)
 
 		private val QUADRATIC = TimeInterpolator { it * it }

@@ -17,11 +17,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import io.github.namecallfilter.gpui.GpuiView
 
-/**
- * Registers the factory of the view that the example's `native_view("compose")` element shows: a Jetpack Compose count of
- * taps, with a line for each, and a button that adds one. [io.github.namecallfilter.gpui.GpuiActivity] gives the view the
- * lifecycle that Compose needs.
- */
 class HybridApp : Application() {
 	override fun onCreate() {
 		super.onCreate()
@@ -29,10 +24,8 @@ class HybridApp : Application() {
 	}
 
 	companion object {
-		/** What the button says. */
 		const val TAP = "Tap in Compose"
 
-		/** What the count says after [taps] taps. */
 		fun tapped(taps: Int) = "Compose: tapped $taps times"
 	}
 }

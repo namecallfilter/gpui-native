@@ -6,7 +6,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
-/** Flings each app's feed down and back up, from the top of a feed just started. */
 @RunWith(Parameterized::class)
 class ScrollBenchmark(private val app: App) {
 	@get:Rule

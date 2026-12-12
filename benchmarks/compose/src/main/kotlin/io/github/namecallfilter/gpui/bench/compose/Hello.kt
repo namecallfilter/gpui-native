@@ -32,10 +32,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/**
- * The greeting, the smallest screen, for the time to start an app: a headline, a count in a card and a button that
- * counts up.
- */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Hello(modifier: Modifier) {

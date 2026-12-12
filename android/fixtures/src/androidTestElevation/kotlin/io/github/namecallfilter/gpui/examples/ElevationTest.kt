@@ -12,10 +12,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.roundToInt
 
-/**
- * Looks at the gray areas under the example's boxes for the shadows that the raised ones cast, and that the others do
- * not, and at the blue box drawn over a raised one before it.
- */
 @RunWith(AndroidJUnit4::class)
 class ElevationTest {
 	@Test
@@ -85,7 +81,6 @@ class ElevationTest {
 		}
 	}
 
-	/** Shows the example, once the window has drawn it, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Pressed" } }
@@ -97,21 +92,15 @@ class ElevationTest {
 		}
 	}
 
-	/** Has the button put "Lifted" and "Moved" back, if a test before left them lifted, as the app outlives the activity. */
 	private fun lower(scenario: ActivityScenario<GpuiActivity>) {
 		if (texts(scenario) { true }.any { it.text == "Lower" }) toggle(scenario, "Lower", "Lift")
 	}
 
-	/** Clicks the button that reads [label], and waits until it reads [then]. */
 	private fun toggle(scenario: ActivityScenario<GpuiActivity>, label: String, then: String) {
 		onActivity(scenario) { click(it, label) }
 		texts(scenario) { texts -> texts.any { it.text == then } }
 	}
 
-	/**
-	 * Waits until the screen shows a shadow just under the box labelled [label] that is darker than [than], and
-	 * returns it.
-	 */
 	private fun awaitShadow(scenario: ActivityScenario<GpuiActivity>, label: String, than: Int): Int {
 		var shadow = 0
 		awaitScreen(scenario, MIDDLE, BELOW, "a shadow darker than #${Integer.toHexString(than)} under $label", { element(it, label) }) { shown ->
@@ -122,21 +111,16 @@ class ElevationTest {
 	}
 
 	private companion object {
-		/** The area under the boxes. */
 		const val GRAY = 0xffdddddd.toInt()
 
 		const val BLUE = 0xff3b6ea5.toInt()
 
-		/** The dp across a box to its middle. */
 		const val MIDDLE = 40
 
-		/** The dp down from a box's top to just under it. */
 		const val BELOW = 41
 
-		/** How far right the button moves "Moved", in dp. */
 		const val MOVED = 80
 
-		/** How much darker each channel of a shadow is than what it is cast on, or than a lower one, at the least. */
 		const val SHADED = 6
 	}
 }

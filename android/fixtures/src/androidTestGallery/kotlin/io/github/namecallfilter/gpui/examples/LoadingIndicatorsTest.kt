@@ -17,13 +17,6 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
 
-/**
- * Looks at the canvases of the gallery's loading indicators, each 48 dp square: in a row, determinate ones at none, half
- * and all of the way and an indeterminate one, and in a row under them the same, contained. Each fills its shape over
- * its middle. A determinate one is a circle at none of the way and a soft burst, whose dents dip inside a ring 14 dp from
- * the middle, at all of the way, where it is turned back half a turn. An indeterminate one's canvas morphs, in a
- * view that turns it a quarter turn with each morph, in one that turns it steadily. A contained one is on a circle.
- */
 @RunWith(AndroidJUnit4::class)
 class LoadingIndicatorsTest {
 	@Test
@@ -85,19 +78,15 @@ class LoadingIndicatorsTest {
 		}
 	}
 
-	/** Whether the shape covers each point of [RING]. */
 	private fun Drawn.ring(): List<Boolean> = RING.map { (x, y) -> Color.alpha(at(x, y)) == 0xff }
 
 	private companion object {
 		val PROGRESSES = listOf(0f, 0.5f, 1f)
 
-		/** The indicators in a row: the determinate ones and an indeterminate one. */
 		val ROW = PROGRESSES.size + 1
 
-		/** The middle of a canvas, in dp along either side, which each shape covers. */
 		const val MIDDLE = 24
 
-		/** Points around the middle of a canvas, 14 dp from it, where the edges of the shapes are. */
 		val RING = (0 until 24).map { step ->
 			val angle = 2 * PI * step / 24
 			floor(MIDDLE + 14 * sin(angle)).toInt() to floor(MIDDLE - 14 * cos(angle)).toInt()

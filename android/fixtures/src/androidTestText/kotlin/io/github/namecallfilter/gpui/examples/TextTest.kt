@@ -587,7 +587,6 @@ class TextTest {
 		}
 	}
 
-	/** Sets the font scale of the system, and waits for the app to show its texts at that scale. */
 	private fun fontScale(scenario: ActivityScenario<GpuiActivity>, scale: Float) {
 		InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("settings put system font_scale $scale").close()
 		texts(scenario, { it.resources.configuration.fontScale == scale && laidOut(it) }) { true }
@@ -600,20 +599,15 @@ class TextTest {
 		val sides: Pair<Int, Int>,
 		val ruled: List<Int>,
 		val background: Int,
-		/** How wide the spaced text should be, and how wide it is. */
 		val spaced: Pair<Float, Int>,
 	)
 
 	private class SpacedLabel(
-		/** How high a line of the label is, and how high the label is. */
 		val height: Pair<Int, Int>,
-		/** The fewest pixels that a layout keeps the label on one line in, and how wide the label is. */
 		val width: Pair<Int, Int>,
-		/** How many pixels are right of the label's ink. */
 		val right: Int,
 	)
 
-	/** The fewest pixels wide that a layout keeps [text], in the style of the spaced labels, on one line in. */
 	private fun leastOneLineWidth(view: View, text: String): Int {
 		val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 		paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11f, view.resources.displayMetrics)
@@ -641,12 +635,10 @@ class TextTest {
 		assertEquals("the image $image is $side dp square", dp(side) to dp(side), image.width() to image.height())
 	}
 
-	/** Asserts that [actual] is [expected] to the pixel or two that a pen rounds to. */
 	private fun assertNear(message: String, expected: Float, actual: Number) {
 		assertTrue("$message: $actual pixels, not $expected", abs(expected - actual.toFloat()) <= 2)
 	}
 
-	/** What [read] makes of the views of the app's texts, top to bottom, once [settled] says they are ready. */
 	private fun <T> read(settled: (GpuiActivity) -> Boolean = ::laidOut, read: (List<View>) -> T): T =
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, settled) { true }
@@ -658,14 +650,9 @@ class TextTest {
 		return views.size == TEXTS && views.all { it.isLaidOut }
 	}
 
-	/** Whether the texts are laid out and each image of the texts that the button does not change is drawn. */
 	private fun imagesDrawn(activity: GpuiActivity): Boolean =
 		laidOut(activity) && IMAGES.all { (index, color) -> Ink(views(activity)[index]).box(color) != null }
 
-	/**
-	 * How far [text] in the style of the app's texts, with [letterSpacing] ems between its letters, moves the pen along a
-	 * line of [view].
-	 */
 	private fun advance(view: View, text: String, letterSpacing: Float = 0f): Float {
 		val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 		paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, view.resources.displayMetrics)
@@ -673,14 +660,9 @@ class TextTest {
 		return paint.measureText(text)
 	}
 
-	/** How many pixels [value] dp are, as the host rounds them. */
 	private fun dp(value: Int): Int =
 		(value * InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density).roundToInt()
 
-	/**
-	 * Scrolls the text at [index] into sight above the navigation bar, and waits until the window has drawn it there.
-	 * The window is drawn under the bar, and with three-button navigation Android draws a scrim over what is under it.
-	 */
 	private fun drawnInSight(scenario: ActivityScenario<GpuiActivity>, index: Int) {
 		val drawn = CountDownLatch(1)
 		val listener = ViewTreeObserver.OnDrawListener { drawn.countDown() }
@@ -699,7 +681,6 @@ class TextTest {
 
 	private fun scrollView(view: View): NestedScrollView = generateSequence(view.parent) { it.parent }.filterIsInstance<NestedScrollView>().first()
 
-	/** The views of the app's texts, top to bottom, in sight or not. */
 	private fun views(activity: GpuiActivity): List<View> {
 		val texts = ArrayList<View>()
 		collect(activity.findViewById(android.R.id.content), texts)
@@ -714,11 +695,9 @@ class TextTest {
 		}
 	}
 
-	/** The height in pixels of a line of [text] whose font is [size] sp and whose lines are [multiple] times that. */
 	private fun lineHeight(text: View, size: Float, multiple: Float): Int =
 		(multiple * TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, text.resources.displayMetrics)).roundToInt()
 
-	/** Which of its pixels a view draws on. */
 	private class Ink(view: View) {
 		val width = view.width
 		val height = view.height
@@ -734,61 +713,45 @@ class TextTest {
 
 		private fun at(column: Int, row: Int): Boolean = Color.alpha(pixel(column, row)) >= 128
 
-		/** The color of the highest pixel with ink in [column]. */
 		fun color(column: Int): Int = pixel(column, (0 until height).first { at(column, it) })
 
-		/** The smallest rectangle around the pixels that are [color], or null if none are. */
 		fun box(color: Int): Rect? {
 			val columns = (0 until width).filter { column -> (0 until height).any { pixel(column, it) == color } }
 			val rows = (0 until height).filter { row -> (0 until width).any { pixel(it, row) == color } }
 			return if (columns.isEmpty()) null else Rect(columns.first(), rows.first(), columns.last() + 1, rows.last() + 1)
 		}
 
-		/** Whether none of [columns] has ink. */
 		fun blank(columns: IntRange): Boolean = columns.none { column -> (0 until height).any { at(column, it) } }
 
-		/** The first and the last of [columns] that have ink in [rows]. */
 		fun columns(columns: IntRange, rows: IntRange): IntRange {
 			val inked = columns.filter { column -> rows.any { at(column, it) } }
 			return inked.first()..inked.last()
 		}
 
-		/** The first and the last of [rows] that have ink in [columns]. */
 		fun rows(columns: IntRange, rows: IntRange): IntRange {
 			val inked = rows.filter { row -> columns.any { at(it, row) } }
 			return inked.first()..inked.last()
 		}
 
-		/** How many pixels are left of the ink and how many are right of it. */
 		fun sides(): Pair<Int, Int> {
 			val inked = columns(0 until width, 0 until height)
 			return inked.first to width - 1 - inked.last
 		}
 
-		/** How many pixels are above the ink and how many are under it. */
 		fun aboveAndBelow(): Pair<Int, Int> {
 			val inked = rows(0 until width, 0 until height)
 			return inked.first to height - 1 - inked.last
 		}
 
-		/** The ink of the first [columns] columns, a row to a line. */
 		fun drawn(columns: Int): String =
 			(0 until height).joinToString("\n") { row -> (0 until columns).joinToString("") { if (at(it, row)) "#" else "." } }
 
-		/**
-		 * Whether the line in [rows] ends in the last dot of an ellipsis, which is ink that is a
-		 * small part of the line high. The last letter of a line that is only cut is higher.
-		 */
 		fun endsInAnEllipsis(rows: IntRange): Boolean {
 			val end = columns(0 until width, rows).last
 			val dot = rows((end - 2)..end, rows)
 			return dot.last - dot.first < rows.count() / 6
 		}
 
-		/**
-		 * The rows that are drawn on all the way from the first column with ink to the last. A line
-		 * a pixel thick that is between two rows is faint in both.
-		 */
 		fun ruled(): List<Int> {
 			val inked = columns(0 until width, 0 until height)
 			return (0 until height).filter { row -> inked.all { Color.alpha(pixel(it, row)) >= 32 } }
@@ -843,15 +806,10 @@ class TextTest {
 		const val SWAPPED = 42
 		const val SPACED_WHEN_RESTYLED = 43
 
-		/**
-		 * Words in Material's smallest label style, letter spacing and all, two of which are a whole number of pixels
-		 * wide on the emulator and one of which is not.
-		 */
 		val SPACED_LABELS = 44..46
 
 		const val OVERHANGING = 47
 
-		/** The color of each image of the texts with images that the button does not change. */
 		val IMAGES = listOf(
 			IMAGE_IN_LINE to Color.RED,
 			TALL_IMAGE to Color.BLUE,
@@ -866,7 +824,6 @@ class TextTest {
 		const val RED = "file:///android_asset/red.png"
 		const val GREEN = "file:///android_asset/green.png"
 
-		/** More pixels than a letter leaves between its ink and the edge of the space it takes. */
 		const val SIDE_BEARING = 8
 
 		// A view cannot be drawn to a bitmap, which is how these tests read what it draws, while it
@@ -880,7 +837,6 @@ class TextTest {
 		}
 	}
 
-	/** Holds each image that is loaded while it is closed, and records the loads that start and those that are cancelled while it holds them. */
 	private object Gate : Interceptor {
 		@Volatile
 		private var opened = CompletableDeferred(Unit)

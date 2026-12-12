@@ -3,7 +3,6 @@ package io.github.namecallfilter.gpui
 import org.junit.Assert.assertArrayEquals
 import org.junit.Test
 
-/** A gradient's line is x and y of its start and then of its end, about the middle of its box. */
 class GradientsTest {
 	@Test
 	fun aGradientAlongASideSpansTheBoxFromThatSideToTheOther() {

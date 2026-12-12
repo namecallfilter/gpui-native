@@ -16,12 +16,6 @@ import kotlin.math.roundToInt
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Opens the screens of the gallery's top app bars, each a modal overlay with a bar over a page of lines, or a list of
- * them, that starts under the bar. Each bar has a close button and a search action, whose clicks a line under the
- * gallery's buttons counts. A test scrolls the page or the list a step at a time and waits until the bar is as tall as
- * that leaves it, which is the safe area's top and the rows of the bar that are left.
- */
 @RunWith(AndroidJUnit4::class)
 class TopAppBarsTest {
 	@Test
@@ -157,12 +151,7 @@ class TopAppBarsTest {
 		}
 	}
 
-	/**
-	 * Chooses the gallery's top app bars, opens the screen that the button labelled [button] opens, clicks its search
-	 * action once as an accessibility service does and has [check] the screen. The app links the value that a bar that
-	 * enters always collapses by to the page in the batch after the one that shows the bar, as it renders that one, and
-	 * takes the click after both, so the host has the value once it shows the click counted.
-	 */
+	// Clicks the search action once to synchronize past the post-render batch that links the scroll-driven value.
 	private fun show(button: String, check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Top app bars")
@@ -174,15 +163,10 @@ class TopAppBarsTest {
 		}
 	}
 
-	/** Scrolls the view that [scrolled] finds by [dp] on the main thread, as a finger would. */
 	private fun scroll(dp: Float, scrolled: (GpuiActivity) -> View) {
 		now { activity -> scrolled(activity).scrollBy(0, (dp * DP).roundToInt()) }
 	}
 
-	/**
-	 * Waits until the bar is as tall as the safe area's top and [rows] dp under it, which is [what], and [also] holds. It
-	 * reads the activity [now], as a bar that a scroll moves is laid out on the frames that follow.
-	 */
 	private fun awaitBar(what: String, rows: Float, also: (GpuiActivity) -> Boolean = { true }) {
 		var last = ""
 		try {
@@ -204,7 +188,6 @@ class TopAppBarsTest {
 		}
 	}
 
-	/** Waits until the tests' own service reads [LABEL] on a node as large as the bar, and neither row's title. */
 	private fun awaitLabel(what: String) {
 		val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 		await(what) {
@@ -219,29 +202,18 @@ class TopAppBarsTest {
 	private fun nodes(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
 		listOf(node) + (0 until node.childCount).flatMap { index -> node.getChild(index)?.let(::nodes).orEmpty() }
 
-	/** The view of the bar: the one around its close button that is in the screen, which is as large as the window. */
 	private fun bar(activity: GpuiActivity): View {
 		val screen = activity.findViewById<View>(android.R.id.content).height
 		return generateSequence(described(activity, "Close")) { it.parent as? View }.takeWhile { it.height < screen }.last()
 	}
 
-	/** The view of the screen's page, which is beside the bar. */
 	private fun page(activity: GpuiActivity): View = views(bar(activity).parent as View).single { it is NestedScrollView }
 
-	/** The view of the screen's list, which is beside the bar. */
 	private fun list(activity: GpuiActivity): View = views(bar(activity).parent as View).single { it is RecyclerView }
 
-	/**
-	 * The views that the list has for the rows in sight, from the top, each holding the views of its row or, as a blank,
-	 * none.
-	 */
 	private fun rows(activity: GpuiActivity): List<ViewGroup> =
 		(list(activity) as ViewGroup).let { list -> (0 until list.childCount).map { list.getChildAt(it) as ViewGroup } }
 
-	/**
-	 * Whether the lower row's title starts no higher than the row, under the safe area's top and the top row's 64 dp,
-	 * give or take a pixel, so that none of it is cut off.
-	 */
 	private fun lowerTitleWhole(activity: GpuiActivity): Boolean {
 		val bar = bar(activity)
 		val titles = views(bar).filter { it !is ViewGroup && it.createAccessibilityNodeInfo().text?.toString() == MEDIUM_TITLE }
@@ -249,31 +221,24 @@ class TopAppBarsTest {
 		return onScreen(titles.maxBy { onScreen(it).top }).top >= row - 1
 	}
 
-	/** Whether the screen's first line, whose text is in its middle, starts where the bar ends, give or take the pixel that each rounds to. */
 	private fun underTheBar(activity: GpuiActivity): Boolean =
 		abs(onScreen(textView(activity, "Line 1")).exactCenterY() - LINE / 2 * DP - onScreen(bar(activity)).bottom) <= 1.5f
 
 	private companion object {
-		/** How far each step of a scroll goes, in dp. */
 		const val STEP = 16f
 
-		/** How tall each line is, in dp. */
 		const val LINE = 48f
 
 		const val MEDIUM_TITLE = "Exit until collapsed"
 
 		const val CHAT = "Chat, exit until collapsed"
 
-		/** How many lines the chat's list has under the room for the bar. */
 		const val LINES = 60
 
-		/** What the medium bar is labelled for accessibility services: its title and its subtitle. */
 		const val LABEL = "$MEDIUM_TITLE, Medium"
 
-		/** What the bar is under at the top of the window. */
 		val SAFE = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
 
-		/** How many pixels a dp is on the screen the tests run on. */
 		val DP = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
 	}
 }

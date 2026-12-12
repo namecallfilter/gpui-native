@@ -15,12 +15,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Taps and reads the gallery's radio buttons: a group of three, of which the app selects the one tapped, at first the
- * first, a disabled one unselected and selected, two selectable list items whose radio buttons are only drawn, and a
- * line that counts the clicks and names what was clicked last. The five radio buttons are one selectable group, and the
- * list items another in it. A third selectable group, under the line, has nothing in it to select.
- */
 @RunWith(AndroidJUnit4::class)
 class RadioButtonsTest {
 	@Test
@@ -128,11 +122,6 @@ class RadioButtonsTest {
 		}
 	}
 
-	/**
-	 * Waits until a service reads each list item as a radio button, checked, and neither clickable nor offering a click,
-	 * if it is the one at [chosen], and the other as one that is not checked and is clickable, at its place in one column
-	 * of the two.
-	 */
 	private fun awaitChosen(chosen: Int) {
 		val expected = ITEMS.indices.map {
 			"android.widget.RadioButton, checkable true, checked ${it == chosen}, clickable ${it != chosen}, " +
@@ -141,12 +130,10 @@ class RadioButtonsTest {
 		awaitItems(ITEMS, expected, ::told)
 	}
 
-	/** What a service reads of a list item: what it is, whether it is checkable, checked and clickable, and its place. */
 	private fun told(item: AccessibilityNodeInfo): String =
 		"${item.className}, checkable ${item.isCheckable}, checked ${item.isChecked}, clickable ${item.isClickable}, " +
 			"offers a click ${AccessibilityAction.ACTION_CLICK in item.actionList}, ${place(item)}"
 
-	/** Shows the gallery's radio buttons, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Radio buttons")
@@ -155,16 +142,12 @@ class RadioButtonsTest {
 		}
 	}
 
-	/** The ring of the radio button labelled [label], which its container holds. */
 	private fun ring(activity: GpuiActivity, label: String): View = (described(activity, label) as ViewGroup).getChildAt(0)
 
-	/** The ring of the radio button that the list item at [index] shows, the set's last canvases. */
 	private fun item(activity: GpuiActivity, index: Int): View = canvases(activity).takeLast(2)[index]
 
-	/** Whether accessibility services are told the radio button labelled [label] is selected. */
 	private fun selected(activity: GpuiActivity, label: String): Boolean = described(activity, label).createAccessibilityNodeInfo().isChecked
 
-	/** Waits until accessibility services are told the radio button labelled [label] is selected. */
 	private fun awaitSelected(scenario: ActivityScenario<GpuiActivity>, label: String) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!onActivity(scenario) { selected(it, label) }) {
@@ -173,19 +156,15 @@ class RadioButtonsTest {
 		}
 	}
 
-	/** Waits for the line that says the radio buttons and list items were clicked [clicks] times, the last on [label]. */
 	private fun clicked(scenario: ActivityScenario<GpuiActivity>, clicks: Int, label: String) {
 		texts(scenario) { texts -> texts.any { it.text == "Clicks: $clicks, the last on $label" } }
 	}
 
 	private companion object {
-		/** The texts of the selectable list items, in order. */
 		val ITEMS = listOf("First item", "Second item")
 
-		/** The label of the selectable group that has nothing in it to select. */
 		const val EMPTY = "Nothing to select"
 
-		/** Whether each radio button starts selected, by its label. */
 		val SELECTED = linkedMapOf(
 			"Red" to true,
 			"Green" to false,
@@ -194,25 +173,18 @@ class RadioButtonsTest {
 			"Disabled selected radio button" to true,
 		)
 
-		/** Material's baseline light `surface`, which the gallery and a list item that is not chosen are drawn on. */
 		const val SURFACE = 0xfffef7ff.toInt()
 
-		/** Material's baseline light `primary`, a selected radio button's ring and dot. */
 		const val PRIMARY = 0xff6750a4.toInt()
 
-		/** Material's baseline light `onSurfaceVariant`, an unselected radio button's ring. */
 		const val ON_SURFACE_VARIANT = 0xff49454f.toInt()
 
-		/** Material's baseline light `onSurface` at 38% over `surface`, a disabled radio button. */
 		const val DISABLED = 0xffa8a3aa.toInt()
 
-		/** The dp across from a radio button's left to the middle of its ring's 2 dp stroke, away from its antialiased edges. */
 		const val RING = 1
 
-		/** The dp across from a radio button's left to a point between its ring and its dot. */
 		const val GAP = 3
 
-		/** The dp across or down from a radio button's top left to its middle. */
 		const val MIDDLE = 10
 	}
 }

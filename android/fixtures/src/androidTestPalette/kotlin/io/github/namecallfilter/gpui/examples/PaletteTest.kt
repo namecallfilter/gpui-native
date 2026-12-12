@@ -9,11 +9,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Compares each swatch with the system's color of its shade, which Android names
- * `android.R.color.system_<palette>_<shade>`. A swatch is 16 dp square, and a row has one for each
- * shade from 0 to 1000 in turn, followed by the palette's name.
- */
 @RunWith(AndroidJUnit4::class)
 class PaletteTest {
 	@Test
@@ -28,7 +23,6 @@ class PaletteTest {
 		}
 	}
 
-	/** A view attached again keeps its size, so what it is told of its screen as it attaches is all it is told. */
 	@Test
 	fun aViewAttachedAgainGivesTheAppTheSystemPalette() {
 		assumeTrue("Android has a system palette from Android 12 on", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
@@ -41,12 +35,7 @@ class PaletteTest {
 		}
 	}
 
-	/**
-	 * Sets the seed color that SystemUI makes the system palette from, as the system's style picker
-	 * does, and puts the setting back after. Android creates the Activity again for a new palette. The
-	 * test does not fail if SystemUI is slow to put the palette back, which a busy emulator has taken
-	 * more than half a minute over.
-	 */
+	// Updates theme_customization_overlay_packages (recreating the Activity); ignores slow SystemUI restoration (>30 s on busy emulators).
 	@Test(timeout = 300_000)
 	fun aNewSystemPaletteReachesTheApp() {
 		assumeTrue("Android has a system palette from Android 12 on", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
@@ -70,7 +59,6 @@ class PaletteTest {
 		}
 	}
 
-	/** Waits until the app shows the system's palette, once [expected] accepts the system's. */
 	private fun awaitPalette(scenario: ActivityScenario<GpuiActivity>, expected: (List<Int>) -> Boolean) {
 		// SystemUI makes the new palette's overlays before Android creates the Activity again, which a busy
 		// emulator has taken more than half a minute over.
@@ -83,14 +71,12 @@ class PaletteTest {
 		}
 	}
 
-	/** The colors of the system's palettes, from Android's resources. */
 	private fun system(activity: GpuiActivity): List<Int> = palettes().flatMap { palette ->
 		SHADES.map { shade ->
 			activity.getColor(activity.resources.getIdentifier("system_${palette}_$shade", "color", "android"))
 		}
 	}
 
-	/** The colors of the app's swatches, in the order of [system]'s, once it has laid out a row for each palette. */
 	private fun shown(activity: GpuiActivity): List<Int>? = palettes().flatMap { palette ->
 		if (textViewOrNull(activity, palette)?.isLaidOut != true) return null
 		SHADES.indices.map { Drawn(neighbor(activity, palette, it - SHADES.size)).at(8, 8) }
@@ -103,7 +89,6 @@ class PaletteTest {
 	private companion object {
 		val SHADES = listOf(0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000)
 
-		/** The secure setting that SystemUI makes the system palette from. */
 		const val THEME = "theme_customization_overlay_packages"
 	}
 }

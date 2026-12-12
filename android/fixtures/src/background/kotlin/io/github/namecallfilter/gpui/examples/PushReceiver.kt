@@ -23,7 +23,7 @@ import org.json.JSONObject
 class PushReceiver : BroadcastReceiver() {
 	override fun onReceive(context: Context, intent: Intent) {
 		val message = JSONObject().put("text", intent.getStringExtra("text")).put("link", intent.getStringExtra("link"))
-		// Android keeps the process until the result is finished, for ten seconds at most.
+		// Keep the process alive (up to 10 s) until the async Rust call completes.
 		val result = goAsync()
 		MainScope().launch {
 			try {

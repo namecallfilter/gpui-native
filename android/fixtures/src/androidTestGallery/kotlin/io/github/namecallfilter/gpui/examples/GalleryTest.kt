@@ -16,19 +16,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Compares each swatch with the color of its role. A row shows its swatch 24 dp square under 8 dp
- * of padding, followed by the role's name.
- *
- * The system's roles are those of Compose Material 3 1.5.0's `dynamicLightColorScheme31` and
- * `dynamicDarkColorScheme31`. A tone that Android names, `android.R.color.system_<palette>_<shade>`,
- * is that color. One that it does not name is computed from tone 40, which is checked here by its
- * lightness, L* within half a unit of the tone, and to the bit by the crate's own tests. The error
- * roles are Material's baseline's.
- */
 @RunWith(AndroidJUnit4::class)
 class GalleryTest {
-	/** The device's night mode before the test, which it puts back after. */
 	private lateinit var nightMode: NightMode
 
 	@Before
@@ -83,7 +72,6 @@ class GalleryTest {
 		}
 	}
 
-	/** Waits until the status bar and the navigation bar both have dark icons, or both light ones if not [dark]. */
 	private fun awaitDarkIcons(scenario: ActivityScenario<GpuiActivity>, dark: Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
@@ -96,7 +84,6 @@ class GalleryTest {
 		}
 	}
 
-	/** Whether the status bar and the navigation bar of [activity] have dark icons, as its window tells Android. */
 	@Suppress("DEPRECATION")
 	private fun darkIcons(activity: GpuiActivity): List<Boolean> {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -111,7 +98,6 @@ class GalleryTest {
 			.map { flags and it != 0 }
 	}
 
-	/** Waits until each role's swatch shows the color that [roles] gives it. */
 	private fun awaitRoles(scenario: ActivityScenario<GpuiActivity>, roles: Map<String, Source>) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
@@ -122,7 +108,6 @@ class GalleryTest {
 		}
 	}
 
-	/** The roles whose swatches show other colors than [roles] gives them, or null until each swatch is laid out. */
 	private fun wrong(activity: GpuiActivity, roles: Map<String, Source>): List<String>? = roles.mapNotNull { (role, source) ->
 		if (elementOrNull(activity, role)?.isLaidOut != true) return null
 		val swatch = Drawn(neighbor(activity, role, -1)).at(12, 12)
@@ -138,7 +123,6 @@ class GalleryTest {
 		if (right) null else "$role is #${Integer.toHexString(swatch)}"
 	}
 
-	/** The CIE L* of [color], the lightness that a tone is, as Material computes it. */
 	private fun lstar(color: Int): Double {
 		val y = listOf(16 to 0.2126, 8 to 0.7152, 0 to 0.0722).sumOf { (shift, weight) ->
 			val channel = (color shr shift and 0xff) / 255.0
@@ -147,20 +131,15 @@ class GalleryTest {
 		return if (y <= 216.0 / 24389) y * 24389 / 27 else 116 * cbrt(y) - 16
 	}
 
-	/** Where a role's color comes from. */
 	private sealed interface Source
 
-	/** The [tone] of the system's palette that Android calls [palette]. */
 	private data class Tone(val palette: String, val tone: Int) : Source
 
-	/** A color of Material's baseline. */
 	private data class Baseline(val color: Int) : Source
 
 	private companion object {
-		/** The tones that Android names, as its shades from 0 to 1000. */
 		val NAMED = setOf(0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 99, 100)
 
-		/** Where `dynamicLightColorScheme31` takes each role from. */
 		val LIGHT: Map<String, Source> = linkedMapOf(
 			"primary" to Tone("accent1", 40),
 			"on_primary" to Tone("accent1", 100),
@@ -212,7 +191,6 @@ class GalleryTest {
 			"on_tertiary_fixed_variant" to Tone("accent3", 30),
 		)
 
-		/** Where `dynamicDarkColorScheme31` takes each role from. */
 		val DARK: Map<String, Source> = linkedMapOf(
 			"primary" to Tone("accent1", 80),
 			"on_primary" to Tone("accent1", 20),
@@ -264,7 +242,6 @@ class GalleryTest {
 			"on_tertiary_fixed_variant" to Tone("accent3", 30),
 		)
 
-		/** The colors of `lightColorScheme`, Material's baseline. */
 		val BASELINE: Map<String, Int> = linkedMapOf(
 			"primary" to 0xFF6750A4.toInt(),
 			"on_primary" to 0xFFFFFFFF.toInt(),

@@ -5,14 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 
-/**
- * Shows the screen that the intent's link names, as `benchmarks/gpui` does: `bench://news` the feed, `bench://chat` the
- * chat, and any other link, or none, the greeting.
- */
 class MainActivity : ComponentActivity() {
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		// Drawn under the system bars, as GpuiActivity draws the window.
+		// Match GpuiActivity's edge-to-edge layout.
 		enableEdgeToEdge()
 		val link = intent.dataString
 		setContent {

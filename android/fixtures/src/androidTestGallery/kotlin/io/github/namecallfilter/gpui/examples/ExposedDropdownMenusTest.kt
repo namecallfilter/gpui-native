@@ -15,11 +15,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Opens, picks from and closes the gallery's exposed dropdown menus: Flavor, whose field is read-only and opens its menu
- * at a tap, Fruit, whose field is typed in and whose menu opens with the fruits that hold what is typed, and Size, which
- * is disabled. Lines under them say whether each menu is open.
- */
 @RunWith(AndroidJUnit4::class)
 class ExposedDropdownMenusTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -113,7 +108,6 @@ class ExposedDropdownMenusTest {
 		}
 	}
 
-	/** Shows the gallery's exposed dropdown menus, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Exposed dropdown menus")
@@ -122,14 +116,12 @@ class ExposedDropdownMenusTest {
 		}
 	}
 
-	/** Taps the flavor's field and waits until its menu has entered. */
 	private fun openFlavor(scenario: ActivityScenario<GpuiActivity>) {
 		tap(Text("", onActivity(scenario) { onScreen(inputs(it)[FLAVOR]) }))
 		texts(scenario) { texts -> texts.any { it.text == "Flavor menu: open" } && texts.any { it.text == "Chocolate" } }
 		await("the flavor's menu to enter") { onActivity(scenario) { entered(element(it, "Chocolate")) } }
 	}
 
-	/** Taps the fruit's field, types [typed] in it, and waits until its menu shows the fruits that hold it, and no other. */
 	private fun typeFruit(scenario: ActivityScenario<GpuiActivity>, typed: String) {
 		tap(Text("", onActivity(scenario) { onScreen(inputs(it)[FRUIT]) }))
 		await("the fruit's field to take focus") { now { inputs(it)[FRUIT].isFocused } }
@@ -146,22 +138,15 @@ class ExposedDropdownMenusTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, text: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == text } }.first { it.text == text }
 
-	/** The fields' inputs, top to bottom: the flavor's, the fruit's and the size's. */
 	private fun inputs(activity: GpuiActivity): List<EditText> =
 		views(activity.findViewById(android.R.id.content)).filterIsInstance<EditText>().sortedBy { onScreen(it).top }
 
-	/**
-	 * The buttons that open and close the menus, top to bottom: over the whole of each read-only field, the flavor's and
-	 * the size's, and the arrow of the fruit's.
-	 */
 	private fun arrows(activity: GpuiActivity): List<View> =
 		views(activity.findViewById(android.R.id.content)).filter { it.contentDescription?.toString() == TOGGLE }.sortedBy { onScreen(it).top }
 
-	/** The container of the menu with the item [item], which holds the column of its items. */
 	private fun menu(activity: GpuiActivity, item: String): View =
 		generateSequence(element(activity, item)) { it.parent as? View }.elementAt(3)
 
-	/** Checks that [condition] holds of the activity for a second, which is [what]. */
 	private fun holds(scenario: ActivityScenario<GpuiActivity>, what: String, condition: (GpuiActivity) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 1_000
 		while (SystemClock.uptimeMillis() < deadline) {
@@ -171,21 +156,16 @@ class ExposedDropdownMenusTest {
 	}
 
 	private companion object {
-		/** What accessibility services are told each menu's button is. */
 		const val TOGGLE = "Toggle dropdown menu"
 
-		/** How long a finger stays down in a tap, in ms, a frame or more on a loaded emulator. */
 		const val HELD = 500L
 
-		/** The places of the fields, top to bottom. */
 		const val FLAVOR = 0
 		const val FRUIT = 1
 		const val SIZE = 2
 
-		/** The items of the flavor's menu. */
 		val FLAVORS = setOf("Vanilla", "Chocolate", "Strawberry", "Mint")
 
-		/** The fruits that the fruit's menu picks from. */
 		val FRUITS = listOf("Apple", "Banana", "Cherry", "Mango", "Orange", "Pear")
 	}
 }

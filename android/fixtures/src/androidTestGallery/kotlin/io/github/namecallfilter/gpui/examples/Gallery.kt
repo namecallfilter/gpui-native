@@ -10,12 +10,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.namecallfilter.gpui.GpuiActivity
 
-/**
- * Chooses the gallery's set named [name] in its row, and waits until the views of the set shown before are gone, as
- * choosing a set makes it anew. The app outlives the activities of earlier tests, and the set they chose with it, so a
- * test chooses its own set first. It reads the activity [now], as a set that moves on every frame, as an indicator that
- * turns does, leaves the main thread no idle time while it moves, and the set shown before the chosen one can be one.
- */
+// Uses now() rather than onActivity() because the previously selected gallery set may animate continuously.
 internal fun choose(name: String) {
 	await("the gallery's row of sets") { now { activity -> elementOrNull(activity, "Baseline colors") != null } }
 	val shown = now { activity -> views(activity.findViewById(android.R.id.content)).also { click(activity, name) } }
@@ -26,34 +21,21 @@ internal fun choose(name: String) {
 	}
 }
 
-/**
- * The element of the chosen set that accessibility services are told is [label], where it is on the screen, which a
- * touch goes to the middle of.
- */
 internal fun onScreen(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 	onActivity(scenario) { activity -> Text("", Rect().also { described(activity, label).getGlobalVisibleRect(it) }) }
 
-/** Where [view] is on the screen. */
 internal fun onScreen(view: View): Rect {
 	val at = IntArray(2).also(view::getLocationOnScreen)
 	return Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
 }
 
-/**
- * Whether [view] and the views it is in are drawn at their full size and opacity, as they are once an entrance that
- * scales or fades them in has ended.
- */
 internal fun entered(view: View): Boolean =
 	generateSequence(view) { it.parent as? View }.all { it.scaleX == 1f && it.scaleY == 1f && it.alpha == 1f }
 
-/** [view] and the views in it, each before the views in it. */
 internal fun views(view: View): List<View> =
 	listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } else emptyList()
 
-/**
- * Has [show] show a set of the gallery to [check] in the light baseline colors, and then has the app take the system's
- * colors again: the app outlives the activity, and keeps the theme it is given for the next test.
- */
+// Restores system colors on exit because the Rust app state outlives individual test activities.
 internal fun inBaseline(
 	show: ((ActivityScenario<GpuiActivity>) -> Unit) -> Unit,
 	check: (ActivityScenario<GpuiActivity>) -> Unit,
@@ -69,14 +51,9 @@ internal fun inBaseline(
 	}
 }
 
-/**
- * What each canvas of the chosen set draws, once there are [count] of them, each laid out and drawn over the middle of
- * the dp [x] dp in from its left and [y] dp in from its top. It reads them [now], as [choose] does.
- */
 internal fun awaitDrawn(count: Int, x: Int, y: Int = x): List<Drawn> =
 	awaitDrawn(count) { Color.alpha(it.at(x, y)) == 0xff }
 
-/** What each canvas of the chosen set draws, once there are [count] of them, each laid out and [drawn]. */
 internal fun awaitDrawn(count: Int, drawn: (Drawn) -> Boolean): List<Drawn> {
 	val deadline = SystemClock.uptimeMillis() + 10_000
 	while (true) {
@@ -89,11 +66,6 @@ internal fun awaitDrawn(count: Int, drawn: (Drawn) -> Boolean): List<Drawn> {
 	}
 }
 
-/**
- * Waits until the tests' own service reads [expected] of the items of selectable groups whose texts are [labels], in
- * order: what [read] makes of each item's node. In [asAScreenReader], the service reads the nodes that a screen reader
- * does. It hears of a change a little after it is made.
- */
 internal fun awaitItems(labels: List<String>, expected: List<String>, read: (AccessibilityNodeInfo) -> String) {
 	val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 	val deadline = SystemClock.uptimeMillis() + 10_000
@@ -106,24 +78,16 @@ internal fun awaitItems(labels: List<String>, expected: List<String>, read: (Acc
 	}
 }
 
-/**
- * What a service reads of [item]'s place in its group, which a screen reader says as "2 of 3": the group is the nearest
- * node above it that is a collection, as TalkBack finds it, since a node that tells nothing can be between them.
- */
+// Walks ancestors for collectionInfo to match TalkBack, since unimportant wrappers may sit between item and collection.
 internal fun place(item: AccessibilityNodeInfo): String {
 	val place = item.collectionItemInfo
 	val group = generateSequence(item.parent) { it.parent }.firstNotNullOfOrNull { it.collectionInfo }
 	return place(place?.rowIndex, place?.columnIndex, place?.isSelected, group?.rowCount, group?.columnCount)
 }
 
-/** An item's place at [row] and [column], selected or not, in a group of [rows] by [columns]. */
 internal fun place(row: Int?, column: Int?, selected: Boolean?, rows: Int?, columns: Int?): String =
 	"row $row, column $column, selected $selected, of $rows by $columns"
 
-/**
- * The nodes at or under [root] that are told their place in a group, by the first text or content description at or
- * under each.
- */
 private fun items(root: AccessibilityNodeInfo): Map<String, AccessibilityNodeInfo> =
 	nodes(root)
 		.filter { it.collectionItemInfo != null }

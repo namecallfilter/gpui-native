@@ -18,13 +18,6 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
 
-/**
- * Looks at the canvases of the gallery's wavy progress indicators: linear ones 240 dp wide and 10 dp tall at none, a
- * quarter, half, three quarters and all of the way and an indeterminate one, then circular ones 48 dp square at the
- * same progresses and an indeterminate one. Each strokes its progress in one color as waves 4 dp wide that move along
- * it, and its track the rest of the way in another, with a gap between them. A wave is flat near either end of the
- * progress: a flat line covers the middle 4 dp of a linear indicator, and its waves reach out to its edges.
- */
 @RunWith(AndroidJUnit4::class)
 class WavyProgressIndicatorsTest {
 	@Test
@@ -142,19 +135,12 @@ class WavyProgressIndicatorsTest {
 		}
 	}
 
-	/** What the canvas of each indicator draws, once each draws something. */
 	private fun awaitIndicators(): List<Drawn> = awaitDrawn(2 * (PROGRESSES.size + 1)) { it.opaque() != null }
 
-	/** The colors from 17 dp to 23 dp from the middle of a circular indicator, [fraction] of the way around it. */
 	private fun Drawn.across(fraction: Float): List<Int> = (17..23).map { on(fraction, it.toDouble()) }
 
-	/** The colors down the column [x] dp from the left of a linear indicator. */
 	private fun Drawn.column(x: Int): List<Int> = (0 until HEIGHT).map { at(x, it) }
 
-	/**
-	 * The color [radius] dp from the middle of a circular indicator, [fraction] of the way around it clockwise from its
-	 * top.
-	 */
 	private fun Drawn.on(fraction: Float, radius: Double = CIRCLE): Int {
 		val angle = 2 * PI * fraction
 		return at(floor(CENTER + radius * sin(angle)).toInt(), floor(CENTER - radius * cos(angle)).toInt())
@@ -163,39 +149,23 @@ class WavyProgressIndicatorsTest {
 	private companion object {
 		val PROGRESSES = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
 
-		/** The width of a linear indicator, in dp. */
 		const val WIDTH = 240
 
-		/** The height of a linear indicator, in dp. */
 		const val HEIGHT = 10
 
-		/** A row of dp in the middle of a linear indicator. */
 		const val MIDDLE = 5
 
-		/** A row of dp out of the flat line and in the crests of the waves, 1 dp from the edge of a linear indicator. */
 		const val EDGE = 1
 
-		/** A dp in the stop of a linear indicator, a circle 4 dp across whose middle is 2 dp from the right end. */
 		const val STOP = 237
 
-		/** The middle of a circular indicator, in dp along either side. */
 		const val CENTER = 24.0
 
-		/**
-		 * The radius of the middle of a circular indicator's track, and of its waves where they are flat, in dp: a little
-		 * less than 22 dp, as Compose fits the box around the circle's curves and their controls into the 44 dp across the
-		 * middle of the stroke. The middle of the waves goes in to about 19 dp, so their strokes are from 17 dp to 23.5 dp
-		 * out.
-		 */
+		// Slightly under 22 dp because Compose fits the Bézier control box inside 44 dp.
 		const val CIRCLE = 21.45
 
-		/** A radius in the troughs of a circular indicator's waves and inside its circle, in dp. */
 		const val INSIDE = 18.0
 
-		/**
-		 * How much of the way around a circular indicator a gap is, with the round caps on either side of it: 4 dp, and
-		 * half the 4 dp stroke on each side, around a circle about 43 dp across.
-		 */
 		val GAP = (8 / (PI * 42.9)).toFloat()
 	}
 }

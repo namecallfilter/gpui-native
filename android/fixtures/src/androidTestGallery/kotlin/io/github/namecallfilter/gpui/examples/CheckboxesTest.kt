@@ -13,11 +13,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Taps and reads the gallery's checkboxes: one that starts unchecked and one that starts checked, which the app checks
- * and unchecks, a disabled one unchecked and checked, a toggleable list item whose checkbox is only drawn, and a line
- * that counts the changes and says what was changed last, and to what.
- */
 @RunWith(AndroidJUnit4::class)
 class CheckboxesTest {
 	@Test
@@ -99,7 +94,6 @@ class CheckboxesTest {
 		}
 	}
 
-	/** Shows the gallery's checkboxes, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Checkboxes")
@@ -108,19 +102,15 @@ class CheckboxesTest {
 		}
 	}
 
-	/** The box of the checkbox labelled [label], which its container holds. */
 	private fun box(activity: GpuiActivity, label: String): View = (described(activity, label) as ViewGroup).getChildAt(0)
 
-	/** The box of the checkbox that the list item shows, the set's last canvas. */
 	private fun item(activity: GpuiActivity): View = canvases(activity).last()
 
-	/** Waits for the line that says the checkboxes were changed [changes] times, the last to [state] on [label]. */
 	private fun changed(scenario: ActivityScenario<GpuiActivity>, changes: Int, state: String, label: String) {
 		texts(scenario) { texts -> texts.any { it.text == "Changes: $changes, the last to $state on $label" } }
 	}
 
 	private companion object {
-		/** Whether each checkbox starts checked, by its label. */
 		val CHECKED = linkedMapOf(
 			"Checkbox" to false,
 			"Checked checkbox" to true,
@@ -128,34 +118,24 @@ class CheckboxesTest {
 			"Disabled checked checkbox" to true,
 		)
 
-		/** The toggleable list item's headline. */
 		const val ITEM = "Item with a checkbox"
 
-		/** Material's baseline light `surface`, which the gallery is drawn on. */
 		const val SURFACE = 0xfffef7ff.toInt()
 
-		/** Material's baseline light `primary`, a checked checkbox's box. */
 		const val PRIMARY = 0xff6750a4.toInt()
 
-		/** Material's baseline light `onPrimary`, a checked checkbox's check. */
 		const val ON_PRIMARY = 0xffffffff.toInt()
 
-		/** Material's baseline light `onSurfaceVariant`, an unchecked checkbox's outline. */
 		const val ON_SURFACE_VARIANT = 0xff49454f.toInt()
 
-		/** Material's baseline light `onSurface` at 38% over `surface`, a disabled checked checkbox's box. */
 		const val DISABLED = 0xffa8a3aa.toInt()
 
-		/** The dp across and down from a box's top left to a point inside its outline and away from its check. */
 		const val FILL = 3
 
-		/** The dp across from a box's left to a point in its outline. */
 		const val OUTLINE = 0
 
-		/** The dp down from a box's top to its middle. */
 		const val MIDDLE = 10
 
-		/** The dp across and down from a box's top left to a point on the long stroke of its check. */
 		const val CHECK_X = 11
 		const val CHECK_Y = 10
 	}

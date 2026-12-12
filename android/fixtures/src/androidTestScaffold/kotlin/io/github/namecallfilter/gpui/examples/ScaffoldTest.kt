@@ -80,10 +80,6 @@ class ScaffoldTest {
 		texts(scenario) { texts -> texts.any { it.text == "9 in the inbox, 0 archived" } }
 	}
 
-	/**
-	 * A window 900 dp wide, as a lower density makes the screen, is of expanded width: the navigation is a rail, and the
-	 * open message is beside the list. Back at the phone's density the message takes the list's place, and back closes it.
-	 */
 	@Test
 	fun inAWideWindowTheNavigationIsARailAndAMessageIsBesideTheListWhichItReplacesOnAPhone() = show { scenario ->
 		val density = shell("wm density").lineSequence().firstOrNull { it.startsWith("Override density: ") }?.substringAfter(": ")?.trim()
@@ -117,7 +113,6 @@ class ScaffoldTest {
 		}
 	}
 
-	/** Shows the inbox with every message in it, at its first page, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			// The app keeps its messages from one activity to the next.
@@ -127,7 +122,6 @@ class ScaffoldTest {
 		}
 	}
 
-	/** Moves a finger from the middle of [from] [dx] pixels along, a little at a time, runs [held], and lifts it at rest. */
 	private fun dragSlowly(from: Text, dx: Int, held: () -> Unit = {}) {
 		val down = SystemClock.uptimeMillis()
 		val at = { moved: Int -> Text("", Rect(from.bounds).apply { offset(moved, 0) }) }
@@ -145,32 +139,24 @@ class ScaffoldTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** Where the text [label] starts on the screen, in pixels, if it is in sight. */
 	private fun left(scenario: ActivityScenario<GpuiActivity>, label: String): Int? =
 		texts(scenario) { true }.firstOrNull { it.text == label }?.bounds?.left
 
-	/** Whether accessibility services are told that the tab [label] is selected. */
 	private fun selected(activity: GpuiActivity, label: String): Boolean = element(activity, label).createAccessibilityNodeInfo().isSelected
 
 	private fun dp(activity: GpuiActivity, dp: Int): Int = (dp * activity.resources.displayMetrics.density).roundToInt()
 
-	/** Where [view] is on the screen. */
 	private fun bounds(view: View): Rect = Rect().also { view.getGlobalVisibleRect(it) }
 
 	private companion object {
-		/** The line above the pager with every message in the inbox. */
 		const val INBOX = "8 in the inbox, 0 archived"
 
-		/** The text of the about page. */
 		const val ABOUT = "Swipe along the pages, or click a tab, to go through them."
 
-		/** What the archived page shows with nothing archived. */
 		const val NONE_ARCHIVED = "Nothing is archived."
 
-		/** How wide the screen is made, in dp, to be of Material's expanded width. */
 		const val WIDE = 900
 
-		/** How many moves a slow drag takes. */
 		const val DRAG_STEPS = 20
 	}
 }

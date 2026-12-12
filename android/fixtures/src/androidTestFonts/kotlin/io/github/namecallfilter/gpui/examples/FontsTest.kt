@@ -22,22 +22,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * The app brings Ahem, each of whose glyphs is a square as wide as the text's size, and a bold face of it whose glyphs
- * are twice as wide, and adds families whose glyphs are three times as wide as it runs, so how wide a text is says which
- * face it is drawn in, or that it is drawn in none of them. It brings a condensed face of Ahem at 400 too, whose glyphs
- * are three times as wide and whose path comes before Ahem.ttf's.
- * It brings two faces of Ahem whose names read but that Android cannot draw too: one it cannot build, and one it builds
- * but cannot make a family of. And it brings a variable face of a family of its own, Ahem Variable, whose weight axis
- * runs from 100, where its glyphs are Ahem's, to 600, where they are three times as wide. And it brings a regular face
- * of a family of its own, Ahem Quiet, whose glyphs are Ahem's, and adds a bold face of it, whose glyphs are three times
- * as wide, without showing anything new.
- *
- * The app outlives each test's activity, and fonts stay added for as long as it runs, so each test that adds fonts adds
- * a family of its own, but for the regular face of Ahem that "Add fonts" adds and the one the app brings is drawn in
- * place of. Each such test runs once in its process: run again, it would find its family added. The line that says what
- * the last button added stays too, so a test waits for the line that its own button shows.
- */
 @RunWith(AndroidJUnit4::class)
 class FontsTest {
 	@Test
@@ -216,12 +200,10 @@ class FontsTest {
 		}
 	}
 
-	/** How wide each text is, in pixels, by its text. */
 	private fun widths(): Map<String, Float> = ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 		texts(scenario) { texts -> texts.any { it.text == "Unknown" } }.associate { it.text to it.bounds.width().toFloat() }
 	}
 
-	/** How wide [text] is, in pixels, in the device's default family at the example's text size. */
 	private fun default(text: String): Float {
 		val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 		paint.textSize = TEXT_SIZE
@@ -229,10 +211,6 @@ class FontsTest {
 		return paint.measureText(text)
 	}
 
-	/**
-	 * How many pixels of the middle row of the line of [text] each of its glyphs covers, by their alpha: the same for
-	 * each of Ahem's square glyphs that stand apart, drawn as their font has them, and more where Android makes it bold.
-	 */
 	private fun ink(activity: GpuiActivity, text: String): Float {
 		val line = textView(activity, text)
 		val drawn = Bitmap.createBitmap(line.width, line.height, Bitmap.Config.ARGB_8888).also { line.draw(Canvas(it)) }
@@ -240,10 +218,6 @@ class FontsTest {
 		return row.sumOf { (it ushr 24) / 255.0 }.toFloat() / text.length
 	}
 
-	/**
-	 * How many pixels further right the left edge of the line of [text] is near its top than near its bottom: none where
-	 * its first glyph, one of Ahem's squares, is drawn upright, and about a quarter of the em where Android slants it.
-	 */
 	private fun slant(activity: GpuiActivity, text: String): Int {
 		val line = textView(activity, text)
 		val drawn = Bitmap.createBitmap(line.width, line.height, Bitmap.Config.ARGB_8888).also { line.draw(Canvas(it)) }
@@ -264,27 +238,17 @@ class FontsTest {
 	}
 
 	private companion object {
-		/** How many pixels a text's width may be off from its glyphs' advances, as the host rounds it. */
 		const val SLACK = 2f
 
 		private val app = InstrumentationRegistry.getInstrumentation().targetContext
 
-		/** How many pixels the example's text size, 20 sp, is. */
 		val TEXT_SIZE = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 20f, app.resources.displayMetrics)
 
-		/**
-		 * Ahem at the example's text size, as the test builds it from the APK's font: a typeface that cannot be built falls
-		 * back to the device's default.
-		 */
 		val AHEM = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
 			textSize = TEXT_SIZE
 			typeface = Typeface.Builder(app.assets, "fonts/Ahem.ttf").build()
 		}
 
-		/**
-		 * How wide one of Ahem's glyphs is drawn at the example's text size, in pixels: Android draws a hinted font at a
-		 * whole number of pixels, so this is the text size rounded.
-		 */
 		val EM = AHEM.measureText("X")
 	}
 }

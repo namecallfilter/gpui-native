@@ -94,13 +94,8 @@ class TouchTest {
 		}
 	}
 
-	/** What the finger did last, "Outside the pad", "Pad" and "Still the pad". */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> = texts(scenario) { it.size == 4 }
 
-	/**
-	 * Waits until the screen says that the finger did [what] in the middle of [text], which it says
-	 * in dp from the corner of the app's view.
-	 */
 	private fun showing(scenario: ActivityScenario<GpuiActivity>, what: String, text: Text) {
 		val (origin, density) = onActivity(scenario) { activity ->
 			val origin = IntArray(2)

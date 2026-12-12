@@ -20,11 +20,6 @@ import org.junit.runner.RunWith
 import kotlin.math.abs
 import kotlin.math.sign
 
-/**
- * Touches and reads the gallery's range sliders: "Price", from 0 to 100, which starts from 20 to 80, "Rating", from 0 to 10
- * with four stops, which starts from 4 to 6, both of which the app moves, a disabled one from 0.3 to 0.7, and a line
- * that counts the changes and says what was changed last, and to what.
- */
 @RunWith(AndroidJUnit4::class)
 class RangeSlidersTest {
 	@Test
@@ -100,7 +95,6 @@ class RangeSlidersTest {
 		}
 	}
 
-	/** Shows the gallery's range sliders, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Range sliders")
@@ -109,37 +103,26 @@ class RangeSlidersTest {
 		}
 	}
 
-	/** The views that accessibility services are told are the thumbs, each slider's start thumb and then its end thumb. */
 	private fun thumbs(activity: GpuiActivity): List<View> =
 		views(activity.findViewById(android.R.id.content)).filter {
 			it.createAccessibilityNodeInfo().className == SeekBar::class.java.name
 		}
 
-	/**
-	 * Where the track of the range slider under the text [label] is on the screen: 2 dp in from each end of the first of
-	 * its canvases, which is as wide as the slider and draws the track.
-	 */
 	private fun track(scenario: ActivityScenario<GpuiActivity>, label: String): RectF = onActivity(scenario) { activity ->
 		val labelTop = onScreen(textView(activity, label)).top
 		val canvas = canvases(activity).first { onScreen(it).top > labelTop }
 		RectF(onScreen(canvas)).apply { inset(2 * DP, 0f) }
 	}
 
-	/** Where on the screen [fraction] of the way along [track] is. */
 	private fun x(track: RectF, fraction: Float): Float = track.left + track.width() * fraction
 
-	/** The point on the screen [fraction] of the way along [track], down its middle. */
 	private fun at(track: RectF, fraction: Float): Text {
 		val x = x(track, fraction).toInt()
 		val y = track.centerY().toInt()
 		return Text("", Rect(x, y, x, y))
 	}
 
-	/**
-	 * Drags a finger along the screen at [y] from [from] past touch slop and on to [to], where it lifts. Android
-	 * resamples the moves of a finger that come less than 20 ms apart to the time of the frame they are drawn in, which
-	 * can put the finger past where it is, so each move comes 25 ms after the event before.
-	 */
+	// Moves are spaced 25 ms apart to stay above Android's 20 ms touch-resampling window.
 	private fun drag(from: Float, to: Float, y: Int) {
 		val down = SystemClock.uptimeMillis()
 		val at = { x: Float -> Text("", Rect(x.toInt(), y, x.toInt(), y)) }
@@ -151,10 +134,6 @@ class RangeSlidersTest {
 		touch(at(to), MotionEvent.ACTION_UP, down)
 	}
 
-	/**
-	 * Waits for the line that says the last change, the [changes]th if it is not null, was of [label] to a range whose
-	 * start and end [range] takes.
-	 */
 	private fun changed(scenario: ActivityScenario<GpuiActivity>, changes: Int?, label: String, range: (Float, Float) -> Boolean) {
 		texts(scenario) { texts ->
 			texts.any { text ->
@@ -166,7 +145,6 @@ class RangeSlidersTest {
 		}
 	}
 
-	/** What accessibility services are told of a thumb: its label, its range, its value and its value as text, and whether they can set it. */
 	private data class Told(val label: String, val min: Float, val max: Float, val value: Float, val state: String?, val settable: Boolean)
 
 	private companion object {
@@ -176,10 +154,8 @@ class RangeSlidersTest {
 		const val START = "Range start"
 		const val END = "Range end"
 
-		/** How many pixels a dp is on the screen the tests run on. */
 		val DP = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
 
-		/** Further than Android's touch slop, in pixels. */
 		val SLOP = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledTouchSlop * 1.5f
 	}
 }

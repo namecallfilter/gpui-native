@@ -27,10 +27,6 @@ import org.junit.runner.RunWith
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * Reads the screen for the video, which is drawn on a surface of its own that a view's own drawing
- * does not have.
- */
 @RunWith(AndroidJUnit4::class)
 class VideoTest {
 	@Test
@@ -147,7 +143,6 @@ class VideoTest {
 		}
 	}
 
-	/** Waits until the video's view is [frame] dp in from each edge of the video's frame, which is [LARGE] dp wide. */
 	private fun awaitFramedBy(scenario: ActivityScenario<GpuiActivity>, frame: Int) {
 		await(scenario) { activity ->
 			val video = player(activity)
@@ -177,7 +172,6 @@ class VideoTest {
 		}
 	}
 
-	/** A caption that asks for a layout each time it is measured, as some of Android's own views do. */
 	private class AskingCaption(context: Context) : TextView(context) {
 		init {
 			text = VideoApp.CAPTION
@@ -305,7 +299,6 @@ class VideoTest {
 		}
 	}
 
-	/** Waits until the activity is in picture-in-picture, where the video plays and fills the window. */
 	private fun fillsPictureInPicture(scenario: ActivityScenario<GpuiActivity>) {
 		val (width, height) = awaitValue(scenario) { activity ->
 			val window = activity.window.decorView
@@ -323,12 +316,10 @@ class VideoTest {
 		awaitShown(scenario, YELLOW, width * 3 / 4, height * 3 / 4, ENCODED) { player(it) }
 	}
 
-	/** Leaves the app for the home screen, as the user does. */
 	private fun leave() {
 		InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
 	}
 
-	/** Goes back to the activity that the app was left in, as the launcher does. */
 	private fun comeBack() {
 		val context = InstrumentationRegistry.getInstrumentation().targetContext
 		shell(
@@ -337,11 +328,6 @@ class VideoTest {
 		)
 	}
 
-	/**
-	 * Shows the app in touch mode with the video large and playing, neither a poster nor framed, and the
-	 * app staying behind as the user leaves it, once its buttons have been laid out and the window shown,
-	 * to [check]. The app outlives each test's activities, so it can start in another state.
-	 */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		// A test can leave the device out of touch mode and the app with the caption focused, which the
 		// next host focuses again. In touch mode the caption cannot take focus, so the app hears that
@@ -362,11 +348,7 @@ class VideoTest {
 		}
 	}
 
-	/**
-	 * Waits until the window is shown with a button laid out in it labelled one of [labels], and
-	 * returns that label. The texts of the player's controls, which it never shows, are never laid
-	 * out, so [texts] would wait forever.
-	 */
+	// Hidden Media3 player control texts are never laid out, so Screen.texts() would time out.
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, vararg labels: String): String = awaitValue(scenario) { activity ->
 		val content = activity.findViewById<View>(android.R.id.content)
 		labels.firstOrNull { label ->
@@ -374,16 +356,11 @@ class VideoTest {
 		}
 	}
 
-	/** Clicks the button labelled [label], and waits until it is labelled [then]. */
 	private fun toggle(scenario: ActivityScenario<GpuiActivity>, label: String, then: String) {
 		onActivity(scenario) { click(it, label) }
 		shown(scenario, then)
 	}
 
-	/**
-	 * Waits until the video's view is [width] dp wide at the video's ratio and plays the video, which
-	 * fills it, with its quadrants' colors at the view's corners.
-	 */
 	private fun showsTheVideo(scenario: ActivityScenario<GpuiActivity>, width: Int) {
 		await(scenario) { activity ->
 			val player = player(activity)
@@ -397,10 +374,6 @@ class VideoTest {
 		awaitShown(scenario, YELLOW, width - 3, height - 3, ENCODED) { player(it) }
 	}
 
-	/**
-	 * Waits until the caption's view is as large as the caption measures on its own, which is on one
-	 * line, inside the padding of the slot that holds it.
-	 */
 	private fun awaitAsLargeAsItMeasures(scenario: ActivityScenario<GpuiActivity>) {
 		await(scenario) { activity ->
 			val caption = caption(activity)
@@ -419,12 +392,10 @@ class VideoTest {
 		}
 	}
 
-	/** Waits until [done] says so of the activity, and fails if it does not in ten seconds. */
 	private fun await(scenario: ActivityScenario<GpuiActivity>, done: (GpuiActivity) -> Boolean) {
 		awaitValue(scenario) { activity -> Unit.takeIf { done(activity) } }
 	}
 
-	/** Waits until [read] reads a value of the activity, and returns it, or fails if it does not in ten seconds. */
 	private fun <T : Any> awaitValue(scenario: ActivityScenario<GpuiActivity>, read: (GpuiActivity) -> T?): T {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
@@ -451,24 +422,18 @@ class VideoTest {
 	}
 
 	private companion object {
-		/** The widths of the video in dp, as the app's `LARGE` and `SMALL` say. */
 		const val LARGE = 240
 		const val SMALL = 200
 
-		/** How far a color of the video can be from what is drawn of it once it is encoded and decoded. */
 		const val ENCODED = 40
 
-		/** The padding of the caption in dp to each side of it and above and below it, as the app gives it. */
 		const val CAPTION_PADDING_ACROSS = 16
 		const val CAPTION_PADDING_DOWN = 8
 
-		/** The padding that frames the video in dp, as the app's `FRAME` says. */
 		const val FRAME = 8
 
-		/** Where in the video, in milliseconds, a player that the app opens again starts, as the app's `REOPENED_AT` says. */
 		const val REOPENED_AT = 1000L
 
-		/** The colors of the video's quadrants, top left, top right, bottom left and bottom right. */
 		val RED = 0xffff0000.toInt()
 		val GREEN = 0xff00ff00.toInt()
 		val BLUE = 0xff0000ff.toInt()

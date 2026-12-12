@@ -1,6 +1,3 @@
-//! The greeting, the smallest screen, for the time to start an app: a headline, a count in a
-//! card and a button that counts up.
-
 use gpui::components::{Button, ButtonSize, Theme, TypeStyleExt};
 use gpui::material_symbols::SEND;
 use gpui::native::{AccessibleElement, SafeAreaElement};

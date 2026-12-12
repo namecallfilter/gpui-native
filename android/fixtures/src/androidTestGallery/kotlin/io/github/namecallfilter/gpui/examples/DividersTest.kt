@@ -10,10 +10,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/**
- * Looks at the gallery's dividers in Material's baseline colors: a horizontal one between two lines of a column, and a
- * vertical one between two words of a row. Each is the second child of its parent.
- */
 @RunWith(AndroidJUnit4::class)
 class DividersTest {
 	@Test
@@ -45,7 +41,6 @@ class DividersTest {
 		}
 	}
 
-	/** Waits until both dividers are laid out. */
 	private fun awaitLaidOut(scenario: ActivityScenario<GpuiActivity>) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!onActivity(scenario) { activity -> elementOrNull(activity, "Above") != null && listOf("Above", "Left").all { divider(activity, it).isLaidOut } }) {
@@ -54,11 +49,9 @@ class DividersTest {
 		}
 	}
 
-	/** The divider after the text [first]. */
 	private fun divider(activity: GpuiActivity, first: String): View = neighbor(activity, first, 1)
 
 	private companion object {
-		/** Material's baseline light outline variant. */
 		const val OUTLINE_VARIANT = 0xffcac4d0.toInt()
 	}
 }

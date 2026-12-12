@@ -3,12 +3,6 @@ package io.github.namecallfilter.gpui
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * A drag released at rest settles on the nearest snap point, one flung on the next the fling moves it toward, and one
- * released moving on the one ahead once it is past its positional threshold, half the way by default, at the speed the
- * finger moved it. Of the drags under a finger, the one along the axis the finger moves further along takes the touch.
- * A drag that follows position puts its value where the finger is along the view.
- */
 class DragsTest {
 	@Test
 	fun aValueReleasedMovingWithNoThresholdSettlesOnTheNearestSnapPoint() {

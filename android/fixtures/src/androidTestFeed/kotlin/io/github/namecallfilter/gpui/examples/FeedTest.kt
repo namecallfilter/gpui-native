@@ -111,7 +111,6 @@ class FeedTest {
 		}
 	}
 
-	/** The view that the feed has for post [POST], which holds its views. */
 	private fun slotOf(activity: GpuiActivity): View {
 		val list = list(activity)
 		var view = textView(activity, POST)
@@ -138,19 +137,12 @@ class FeedTest {
 		}
 	}
 
-	/** How many posts the screen says the feed has. */
 	private val List<Text>.count: Int get() = this[0].text.removeSuffix(" posts").toInt()
 
-	/** The posts among the texts of the screen, which come after the count and the labels of the buttons. */
 	private val List<Text>.rows: List<Text> get() = drop(4)
 
 	private val Text.number: Int get() = text.removePrefix("Post ").toInt()
 
-	/**
-	 * The texts in sight with the feed at its top. The app keeps its state from one activity to the
-	 * next, so the feed has the posts that the test before left it, and is where that test scrolled
-	 * it to.
-	 */
 	private fun started(scenario: ActivityScenario<GpuiActivity>): List<Text> {
 		texts(scenario) { it.size >= 4 }
 		scenario.onActivity { list(it).scrollBy(0, -3_000_000) }
@@ -159,14 +151,9 @@ class FeedTest {
 		}
 	}
 
-	/**
-	 * The texts in sight once [ready] accepts them and the feed has posts in sight, each of which is
-	 * shown and none a blank, where the feed was last laid out.
-	 */
 	private fun shown(scenario: ActivityScenario<GpuiActivity>, ready: (List<Text>) -> Boolean): List<Text> =
 		texts(scenario, { rowsShown(it) && !list(it).isLayoutRequested }) { it.size > 4 && ready(it) }
 
-	/** Puts a finger down in the middle of [from], moves it [by] pixels down and lifts it. */
 	private fun pull(from: Text, by: Int) {
 		val down = SystemClock.uptimeMillis()
 		touch(from, MotionEvent.ACTION_DOWN, down)
@@ -191,7 +178,6 @@ class FeedTest {
 		const val HIDE = 2
 		const val REVEAL = 3
 
-		/** The post that the third button reveals. */
 		const val POST = "Post 150"
 	}
 }

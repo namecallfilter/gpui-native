@@ -614,10 +614,6 @@ class OverlayTest {
 		}
 	}
 
-	/**
-	 * Closes what is open, hides the box and takes focus from the views. The app keeps what is open and its focus from
-	 * one test's activity to the next.
-	 */
 	private fun reset(scenario: ActivityScenario<GpuiActivity>) {
 		// Typing takes the device out of touch mode, where a view that loses focus hands it to the first view that takes
 		// it, and a field brings the keyboard up as it takes focus.
@@ -641,14 +637,12 @@ class OverlayTest {
 		unfocus(scenario)
 	}
 
-	/** Taps the field whose hint is [hint] and waits until it has focus and the keyboard is up. */
 	private fun focus(scenario: ActivityScenario<GpuiActivity>, hint: String) {
 		val bounds = onActivity(scenario) { activity -> Rect().also { field(activity, hint).getGlobalVisibleRect(it) } }
 		tap(Text(hint, bounds))
 		until(scenario, "$hint took focus and brought the keyboard up") { activity -> field(activity, hint).isFocused && keyboardShown(gpuiView(activity)) }
 	}
 
-	/** Whether [view] is in the app's content, beneath its overlays. */
 	private fun inContent(activity: GpuiActivity, view: View): Boolean {
 		val content = gpuiView(activity).getChildAt(0)
 		var at: View? = view
@@ -656,7 +650,6 @@ class OverlayTest {
 		return at === content
 	}
 
-	/** Whether a view that is not a field has focus, as the dialog's own view does once it is shown. */
 	private fun dialogHasFocus(activity: GpuiActivity): Boolean {
 		val focused = gpuiView(activity).findFocus()
 		return focused != null && focused !is EditText && !field(activity, NAME).isFocused
@@ -671,7 +664,6 @@ class OverlayTest {
 
 	private fun onScreen(view: View): IntArray = IntArray(2).also { view.getLocationOnScreen(it) }
 
-	/** Where on the screen the app's view is clear of the system bars, the display cutout and the keyboard. */
 	private fun safeArea(activity: GpuiActivity): Rect {
 		val view = gpuiView(activity)
 		val bars = insets(view, WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -683,14 +675,12 @@ class OverlayTest {
 		return area
 	}
 
-	/** Opens the list's menu and returns how it is placed, as the line above the list says. */
 	private fun openListMenu(scenario: ActivityScenario<GpuiActivity>): String {
 		scenario.onActivity { click(it, "List menu") }
 		val line = texts(scenario) { texts -> texts.any { it.text.startsWith("List menu: ") && it.text != LIST_MENU_CLOSED } }
 		return line.first { it.text.startsWith("List menu: ") }.text.removePrefix("List menu: ")
 	}
 
-	/** Whether the box 4 dp around the list's menu is placed against where its button is drawn as [placement] says. */
 	private fun placedAgainstItsButton(activity: GpuiActivity, placement: String): Boolean {
 		val button = drawn(elementOrNull(activity, "List menu") ?: return false)
 		val menu = drawn(elementOrNull(activity, "List menu item") ?: return false).apply { inset(-dp(activity, 4), -dp(activity, 4)) }
@@ -704,10 +694,8 @@ class OverlayTest {
 		}
 	}
 
-	/** Where [view] is drawn on the screen, through each transform. */
 	private fun drawn(view: View): Rect = onScreen(view).let { (x, y) -> Rect(x, y, x + view.width, y + view.height) }
 
-	/** The view of the list, which comes after the line that says how its menu is placed. */
 	private fun listView(activity: GpuiActivity): View {
 		val line = checkNotNull(find(activity.findViewById(android.R.id.content)) { it.createAccessibilityNodeInfo().text?.startsWith("List menu: ") == true })
 		val root = line.parent as ViewGroup
@@ -716,17 +704,11 @@ class OverlayTest {
 
 	private fun dp(activity: GpuiActivity, dp: Int): Int = (dp * activity.resources.displayMetrics.density).roundToInt()
 
-	/** Turns a mouse's wheel a step down over the middle of the rows. */
 	private fun wheel() = mouse(MotionEvent.ACTION_SCROLL, -1f) { middle(rows(it)) }
 
-	/** Moves a mouse's pointer into the middle of the element labelled [label], or out of it, as [action] says. */
 	private fun hover(label: String, action: Int) = mouse(action, 0f) { middle(element(it, label)) }
 
-	/**
-	 * Has a mouse make [action] at the point in the window that [at] finds, with its wheel turned [scroll] steps up.
-	 * Android refuses a mouse's events that a test injects, so the event goes to the window's views as Android sends it
-	 * to them, without waiting for the main thread to be idle, which a growing dialog keeps it from being.
-	 */
+	// Android rejects injected mouse events; dispatch directly to the window without waiting for idle.
 	private fun mouse(action: Int, scroll: Float, at: (GpuiActivity) -> PointF) {
 		now { activity ->
 			val point = at(activity)
@@ -743,13 +725,8 @@ class OverlayTest {
 		}
 	}
 
-	/** The middle of where [view] is seen in the window. */
 	private fun middle(view: View): PointF = Rect().also { view.getGlobalVisibleRect(it) }.let { PointF(it.exactCenterX(), it.exactCenterY()) }
 
-	/**
-	 * A point in the window 1 px inside the left of [view], halfway down it, and left of where the dialog's overlay is
-	 * drawn as it grows from its middle, so outside the overlay's bounds as they are drawn.
-	 */
 	private fun besideTheDialog(activity: GpuiActivity, view: View): PointF {
 		val drawnFrom = dialogDrawnFrom(activity).x
 		val at = Rect().also { view.getGlobalVisibleRect(it) }
@@ -757,10 +734,6 @@ class OverlayTest {
 		return PointF(at.left + 1f, at.exactCenterY())
 	}
 
-	/**
-	 * A point in the window 1 px inside the top of [view], halfway along it, and above where the dialog's overlay is drawn
-	 * as it grows from its middle, so outside the overlay's bounds as they are drawn.
-	 */
 	private fun aboveTheDialog(activity: GpuiActivity, view: View): PointF {
 		val drawnFrom = dialogDrawnFrom(activity).y
 		val at = Rect().also { view.getGlobalVisibleRect(it) }
@@ -768,10 +741,6 @@ class OverlayTest {
 		return PointF(at.exactCenterX(), at.top + 1f)
 	}
 
-	/**
-	 * Touches the point that [at] finds where the dialog is not drawn as it grows, and lifts once [at] finds it still is
-	 * not. The dialog only grows, so the finger came down where it was not drawn.
-	 */
 	private fun tapWhereTheDialogIsNotDrawn(at: (GpuiActivity) -> PointF) {
 		val finger = finger(now(at))
 		val down = SystemClock.uptimeMillis()
@@ -783,34 +752,25 @@ class OverlayTest {
 		}
 	}
 
-	/** A finger at [point] in the window, as [touch] takes one. */
 	private fun finger(point: PointF): Text =
 		Text("", Rect(point.x.roundToInt(), point.y.roundToInt(), point.x.roundToInt(), point.y.roundToInt()))
 
-	/**
-	 * Waits until the app shows the dialog open, reading as it grows. Its entrance is drawn on every frame, and on Android
-	 * 10 each text input posts its magnifier's update on each draw, so a slow device's main thread has no idle time, which
-	 * [onActivity] waits for, until the dialog has grown.
-	 */
+	// Uses now() because API 29 EditText magnifier updates keep the main thread busy every frame while the dialog scales.
 	private fun awaitOpening() = await("the dialog to open") { now { elementOrNull(it, "Dialog: open") != null } }
 
-	/** Where in the window the top left of the dialog's overlay is drawn as it grows from its middle. */
 	private fun dialogDrawnFrom(activity: GpuiActivity): Point {
 		val growing = generateSequence(element(activity, "Dialog")) { it.parent as? View }.firstOrNull { it.scaleX < 1f }
 		val drawnFrom = IntArray(2).also { checkNotNull(growing) { "the dialog has grown" }.getLocationInWindow(it) }
 		return Point(drawnFrom[0], drawnFrom[1])
 	}
 
-	/** The line of the app's that starts with [prefix]. */
 	private fun line(scenario: ActivityScenario<GpuiActivity>, prefix: String): String =
 		texts(scenario) { texts -> texts.any { it.text.startsWith(prefix) } }.first { it.text.startsWith(prefix) }.text
 
-	/** Waits until the app shows each of [lines] and [settled] accepts the activity. */
 	private fun await(scenario: ActivityScenario<GpuiActivity>, vararg lines: String, settled: (GpuiActivity) -> Boolean = { true }) {
 		texts(scenario, settled) { texts -> lines.all { line -> texts.any { it.text == line } } }
 	}
 
-	/** Waits until [condition] holds of the activity, which is [what]. */
 	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, condition: (GpuiActivity) -> Boolean) {
 		until(what) { onActivity(scenario, condition) }
 	}
@@ -823,7 +783,6 @@ class OverlayTest {
 		}
 	}
 
-	/** Checks that [condition] holds of the activity for a second, which is [what]. */
 	private fun holds(scenario: ActivityScenario<GpuiActivity>, what: String, condition: (GpuiActivity) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 1_000
 		while (SystemClock.uptimeMillis() < deadline) {
@@ -832,7 +791,6 @@ class OverlayTest {
 		}
 	}
 
-	/** Waits until [condition] accepts the texts that accessibility services find in the active window, which is [what]. */
 	private fun awaitAccessible(what: String, condition: (Set<String>) -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (true) {
@@ -843,7 +801,6 @@ class OverlayTest {
 		}
 	}
 
-	/** Whether the keyboard app shows its window, as it tells `dumpsys`, which can be after the window's insets show it. */
 	private fun keyboardAppShown(): Boolean = "mWindowVisible=true" in shell("dumpsys input_method")
 
 	private fun gpuiView(activity: GpuiActivity): GpuiView = find(activity.findViewById(android.R.id.content)) { it is GpuiView } as GpuiView
@@ -853,7 +810,6 @@ class OverlayTest {
 	private fun field(activity: GpuiActivity, hint: String): EditText =
 		find(activity.findViewById(android.R.id.content)) { it is EditText && it.hint?.toString() == hint } as EditText
 
-	/** The first view in [view] or in its children that is [wanted], depth first. */
 	private fun find(view: View, wanted: (View) -> Boolean): View? = when {
 		wanted(view) -> view
 		view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), wanted) }
@@ -870,25 +826,18 @@ class OverlayTest {
 		const val LIST_MENU_CLOSED = "List menu: closed"
 		const val LOW_MENU_ITEM = "Low menu item"
 
-		/** How far the menus are kept inside the top and bottom of the safe area, in dp. */
 		const val MENU_MARGIN = 48
 
-		/** How far the menus are kept inside the sides of the safe area, in dp. */
 		const val MENU_SIDE_MARGIN = 8
 
-		/** How many ways the list's menu is placed against its button, in turn. */
 		const val PLACEMENTS = 4
 
-		/** How many times slower than usual animators run while the dialog scales, so a test acts while it does. */
 		const val SLOW = 20
 
-		/** How many times slower than usual animators run while the keyboard goes, so many frames are drawn as it does. */
 		const val KEYBOARD_SLOW = 5
 
-		/** The red of the example's page, which the dialog's scrim dims to about half. */
 		const val PAGE_RED = 0xdd
 
-		/** The color that the low menu's item is drawn in while a keyboard focuses the menu. */
 		const val LIT = 0xffffffff.toInt()
 	}
 }

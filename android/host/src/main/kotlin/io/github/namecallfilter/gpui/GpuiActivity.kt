@@ -11,13 +11,13 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 
 /**
- * Shows the app of the Rust library that the manifest names, as [GpuiView.load] says.
+ * Hosts the Rust application library declared in the manifest (see [GpuiView.load]).
  *
- * It is a [ComponentActivity], whose lifecycle, saved state and view models a view that the app's Android code makes for
- * a `native_view` finds through the window, as a Jetpack Compose `ComposeView` does.
+ * Extends [ComponentActivity] so native views embedded via `native_view` (such as a Jetpack Compose
+ * `ComposeView`) can resolve the activity's lifecycle, saved state, and view models through the window.
  *
- * In an app that is debuggable or profileable from the shell, the boolean extra [PERFORMANCE_OVERLAY] of the intent
- * that starts it, or of a new intent to it, shows or hides [GpuiView.performanceOverlay]:
+ * In debuggable or shell-profileable builds, pass the [PERFORMANCE_OVERLAY] boolean extra to toggle
+ * [GpuiView.performanceOverlay] at launch or via a new intent:
  *
  * ```sh
  * adb shell am start --activity-single-top -n <package>/io.github.namecallfilter.gpui.GpuiActivity \
@@ -38,11 +38,9 @@ open class GpuiActivity : ComponentActivity() {
 		if (savedInstanceState == null) GpuiHost.deliverIntent(intent)
 	}
 
-	/**
-	 * Draws the window under the system bars and the display cutout, as Android does from Android 15 on for an app
-	 * that targets it, so that the view tells the app how far they cover it. With the manifest's `adjustResize`, the
-	 * keyboard covers the window too, and the view is told how far rather than made shorter.
-	 */
+	// Extend under system bars and display cutouts (matching Android 15 edge-to-edge) so GpuiView
+	// reports bar and cutout insets; combined with the manifest's adjustResize, IME insets are
+	// reported rather than resizing the window.
 	@Suppress("DEPRECATION")
 	private fun drawEdgeToEdge() {
 		window.statusBarColor = Color.TRANSPARENT
@@ -67,12 +65,12 @@ open class GpuiActivity : ComponentActivity() {
 		super.onNewIntent(intent)
 		GpuiHost.deliverIntent(intent)
 		if (!intent.hasExtra(PERFORMANCE_OVERLAY)) return
-		// The activity is made again from its last intent.
+		// Persist the extra across activity recreation.
 		setIntent(intent)
 		view.performanceOverlay = performanceOverlay(intent)
 	}
 
-	// Any app can start the activity, so only an app built to be inspected lets the extra show the overlay.
+	// Gate on debuggable/profileable so external apps cannot force the overlay on in release builds.
 	private fun performanceOverlay(intent: Intent): Boolean {
 		val inspectable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 || applicationInfo.isProfileableByShell
 		return inspectable && intent.getBooleanExtra(PERFORMANCE_OVERLAY, false)
@@ -94,7 +92,7 @@ open class GpuiActivity : ComponentActivity() {
 	}
 
 	companion object {
-		/** The boolean extra of an intent to the activity that shows or hides [GpuiView.performanceOverlay]. */
+		/** Boolean intent extra that shows or hides [GpuiView.performanceOverlay] in debuggable or profileable builds. */
 		const val PERFORMANCE_OVERLAY = "io.github.namecallfilter.gpui.PERFORMANCE_OVERLAY"
 	}
 }

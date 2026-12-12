@@ -31,7 +31,6 @@ def build(abi):
 
 
 def sizes(apk):
-    """The APK, and its dex and native libraries uncompressed, in MB."""
     with zipfile.ZipFile(apk) as entries:
         files = entries.infolist()
     dex = sum(entry.file_size for entry in files if entry.filename.endswith(".dex"))
@@ -44,8 +43,6 @@ def adb(*args):
 
 
 def memory(package, apk):
-    """Installs the app, opens its feed, flings it down and back up, and reads the process's PSS, the graphics buffers
-    in it, its RSS and peak RSS (which leave those buffers out), all in MB, and how many views its window has."""
     adb("install", "-r", apk)
     adb("shell", "am", "force-stop", package)
     adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "bench://news", package)

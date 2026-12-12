@@ -6,11 +6,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/**
- * The Material Symbols that the screens show, outlined at weight 400, grade 0 and 24 dp, as `gpui::material_symbols`
- * has them from Google's material-design-icons, so that both apps draw the same paths. Each is in the symbols' own
- * viewport, which starts 960 units above its origin.
- */
+// Outlined Material Symbols (weight 400, grade 0, 24 dp) matching gpui::material_symbols; viewport starts at y = -960.
 object Symbols {
 	val add by lazy { symbol("M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z") }
 	val arrowBack by lazy { symbol("m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z", autoMirror = true) }

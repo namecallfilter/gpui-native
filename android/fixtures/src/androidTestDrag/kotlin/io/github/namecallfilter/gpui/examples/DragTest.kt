@@ -31,16 +31,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * The host moves the sheet, the note, the level slider and each row with the finger that drags it, measured on the
- * screen, even where the screen is drawn at half its size, puts the volume slider where the finger is and the brightness
- * slider on the quarter nearest to it, and settles each where the app hears it ended. The app outlives the activities
- * of earlier tests, so each test resets the screen before it starts. The finger moves in dp, as the screen is laid out,
- * since the emulator that CI runs has another density.
- */
 @RunWith(AndroidJUnit4::class)
 class DragTest {
-	/** The system's animator duration scale before the test, which it puts back after. */
 	private lateinit var scale: String
 
 	@Before
@@ -101,7 +93,6 @@ class DragTest {
 	fun aSheetLetGoMovingSettlesOnTheSideItMovesTowardOnceMoved56DpOrFlungAt125DpASecond() {
 		show { scenario ->
 			var ends = ends(scenario)
-			/** Moves the sheet up [dp] from closed at [dpPerSecond], lets it go still moving, and waits until it [settled]. */
 			fun letGo(dp: Float, dpPerSecond: Float, settled: String) {
 				val finger = Finger(text(scenario, "Sheet"))
 				finger.moveBy(0f, -SLOP)
@@ -1528,7 +1519,6 @@ class DragTest {
 		}
 	}
 
-	/** Shows the app's screen, reset, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario) { texts -> texts.any { it.text == "Reset" } }
@@ -1541,14 +1531,12 @@ class DragTest {
 		}
 	}
 
-	/** Opens the sheet with "Open", and waits until it is. */
 	private fun open(scenario: ActivityScenario<GpuiActivity>) {
 		onActivity(scenario) { click(it, "Open") }
 		until(scenario, "the sheet is open") { sheetY(it) == 0f }
 		texts(scenario) { texts -> texts.any { it.text == "Note" } }
 	}
 
-	/** Runs [test], which can change the system's font scale, and puts the scale back after. */
 	private fun restoringFontScale(test: () -> Unit) {
 		val fontScale = shell("settings get system font_scale").trim()
 		try {
@@ -1568,13 +1556,8 @@ class DragTest {
 
 	private fun line(scenario: ActivityScenario<GpuiActivity>, prefix: String): String = texts(scenario) { true }.first { it.text.startsWith(prefix) }.text
 
-	/** How many drags the app has heard the end of. */
 	private fun ends(scenario: ActivityScenario<GpuiActivity>): Int = line(scenario, "Ended ").removePrefix("Ended ").substringBefore(':').toInt()
 
-	/**
-	 * Waits until the app has heard of [count] drags' ends, the last of which it shows as [ended], and fails with each line
-	 * of ends it showed meanwhile if it does not in ten seconds.
-	 */
 	private fun awaitEnded(scenario: ActivityScenario<GpuiActivity>, count: Int, ended: String) {
 		val awaited = "Ended $count: $ended"
 		val shown = LinkedHashSet<String>()
@@ -1588,16 +1571,13 @@ class DragTest {
 		}
 	}
 
-	/** Where the view of [find] is on the screen. */
 	private fun bounds(scenario: ActivityScenario<GpuiActivity>, find: (GpuiActivity) -> View): Rect =
 		onActivity(scenario) { Rect().also { bounds -> find(it).getGlobalVisibleRect(bounds) } }
 
-	/** How far down the sheet is drawn from where it is open. */
 	private fun sheetY(scenario: ActivityScenario<GpuiActivity>): Float = onActivity(scenario, ::sheetY)
 
 	private fun sheetY(activity: GpuiActivity): Float = element(activity, "Sheet").translationY
 
-	/** Keeps how far down the sheet is drawn at most from here on, in its one element, as [sheetY] says it. */
 	private fun deepest(activity: GpuiActivity): FloatArray = FloatArray(1).also { deepest ->
 		activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
 			deepest[0] = max(deepest[0], sheetY(activity))
@@ -1605,13 +1585,10 @@ class DragTest {
 		}
 	}
 
-	/** How far down the sheet is drawn while it is closed. */
 	private fun closed(activity: GpuiActivity): Float = CLOSED * activity.resources.displayMetrics.density
 
-	/** How far the finger moves the sheet from closed to open, in pixels. */
 	private fun travel(scenario: ActivityScenario<GpuiActivity>): Float = onActivity(scenario, ::closed)
 
-	/** Flings the sheet up from [handle], by events straight to [activity] that move it 48 dp past the slop in 64 ms. */
 	private fun flingUp(activity: GpuiActivity, handle: Text) {
 		val down = SystemClock.uptimeMillis()
 		val at = Point(handle.bounds.exactCenterX(), handle.bounds.exactCenterY())
@@ -1623,31 +1600,24 @@ class DragTest {
 		activity.dispatchTouchEvent(event(MotionEvent.ACTION_UP, down, down + 5 * 16L, 0 to at))
 	}
 
-	/** The part of the level slider that fills it as far as its value. */
 	private fun level(activity: GpuiActivity): View = element(activity, "Level")
 
-	/** The part of the volume slider that fills it as far as its value. */
 	private fun volume(activity: GpuiActivity): View = element(activity, "Volume")
 
-	/** The part of the brightness slider that fills it as far as its value. */
 	private fun brightness(activity: GpuiActivity): View = element(activity, "Brightness")
 
-	/** The part of the zoom slider that fills it down as far as its value. */
 	private fun zoom(activity: GpuiActivity): View = element(activity, "Zoom")
 
-	/** Where on the screen [fill] fills its slider to, at whatever size the slider is drawn. */
 	private fun filled(fill: View): Float {
 		val track = Rect().also { (fill.parent as View).getGlobalVisibleRect(it) }
 		return track.left + track.width() * (fill.width + fill.translationX) / fill.width
 	}
 
-	/** Where on the screen [fill] fills its slider down to, for one that stands on end, at whatever size it is drawn. */
 	private fun filledDown(fill: View): Float {
 		val track = Rect().also { (fill.parent as View).getGlobalVisibleRect(it) }
 		return track.top + track.height() * (fill.height + fill.translationY) / fill.height
 	}
 
-	/** Has "Shrink" draw the screen at half its size, and waits until it does. */
 	private fun shrink(scenario: ActivityScenario<GpuiActivity>) {
 		onActivity(scenario) { click(it, "Shrink") }
 		until(scenario, "the screen is drawn at half its size") { activity ->
@@ -1655,17 +1625,12 @@ class DragTest {
 		}
 	}
 
-	/** Leaves three rows and one item with "Few", which fit, and waits until they do. */
 	private fun few(scenario: ActivityScenario<GpuiActivity>) {
 		onActivity(scenario) { click(it, "Few") }
 		texts(scenario) { texts -> texts.none { it.text == "Row 4" } }
 		until(scenario, "the sheet's list has one item") { items(it).adapter?.itemCount == 1 }
 	}
 
-	/**
-	 * Has [list] stop its next fling just after it starts, as a `ListScrollTo` does, and returns whether it has stopped
-	 * one that went on, in its one element.
-	 */
 	private fun stopsItsFling(list: RecyclerView): BooleanArray = BooleanArray(1).also { stopped ->
 		list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
 			override fun onScrollStateChanged(view: RecyclerView, state: Int) {
@@ -1678,7 +1643,6 @@ class DragTest {
 		})
 	}
 
-	/** Returns when [list]'s next fling ends, in its one element, as the uptime then, or 0 until it does. */
 	private fun flingEnd(list: RecyclerView): LongArray = LongArray(1).also { ended ->
 		list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
 			var flung = false
@@ -1690,22 +1654,14 @@ class DragTest {
 		})
 	}
 
-	/** The sheet's list. */
 	private fun items(activity: GpuiActivity): RecyclerView = checkNotNull(first(activity.findViewById(android.R.id.content), RecyclerView::class.java))
 
-	/** How far the sheet's list is scrolled from its top, in pixels. */
 	private fun listScrolled(scenario: ActivityScenario<GpuiActivity>): Float =
 		onActivity(scenario) { items(it).computeVerticalScrollOffset().toFloat() }
 
-	/** Where the sheet's list is on the screen. */
 	private fun listBounds(scenario: ActivityScenario<GpuiActivity>): Rect = bounds(scenario, ::items)
 
-	/**
-	 * Turns a mouse's wheel over the middle of the sheet's list by as many steps as scroll it [dp] or more toward its top,
-	 * or toward its end if [dp] is negative, once the main thread is idle and so has handled each touch event sent before
-	 * it. Android refuses a mouse's events that a test injects, so the event goes to the window's views as Android sends
-	 * it to them.
-	 */
+	// Android rejects injected mouse events, so dispatch directly to the window after main-thread idle.
 	private fun wheel(scenario: ActivityScenario<GpuiActivity>, dp: Float) {
 		onActivity(scenario) { activity ->
 			val list = Rect().also { items(activity).getGlobalVisibleRect(it) }
@@ -1723,17 +1679,10 @@ class DragTest {
 		}
 	}
 
-	/** The container that scrolls the rows. */
 	private fun rows(activity: GpuiActivity): NestedScrollView = checkNotNull(first(activity.findViewById(android.R.id.content), NestedScrollView::class.java))
 
-	/** How far down the rows are drawn to show the header above them, in pixels. */
 	private fun headerShown(scenario: ActivityScenario<GpuiActivity>): Float = onActivity(scenario) { rows(it).translationY }
 
-	/**
-	 * Where on the screen the borders under the rows are drawn, from the top, in a column near the rows' right edge and
-	 * above the closed sheet: the starts of the runs no taller than two dp among the rows' gray that are nearer white than
-	 * it. A stretch can draw a border one pixel tall across two, neither of them white.
-	 */
 	private fun borders(scenario: ActivityScenario<GpuiActivity>): List<Float> {
 		val (column, top, bottom) = onActivity(scenario) { activity ->
 			val area = Rect().also { (rows(activity).parent as View).getGlobalVisibleRect(it) }
@@ -1755,19 +1704,13 @@ class DragTest {
 		return borders
 	}
 
-	/**
-	 * Whether [borders] span more than rows 64 dp tall do, by more than the pixel that each end can be off by. A stretch
-	 * scales the rows by a few hundredths, so it grows each gap by a pixel or two at density 1.
-	 */
 	private fun stretched(borders: List<Float>): Boolean =
 		borders.size >= 2 && borders.last() - borders.first() - (borders.size - 1) * 64f * DP > 2f
 
-	/** Which edges of a list a finger has stretched, by the list's direction for each. */
 	private class Pulls : RecyclerView.EdgeEffectFactory() {
 		val pulled = BooleanArray(4)
 		private val effects = mutableListOf<EdgeEffect>()
 
-		/** Whether each edge of the list is back from its stretch. */
 		val released: Boolean get() = effects.all { it.isFinished }
 
 		override fun createEdgeEffect(view: RecyclerView, direction: Int): EdgeEffect = object : EdgeEffect(view.context) {
@@ -1783,11 +1726,9 @@ class DragTest {
 		}.also { effects.add(it) }
 	}
 
-	/** Waits until [shows] accepts the activity, and fails with [what] if it does not in ten seconds. */
 	private fun until(scenario: ActivityScenario<GpuiActivity>, what: String, shows: (GpuiActivity) -> Boolean) =
 		until(what) { onActivity(scenario, shows) }
 
-	/** Waits until [shown] says so, and fails with [what] if it does not in ten seconds. */
 	private fun until(what: String, shown: () -> Boolean) {
 		val deadline = SystemClock.uptimeMillis() + 10_000
 		while (!shown()) {
@@ -1796,10 +1737,8 @@ class DragTest {
 		}
 	}
 
-	/** A point on the screen, in pixels. */
 	private class Point(var x: Float, var y: Float)
 
-	/** A finger that comes down at ([x], [y]) on the screen, and sends what it does through Android as a finger does. */
 	private class Finger(x: Float, y: Float) {
 		constructor(text: Text) : this(text.bounds.exactCenterX(), text.bounds.exactCenterY())
 
@@ -1819,10 +1758,7 @@ class DragTest {
 			send(MotionEvent.ACTION_MOVE, down, 0 to at)
 		}
 
-		/**
-		 * Moves by ([dx], [dy]) [steps] times and lifts, as a fling does: sixteen milliseconds apart in the events'
-		 * times, however long Android takes to deliver them, which can be long enough that it would see the finger stop.
-		 */
+		// Synthetic 16 ms timestamps preserve fling velocity even if delivery stalls on a slow device.
 		fun fling(dx: Float, dy: Float, steps: Int) {
 			var time = SystemClock.uptimeMillis()
 			repeat(steps) {
@@ -1834,10 +1770,8 @@ class DragTest {
 			send(event(MotionEvent.ACTION_UP, down, time + 16, 0 to at))
 		}
 
-		/** Moves down [dp] at [dpPerSecond], or up if it is negative, and lifts still moving, as the one finger of a [drift]. */
 		fun drift(dpPerSecond: Float, dp: Float) = drift(down, dpPerSecond, dp, 0 to at)
 
-		/** Holds still for long enough that Android sees the finger stopped, so that it lifts with no speed. */
 		fun rest() {
 			SystemClock.sleep(150)
 			send(MotionEvent.ACTION_MOVE, down, 0 to at)
@@ -1849,61 +1783,37 @@ class DragTest {
 	}
 
 	private companion object {
-		/** Further than Android's touch slop, in pixels. */
 		val SLOP = ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().targetContext).scaledTouchSlop * 1.5f
 
-		/** How many pixels a dp is on the screen the tests run on. */
 		val DP = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
 
-		/** How far down the sheet is drawn while it is closed, in dp. */
 		const val CLOSED = 256f
 
-		/** How much of the sheet shows while it is closed, in dp. */
 		const val PEEK = 64f
 
-		/** How many times its size "Shrink" draws the screen. */
 		const val SHRUNK = 0.5f
 
-		/**
-		 * How many times as long as its own the sheet's settle takes where a test reads how far it went: an emulator that
-		 * draws a frame every 100 to 300 ms can draw none near the sheet's deepest at its own pace.
-		 */
+		// Slow settle so slow emulator frames (100–300 ms apart) still observe near-peak overshoot.
 		const val SLOW = 10
 
-		/** How far down the rows are drawn while the header above them shows, in dp. */
 		const val HEADER = 96f
 
-		/** The red, green and blue of the rows' gray. */
 		const val ROW_GRAY = 0xdd
 
-		/** How opaque a slider's fill is while a finger is on it. */
 		const val PRESSED_OPACITY = 0.6f
 
-		/** How many milliseconds apart the events of a [drift] are. */
 		const val DRIFT_STEP = 25L
 
-		/** The first view of type [V] in [view], at any depth. */
 		fun <V : View> first(view: View, type: Class<V>): V? =
 			if (type.isInstance(view)) type.cast(view)
 			else (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { first(group.getChildAt(it), type) } }
 
-		/**
-		 * Sends the event of a touch that went down at [downTime] in which a finger does [action] now, as [event] makes
-		 * it. Android resamples the moves of a finger that come less than 20 ms apart to the time of the frame they are
-		 * drawn in, which can put the finger past where it is, so this comes 25 ms after the event before.
-		 */
+		// 25 ms spacing avoids Android's 20 ms touch-resampling window.
 		fun send(action: Int, downTime: Long, vararg fingers: Pair<Int, Point>) {
 			SystemClock.sleep(25)
 			send(event(action, downTime, SystemClock.uptimeMillis(), *fingers))
 		}
 
-		/**
-		 * Moves the first of [fingers], which are down in a touch that went down at [downTime], down [dp] at [dpPerSecond],
-		 * or up if it is negative, and lifts it still moving, as a finger that lets go slowly does, while the others stay
-		 * where they are: in moves [DRIFT_STEP] milliseconds apart in the events' times, which Android does not resample
-		 * and does not take for a finger that stopped, and sent no sooner than then, so that the events are never ahead of
-		 * the clock.
-		 */
 		fun drift(downTime: Long, dpPerSecond: Float, dp: Float, vararg fingers: Pair<Int, Point>) {
 			val step = dpPerSecond * DRIFT_STEP / 1000
 			var time = SystemClock.uptimeMillis()
@@ -1920,16 +1830,11 @@ class DragTest {
 			next(if (fingers.size == 1) MotionEvent.ACTION_UP else MotionEvent.ACTION_POINTER_UP)
 		}
 
-		/** Sends [event] through Android, as the screen does a finger's, and recycles it. */
 		fun send(event: MotionEvent) {
 			inject(event)
 			event.recycle()
 		}
 
-		/**
-		 * The event at [eventTime] of a touch that went down at [downTime] in which a finger does [action]. Each of
-		 * [fingers] is the id of a finger that is down and where it is on the screen.
-		 */
 		fun event(action: Int, downTime: Long, eventTime: Long, vararg fingers: Pair<Int, Point>): MotionEvent {
 			val properties = Array(fingers.size) { index ->
 				MotionEvent.PointerProperties().also {

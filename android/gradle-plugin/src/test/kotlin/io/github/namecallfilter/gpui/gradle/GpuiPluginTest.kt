@@ -112,7 +112,6 @@ class GpuiPluginTest {
 			.build()
 	}
 
-	/** Cargo's runs, each with the directory that `-o` names, which is under the build's, as `<out>`. */
 	private fun cargoRuns(): List<String> {
 		val out = Regex(" -o (\\S+) ")
 		return fakeCargo.resolveSibling("args.txt").readLines().map { run ->
@@ -131,12 +130,8 @@ class GpuiPluginTest {
 		@JvmStatic
 		val tools = TemporaryFolder()
 
-		/**
-		 * The stand-in for Cargo, in a directory that each build finds first on its `PATH`. On Windows, Gradle runs the
-		 * `cargo.exe` of the build's `PATH`, and elsewhere the `cargo` of the `PATH` that its daemon started with, the
-		 * real Cargo, which runs `cargo ndk` as the `cargo-ndk` of the build's `PATH`. So the stand-in is a program of its
-		 * own, under both names.
-		 */
+		// Compiled under both "cargo" and "cargo-ndk": Windows resolves cargo.exe from the build's PATH,
+		// whereas Unix daemons invoke the daemon's real cargo, which dispatches `cargo ndk` to cargo-ndk on PATH.
 		private lateinit var fakeCargo: File
 
 		@BeforeClass

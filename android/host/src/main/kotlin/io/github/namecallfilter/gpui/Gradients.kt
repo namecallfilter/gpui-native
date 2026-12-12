@@ -9,7 +9,6 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
-/** What paints a box [width] by [height], which are above 0, with [gradient]. */
 internal fun shader(gradient: Wire.Gradient, width: Float, height: Float): Shader {
 	val startColor = argb(gradient.startColor)
 	val endColor = argb(gradient.endColor)
@@ -22,21 +21,14 @@ internal fun shader(gradient: Wire.Gradient, width: Float, height: Float): Shade
 	return LinearGradient(startX, startY, endX, endY, colors, floatArrayOf(gradient.start, gradient.end), Shader.TileMode.CLAMP)
 }
 
-/**
- * A gradient out from [x] and [y], from [startColor] at [start] to [endColor] at [end], each a fraction of [radius]. One
- * of no radius is all past its end, where Android throws.
- */
+// RadialGradient throws on radius <= 0; substitute a constant endColor shader.
 internal fun radialGradient(x: Float, y: Float, radius: Float, startColor: Int, endColor: Int, start: Float, end: Float): Shader {
 	val colors = intArrayOf(if (radius > 0f) startColor else endColor, endColor)
 	return RadialGradient(x, y, if (radius > 0f) radius else 1f, colors, floatArrayOf(start, end), Shader.TileMode.CLAMP)
 }
 
-/**
- * The start and the end, each its x and its y, of the line that a linear gradient of [angle] spans in a box [width] by
- * [height], which are above 0, as GPUI's shaders place it and the engine places one that paints a path.
- */
 internal fun gradientLine(angle: Float, width: Float, height: Float): FloatArray {
-	// GPUI's angles are CSS's: 0 points up and they turn clockwise.
+	// CSS/GPUI angles: 0 deg points up, increasing clockwise.
 	val radians = Math.toRadians(angle % 360.0 - 90.0).toFloat()
 	var x = cos(radians)
 	var y = sin(radians)

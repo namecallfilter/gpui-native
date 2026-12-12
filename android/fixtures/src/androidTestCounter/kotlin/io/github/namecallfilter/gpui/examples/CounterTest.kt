@@ -248,10 +248,6 @@ class CounterTest {
 		}
 	}
 
-	/**
-	 * The properties that Android Studio's Layout Inspector reads of [view], as it reads them: from the inspection companion
-	 * of the view's class and of each class that it extends.
-	 */
 	private fun inspected(view: View): Map<String, Any?> {
 		val names = mutableListOf<String>()
 		val properties = mutableMapOf<String, Any?>()
@@ -269,20 +265,14 @@ class CounterTest {
 		return properties
 	}
 
-	/** [view] and every view in it. */
 	private fun viewsIn(view: View): Sequence<View> = sequence {
 		yield(view)
 		if (view is ViewGroup) for (index in 0 until view.childCount) yieldAll(viewsIn(view.getChildAt(index)))
 	}
 
-	/** An [T] whose every method calls [call] with its arguments and returns what it returns. */
 	private inline fun <reified T> recording(crossinline call: (Array<Any?>) -> Any?): T =
 		Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, _, args -> call(args) } as T
 
-	/**
-	 * Hands [activity] an event of a touch that went down at [downTime], with a finger on the middle
-	 * of each of [texts], as the main thread takes it in from the screen.
-	 */
 	private fun dispatchTouch(activity: GpuiActivity, action: Int, downTime: Long, vararg texts: Text) {
 		val properties = Array(texts.size) {
 			MotionEvent.PointerProperties().apply {
@@ -311,22 +301,16 @@ class CounterTest {
 		}
 	}
 
-	/** The color that the screen shows at [x], [y], as `0xAARRGGBB`. */
 	private fun screen(x: Int, y: Int): Int {
 		val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
 		return screen.getPixel(x, y).also { screen.recycle() }
 	}
 
-	/** Resets the count, which the app keeps from one test's activity to the next. */
 	private fun startingFromZero(scenario: ActivityScenario<GpuiActivity>): List<Text> {
 		tap(texts(scenario) { it.size == 4 }[2])
 		return showing(scenario, 0)
 	}
 
-	/**
-	 * The count, "Add one", "Reset" and what made the last click, once the count on screen is
-	 * [count] and the last click was made by [source].
-	 */
 	private fun showing(scenario: ActivityScenario<GpuiActivity>, count: Int, source: String = "touch"): List<Text> =
 		texts(scenario) {
 			it.map(Text::text) == listOf("Count: $count", "Add one", "Reset", "Last click: $source")

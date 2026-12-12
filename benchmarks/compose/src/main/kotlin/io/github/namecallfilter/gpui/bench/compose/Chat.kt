@@ -53,22 +53,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Who the user talks to. */
 private const val NAME = "Maya Lin"
-
-/** The side of the avatar beside the other person's messages. */
 private val AvatarSize = 32.dp
-
-/** The radius of a bubble's corners, but where it meets the next of its group. */
 private val Round = 20.dp
-
-/** The radius of a bubble's corners where it meets the next of its group. */
 private val Joined = 4.dp
-
-/** The most lines the text grows to before it scrolls. */
 private const val LINES = 5
 
-/** What the sheet offers to attach, in rows of three. */
 private val Attachments = listOf(
 	"Camera" to Symbols.photoCamera,
 	"Gallery" to Symbols.image,
@@ -78,14 +68,8 @@ private val Attachments = listOf(
 	"Event" to Symbols.event,
 )
 
-/** How many recent photos the sheet shows. */
 private const val PHOTOS = 4
 
-/**
- * The chat: a conversation in a list that starts at its latest message, in bubbles grouped by author with the other
- * person's avatar, a composer whose text is sent with a button, and a sheet of what to attach that the button beside
- * the text opens.
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Chat(modifier: Modifier) {
@@ -213,7 +197,6 @@ private fun Composer(
 	}
 }
 
-/** The sheet's tiles of what to attach and its row of recent photos. */
 @Composable
 private fun Attachments() {
 	val scheme = MaterialTheme.colorScheme
@@ -253,5 +236,4 @@ private fun Attachments() {
 	}
 }
 
-/** The other person's initials. */
 private fun initials() = NAME.split(' ').joinToString("") { it.take(1) }

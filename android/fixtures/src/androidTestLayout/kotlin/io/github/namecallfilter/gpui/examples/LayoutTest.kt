@@ -85,10 +85,6 @@ class LayoutTest {
 		}
 	}
 
-	/**
-	 * Checks that the box labelled with each label is at the x and y and of the width and height in dp that it is paired
-	 * with. The y of a box [inRoot] is below the safe area, which the root is padded by.
-	 */
 	private fun assertFrames(vararg expected: Pair<String, List<Int>>, inRoot: Boolean = false) {
 		val frames = frames(inRoot, *expected.map { it.first }.toTypedArray())
 		for ((frame, pair) in frames.zip(expected)) {
@@ -98,7 +94,6 @@ class LayoutTest {
 		}
 	}
 
-	/** The frames of the boxes labelled [labels], once the app's boxes are laid out. */
 	private fun frames(inRoot: Boolean, vararg labels: String): List<Frame> =
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::laidOut) { it.size == BOXES }

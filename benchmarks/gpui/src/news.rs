@@ -1,9 +1,3 @@
-//! The news feed: a masthead, tabs of topics, filter chips and a long list of stories, each with
-//! its artwork, an overline, a serif headline, a byline with an avatar, a reading-time badge and a
-//! bookmark, over a navigation bar. Every few stories one is a card with its artwork across the
-//! feed. The stories load off the main thread, as from a network, and the list is empty until
-//! they have.
-
 use gpui::components::{
 	ColorScheme, FilterChip, IconButton, Scaffold, ShortNavigationBar, ShortNavigationBarItem, Tab,
 	TabRow, Theme, TypeStyleExt,
@@ -20,7 +14,6 @@ use crate::avatar::avatar;
 use crate::content::{self, Story, Topic};
 use crate::picture::{framed, picture};
 
-/// The tabs, of every story and of each topic's.
 const TABS: [(&str, Option<Topic>); 4] = [
 	("Top Stories", None),
 	("Tech", Some(Topic::Tech)),
@@ -29,20 +22,11 @@ const TABS: [(&str, Option<Topic>); 4] = [
 ];
 
 const CHIPS: [&str; 3] = ["Latest", "Popular", "Saved"];
-
-/// Every how many stories of a tab one is a card with its artwork across the feed.
 const CARD_EVERY: usize = 8;
-
-/// The side of a story row's artwork, in dp.
 const THUMBNAIL: f32 = 96.;
-
-/// The width of a card's artwork over its height.
 const ASPECT: f32 = 1.6;
-
-/// The family of the headlines, which Android draws in Noto Serif.
 const SERIF: &str = "serif";
 
-/// A story at its place in the feed, by which the feed keeps whether it is saved.
 #[derive(Debug, Clone, Copy)]
 struct Entry {
 	index: usize,
@@ -50,13 +34,10 @@ struct Entry {
 }
 
 pub struct News {
-	/// The stories, once they have loaded.
 	stories: Option<&'static [Story]>,
 	tab: usize,
-	/// The entries of the feed that the tab lists.
 	listed: Vec<Entry>,
 	chips: [bool; CHIPS.len()],
-	/// Whether each story of the feed is saved.
 	saved: Vec<bool>,
 	list: ListState,
 	_load: Task<()>,
@@ -69,7 +50,7 @@ impl News {
 				.background_executor()
 				.spawn(async { content::stories() })
 				.await;
-			// A feed that is gone has nothing to show.
+			// Ignore if the feed view was dropped while loading.
 			let _ = news.update(cx, |news, cx| {
 				news.stories = Some(stories);
 				news.saved = vec![false; stories.len()];
@@ -87,12 +68,10 @@ impl News {
 		}
 	}
 
-	/// Whether the stories have loaded.
 	pub fn has_loaded(&self) -> bool {
 		self.stories.is_some()
 	}
 
-	/// Lists the stories of the tab `tab`, under the row of chips.
 	fn select(&mut self, tab: usize, cx: &mut Context<Self>) {
 		self.tab = tab;
 		if let Some(stories) = self.stories {
@@ -118,8 +97,7 @@ impl News {
 				.story_row(self.listed[at], window, cx)
 				.into_any_element(),
 		};
-		// A list lays an item whose root is a flex container out as wide as what it shows, and one
-		// whose root is a block as wide as the list.
+		// Block root stretches to list width; a flex root would shrink-wrap its content.
 		div().child(row).into_any_element()
 	}
 
@@ -153,7 +131,6 @@ impl News {
 			)
 	}
 
-	/// A story as a row: its overline, headline and byline beside its artwork.
 	fn story_row(&self, entry: Entry, window: &Window, cx: &Context<Self>) -> Stateful<Div> {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
@@ -191,7 +168,6 @@ impl News {
 			)
 	}
 
-	/// A story as a card: its artwork across the feed over its overline, headline, dek and byline.
 	fn card(&self, entry: Entry, window: &Window, cx: &Context<Self>) -> Stateful<Div> {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
@@ -228,7 +204,6 @@ impl News {
 			.child(self.byline(entry, window, cx))
 	}
 
-	/// The author's avatar and name, the reading-time badge, and the bookmark.
 	fn byline(&self, entry: Entry, window: &Window, cx: &Context<Self>) -> Div {
 		let theme = Theme::global(cx);
 		let scheme = theme.colors.scheme(window);
@@ -291,7 +266,6 @@ impl News {
 	}
 }
 
-/// The topic and date over a headline, after a dot while the story is unread: every third.
 fn overline(entry: Entry, scheme: &ColorScheme, cx: &App) -> Div {
 	let typography = &Theme::global(cx).typography;
 	div()

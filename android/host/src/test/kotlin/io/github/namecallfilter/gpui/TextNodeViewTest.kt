@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TextNodeViewTest {
-	/** "ab:wave:cd:wave:" with an image in the place of each ":wave:", and the "cd" between them in bold. */
+	// Models "ab:wave:cd:wave:" with inline images replacing each ":wave:" and bold "cd".
 	private val runs = listOf(image(2, 8), bold(8, 10), image(10, 16))
 
 	@Test

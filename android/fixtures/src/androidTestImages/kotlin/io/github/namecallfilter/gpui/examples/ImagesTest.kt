@@ -120,7 +120,6 @@ class ImagesTest {
 		assertDp(40, 20, read { images -> Size(images[SERVED]) })
 	}
 
-	/** Whether the image that is served on [port] is kept in memory, and whether it is on disk. */
 	private fun kept(port: Int): List<Boolean> {
 		val uri = "http://127.0.0.1:$port/flag.png"
 		val loader = SingletonImageLoader.get(InstrumentationRegistry.getInstrumentation().targetContext)
@@ -313,7 +312,6 @@ class ImagesTest {
 		texts(scenario) { presses(it) == before + 2 }
 	}
 
-	/** Runs [test] with animators on and the app's animated images playing. */
 	private fun whileAnimated(test: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::loaded) { true }
@@ -330,16 +328,13 @@ class ImagesTest {
 		playing == count
 	}
 
-	/** The number in the app's one text. */
 	private fun presses(texts: List<Text>): Int = texts.single().text.removePrefix(":blink: Pressed ").toInt()
 
-	/** The view of the app's one text, which starts with an animated image. */
 	private fun pressed(activity: GpuiActivity): View {
 		val parent = images(activity)[GIF].parent as ViewGroup
 		return (0 until parent.childCount).map(parent::getChildAt).single { !isImage(it) }
 	}
 
-	/** Runs [test] while the flag is served on [port], once [answer] lets it be. */
 	private fun whileServed(port: Int, answer: CountDownLatch = CountDownLatch(0), test: () -> Unit) {
 		val flag = InstrumentationRegistry.getInstrumentation().targetContext.assets.open("flag.png").use { it.readBytes() }
 		ServerSocket(port, 1, InetAddress.getByName("127.0.0.1")).use { server ->
@@ -368,7 +363,6 @@ class ImagesTest {
 		}
 	}
 
-	/** Waits until the image with other elements in its place is [width] by 20 dp and shows [color]. */
 	private fun awaitReplaced(scenario: ActivityScenario<GpuiActivity>, width: Int, color: Int) {
 		texts(scenario, { laidOut(it) && Size(images(it)[REPLACED]).isDp(width, 20) }) { true }
 		awaitShown(scenario, color, 5, 10) { images(it)[REPLACED] }
@@ -377,18 +371,15 @@ class ImagesTest {
 	private fun scroll(activity: GpuiActivity): NestedScrollView =
 		generateSequence(images(activity)[GIF].parent) { it.parent }.filterIsInstance<NestedScrollView>().first()
 
-	/** What [read] makes of the views of the app's images, top to bottom, once they are loaded and laid out. */
 	private fun <T> read(read: (List<View>) -> T): T =
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			texts(scenario, ::loaded) { true }
 			onActivity(scenario) { read(images(it)) }
 		}
 
-	/** Where the image at [index] is on the screen, as something to touch. */
 	private fun image(scenario: ActivityScenario<GpuiActivity>, index: Int): Text =
 		onActivity(scenario) { activity -> Text("", Rect().also { images(activity)[index].getGlobalVisibleRect(it) }) }
 
-	/** Whether every image is shown or could not be loaded, and the views are laid out for them. */
 	private fun loaded(activity: GpuiActivity): Boolean = laidOut(activity) && Loads.underWay.get() == 0
 
 	private fun laidOut(activity: GpuiActivity): Boolean =
@@ -408,10 +399,8 @@ class ImagesTest {
 		}
 	}
 
-	/** Whether accessibility services are told that [view] is an image, as the view of an image is. */
 	private fun isImage(view: View) = view.accessibilityClassName == ImageView::class.java.name
 
-	/** Whether [color] is a gray that is neither black nor white, and not see-through. */
 	private fun isGray(color: Int): Boolean {
 		val gray = Color.red(color)
 		return Color.alpha(color) == 255 && gray == Color.green(color) && gray == Color.blue(color) && gray in 1..254
@@ -450,12 +439,10 @@ class ImagesTest {
 		const val FRAMES = 24
 		const val IMAGES = 25
 
-		/** How many animated images the app shows: the three above, and the one in its text. */
 		const val ANIMATED = 4
 
 		const val CLEAR = 0
 
-		/** GPUI's `green`. */
 		const val GREEN = 0xff008000.toInt()
 
 		// A view cannot be drawn to a bitmap, which is how these tests read what it draws, while it
@@ -474,7 +461,6 @@ class ImagesTest {
 		}
 	}
 
-	/** The loads under way, and the animated images loaded since the last test. */
 	private object Loads : EventListener() {
 		val underWay = AtomicInteger()
 		val animated: MutableList<Animatable> = CopyOnWriteArrayList()

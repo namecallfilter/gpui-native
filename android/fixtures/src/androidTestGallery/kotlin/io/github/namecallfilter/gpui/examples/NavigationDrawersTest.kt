@@ -20,13 +20,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Taps, drags and reads the gallery's navigation drawers: a modal drawer, closed at first, over a box that a finger drags
- * it open from, with a button that opens it, a dismissible drawer, closed at first, with a button that opens and closes
- * it, and a permanent drawer. Each sheet has a heading that names its drawer and three items, Inbox, with a badge,
- * Outbox and Favorites, which select themselves when clicked and close the modal drawer. A line above them names the
- * item selected last, in which drawer, and whether the modal drawer is open.
- */
 @RunWith(AndroidJUnit4::class)
 class NavigationDrawersTest {
 	private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -145,7 +138,6 @@ class NavigationDrawersTest {
 		}
 	}
 
-	/** Shows the gallery's navigation drawers, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Navigation drawers")
@@ -154,7 +146,6 @@ class NavigationDrawersTest {
 		}
 	}
 
-	/** Waits until the modal drawer is open, its sheet all in the window, and the line says so. */
 	private fun awaitOpen(scenario: ActivityScenario<GpuiActivity>) {
 		texts(scenario) { texts -> texts.any { it.text == OPEN } }
 		await("the modal drawer's sheet to be all in the window") {
@@ -167,30 +158,20 @@ class NavigationDrawersTest {
 		}
 	}
 
-	/** Waits until the modal drawer is closed, its sheet hidden, and the line says so. */
 	private fun awaitClosed(scenario: ActivityScenario<GpuiActivity>) {
 		texts(scenario, { sheet(it, MODAL) == null }) { texts -> texts.any { it.text.endsWith(", the modal drawer closed") } }
 	}
 
-	/**
-	 * The sheet of the drawer whose heading is [heading], which services are told is a pane and a back gesture scales, if
-	 * it is shown.
-	 */
 	private fun sheet(activity: GpuiActivity, heading: String): View? {
 		val text = textViewOrNull(activity, heading) ?: return null
 		return generateSequence(text) { it.parent as? View }.firstOrNull { it.accessibilityPaneTitle != null }?.takeIf { it.isShown }
 	}
 
-	/** The item labelled [label] in [sheet], which services are told is a tab. */
 	private fun item(sheet: View, label: String): View {
 		val text = views(sheet).first { it.createAccessibilityNodeInfo().text?.toString() == label }
 		return generateSequence(text) { it.parent as? View }.first { it.createAccessibilityNodeInfo().isSelected || it.isClickable }
 	}
 
-	/**
-	 * Drags a finger from the middle of [from] [dx] pixels sideways, in moves 25 ms apart, holds it still for long enough
-	 * that Android sees it stopped, and lifts it.
-	 */
 	private fun dragSlowly(from: Text, dx: Int) {
 		val down = SystemClock.uptimeMillis()
 		val at = { moved: Int -> Text("", Rect(from.bounds).apply { offset(moved, 0) }) }
@@ -210,16 +191,13 @@ class NavigationDrawersTest {
 	private fun dp(activity: GpuiActivity, dp: Int): Int = (dp * activity.resources.displayMetrics.density).roundToInt()
 
 	private companion object {
-		/** The headings of the drawers' sheets. */
 		const val MODAL = "Mail, modal"
 		const val DISMISSIBLE = "Mail, dismissible"
 		const val PERMANENT = "Mail, permanent"
 
-		/** The line at first, and once the modal drawer is open with the first item still selected. */
 		const val CLOSED = "Selected: Inbox in the modal drawer, the modal drawer closed"
 		const val OPEN = "Selected: Inbox in the modal drawer, the modal drawer open"
 
-		/** How many moves a slow drag takes. */
 		const val DRAG_STEPS = 20
 	}
 }

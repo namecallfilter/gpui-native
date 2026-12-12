@@ -220,11 +220,6 @@ class FocusTest {
 		}
 	}
 
-	/**
-	 * Unlocks the notes if they are locked and touches the screen where nothing takes the touch, which
-	 * puts the window in touch mode: no view the app has can have focus then. The app keeps its focus
-	 * and the lock from one test's activity to the next.
-	 */
 	private fun inTouchMode(scenario: ActivityScenario<GpuiActivity>): List<Text> {
 		if (texts(scenario) { it.size == TEXTS }[LOCK].text == "Unlock notes") lock(scenario, "Unlock notes", "Lock notes")
 		val texts = texts(scenario) { it.size == TEXTS }
@@ -233,36 +228,25 @@ class FocusTest {
 		return texts
 	}
 
-	/** Clicks the button that is labelled [label] once the app shows it, and waits until it is labelled [then]. */
 	private fun lock(scenario: ActivityScenario<GpuiActivity>, label: String, then: String) {
 		texts(scenario) { it.size == TEXTS && it[LOCK].text == label }
 		scenario.onActivity { click(it, label) }
 		texts(scenario) { it.size == TEXTS && it[LOCK].text == then }
 	}
 
-	/** Waits until the screen says what the app last heard of focus moving among the fields. */
 	private fun heard(scenario: ActivityScenario<GpuiActivity>, heard: String) {
 		texts(scenario) { it.size == TEXTS && it[2].text == heard }
 	}
 
-	/**
-	 * Waits until the view of the element labelled [view] has input focus, or no view does if it is
-	 * null, and the screen says that [status] is focused.
-	 */
 	private fun focused(scenario: ActivityScenario<GpuiActivity>, view: String?, status: String? = view) {
 		texts(scenario, { focusedLabel(it) == view }) { it.size == TEXTS && it[0].text == "Focused: $status" }
 	}
 
-	/** The label of the element whose view has input focus, or null if no view has it. */
 	private fun focusedLabel(activity: GpuiActivity): String? {
 		val focused = activity.currentFocus as? ViewGroup ?: return null
 		return focused.getChildAt(0)?.createAccessibilityNodeInfo()?.text?.toString()
 	}
 
-	/**
-	 * Waits until the button labelled [label] fills itself with [drawn], under Android's focus highlight if it is
-	 * [highlighted] and under nothing if not, and its mark is [lit], or not.
-	 */
 	private fun shows(scenario: ActivityScenario<GpuiActivity>, label: String, drawn: Int, lit: Boolean, highlighted: Boolean = false) {
 		val mark = if (lit) "lit" else "out"
 		val under = if (highlighted) " under Android's highlight" else ""
@@ -273,7 +257,6 @@ class FocusTest {
 		}
 	}
 
-	/** The color that the button labelled [label] fills itself with, which is its background. */
 	private fun fill(activity: GpuiActivity, label: String): Int {
 		val button = element(activity, label)
 		val bitmap = Bitmap.createBitmap(button.width, button.height, Bitmap.Config.ARGB_8888)
@@ -281,31 +264,23 @@ class FocusTest {
 		return bitmap.getPixel(0, 0)
 	}
 
-	/**
-	 * The color that the button labelled [label] draws in the middle of its top padding, where only its fill and
-	 * Android's focus highlight are. The highlight covers the button's corner pixel only in part.
-	 */
 	private fun inside(activity: GpuiActivity, label: String): Int {
 		val button = element(activity, label)
 		return Drawn(button).at((button.width / button.resources.displayMetrics.density / 2).toInt(), 8)
 	}
 
-	/** Whether the mark of the field or the button labelled [label] is lit. */
 	private fun lit(activity: GpuiActivity, label: String): Boolean {
 		val ring = (element(activity, label) as ViewGroup).getChildAt(1) as ViewGroup
 		val dot: View = ring.getChildAt(0)
 		return Drawn(dot).at(4, 4) == LIT
 	}
 
-	/** How many times the window has lost focus, as [texts] say. */
 	private fun timesLost(texts: List<Text>): Int =
 		Regex("""lost focus (\d+) times""").find(texts[1].text)!!.groupValues[1].toInt()
 
 	private companion object {
-		/** The three lines of the app's status, the fields and the buttons. */
 		const val TEXTS = 11
 
-		/** Where the label of the button that locks the notes is among the texts. */
 		const val LOCK = 8
 
 		const val BUTTON = 0xff3b3d44.toInt()
@@ -313,7 +288,6 @@ class FocusTest {
 		const val PRESSED_BUTTON = 0xff4752c4.toInt()
 		const val LIT = 0xffffffff.toInt()
 
-		/** The labels of the last button, which changes its focused look a while after a click. */
 		const val LIGHTEN = "Lighten its focus in a while"
 		const val DARKEN = "Darken its focus in a while"
 	}

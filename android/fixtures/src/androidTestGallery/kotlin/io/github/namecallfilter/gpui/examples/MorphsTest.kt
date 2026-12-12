@@ -8,12 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Looks at the canvases of the gallery's morphs, each 40 dp square, seven in a row for each morph: its first shape,
- * the morph at none, a quarter, half, three quarters and all of the way, and its second shape. The morph at none
- * covers what its first shape does and at all of the way what its second does, but for a few dp along their edges,
- * and halfway it covers what neither does.
- */
 @RunWith(AndroidJUnit4::class)
 class MorphsTest {
 	@Test
@@ -31,25 +25,19 @@ class MorphsTest {
 		}
 	}
 
-	/** At how many dp of the grid one of [a] and [b] is covered and the other is not. */
 	private fun differences(a: List<Boolean>, b: List<Boolean>): Int = a.zip(b).count { (x, y) -> x != y }
 
 	private companion object {
 		const val MORPHS = 3
 
-		/** The canvases of a morph's row. */
 		const val ROW = 7
 
-		/** The dp in the middle of a canvas, along either side. */
 		const val MIDDLE = 20
 
-		/** Each dp of a canvas. */
 		val GRID = (0 until 40).flatMap { x -> (0 until 40).map { y -> x to y } }
 
-		/** The most dp, of the grid's 1600, where two canvases that draw one shape differ: 1%, along its edge. */
 		const val ALIKE = 16
 
-		/** The fewest dp, of the grid's 1600, where two canvases that draw different shapes differ: 2%. */
 		const val UNLIKE = 32
 	}
 }

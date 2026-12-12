@@ -17,11 +17,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Taps and reads the gallery's short navigation bars: one with each item's icon above its label, and one with each
- * item's icon before its label, whose last item is disabled, each with its first item selected. Under them is a line
- * that counts the clicks and names the item clicked last.
- */
 @RunWith(AndroidJUnit4::class)
 class NavigationBarsTest {
 	@Test
@@ -108,7 +103,6 @@ class NavigationBarsTest {
 		}
 	}
 
-	/** Shows the gallery's navigation bars, chosen anew, to [check]. */
 	private fun show(check: (ActivityScenario<GpuiActivity>) -> Unit) {
 		ActivityScenario.launch(GpuiActivity::class.java).use { scenario ->
 			choose("Navigation bars")
@@ -120,50 +114,36 @@ class NavigationBarsTest {
 	private fun text(scenario: ActivityScenario<GpuiActivity>, label: String): Text =
 		texts(scenario) { texts -> texts.any { it.text == label } }.first { it.text == label }
 
-	/** The item whose label is [label]. */
 	private fun item(activity: GpuiActivity, label: String): View = element(activity, label)
 
-	/** What draws the indicator of the item whose label is [label], the first view in the item. */
 	private fun indicator(activity: GpuiActivity, label: String): View = (item(activity, label) as ViewGroup).getChildAt(0)
 
-	/**
-	 * Whether the item whose label is [label] shows a press. Android passes a press down to each view in the item that is
-	 * not clickable, whether or not it shows it, so one must also have the ripple that the host sets as its foreground.
-	 */
+	// Android propagates pressed state to non-clickable descendants, so also verify the ripple foreground.
 	private fun pressShown(activity: GpuiActivity, label: String): Boolean =
 		views(item(activity, label)).any { it.isPressed && it.foreground is RippleDrawable }
 
-	/** The widths of the indicators of the top bar's Add and Search, in pixels. */
 	private fun indicators(activity: GpuiActivity): Pair<Int, Int> =
 		indicator(activity, "Add").width to indicator(activity, "Search").width
 
-	/** Whether [indicator] is in the middle of its item, to a pixel. */
 	private fun centered(indicator: View): Boolean {
 		val item = indicator.parent as View
 		return abs(indicator.left + indicator.right - item.width) <= 2
 	}
 
-	/** Waits for the line that says the items were clicked [clicks] times, the last on [label]. */
 	private fun clicked(scenario: ActivityScenario<GpuiActivity>, clicks: Int, label: String) {
 		texts(scenario) { texts -> texts.any { it.text == "Clicks: $clicks, the last on $label" } }
 	}
 
 	private companion object {
-		/** The labels of the items with their icon above their label. */
 		val TOP = listOf("Add", "Search", "Close")
 
-		/** The labels of the items with their icon before their label, the last of which is disabled. */
 		val START = listOf("New", "Find", "Disabled")
 
 		const val DISABLED = "Disabled"
 
-		/** The width of the indicator of an item with its icon above its label, in dp. */
 		const val INDICATOR_WIDTH = 56
 
-		/**
-		 * How many times as long as their own the indicators take to grow and shrink: their own half second can fall
-		 * between two frames of an emulator that draws one every 100 to 300 ms.
-		 */
+		// Scale duration so slow emulator frames (100–300 ms apart) still observe mid-animation state.
 		const val SLOW = 10
 	}
 }
